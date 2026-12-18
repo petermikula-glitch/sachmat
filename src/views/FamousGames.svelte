@@ -135,7 +135,7 @@
     <div class="side">
       <a class="back" href="#/knizka/partie">← Slavné partie</a>
       <h1>{game.title}</h1>
-      <p class="muted">{game.white} – {game.black} · {game.event} {game.year}</p>
+      <p class="muted">{game.white} – {game.black} · {game.event} {game.year} · <a href="#/trenink/hadej/{game.id}">🎯 Hádej tah</a></p>
       {#if ply === 0}
         <div class="card"><CoachText text={game.lead} /></div>
       {/if}

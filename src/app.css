@@ -471,3 +471,11 @@ button.sq {
     print-color-adjust: exact;
   }
 }
+
+/* Úzký sloupec pro úvodní obrazovky cvičení */
+.narrow {
+  max-width: 40rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 0.75rem;
+}

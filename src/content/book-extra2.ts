@@ -729,7 +729,7 @@ export const UTOK_NA_KRALE: Chapter = {
     { t: 'h', text: 'Řecký dar: Sxh7+' },
     {
       t: 'p',
-      text: 'Nejslavnější oběť na rošádu. Střelec se obětuje na h7, jezdec skočí s šachem na g5 a dáma přijde na h5. Funguje, když: **střelec míří na h7 a jezdec může na g5**, **dáma se dostane na h5** a **černý nemá jezdce na f6** (často ho vyhnal pěšec e5). Navíc nesmí jít jezdce na g5 jednoduše sebrat – pozor třeba na černého střelce e7.',
+      text: 'Nejslavnější oběť na rošádu. Střelec se obětuje na h7, jezdec skočí se šachem na g5 a dáma přijde na h5. Funguje, když: **střelec míří na h7 a jezdec může na g5**, **dáma se dostane na h5** a **černý nemá jezdce na f6** (často ho vyhnal pěšec e5). Navíc nesmí jít jezdce na g5 jednoduše sebrat – pozor třeba na černého střelce e7.',
     },
     {
       t: 'board',

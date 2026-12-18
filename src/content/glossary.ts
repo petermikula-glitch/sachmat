@@ -244,8 +244,15 @@ const BASE_TERMS: Term[] = [
   {
     id: 'obracena-vazba',
     term: 'obrácená vazba',
-    aliases: ['rentgen', 'obrácenou vazbu', 'rentgenem'],
+    aliases: ['obrácenou vazbu'],
     def: 'Útok na cennější figuru, za kterou stojí méně cenná. Když cennější figura (často král) uhne, padne figura za ní.',
+    chapter: 'taktika',
+  },
+  {
+    id: 'rentgen',
+    term: 'rentgen',
+    aliases: ['rentgenem'],
+    def: 'Figura působí „skrz“ jinou figuru na stejné linii: např. věž kryje pole i přes soupeřovu figuru, nebo dvě věže za sebou útočí na stejné pole.',
     chapter: 'taktika',
   },
   {

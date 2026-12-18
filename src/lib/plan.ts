@@ -11,6 +11,8 @@ export interface PlanInput {
   today: { puzzles: number; games: number; drills: number; reading: number; guard: number; mistakesDone: number };
   nextChapter?: { id: string; title: string; minutes: number };
   puzzleRating: number;
+  /** kurz: lekce, na které hráč je (nebo vstupní test, pokud ho ještě neudělal) */
+  lesson?: { id: string; title: string; doneToday: boolean; diagnostic?: boolean };
 }
 
 export interface PlanStep {
@@ -85,6 +87,21 @@ export function buildPlan(p: PlanInput): PlanStep[] {
     });
   }
 
+  // 1b) kurz – lekce, na které hráč právě je
+  if (p.lesson) {
+    steps.push({
+      id: 'lekce',
+      label: p.lesson.diagnostic ? 'Vstupní test kurzu' : `Lekce: ${p.lesson.title}`,
+      why: p.lesson.diagnostic
+        ? 'Krátký test ukáže, co už umíš, a zařadí tě do kurzu na správnou úroveň.'
+        : 'Výklad, procvičení a test – splněný test otevře další lekci.',
+      minutes: 7,
+      href: p.lesson.diagnostic ? '#/kurz/test' : `#/kurz/${p.lesson.id}`,
+      done: p.lesson.doneToday ? 1 : 0,
+      goal: 1,
+    });
+  }
+
   // 2) úlohy na slabé téma
   const weak = weakestTheme(p.themeStats);
   const fromKind = topKind ? KIND_FILTER[topKind.kind] : undefined;
@@ -152,8 +169,8 @@ export function buildPlan(p: PlanInput): PlanStep[] {
     goal: 1,
   });
 
-  // 5) čtení
-  if (p.nextChapter) {
+  // 5) čtení (s lekcí kurzu je výklad už v ní)
+  if (p.nextChapter && !p.lesson) {
     steps.push({
       id: 'cteni',
       label: `Číst: ${p.nextChapter.title}`,

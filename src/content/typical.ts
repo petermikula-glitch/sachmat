@@ -83,7 +83,7 @@ export const TYPICAL: TypicalPosition[] = [
     side: 'w',
     plan: [
       'Sxh7+! Kxh7 – černý král vytažen z úkrytu.',
-      'Jg5+ – šach jezdcem, král musí na g6, g8 nebo h6.',
+      'Jg5+ – šach jezdcem; král jde na g8, g6, h6 nebo h8 (po …Dxg5 fxg5 má bílý za figuru dámu).',
       'Dg4 nebo Dh5 – dáma přijde s hrozbou matu.',
       'Pak přiveď další figury: h4–h5, rošáda nebo věž přes h3.',
     ],

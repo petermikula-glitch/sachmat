@@ -213,7 +213,7 @@ const BASE: Chapter[] = [
         ],
         caption: 'Jezdec c6 je svázaný ke králi. Tah d5 ho napadne a jezdec nemá kam utéct.',
       },
-      { t: 'h', text: 'Obrácená vazba (rentgen)' },
+      { t: 'h', text: 'Obrácená vazba' },
       {
         t: 'p',
         text: 'Je to opak vazby: **cennější figura stojí vepředu**. Když ji napadneš (často šachem), musí uhnout a odkryje figuru za sebou.',

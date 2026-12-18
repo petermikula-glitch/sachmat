@@ -36,7 +36,7 @@ export const THEME: Record<string, { name: string; tip?: string }> = {
   mateIn5: { name: 'Mat 5 tahy' },
   advancedPawn: { name: 'Postupující pěšec', tip: 'Pěšec blízko proměny je silná zbraň.' },
   promotion: { name: 'Proměna' },
-  underPromotion: { name: 'Proměna v slabší figuru' },
+  underPromotion: { name: 'Proměna ve slabší figuru' },
   zugzwang: { name: 'Nevýhoda tahu', tip: 'Soupeř musí táhnout a každým tahem si pozici zhorší.' },
   enPassant: { name: 'Braní mimochodem' },
   castling: { name: 'Rošáda' },

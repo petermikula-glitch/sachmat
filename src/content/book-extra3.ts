@@ -240,7 +240,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
         ['b2', 'b4', 'blue'],
         ['c4', 'c5', 'blue'],
       ],
-      caption: 'Hlavní varianta po 9.d5. Řetěz d5–e4 proti d6–e5 určuje plány: černý pošle jezdce na e7, druhým jezdcem uvolní pěšce f (…Je8 nebo …Jd7) a zahraje …f5. Bílý připraví b4 a c5. Zkus si pozici zahrát černými.',
+      caption: 'Hlavní varianta po 8.d5. Řetěz d5–e4 proti d6–e5 určuje plány: černý pošle jezdce na e7, druhým jezdcem uvolní pěšce f (…Je8 nebo …Jd7) a zahraje …f5. Bílý připraví b4 a c5. Zkus si pozici zahrát černými.',
       orientation: 'black',
       play: true,
     },
@@ -359,7 +359,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
         ['e3', 'f2', 'red'],
         ['f2', 'g1', 'red'],
       ],
-      caption: 'Laskerova past v Albinově protigambitu. Bílý vzal střelce 6.Sxb4?? (správně je 6.fxe3) a přijde 6…exf2+. Na 7.Kxf2 bere černý dámu na d1. Po 7.Ke2 následuje 7…fxg1=J+! – proměna v jezdce s šachem. Po 8.Vxg1 Sg4+ padá bílá dáma.',
+      caption: 'Laskerova past v Albinově protigambitu. Bílý vzal střelce 6.Sxb4?? (správně je 6.fxe3) a přijde 6…exf2+. Na 7.Kxf2 bere černý dámu na d1. Po 7.Ke2 následuje 7…fxg1=J+! – proměna v jezdce se šachem. Po 8.Vxg1 Sg4+ padá bílá dáma.',
       orientation: 'black',
     },
     {
@@ -424,7 +424,7 @@ export const PREHLED_QUIZ: Block[] = [
     t: 'choice',
     moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'Nf3', 'O-O', 'Be2', 'e5', 'O-O', 'Nc6', 'd5'],
     orientation: 'black',
-    question: 'Královská indická: bílý zavřel střed tahem 9.d5. Kde má černý hledat aktivní hru?',
+    question: 'Královská indická: bílý zavřel střed tahem 8.d5. Kde má černý hledat aktivní hru?',
     options: [
       'Na dámském křídle: …c6 a …b5',
       'Na královském křídle: …Je7, …Je8 (nebo …Jd7) a …f5',

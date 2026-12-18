@@ -52,6 +52,14 @@ export interface Settings {
   onboarded: boolean;
   /** styl soupeře v partii s trenérem */
   opponentStyle: 'engine' | 'human';
+  /** nápověda otázkami (hráč odpovídá ťuknutím na pole) */
+  socratic: boolean;
+  /** v kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“ */
+  askWhy: boolean;
+  /** po partii nejdřív vlastní rozbor, pak engine */
+  reflect: boolean;
+  /** AI trenér dostává krátký profil (slabiny, deník, kurz) */
+  aiProfile: boolean;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -119,6 +127,10 @@ export const settings = $state<Settings>(
     premove: true,
     onboarded: false,
     opponentStyle: 'human',
+    socratic: true,
+    askWhy: true,
+    reflect: true,
+    aiProfile: true,
   }),
 );
 

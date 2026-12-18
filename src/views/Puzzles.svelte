@@ -4,6 +4,7 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
+  import SocraticPanel from '../components/SocraticPanel.svelte';
   import { OWN_PUZZLES, loadPuzzles, dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route } from '../lib/store.svelte';
@@ -75,6 +76,8 @@
   const orientation = $derived<'white' | 'black'>(solverColor === 'w' ? 'white' : 'black');
 
   function load(p: Puzzle) {
+    socratic = false;
+    picked = [];
     puzzle = p;
     step = 0;
     status = 'intro';
@@ -203,9 +206,21 @@
     }
   }
 
+  // nápověda otázkami (sokratovská): hráč ťuká na pole
+  let socratic = $state(false);
+  let picked = $state<string[]>([]);
+  let sShapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
+
   function showHint() {
-    const m = parseUci(puzzle.moves[step]);
-    marked = [m.from];
+    marked = [];
+    picked = [];
+    sShapes = [];
+    socratic = true;
+  }
+
+  function tapSquare(sq: string) {
+    if (!socratic) return;
+    picked = picked.includes(sq) ? picked.filter((x) => x !== sq) : [...picked, sq];
   }
 
   function showSolution() {
@@ -278,11 +293,12 @@
     <Board
       {fen}
       {orientation}
-      movable={done || status === 'intro' ? 'none' : orientation}
+      movable={done || status === 'intro' || socratic ? 'none' : orientation}
       {lastMove}
-      {marked}
-      {shapes}
+      marked={socratic ? picked : marked}
+      shapes={socratic ? sShapes : shapes}
       onmove={onMove}
+      onselect={tapSquare}
     />
   </div>
   <div class="side">
@@ -327,9 +343,21 @@
           </p>
         {/if}
       {/if}
+      {#if socratic && !done}
+        <SocraticPanel
+          fen={fen}
+          best={puzzle.moves[step]}
+          bind:picked
+          bind:shapes={sShapes}
+          onclose={() => (socratic = false)}
+          onreveal={() => {
+            showSolution();
+          }}
+        />
+      {/if}
       <div class="row">
-        {#if !done}
-          <button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>
+        {#if !done && !socratic}
+          <button onclick={showHint} disabled={status === 'intro'}>🤔 Naveď mě</button>
           <button onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
         {/if}
         <button class:primary={done} onclick={next}>Další úloha →</button>

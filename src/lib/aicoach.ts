@@ -4,6 +4,31 @@ import { engine } from './engine';
 import { cz, formatScore, pvToSan } from './chessutil';
 import { CLASS_LABEL, type MoveReview } from './coach';
 import { identity, register, ApiError } from './online';
+import { buildProfile } from './profile';
+import { settings, stats } from './store.svelte';
+import { history, kindTotals, themeStats } from './training.svelte';
+import { thinking, journal, openingMemory } from './memory.svelte';
+import { evalStats } from './drills.svelte';
+import { course, currentLesson, courseProgress } from './course.svelte';
+import { LESSONS } from '../content/curriculum';
+
+/** Dlouhodobý profil hráče pro AI trenéra (lze vypnout v Nastavení). */
+export function currentProfile(): string {
+  if (!settings.aiProfile) return '';
+  const cp = courseProgress(LESSONS, course);
+  return buildProfile({
+    puzzleRating: stats.puzzleRating,
+    history,
+    kinds: kindTotals(3),
+    themeStats,
+    evalMissed: evalStats.missed,
+    evalTotal: evalStats.total,
+    thinking,
+    journal,
+    openings: openingMemory,
+    course: { rating: course.diagnosis?.rating, lesson: course.diagnosis ? currentLesson(LESSONS, course)?.title : undefined, ...cp },
+  });
+}
 
 export interface ChatMsg {
   role: 'user' | 'assistant';
@@ -28,7 +53,7 @@ export async function askCoach(
     res = await fetch('/api/coach', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${me.token}` },
-      body: JSON.stringify(req),
+      body: JSON.stringify({ ...req, profile: currentProfile() }),
       signal,
     });
   } catch (e) {
