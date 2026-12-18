@@ -134,3 +134,110 @@ export function updateBadge(games: OnlineGame[]) {
     /* nepodporováno */
   }
 }
+
+// ---------- Push notifikace ----------
+
+export type PushState =
+  | 'unsupported' // prohlížeč push neumí
+  | 'needs-install' // iPhone/iPad: funguje jen z aplikace přidané na plochu
+  | 'denied' // uživatel upozornění zakázal v nastavení
+  | 'off'
+  | 'on';
+
+const isIos = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () =>
+  matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
+  const b64 = (s + '='.repeat((4 - (s.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null;
+  return (await navigator.serviceWorker.getRegistration()) ?? null;
+}
+
+export async function pushState(): Promise<PushState> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
+    return isIos() && !isStandalone() ? 'needs-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await registration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+
+async function sendSubscription(sub: PushSubscription) {
+  await call('push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+}
+
+/** Zapne upozornění: požádá o povolení, přihlásí odběr a pošle ho na server. Musí se volat z kliknutí. */
+export async function enablePush(): Promise<PushState> {
+  if (!identity()) throw new ApiError(0, 'Nejdřív si nastav přezdívku.');
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
+  const reg = (await registration()) ?? (await navigator.serviceWorker.ready);
+  const { publicKey } = await call<{ publicKey: string }>('push/key');
+  const key = base64UrlToBytes(publicKey);
+  let sub = await reg.pushManager.getSubscription();
+  // starý odběr s jiným klíčem nejde použít
+  if (sub) {
+    const old = sub.options.applicationServerKey;
+    const same = old && new Uint8Array(old).every((b, i) => b === key[i]);
+    if (!same) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+  }
+  try {
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  } catch {
+    throw new ApiError(0, 'Prohlížeč odběr upozornění odmítl. V anonymním okně upozornění nefungují.');
+  }
+  try {
+    await sendSubscription(sub);
+  } catch (e) {
+    // server odběr nepřijal – nenechávej v prohlížeči odběr, o kterém server neví
+    await sub.unsubscribe().catch(() => {});
+    throw e;
+  }
+  return 'on';
+}
+
+export async function disablePush(): Promise<PushState> {
+  const sub = await (await registration())?.pushManager.getSubscription();
+  if (sub) {
+    await call('push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe();
+  }
+  return 'off';
+}
+
+export const testPush = () => call('push/test', { method: 'POST' });
+
+/**
+ * Po spuštění aplikace: existující odběr znovu ohlásí serveru (mohl se změnit nebo patřit jiné přezdívce)
+ * a poslouchá zprávy ze service workeru (obnovený odběr, otevření partie z upozornění).
+ */
+export function initPush() {
+  if (!('serviceWorker' in navigator)) return;
+  const refresh = async () => {
+    if (!identity() || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const sub = await (await registration())?.pushManager.getSubscription();
+    if (sub) await sendSubscription(sub).catch(() => {});
+    else await enablePush().catch(() => {});
+  };
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'push-resubscribe') refresh();
+    if (e.data?.type === 'navigate' && typeof e.data.url === 'string') {
+      const i = e.data.url.indexOf('#');
+      if (i >= 0) location.hash = e.data.url.slice(i + 1);
+    }
+  });
+  refresh();
+}

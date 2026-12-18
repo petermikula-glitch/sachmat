@@ -50,6 +50,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // API se nikdy necachuje
         navigateFallbackDenylist: [/^\/api\//],
+        // obsluha push notifikací (public/push-sw.js)
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

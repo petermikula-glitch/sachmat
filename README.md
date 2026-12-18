@@ -13,6 +13,7 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Úlohy** – přes 5 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
 - **Knížka** – kapitoly: myšlenkový postup proti přehlédnutím, taktické motivy, propočet variant, strategie, koncovky. Diagramy se dají přehrát a pozice zahrát s trenérem.
 - **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení. Backend: Netlify Functions (`netlify/functions/api.mts`) + Netlify Database (Postgres, migrace v `netlify/database/migrations`).
+- **Push upozornění na tah** – Web Push (VAPID, knihovna `web-push`). Klíče VAPID si server vygeneruje sám při prvním použití a drží je jen v databázi (tabulka `app_secrets`), nic se nenastavuje ručně. Obsluha v service workeru je v `public/push-sw.js`. Na iPhonu/iPadu fungují jen z aplikace přidané na plochu (iOS 16.4+).
 - Funguje **offline** a **aktualizuje se sama** (service worker, `registerType: autoUpdate`).
 
 ## Vývoj

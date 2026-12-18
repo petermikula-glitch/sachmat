@@ -3,6 +3,7 @@
   import { api, identity, register, myTurn, resultText, updateBadge, type OnlineGame } from '../lib/online';
   import { go } from '../lib/store.svelte';
   import OnlineGameView from './OnlineGame.svelte';
+  import PushCard from '../components/PushCard.svelte';
 
   let { id }: { id?: string } = $props();
 
@@ -149,6 +150,8 @@
     </div>
 
     {#if error}<p class="err">{error}</p>{/if}
+
+    <PushCard />
 
     <div class="card">
       <h2>

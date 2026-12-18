@@ -4,6 +4,7 @@
 import type { Config, Context } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
 import { Chess } from 'chess.js';
+import { generateVAPIDKeys, sendNotification } from 'web-push';
 
 const db = getDatabase();
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -150,9 +151,129 @@ function endState(c: Chess): { status: 'active' | 'finished'; result: string | n
   return { status: 'active', result: null, reason: null };
 }
 
+
+// ---------- Push notifikace ----------
+
+// Odběry přijímáme jen od skutečných push služeb prohlížečů (ochrana před zneužitím serveru k požadavkům jinam).
+const PUSH_HOSTS = [/\.googleapis\.com$/, /\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+
+function isPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some((r) => r.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
+interface Vapid {
+  publicKey: string;
+  privateKey: string;
+}
+let vapidCache: Vapid | null = null;
+
+/** Klíče VAPID: při prvním použití se vygenerují a uloží do databáze (nikde jinde nejsou). */
+async function vapid(): Promise<Vapid> {
+  if (vapidCache) return vapidCache;
+  const rows = await db.sql<{ value: string }>`SELECT value FROM app_secrets WHERE name = 'vapid'`;
+  if (rows.length) return (vapidCache = JSON.parse(rows[0].value));
+  const keys = generateVAPIDKeys();
+  await db.sql`INSERT INTO app_secrets (name, value) VALUES ('vapid', ${JSON.stringify(keys)}) ON CONFLICT (name) DO NOTHING`;
+  const again = await db.sql<{ value: string }>`SELECT value FROM app_secrets WHERE name = 'vapid'`;
+  return (vapidCache = JSON.parse(again[0].value));
+}
+
+function turnOf(g: GameRow): 'w' | 'b' {
+  const n = g.moves ? g.moves.split(' ').length : 0;
+  return (n % 2 === 0) === (g.start_fen.split(' ')[1] === 'w') ? 'w' : 'b';
+}
+
+/** Kolik aktivních partií čeká na tah hráče (pro odznak na ikoně). */
+async function pendingCount(playerId: string): Promise<number> {
+  const rows = await db.sql<GameRow>`
+    SELECT * FROM games WHERE status = 'active' AND (white_id = ${playerId} OR black_id = ${playerId})`;
+  return rows.filter((g) => (turnOf(g) === 'w' ? g.white_id : g.black_id) === playerId).length;
+}
+
+/** Pošle upozornění na všechna zařízení hráče. Neplatné odběry smaže. */
+async function notify(playerId: string | null, msg: { title: string; body: string; gameId: string }) {
+  if (!playerId) return;
+  const subs = await db.sql<{ endpoint: string; p256dh: string; auth: string }>`
+    SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE player_id = ${playerId}`;
+  if (!subs.length) return;
+  const keys = await vapid();
+  const payload = JSON.stringify({
+    ...msg,
+    url: msg.gameId ? `/#/online/${msg.gameId}` : '/#/online',
+    badge: await pendingCount(playerId),
+  });
+  const subject = Netlify.env.get('URL') || 'https://sachmat-trener.netlify.app';
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+          vapidDetails: { subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
+          TTL: 60 * 60 * 24,
+          urgency: 'high',
+          // stejné téma = nové upozornění nahradí starší, ještě nedoručené
+          ...(msg.gameId ? { topic: `game${msg.gameId}` } : {}),
+        });
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await db.sql`DELETE FROM push_subscriptions WHERE endpoint = ${s.endpoint}`;
+        else console.error('push', code, (e as Error).message);
+      }
+    }),
+  );
+}
+
+/** Po změně partie upozorní soupeře toho, kdo akci provedl. */
+function notifyOpponent(context: Context, g: GameRow, actor: Player, kind: string) {
+  const actorColor = g.white_id === actor.id ? 'w' : 'b';
+  const opponentId = actorColor === 'w' ? g.black_id : g.white_id;
+  const n = actor.name;
+  let title = `Šachmat – ${n}`;
+  let body: string;
+  switch (kind) {
+    case 'join':
+      body = `${n} přijal(a) pozvánku. Partie začíná!`;
+      if (turnOf(g) !== actorColor) body += ' Jsi na tahu.';
+      break;
+    case 'move': {
+      const moves = g.moves.split(' ');
+      const c = new Chess(g.start_fen);
+      let san = '';
+      for (const u of moves) san = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }).san;
+      const czSan = san.replace(/[KQRBN]/g, (m) => ({ K: 'K', Q: 'D', R: 'V', B: 'S', N: 'J' })[m]!);
+      if (g.status === 'finished') {
+        title = 'Konec partie';
+        body = g.reason === 'mate' ? `${n} dal(a) mat tahem ${czSan}.` : `Partie skončila remízou (${czSan}).`;
+      } else body = `${n} zahrál(a) ${czSan}. Jsi na tahu!`;
+      break;
+    }
+    case 'resign':
+      title = 'Výhra!';
+      body = `${n} se vzdal(a). Vyhrál(a) jsi.`;
+      break;
+    case 'draw-offer':
+      body = `${n} nabízí remízu.`;
+      break;
+    case 'draw-accept':
+      title = 'Remíza';
+      body = `${n} přijal(a) remízu.`;
+      break;
+    case 'rematch':
+      body = `${n} chce odvetu! Barvy se prohodily.`;
+      break;
+    default:
+      return;
+  }
+  context.waitUntil(notify(opponentId, { title, body, gameId: g.id }).catch((e) => console.error(e)));
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function handle(req: Request, parts: string[]): Promise<Response> {
+async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
   const method = req.method;
   const body = method === 'POST' ? await req.json().catch(() => ({})) : {};
 
@@ -170,7 +291,42 @@ async function handle(req: Request, parts: string[]): Promise<Response> {
     return Response.json({ id: p.id, name: p.name, token }, { status: 201 });
   }
 
+  // GET /api/push/key – veřejný klíč VAPID pro odběr upozornění
+  if (parts[0] === 'push' && parts[1] === 'key' && method === 'GET') {
+    return Response.json({ publicKey: (await vapid()).publicKey });
+  }
+
   const me = await auth(req);
+
+  // POST /api/push/subscribe | unsubscribe | test
+  if (parts[0] === 'push' && method === 'POST') {
+    if (parts[1] === 'subscribe') {
+      const sub = body.subscription ?? {};
+      const endpoint = String(sub.endpoint ?? '');
+      const p256dh = String(sub.keys?.p256dh ?? '');
+      const authKey = String(sub.keys?.auth ?? '');
+      if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !p256dh || !authKey)
+        throw new HttpError(400, 'Neplatný odběr upozornění.');
+      await db.sql`
+        INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth)
+        VALUES (${endpoint}, ${me.id}, ${p256dh}, ${authKey})
+        ON CONFLICT (endpoint) DO UPDATE SET player_id = ${me.id}, p256dh = ${p256dh}, auth = ${authKey}`;
+      // nejvýš 10 zařízení na hráče – nejstarší odběry odpadnou
+      await db.sql`
+        DELETE FROM push_subscriptions WHERE player_id = ${me.id} AND endpoint NOT IN (
+          SELECT endpoint FROM push_subscriptions WHERE player_id = ${me.id} ORDER BY created_at DESC LIMIT 10)`;
+      return Response.json({ ok: true });
+    }
+    if (parts[1] === 'unsubscribe') {
+      await db.sql`DELETE FROM push_subscriptions WHERE endpoint = ${String(body.endpoint ?? '')} AND player_id = ${me.id}`;
+      return Response.json({ ok: true });
+    }
+    if (parts[1] === 'test') {
+      await notify(me.id, { title: 'Šachmat', body: 'Upozornění fungují! ♞', gameId: '' });
+      return Response.json({ ok: true });
+    }
+    throw new HttpError(404, 'Neznámá akce.');
+  }
 
   // GET /api/games – moje partie
   if (parts[0] === 'games' && parts.length === 1 && method === 'GET') {
@@ -226,6 +382,7 @@ async function handle(req: Request, parts: string[]): Promise<Response> {
         black_id: g.black_id ?? me.id,
         status: 'active',
       });
+      notifyOpponent(context, await loadGame(id), me, 'join');
       break;
     }
     case 'move': {
@@ -249,20 +406,25 @@ async function handle(req: Request, parts: string[]): Promise<Response> {
         // tahem se nabídka remízy soupeře ruší
         draw_offer: null,
       });
+      notifyOpponent(context, await loadGame(id), me, 'move');
       break;
     }
     case 'resign': {
       if (!myColor || g.status !== 'active') throw new HttpError(409, 'Nelze se vzdát.');
       await saveIfVersion(g, { status: 'finished', result: myColor === 'w' ? '0-1' : '1-0', reason: 'resign' });
+      notifyOpponent(context, g, me, 'resign');
       break;
     }
     case 'draw': {
       if (!myColor || g.status !== 'active') throw new HttpError(409, 'Partie neběží.');
       const what = body.action;
-      if (what === 'offer') await saveIfVersion(g, { draw_offer: myColor });
-      else if (what === 'accept') {
+      if (what === 'offer') {
+        await saveIfVersion(g, { draw_offer: myColor });
+        notifyOpponent(context, g, me, 'draw-offer');
+      } else if (what === 'accept') {
         if (!g.draw_offer || g.draw_offer === myColor) throw new HttpError(409, 'Žádná nabídka remízy.');
         await saveIfVersion(g, { status: 'finished', result: '1/2-1/2', reason: 'agreement', draw_offer: null });
+        notifyOpponent(context, g, me, 'draw-accept');
       } else if (what === 'decline') await saveIfVersion(g, { draw_offer: null });
       else throw new HttpError(400, 'Neznámá akce.');
       break;
@@ -286,6 +448,7 @@ async function handle(req: Request, parts: string[]): Promise<Response> {
         await db.sql`DELETE FROM games WHERE id = ${newId}`;
         throw e;
       }
+      notifyOpponent(context, await loadGame(newId), me, 'rematch');
       return Response.json(view(await loadGame(newId), me), { status: 201 });
     }
     default:
@@ -299,7 +462,7 @@ export default async (req: Request, context: Context) => {
     .split('/')
     .filter(Boolean);
   try {
-    return await handle(req, parts);
+    return await handle(req, parts, context);
   } catch (e) {
     if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
     console.error(e);
