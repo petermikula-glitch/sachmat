@@ -152,4 +152,104 @@ describe('online API', () => {
     const [m] = await call(`games/${live.id}/move`, c.token, { uci: 'e2e4', version: v.version, ply: 0 });
     expect(m).toBe(403);
   });
+
+  const FOOLS = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+  async function finishByFoolsMate(gid: string) {
+    const [, g] = await call(`games/${gid}`, a.token);
+    const tok = (id: string) => [a, b, c].find((p) => p.id === id)!.token;
+    return playMoves(gid, tok(g.white.id), tok(g.black.id), FOOLS);
+  }
+
+  it('zápas na 3 partie: střídání barev, skóre a konec', async () => {
+    const [s, e] = await call('events', a.token, { kind: 'match', gamesCount: 3, opponent: b.id, moveLimitHours: 72 });
+    expect(s).toBe(201);
+    expect(e.status).toBe('open');
+    expect((await call(`events/${e.id}/join`, c.token, {}))[0]).toBe(403);
+    const [, j] = await call(`events/${e.id}/join`, b.token, {});
+    expect(j.status).toBe('active');
+    expect(j.games).toHaveLength(1);
+    const g1 = j.games[0];
+    await finishByFoolsMate(g1.id);
+    const [, after1] = await call(`events/${e.id}`, a.token);
+    expect(after1.games).toHaveLength(2);
+    expect(after1.games[1].white.id).toBe(g1.black.id);
+    await finishByFoolsMate(after1.games[1].id);
+    const [, after2] = await call(`events/${e.id}`, a.token);
+    expect(after2.standings.map((r: Json) => r.points)).toEqual([1, 1]);
+    expect(after2.games).toHaveLength(3);
+    const g3 = after2.games[2];
+    const whiteTok = g3.white.id === a.id ? a.token : b.token;
+    await call(`games/${g3.id}/resign`, whiteTok, {});
+    const [, done] = await call(`events/${e.id}`, b.token);
+    expect(done.status).toBe('finished');
+    expect(done.standings[0].id).toBe(g3.black.id);
+    expect(done.standings[0].points).toBe(2);
+    const [, mine] = await call('events', b.token);
+    expect(mine.events.some((x: Json) => x.id === e.id)).toBe(true);
+  });
+
+  it('turnaj každý s každým', async () => {
+    const [, e] = await call('events', a.token, { kind: 'tournament', name: 'Vánoční turnaj', moveLimitHours: 168, clock: '5+0' });
+    expect(e.name).toBe('Vánoční turnaj');
+    expect(e.clock).toBeNull();
+    expect((await call(`events/${e.id}/start`, a.token, {}))[0]).toBe(409);
+    await call(`events/${e.id}/join`, b.token, {});
+    await call(`events/${e.id}/join`, c.token, {});
+    expect((await call(`events/${e.id}/start`, b.token, {}))[0]).toBe(403);
+    const [, t] = await call(`events/${e.id}/start`, a.token, {});
+    expect(t.status).toBe('active');
+    expect(t.games).toHaveLength(3);
+    const pairs = new Set(t.games.map((g: Json) => [g.white.id, g.black.id].sort().join()));
+    expect(pairs.size).toBe(3);
+    for (const g of t.games) await finishByFoolsMate(g.id);
+    const [, done] = await call(`events/${e.id}`, c.token);
+    expect(done.status).toBe('finished');
+    expect(done.standings.reduce((x: number, r: Json) => x + r.points, 0)).toBe(3);
+    expect(done.standings.every((r: Json) => r.played === 2)).toBe(true);
+  });
+
+  it('společný rozbor po partii', async () => {
+    const [, list] = await call('games', a.token);
+    const fin = list.games.find((x: Json) => x.status === 'finished' && x.myColor);
+    const live = list.games.find((x: Json) => x.status === 'active' && x.myColor);
+    const [s, r] = await call(`games/${fin.id}/analysis`, a.token, {
+      ply: 2,
+      shapes: [{ orig: 'e2', dest: 'e4', brush: 'red' }, { orig: 'zz' }],
+    });
+    expect(s).toBe(200);
+    const [, seen] = await call(`games/${fin.id}`, fin.white.id === a.id ? fin.black.id === b.id ? b.token : c.token : a.token);
+    expect(seen.analysis.ply).toBe(2);
+    expect(seen.analysis.shapes).toEqual([{ orig: 'e2', dest: 'e4', brush: 'red' }]);
+    expect(r.analysis.by).toBe(a.id);
+    if (live) expect((await call(`games/${live.id}/analysis`, a.token, { ply: 1 }))[0]).toBe(409);
+  });
+});
+
+describe('připomínka tréninku', () => {
+  it('připomene sérii dní', async () => {
+    const { reminderText, streakBefore } = await import('../netlify/functions/remind.mts');
+    const days = { '2026-12-15': { puzzles: 3 }, '2026-12-16': { drills: 1 }, '2026-12-17': { games: 1 } };
+    expect(streakBefore(days, '2026-12-18')).toBe(3);
+    expect(reminderText({ 'sachmat.stats': JSON.stringify({ days }) }, '2026-12-18')).toMatch(/do 🔥 4/);
+    expect(reminderText({ 'sachmat.stats': JSON.stringify({ days: { ...days, '2026-12-18': { mistakes: 1 } } }) }, '2026-12-18')).toBeNull();
+    expect(reminderText({}, '2026-12-18')).toMatch(/netrénoval/);
+  });
+});
+
+describe('rozpis turnaje', () => {
+  it('každý s každým právě jednou a vyrovnané barvy', async () => {
+    const { roundRobin } = await import('../netlify/functions/api.mts');
+    for (const n of [3, 4, 5, 6, 8]) {
+      const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+      const pairs = roundRobin(ids).flat();
+      expect(pairs).toHaveLength((n * (n - 1)) / 2);
+      expect(new Set(pairs.map((p) => [...p].sort().join())).size).toBe(pairs.length);
+      for (const id of ids) {
+        const whites = pairs.filter((p) => p[0] === id).length;
+        const games = pairs.filter((p) => p.includes(id)).length;
+        expect(games).toBe(n - 1);
+        expect(Math.abs(whites - (games - whites))).toBeLessThanOrEqual(2);
+      }
+    }
+  });
 });

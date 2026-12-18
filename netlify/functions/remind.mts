@@ -35,17 +35,46 @@ function parse<T>(v: string | undefined): T | null {
   }
 }
 
+type Day = { puzzles?: number; games?: number; drills?: number; reading?: number; mistakes?: number };
+
+function activeDay(d: Day | undefined): boolean {
+  return !!d && (d.puzzles ?? 0) + (d.games ?? 0) + (d.drills ?? 0) + (d.reading ?? 0) + (d.mistakes ?? 0) > 0;
+}
+
+function prevDate(date: string): string {
+  const d = new Date(date + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Série dní s tréninkem, která končí včerejškem (dnešek ještě chybí). */
+export function streakBefore(days: Record<string, Day> | undefined, date: string): number {
+  let n = 0;
+  let d = prevDate(date);
+  while (days && activeDay(days[d])) {
+    n++;
+    d = prevDate(d);
+  }
+  return n;
+}
+
+const fire = (n: number) => `🔥 ${n}`;
+
 /** Text připomínky podle synchronizovaných dat; null = dnes už trénoval. */
 export function reminderText(data: Record<string, string>, date: string): string | null {
-  const stats = parse<{ days?: Record<string, { puzzles?: number; games?: number }> }>(data['sachmat.stats']);
+  const stats = parse<{ days?: Record<string, Day> }>(data['sachmat.stats']);
   const drill = parse<{ days?: Record<string, { ok?: number; fail?: number }> }>(data['sachmat.drill']);
   const day = stats?.days?.[date];
   const dr = drill?.days?.[date];
-  if ((day?.puzzles ?? 0) + (day?.games ?? 0) + (dr?.ok ?? 0) + (dr?.fail ?? 0) > 0) return null;
+  if (activeDay(day) || (dr?.ok ?? 0) + (dr?.fail ?? 0) > 0) return null;
   const mistakes = parse<{ due?: string }[]>(data['sachmat.mistakes']) ?? [];
   const due = Array.isArray(mistakes) ? mistakes.filter((m) => m?.due && m.due <= date).length : 0;
-  if (due === 1) return 'Jedna tvoje chyba čeká na zopakování. Stačí pár minut ♞';
-  if (due > 1) return `${due} ${due < 5 ? 'tvoje chyby čekají' : 'tvých chyb čeká'} na zopakování. Stačí pár minut ♞`;
+  const streak = streakBefore(stats?.days, date);
+  // série je nejsilnější motivace – když nějaká běží, připomeneme ji jako první
+  const keep = streak >= 2 ? `Dnes ti chybí 1 cvičení do ${fire(streak + 1)}. ` : '';
+  if (due === 1) return `${keep}Jedna tvoje chyba čeká na zopakování. Stačí pár minut ♞`;
+  if (due > 1) return `${keep}${due} ${due < 5 ? 'tvoje chyby čekají' : 'tvých chyb čeká'} na zopakování. Stačí pár minut ♞`;
+  if (keep) return `${keep}Stačí jedna úloha nebo kolo Strážce ♞`;
   return 'Dnes jsi ještě netrénoval(a). Dej si 10 úloh nebo kolo Strážce ♞';
 }
 

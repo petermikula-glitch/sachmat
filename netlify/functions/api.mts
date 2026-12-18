@@ -46,6 +46,9 @@ interface GameRow {
   white_rating?: number | null;
   black_rating?: number | null;
   invited_name?: string | null;
+  event_id?: string | null;
+  event_round?: number | null;
+  analysis?: string | null;
 }
 
 class HttpError extends Error {
@@ -131,6 +134,8 @@ function view(g: GameRow, me: Player) {
     deadline: deadline(g)?.toISOString() ?? null,
     serverTime: new Date().toISOString(),
     reactions: { w: g.reaction_w, b: g.reaction_b },
+    event: g.event_id ? { id: g.event_id, round: g.event_round ?? null } : null,
+    analysis: parseAnalysis(g.analysis),
     clock:
       g.clock_initial_ms != null
         ? {
@@ -300,7 +305,10 @@ async function saveIfVersion(
     RETURNING id`;
   if (!rows.length) throw new HttpError(409, 'Partie se mezitím změnila, načítám znovu.');
   // partie právě skončila → přepočítat rating obou hráčů (díky zámku verze jen jednou)
-  if (g.status !== 'finished' && next.status === 'finished' && next.result) await updateRatings(next);
+  if (g.status !== 'finished' && next.status === 'finished' && next.result) {
+    await updateRatings(next);
+    if (next.event_id) await advanceEvent(next.event_id);
+  }
 }
 
 /**
@@ -370,6 +378,307 @@ async function friends(me: Player) {
       liveGame: r.live_game,
     })),
   };
+}
+
+// ---------- zápasy a turnaje ----------
+
+interface EventRow {
+  id: string;
+  kind: 'match' | 'tournament';
+  name: string;
+  creator_id: string;
+  status: 'open' | 'active' | 'finished';
+  games_count: number;
+  clock: string | null;
+  move_limit_hours: number | null;
+  invited_id: string | null;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+const MAX_TOURNAMENT_PLAYERS = 8;
+const MATCH_LENGTHS = [2, 3, 4, 5, 6];
+
+function parseAnalysis(raw: string | null | undefined) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as { ply: number; shapes: { orig: string; dest?: string; brush: string }[]; by: string; at: number };
+  } catch {
+    return null;
+  }
+}
+
+async function loadEvent(id: string): Promise<EventRow> {
+  const rows = await db.sql<EventRow>`SELECT * FROM events WHERE id = ${id.toUpperCase()}`;
+  if (!rows.length) throw new HttpError(404, 'Zápas nebo turnaj s tímto kódem neexistuje.');
+  return rows[0];
+}
+
+async function newEventId(): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    const id = randomCode(6);
+    const rows = await db.sql`SELECT 1 FROM events WHERE id = ${id}`;
+    if (!rows.length) return id;
+  }
+  throw new HttpError(500, 'Nepodařilo se vytvořit kód.');
+}
+
+/** Založí rovnou rozehranou partii mezi dvěma hráči (zápas, turnaj). */
+async function insertActiveGame(e: EventRow, white: string, black: string, round: number): Promise<string> {
+  const tc = e.clock ? TIME_CONTROLS[e.clock] : undefined;
+  const clockMs = tc ? tc[0] * 60_000 : null;
+  const incMs = tc ? tc[1] * 1000 : null;
+  const id = await newGameId();
+  await db.sql`
+    INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, status, move_limit_hours, turn_started_at,
+      clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, event_id, event_round)
+    VALUES (${id}, ${e.creator_id}, ${white}, ${black}, ${START}, ${START}, 'active', ${e.move_limit_hours}, NOW(),
+      ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${e.id}, ${round})`;
+  return id;
+}
+
+/** Rozpis „každý s každým“ (kruhová metoda). Vrací kola s dvojicemi [bílý, černý]. */
+export function roundRobin(ids: string[]): [string, string][][] {
+  const list: (string | null)[] = [...ids];
+  if (list.length % 2) list.push(null);
+  const n = list.length;
+  const rounds: [string, string][][] = [];
+  for (let r = 0; r < n - 1; r++) {
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = list[i];
+      const b = list[n - 1 - i];
+      if (!a || !b) continue;
+      // barvy podle Bergerových tabulek: pevný hráč střídá po kolech, ostatní podle stolu
+      const firstWhite = i === 0 ? r % 2 === 0 : i % 2 === 1;
+      pairs.push(firstWhite ? [a, b] : [b, a]);
+    }
+    rounds.push(pairs);
+    // otočení: první zůstává, ostatní se posunou
+    list.splice(1, 0, list.pop()!);
+  }
+  return rounds;
+}
+
+interface EventGame {
+  id: string;
+  white_id: string;
+  black_id: string;
+  status: string;
+  result: string | null;
+  event_round: number;
+  moves: string;
+}
+
+function standings(players: { id: string; name: string; rating: number }[], games: EventGame[]) {
+  const t = new Map(players.map((p) => [p.id, { ...p, points: 0, played: 0, wins: 0, draws: 0, losses: 0, sb: 0 }]));
+  const beaten = new Map<string, { opp: string; pts: number }[]>();
+  for (const g of games) {
+    if (g.status !== 'finished' || !g.result) continue;
+    const w = t.get(g.white_id);
+    const b = t.get(g.black_id);
+    if (!w || !b) continue;
+    const sw = g.result === '1-0' ? 1 : g.result === '0-1' ? 0 : 0.5;
+    w.points += sw;
+    b.points += 1 - sw;
+    w.played++;
+    b.played++;
+    if (sw === 1) (w.wins++, b.losses++);
+    else if (sw === 0) (b.wins++, w.losses++);
+    else (w.draws++, b.draws++);
+    beaten.set(w.id, [...(beaten.get(w.id) ?? []), { opp: b.id, pts: sw }]);
+    beaten.set(b.id, [...(beaten.get(b.id) ?? []), { opp: w.id, pts: 1 - sw }]);
+  }
+  // pomocné hodnocení Sonneborn–Berger: body poražených soupeřů + polovina remizujících
+  for (const r of t.values()) r.sb = (beaten.get(r.id) ?? []).reduce((a, x) => a + x.pts * (t.get(x.opp)?.points ?? 0), 0);
+  return [...t.values()].sort((a, b) => b.points - a.points || b.sb - a.sb || b.wins - a.wins || a.name.localeCompare(b.name, 'cs'));
+}
+
+async function eventView(e: EventRow, me: Player) {
+  const players = await db.sql<{ id: string; name: string; rating: number }>`
+    SELECT p.id, p.name, p.rating FROM event_players ep JOIN players p ON p.id = ep.player_id
+    WHERE ep.event_id = ${e.id} ORDER BY ep.joined_at`;
+  const games = await db.sql<EventGame>`
+    SELECT id, white_id, black_id, status, result, event_round, moves FROM games WHERE event_id = ${e.id}
+    ORDER BY event_round, id`;
+  const name = new Map(players.map((p) => [p.id, p.name]));
+  const [inv] = e.invited_id ? await db.sql<{ name: string }>`SELECT name FROM players WHERE id = ${e.invited_id}` : [];
+  return {
+    id: e.id,
+    kind: e.kind,
+    name: e.name,
+    status: e.status,
+    gamesCount: e.games_count,
+    clock: e.clock,
+    moveLimitHours: e.move_limit_hours,
+    isCreator: e.creator_id === me.id,
+    joined: players.some((p) => p.id === me.id),
+    invited: e.invited_id ? { id: e.invited_id, name: inv?.name ?? '?', me: e.invited_id === me.id } : null,
+    players,
+    games: games.map((g) => ({
+      id: g.id,
+      round: g.event_round,
+      white: { id: g.white_id, name: name.get(g.white_id) ?? '?' },
+      black: { id: g.black_id, name: name.get(g.black_id) ?? '?' },
+      status: g.status,
+      result: g.result,
+      plies: g.moves ? g.moves.split(' ').length : 0,
+      mine: g.white_id === me.id || g.black_id === me.id,
+    })),
+    standings: standings(players, games),
+    createdAt: new Date(e.created_at).toISOString(),
+  };
+}
+
+/** Po skončení partie: v zápase založí další partii (nebo zápas ukončí), turnaj ukončí po poslední partii. */
+async function advanceEvent(eventId: string) {
+  const e = await loadEvent(eventId);
+  if (e.status !== 'active') return;
+  const games = await db.sql<EventGame>`
+    SELECT id, white_id, black_id, status, result, event_round, moves FROM games WHERE event_id = ${e.id} ORDER BY event_round`;
+  if (games.some((g) => g.status !== 'finished')) return;
+  if (e.kind === 'tournament') {
+    await db.sql`UPDATE events SET status = 'finished', updated_at = NOW() WHERE id = ${e.id} AND status = 'active'`;
+    return;
+  }
+  const players = await db.sql<{ id: string; name: string; rating: number }>`
+    SELECT p.id, p.name, p.rating FROM event_players ep JOIN players p ON p.id = ep.player_id WHERE ep.event_id = ${e.id}`;
+  const table = standings(players, games);
+  const half = e.games_count / 2;
+  const decided = table.some((r) => r.points > half);
+  if (decided || games.length >= e.games_count) {
+    await db.sql`UPDATE events SET status = 'finished', updated_at = NOW() WHERE id = ${e.id} AND status = 'active'`;
+    const winner = table[0].points > table[1]?.points ? table[0] : null;
+    const body = winner
+      ? `${winner.name} vyhrál(a) zápas ${fmtScore(table[0].points)} : ${fmtScore(table[1].points)}.`
+      : `Zápas skončil nerozhodně ${fmtScore(table[0].points)} : ${fmtScore(table[1].points)}.`;
+    await Promise.all(players.map((p) => notify(p.id, { title: `Konec zápasu ${e.name}`, body, gameId: '', url: `/#/online/z/${e.id}` }).catch(() => {})));
+    return;
+  }
+  // další partie: barvy se prohodí
+  const last = games[games.length - 1];
+  const round = games.length + 1;
+  const exists = await db.sql`SELECT 1 FROM games WHERE event_id = ${e.id} AND event_round = ${round}`;
+  if (exists.length) return;
+  const gid = await insertActiveGame(e, last.black_id, last.white_id, round);
+  const score = `${table[0].name} ${fmtScore(table[0].points)} : ${fmtScore(table[1].points)} ${table[1].name}`;
+  await Promise.all(
+    players.map((p) =>
+      notify(p.id, { title: `Zápas ${e.name}: ${round}. partie`, body: `Stav ${score}. ${round}. partie začíná, barvy se prohodily.`, gameId: gid }).catch(() => {}),
+    ),
+  );
+}
+
+const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n) || ''}½`);
+
+async function eventRoutes(req: Request, parts: string[], body: Record<string, unknown>, me: Player, context: Context): Promise<Response> {
+  const method = req.method;
+  // GET /api/events – moje zápasy a turnaje
+  if (parts.length === 1 && method === 'GET') {
+    const rows = await db.sql<EventRow>`
+      SELECT e.* FROM events e
+      WHERE (e.creator_id = ${me.id} OR e.invited_id = ${me.id}
+        OR EXISTS (SELECT 1 FROM event_players ep WHERE ep.event_id = e.id AND ep.player_id = ${me.id}))
+        AND (e.status <> 'finished' OR e.updated_at > NOW() - INTERVAL '30 days')
+      ORDER BY e.updated_at DESC LIMIT 30`;
+    return Response.json({ events: await Promise.all(rows.map((e) => eventView(e, me))) });
+  }
+  // POST /api/events – založit zápas {kind:'match', gamesCount, clock|moveLimitHours, opponent?} nebo turnaj {kind:'tournament', name, moveLimitHours}
+  if (parts.length === 1 && method === 'POST') {
+    const kind = body.kind === 'tournament' ? 'tournament' : 'match';
+    const tc = kind === 'match' && typeof body.clock === 'string' && TIME_CONTROLS[body.clock] ? String(body.clock) : null;
+    // v turnaji běží všechny partie najednou – hodiny by nedávaly smysl, jen limit na tah
+    const limit = !tc && MOVE_LIMITS.includes(Number(body.moveLimitHours)) ? Number(body.moveLimitHours) : null;
+    const count = kind === 'match' ? (MATCH_LENGTHS.includes(Number(body.gamesCount)) ? Number(body.gamesCount) : 3) : 1;
+    let invited: string | null = null;
+    if (kind === 'match' && body.opponent) {
+      const opp = String(body.opponent);
+      if (!/^[0-9a-f-]{36}$/i.test(opp) || opp === me.id) throw new HttpError(400, 'Neplatný hráč.');
+      const known = await db.sql`
+        SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
+      if (!known.length) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
+      invited = opp;
+    }
+    const rawName = String(body.name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+    const name = rawName || (kind === 'match' ? `Zápas na ${count} partie` : `Turnaj ${new Date().toLocaleDateString('cs-CZ')}`);
+    const id = await newEventId();
+    await db.sql`
+      INSERT INTO events (id, kind, name, creator_id, games_count, clock, move_limit_hours, invited_id)
+      VALUES (${id}, ${kind}, ${name}, ${me.id}, ${count}, ${tc}, ${limit}, ${invited})`;
+    await db.sql`INSERT INTO event_players (event_id, player_id) VALUES (${id}, ${me.id})`;
+    if (invited)
+      context.waitUntil(
+        notify(invited, { title: 'Výzva na zápas', body: `${me.name} tě vyzývá na zápas na ${count} partie.`, gameId: '', url: `/#/online/z/${id}` }).catch(
+          (e) => console.error(e),
+        ),
+      );
+    return Response.json(await eventView(await loadEvent(id), me), { status: 201 });
+  }
+  const e = await loadEvent(parts[1]);
+  const action = parts[2];
+  if (!action && method === 'GET') return Response.json(await eventView(e, me));
+  if (method !== 'POST') throw new HttpError(405, 'Nepovolená metoda.');
+  const joined = (await db.sql`SELECT 1 FROM event_players WHERE event_id = ${e.id} AND player_id = ${me.id}`).length > 0;
+  switch (action) {
+    case 'join': {
+      if (joined) break;
+      if (e.status !== 'open') throw new HttpError(409, 'Přihlášky už jsou uzavřené.');
+      if (e.invited_id && e.invited_id !== me.id) throw new HttpError(403, 'Tahle výzva je pro jiného hráče.');
+      const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM event_players WHERE event_id = ${e.id}`;
+      const max = e.kind === 'match' ? 2 : MAX_TOURNAMENT_PLAYERS;
+      if (n >= max) throw new HttpError(409, 'Už je plno.');
+      await db.sql`INSERT INTO event_players (event_id, player_id) VALUES (${e.id}, ${me.id}) ON CONFLICT DO NOTHING`;
+      if (e.kind === 'match') {
+        // zápas začíná hned, jakmile jsou dva – barvy první partie losem
+        const upd = await db.sql`UPDATE events SET status = 'active', updated_at = NOW() WHERE id = ${e.id} AND status = 'open' RETURNING id`;
+        if (upd.length) {
+          const [w, b] = Math.random() < 0.5 ? [e.creator_id, me.id] : [me.id, e.creator_id];
+          const gid = await insertActiveGame(e, w, b, 1);
+          context.waitUntil(
+            notify(e.creator_id, { title: `Zápas ${e.name}`, body: `${me.name} přijal(a) zápas. 1. partie začíná!`, gameId: gid }).catch(() => {}),
+          );
+        }
+      } else {
+        context.waitUntil(
+          notify(e.creator_id, { title: `Turnaj ${e.name}`, body: `${me.name} se přihlásil(a) do turnaje.`, gameId: '', url: `/#/online/z/${e.id}` }).catch(
+            () => {},
+          ),
+        );
+      }
+      break;
+    }
+    case 'start': {
+      if (e.kind !== 'tournament' || e.creator_id !== me.id) throw new HttpError(403, 'Turnaj může spustit jen pořadatel.');
+      if (e.status !== 'open') throw new HttpError(409, 'Turnaj už běží.');
+      const ps = await db.sql<{ player_id: string }>`SELECT player_id FROM event_players WHERE event_id = ${e.id} ORDER BY joined_at`;
+      if (ps.length < 3) throw new HttpError(409, 'Na turnaj jsou potřeba aspoň 3 hráči.');
+      const upd = await db.sql`UPDATE events SET status = 'active', updated_at = NOW() WHERE id = ${e.id} AND status = 'open' RETURNING id`;
+      if (!upd.length) break;
+      const rounds = roundRobin(ps.map((p) => p.player_id));
+      for (const [r, pairs] of rounds.entries()) for (const [w, b] of pairs) await insertActiveGame(e, w, b, r + 1);
+      for (const p of ps)
+        if (p.player_id !== me.id)
+          context.waitUntil(
+            notify(p.player_id, { title: `Turnaj ${e.name} začal`, body: `Hraješ ${ps.length - 1} partií, všechny najednou. Hodně štěstí!`, gameId: '', url: `/#/online/z/${e.id}` }).catch(
+              () => {},
+            ),
+          );
+      break;
+    }
+    case 'cancel': {
+      if ((e.creator_id !== me.id && e.invited_id !== me.id) || e.status !== 'open') throw new HttpError(409, 'Už nelze zrušit.');
+      await db.sql`DELETE FROM events WHERE id = ${e.id} AND status = 'open'`;
+      return Response.json({ deleted: true });
+    }
+    case 'leave': {
+      if (!joined || e.status !== 'open' || e.creator_id === me.id) throw new HttpError(409, 'Odhlásit se nejde.');
+      await db.sql`DELETE FROM event_players WHERE event_id = ${e.id} AND player_id = ${me.id}`;
+      break;
+    }
+    default:
+      throw new HttpError(404, 'Neznámá akce.');
+  }
+  return Response.json(await eventView(await loadEvent(e.id), me));
 }
 
 async function newGameId(): Promise<string> {
@@ -713,6 +1022,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     throw new HttpError(404, 'Neznámá akce.');
   }
 
+  // zápasy a turnaje
+  if (parts[0] === 'events') return eventRoutes(req, parts, body, me, context);
+
   // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
   if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));
 
@@ -916,6 +1228,25 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         draw_offer: null,
       });
       notifyOpponent(context, await loadGame(id), me, 'timeout');
+      break;
+    }
+    case 'analysis': {
+      // společný rozbor po partii: pozice a šipky, které vidí oba hráči (a diváci)
+      if (!myColor) throw new HttpError(403, 'V této partii nehraješ.');
+      if (g.status !== 'finished') throw new HttpError(409, 'Rozbor je možný až po partii.');
+      const plies = g.moves ? g.moves.split(' ').length : 0;
+      const ply = Math.max(0, Math.min(plies, Math.floor(Number(body.ply) || 0)));
+      const SQ = /^[a-h][1-8]$/;
+      const shapes = (Array.isArray(body.shapes) ? body.shapes : [])
+        .slice(0, 12)
+        .filter((x: unknown): x is { orig: string; dest?: string; brush?: string } => !!x && SQ.test(String((x as { orig: string }).orig)))
+        .map((x) => ({
+          orig: x.orig,
+          ...(x.dest && SQ.test(String(x.dest)) ? { dest: String(x.dest) } : {}),
+          brush: ['green', 'red', 'blue', 'yellow'].includes(String(x.brush)) ? String(x.brush) : 'green',
+        }));
+      const value = JSON.stringify({ ply, shapes, by: me.id, at: Date.now() });
+      await db.sql`UPDATE games SET analysis = ${value}, version = version + 1 WHERE id = ${g.id}`;
       break;
     }
     case 'react': {

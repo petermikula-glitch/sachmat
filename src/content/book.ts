@@ -5,6 +5,7 @@
 
 import { ZAHAJENI, MATY, KOMBINACE, STRUKTURA, PRAKTICKA } from './book-extra';
 import { ITALSKA, LONDYN, OBRANA_E4, OBRANA_D4, VEZOVE_KONCOVKY, PLANY, UTOK_NA_KRALE } from './book-extra2';
+import { PREHLED_ZAHAJENI } from './book-extra3';
 
 export type Block =
   | { t: 'h'; text: string }
@@ -453,6 +454,7 @@ export const BOOK: Chapter[] = [
   byId('jak-trenovat'),
   byId('pozornost'),
   ZAHAJENI,
+  PREHLED_ZAHAJENI,
   ITALSKA,
   LONDYN,
   OBRANA_E4,
@@ -473,7 +475,7 @@ export const BOOK: Chapter[] = [
 /** Části knížky pro přehledný obsah. */
 export const PARTS: { title: string; ids: string[] }[] = [
   { title: 'Základy tréninku', ids: ['jak-trenovat', 'pozornost'] },
-  { title: 'Zahájení', ids: ['zahajeni', 'italska', 'londynsky-system', 'obrana-e4', 'obrana-d4'] },
+  { title: 'Zahájení', ids: ['zahajeni', 'prehled-zahajeni', 'italska', 'londynsky-system', 'obrana-e4', 'obrana-d4'] },
   { title: 'Taktika a útok', ids: ['taktika', 'maty', 'kombinace', 'utok-na-krale', 'propocet'] },
   { title: 'Strategie', ids: ['strategie', 'plany-stredni-hry', 'struktura'] },
   { title: 'Koncovky a praxe', ids: ['koncovky', 'vezove-koncovky', 'prakticka-hra'] },

@@ -7,6 +7,7 @@
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, type Analysis } from '../lib/engine';
+  import { bookBand, bookMove, chooseHumanMove, loadBook } from '../lib/human';
   import {
     reviewMove,
     describeThreat,
@@ -41,6 +42,8 @@
     counted: boolean;
     /** šance bílého (0–100) po každém tahu – graf partie */
     evals?: (number | null)[];
+    /** styl soupeře: Stockfish s omezenou silou, nebo „lidský“ */
+    style?: 'engine' | 'human';
   }
 
   interface Msg {
@@ -96,6 +99,7 @@
   let liveScore = $state<Analysis | null>(null);
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
+  let newStyle = $state<'engine' | 'human'>(settings.opponentStyle ?? 'human');
 
   /** rozbor pozice, kde je hráč na tahu (počítá se, zatímco přemýšlí) */
   let beforeFen = '';
@@ -266,13 +270,27 @@
     await engineMove(fenAfter);
   }
 
+  /** Tah soupeře podle zvoleného stylu. */
+  async function opponentMove(fenNow: string): Promise<{ bestmove: string | null }> {
+    if (game.style !== 'human') return engine.play(fenNow, LEVELS[game.level].strength);
+    const rating = LEVELS[game.level].rating;
+    // 1) zahájení podle partií lidí té síly (Lichess)
+    if (game.moves.length < 16) {
+      const book = await loadBook(bookBand(rating));
+      const m = book ? bookMove(book, game.startFen, game.moves) : null;
+      if (m) return { bestmove: m };
+    }
+    // 2) výběr z kandidátů enginu jako člověk
+    const a = await engine.analyse(fenNow, { depth: rating >= 2000 ? 14 : 10, movetime: 700, multipv: 6 });
+    const last = game.moves.at(-1);
+    const turn = fenNow.split(' ')[1] as 'w' | 'b';
+    return { bestmove: chooseHumanMove(fenNow, a.lines, turn, rating, last?.slice(2, 4)) ?? a.bestmove };
+  }
+
   async function engineMove(fenNow: string) {
     busy = 'engine';
     try {
-      const [a] = await Promise.all([
-        engine.play(fenNow, LEVELS[game.level].strength),
-        new Promise((r) => setTimeout(r, 350)),
-      ]);
+      const [a] = await Promise.all([opponentMove(fenNow), new Promise((r) => setTimeout(r, 350))]);
       if (!a.bestmove || liveFen !== fenNow) {
         busy = 'none';
         return;
@@ -605,12 +623,14 @@
     const color = newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
     settings.color = newColor;
     settings.level = newLevel;
+    settings.opponentStyle = newStyle;
     saveSettings();
     game = {
       startFen: fenStart,
       moves: [],
       myColor: color,
       level: newLevel,
+      style: newStyle,
       reviews: [],
       result: null,
       tips: [],
@@ -633,7 +653,7 @@
     say(
       'coach',
       [
-        `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo}).`,
+        `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : ''}.`,
         settings.guard !== 'off'
           ? 'Strážce pozornosti je zapnutý: když uděláš hrubou chybu, zastavím tě a dám ti šanci to opravit.'
           : 'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
@@ -908,8 +928,8 @@
         game={() => ({
           startFen: game.startFen,
           moves: game.moves,
-          white: game.myColor === 'w' ? 'Já' : `Stockfish (${LEVELS[game.level]?.label ?? ''})`,
-          black: game.myColor === 'b' ? 'Já' : `Stockfish (${LEVELS[game.level]?.label ?? ''})`,
+          white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
+          black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
           result: pgnResult(game.result, game.myColor),
           event: 'Partie s trenérem',
         })}
@@ -1010,6 +1030,18 @@
         Síla soupeře: <strong>{LEVELS[newLevel].label}</strong> <span class="muted">({LEVELS[newLevel].elo})</span>
         <input type="range" min="0" max={LEVELS.length - 1} bind:value={newLevel} />
       </label>
+      <fieldset>
+        <legend>Styl soupeře</legend>
+        <div class="seg">
+          <label><input type="radio" bind:group={newStyle} value="human" /> Jako člověk</label>
+          <label><input type="radio" bind:group={newStyle} value="engine" /> Počítač</label>
+        </div>
+        <p class="muted small hint">
+          {newStyle === 'human'
+            ? 'Zahájení hraje podle statistik partií hráčů té síly na Lichess a chybuje jako člověk – bere zpět, přehlédne tichý tah.'
+            : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}
+        </p>
+      </fieldset>
       <label class="field">
         Strážce pozornosti
         <select bind:value={settings.guard} onchange={saveSettings}>

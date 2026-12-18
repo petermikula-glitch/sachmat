@@ -60,6 +60,64 @@ export interface OnlineGame {
   h2h?: { me: number; opp: number; games: number } | null;
   /** výzva konkrétnímu hráči */
   invited?: { id: string; name: string; me: boolean } | null;
+  /** partie patří do zápasu nebo turnaje */
+  event?: { id: string; round: number | null } | null;
+  /** společný rozbor po partii */
+  analysis?: SharedAnalysis | null;
+}
+
+export interface SharedAnalysis {
+  ply: number;
+  shapes: { orig: string; dest?: string; brush: string }[];
+  by: string;
+  at: number;
+}
+
+export interface Standing {
+  id: string;
+  name: string;
+  rating: number;
+  points: number;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  sb: number;
+}
+
+export interface OnlineEvent {
+  id: string;
+  kind: 'match' | 'tournament';
+  name: string;
+  status: 'open' | 'active' | 'finished';
+  gamesCount: number;
+  clock: string | null;
+  moveLimitHours: number | null;
+  isCreator: boolean;
+  joined: boolean;
+  invited: { id: string; name: string; me: boolean } | null;
+  players: { id: string; name: string; rating: number }[];
+  games: {
+    id: string;
+    round: number;
+    white: { id: string; name: string };
+    black: { id: string; name: string };
+    status: string;
+    result: string | null;
+    plies: number;
+    mine: boolean;
+  }[];
+  standings: Standing[];
+  createdAt: string;
+}
+
+/** ½ místo ,5 */
+export function points(n: number): string {
+  return Number.isInteger(n) ? String(n) : `${Math.floor(n) || ''}½`;
+}
+
+export function eventUrl(id: string): string {
+  return `${location.origin}/#/online/z/${id}`;
 }
 
 export interface GameClock {
@@ -197,6 +255,21 @@ export const api = {
     call<OnlineGame>(`games/${encodeURIComponent(id)}/draw`, { method: 'POST', body: JSON.stringify({ action }) }),
   cancel: (id: string) => call<{ deleted: boolean }>(`games/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   rematch: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/rematch`, { method: 'POST' }),
+  analysis: (id: string, ply: number, shapes: SharedAnalysis['shapes']) =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}/analysis`, { method: 'POST', body: JSON.stringify({ ply, shapes }) }),
+  events: () => call<{ events: OnlineEvent[] }>('events').then((r) => r.events),
+  event: (id: string) => call<OnlineEvent>(`events/${encodeURIComponent(id)}`),
+  createEvent: (opts: {
+    kind: 'match' | 'tournament';
+    name?: string;
+    gamesCount?: number;
+    clock?: string | null;
+    moveLimitHours?: number | null;
+    opponent?: string;
+  }) => call<OnlineEvent>('events', { method: 'POST', body: JSON.stringify(opts) }),
+  eventAction: (id: string, action: 'join' | 'start' | 'leave') =>
+    call<OnlineEvent>(`events/${encodeURIComponent(id)}/${action}`, { method: 'POST' }),
+  cancelEvent: (id: string) => call<{ deleted: boolean }>(`events/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
 };
 
 export function myTurn(g: OnlineGame): boolean {

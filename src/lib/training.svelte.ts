@@ -1,7 +1,7 @@
 // Tréninková data uložená v zařízení: moje chyby (opakování), historie partií,
 // úspěšnost témat úloh, výsledky cvičení Strážce a koncovek.
-import type { MoveReview } from './coach';
-import { persist, today } from './store.svelte';
+import type { MoveReview, MistakeKind } from './coach';
+import { persist, today, bumpDay } from './store.svelte';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -36,6 +36,8 @@ export interface Mistake {
   due: string;
   ok: number;
   fail: number;
+  /** typ přehlédnutí (Proč jsem to přehlédl?) */
+  kind?: MistakeKind;
 }
 
 /** za kolik dní se úloha vrátí podle krabičky */
@@ -79,7 +81,9 @@ export function addMistake(r: MoveReview, source: MistakeSource, from?: string):
     due: addDays(today(), 1),
     ok: 0,
     fail: 0,
+    kind: r.kind,
   });
+  if (r.kind) logKind(r.kind);
   if (mistakes.length > MAX_MISTAKES) mistakes.splice(MAX_MISTAKES);
   saveMistakes();
   return true;
@@ -108,12 +112,41 @@ export function gradeMistake(id: string, success: boolean) {
   }
   m.due = addDays(today(), INTERVALS[m.box]);
   saveMistakes();
+  bumpDay('mistakes');
 }
 
 export function removeMistake(id: string) {
   const i = mistakes.findIndex((x) => x.id === id);
   if (i >= 0) mistakes.splice(i, 1);
   saveMistakes();
+}
+
+// ---------- Typy přehlédnutí po měsících ----------
+
+/** měsíc (YYYY-MM) → typ → počet */
+export const kindLog = $state<Record<string, Partial<Record<MistakeKind, number>>>>(load('sachmat.kinds', {}));
+
+export function logKind(kind: MistakeKind, date = today()) {
+  const month = date.slice(0, 7);
+  const m = (kindLog[month] ??= {});
+  m[kind] = (m[kind] ?? 0) + 1;
+  persist('sachmat.kinds', kindLog);
+}
+
+/** Součty typů za posledních `months` měsíců (včetně aktuálního), seřazené od nejčastějšího. */
+export function kindTotals(months = 3, now = today()): { kind: MistakeKind; n: number }[] {
+  const keys: string[] = [];
+  const d = new Date(now.slice(0, 7) + '-15T12:00:00');
+  for (let i = 0; i < months; i++) {
+    keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    d.setMonth(d.getMonth() - 1);
+  }
+  const sum: Partial<Record<MistakeKind, number>> = {};
+  for (const k of keys) for (const [kind, n] of Object.entries(kindLog[k] ?? {})) sum[kind as MistakeKind] = (sum[kind as MistakeKind] ?? 0) + (n ?? 0);
+  return Object.entries(sum)
+    .map(([kind, n]) => ({ kind: kind as MistakeKind, n: n ?? 0 }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n);
 }
 
 // ---------- Historie partií ----------

@@ -8,7 +8,7 @@ export function applyTheme() {
   document.documentElement.dataset.theme = eff;
   // barva stavového řádku a lišty prohlížeče
   for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    m.content = eff === 'light' ? '#f5f1ea' : '#1c1a17';
+    m.content = eff === 'light' ? '#f5f1ea' : '#17150f';
     m.removeAttribute('media');
   }
 }

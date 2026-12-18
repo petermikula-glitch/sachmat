@@ -15,7 +15,10 @@
     REACTIONS,
     QUICK_MESSAGES,
     MOVE_LIMITS,
+    identity,
+    points,
     type OnlineGame,
+    type OnlineEvent,
   } from '../lib/online';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
@@ -40,6 +43,43 @@
   let reviewProgress = $state<[number, number] | null>(null);
   let alive = true;
   let ctrl: AbortController | null = null;
+  // ---- zápas / turnaj, do kterého partie patří ----
+  let eventInfo = $state<OnlineEvent | null>(null);
+  let eventKey = '';
+  $effect(() => {
+    const ev = game?.event;
+    const key = ev ? `${ev.id}:${game!.status}` : '';
+    if (key === eventKey) return;
+    eventKey = key;
+    if (!ev) {
+      eventInfo = null;
+      return;
+    }
+    api
+      .event(ev.id)
+      .then((e) => (eventInfo = e))
+      .catch(() => {});
+  });
+  const eventLabel = $derived.by(() => {
+    const ev = game?.event;
+    if (!ev) return '';
+    const e = eventInfo;
+    if (!e) return `🏆 ${ev.round ? `${ev.round}. partie` : 'Partie'} – tabulka →`;
+    if (e.kind === 'match') {
+      const score = e.standings.map((s) => `${s.name} ${points(s.points)}`).join(' : ');
+      return `🥊 ${ev.round ?? '?'}. partie z ${e.gamesCount} · ${score} →`;
+    }
+    return `🏆 ${e.name} · ${ev.round ?? '?'}. kolo – tabulka →`;
+  });
+  // ---- společný rozbor po partii ----
+  type Shape = { orig: string; dest?: string; brush: string };
+  let together = $state(false);
+  let sharedShapes = $state<Shape[]>([]);
+  let arrowFrom = $state<string | null>(null);
+  let brush = $state<'green' | 'red' | 'blue' | 'yellow'>('green');
+  /** poslední stav rozboru, který známe od serveru (abychom ho neposílali zpět) */
+  let syncedKey = '';
+  let seenAnalysisAt = 0;
   // čas serveru minus čas zařízení (kvůli odpočtu limitu na tah)
   let clockOffset = 0;
   let now = $state(Date.now());
@@ -195,6 +235,7 @@
     const prev = game;
     checkReactions(prev, g);
     game = g;
+    applyAnalysis(g);
     // zvuk a vibrace, když soupeř táhl
     if (prev && g.moves.length > prev.moves.length && myTurn(g)) {
       const r = tryMove(positions.fens[positions.fens.length - 2] ?? g.startFen, g.moves[g.moves.length - 1]);
@@ -217,7 +258,7 @@
         if (!alive) return;
         if (!game || g.version !== game.version) apply(g);
         error = '';
-        if (g.status === 'finished' && g.rematchId === null) {
+        if (g.status === 'finished' && g.rematchId === null && !together) {
           // po konci partie stačí kontrolovat zřídka (kvůli odvetě)
           await new Promise((r) => setTimeout(r, 4000));
         }
@@ -374,7 +415,95 @@
     return out;
   });
 
-  const shapes = $derived(viewReview ? viewReview.arrows.map((a) => ({ orig: a.orig, dest: a.dest, brush: a.brush })) : []);
+  const shapes = $derived(
+    together
+      ? sharedShapes
+      : viewReview
+        ? viewReview.arrows.map((a) => ({ orig: a.orig, dest: a.dest, brush: a.brush }))
+        : [],
+  );
+  const analysisKey = (p: number, sh: Shape[]) => `${p}|${JSON.stringify(sh)}`;
+  /** partner v rozboru: soupeř poslal pozici v posledních 3 minutách */
+  /** kdy soupeř naposledy něco v rozboru udělal (čas serveru) */
+  let partnerSeenAt = $state(0);
+  /** kdy jsme naposledy rozbor poslali nebo přijali (čas zařízení) */
+  let lastSync = 0;
+  const partnerHere = $derived(partnerSeenAt > 0 && now + clockOffset - partnerSeenAt < 3 * 60_000);
+
+  function applyAnalysis(g: OnlineGame) {
+    const a = g.analysis;
+    if (!a || a.at <= seenAnalysisAt) return;
+    seenAnalysisAt = a.at;
+    if (a.by !== identity()?.id) partnerSeenAt = a.at;
+    if (!together || a.by === identity()?.id) return;
+    lastSync = Date.now();
+    syncedKey = analysisKey(a.ply, a.shapes);
+    viewPly = a.ply >= g.moves.length ? null : a.ply;
+    sharedShapes = a.shapes;
+  }
+
+  // místní změna pozice nebo šipek → pošleme ji druhému hráči
+  let sendTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    if (!together || !game || game.status !== 'finished' || !game.myColor) return;
+    const key = analysisKey(ply, sharedShapes);
+    if (key === syncedKey) return;
+    const p = ply;
+    const sh = $state.snapshot(sharedShapes);
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(() => sendAnalysis(p, sh, key), 250);
+  });
+
+  function sendAnalysis(p: number, sh: Shape[], key = analysisKey(p, sh)) {
+    syncedKey = key;
+    lastSync = Date.now();
+    api.analysis(gameId, p, sh).catch((e) => (error = (e as Error).message));
+  }
+
+  // občas dáme vědět, že jsme pořád v rozboru (jen když se nic neděje)
+  $effect(() => {
+    if (!together) return;
+    const t = setInterval(() => {
+      if (!game || game.status !== 'finished' || Date.now() - lastSync < 50_000) return;
+      sendAnalysis(ply, $state.snapshot(sharedShapes));
+    }, 20_000);
+    return () => clearInterval(t);
+  });
+
+  async function startTogether() {
+    together = true;
+    sharedShapes = [];
+    // samotné připojení nic neposílá – jinak bychom soupeři smazali jeho šipky
+    syncedKey = analysisKey(ply, []);
+    // když už soupeř v rozboru je, naskočíme na jeho pozici (podle čerstvého stavu ze serveru)
+    let g = game;
+    try {
+      g = await api.get(gameId, -1);
+      if (game && g.version !== game.version) apply(g);
+    } catch {
+      // offline – vezmeme, co známe
+    }
+    const a = g?.analysis;
+    if (a && a.by !== identity()?.id) {
+      seenAnalysisAt = 0;
+      applyAnalysis(g!);
+    }
+    // ohlásíme se – posíláme stejnou pozici a šipky, jaké soupeř právě má
+    if (together) sendAnalysis(ply, $state.snapshot(sharedShapes));
+  }
+
+  function selectSquare(sq: string) {
+    if (!together) return;
+    if (!arrowFrom) {
+      arrowFrom = sq;
+      return;
+    }
+    const from = arrowFrom;
+    arrowFrom = null;
+    const shape: Shape = from === sq ? { orig: sq, brush } : { orig: from, dest: sq, brush };
+    const same = (x: Shape) => x.orig === shape.orig && x.dest === shape.dest;
+    sharedShapes = sharedShapes.some(same) ? sharedShapes.filter((x) => !same(x)) : [...sharedShapes, shape].slice(-12);
+  }
 
   onMount(() => {
     document.addEventListener('visibilitychange', onVisibility);
@@ -449,8 +578,10 @@
       premove={usePremove}
       lastMove={positions.lasts[ply] ?? null}
       {shapes}
+      marked={arrowFrom ? [arrowFrom] : []}
       onmove={onMove}
       onswipe={step}
+      onselect={selectSquare}
     />
     {@render bar(orientation === 'white' ? 'w' : 'b', false)}
   </div>
@@ -513,6 +644,11 @@
           <span class="muted small">Tahy se ukazují průběžně, šipkami nebo přejetím po šachovnici procházíš zápis.</span>
         {/if}
         {#if sending}<span class="muted small">odesílám…</span>{/if}
+        {#if game.event}
+          <a class="limit small" href="#/online/z/{game.event.id}">
+            {eventLabel}
+          </a>
+        {/if}
         {#if game.clock && game.status === 'active'}
           <span class="limit small muted">
             ⏱ {clockLabel(game.clock)}{#if !game.clock.running}{' · '}hodiny se spustí po prvním tahu obou hráčů{/if}
@@ -611,13 +747,46 @@
             <button class="primary" onclick={runReview}>🔍 Rozebrat partii s trenérem</button>
           {/if}
           <div class="row">
-            {#if game.rematchId}
+            {#if game.event}
+              <a class="button primary" href="#/online/z/{game.event.id}">{eventInfo?.kind === 'match'
+                  ? eventInfo.status === 'finished'
+                    ? 'Výsledek zápasu →'
+                    : 'Další partie zápasu →'
+                  : eventInfo?.kind === 'tournament'
+                    ? 'Tabulka turnaje →'
+                    : 'Zpět na zápas / turnaj →'}</a>
+            {:else if game.rematchId}
               <button class="primary" onclick={() => go(`/online/${game!.rematchId}`)}>Odveta je připravená →</button>
             {:else if game.myColor}
               <button onclick={rematch} disabled={sending}>🔁 Odveta (barvy se prohodí)</button>
             {/if}
           </div>
         </div>
+        {#if game.myColor}
+          <div class="card together" class:on={together}>
+            <h2>👥 Společný rozbor</h2>
+            {#if !together}
+              <p class="muted small">
+                Projděte partii spolu: oba uvidíte stejnou pozici a šipky. Domluvte se třeba po telefonu, co jste v partii viděli.
+                {#if partnerHere}<strong class="good-text">{opponent?.name ?? 'Soupeř'} už v rozboru je.</strong>{/if}
+              </p>
+              <button class="primary" onclick={startTogether}>Spustit společný rozbor</button>
+            {:else}
+              <p class="muted small">
+                Listuj tahy (šipky ◀ ▶ nebo přejetím) – soupeř uvidí totéž. Šipku nakreslíš ťuknutím na dvě pole, kroužek dvojím
+                ťuknutím na jedno.
+                {#if partnerHere}<span class="good-text">● {opponent?.name ?? 'Soupeř'} je s tebou.</span>{:else}Čekám, až se připojí {opponent?.name ?? 'soupeř'}…{/if}
+              </p>
+              <div class="row brushes">
+                {#each [['green', 'Zelená'], ['red', 'Červená'], ['blue', 'Modrá'], ['yellow', 'Žlutá']] as [b, label]}
+                  <button class="brush {b}" class:sel={brush === b} aria-label={label} aria-pressed={brush === b} onclick={() => (brush = b as typeof brush)}></button>
+                {/each}
+                <button onclick={() => (sharedShapes = [])} disabled={!sharedShapes.length}>Smazat šipky</button>
+                <button class="link" onclick={() => ((together = false), (arrowFrom = null))}>Ukončit</button>
+              </div>
+            {/if}
+          </div>
+        {/if}
         <ShareGame
           game={() => ({
             startFen: game!.startFen,
@@ -964,5 +1133,31 @@
     .player {
       padding: 0.15rem 0.2rem;
     }
+  }
+  .together.on {
+    border-color: var(--good);
+  }
+  .brushes .brush {
+    width: 2.2rem;
+    height: 2.2rem;
+    min-inline-size: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 3px solid transparent;
+  }
+  .brushes .brush.sel {
+    border-color: var(--text);
+  }
+  .brush.green {
+    background: #15781b;
+  }
+  .brush.red {
+    background: #882020;
+  }
+  .brush.blue {
+    background: #003088;
+  }
+  .brush.yellow {
+    background: #e68f00;
   }
 </style>
