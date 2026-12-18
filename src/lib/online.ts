@@ -28,6 +28,53 @@ export interface OnlineGame {
   serverTime?: string;
   /** poslední reakce každé strany ve tvaru „emoji|čas“ */
   reactions?: { w: string | null; b: string | null };
+  /** hodiny u partie na čas (null = bez hodin) */
+  clock?: GameClock | null;
+  /** vzájemné skóre z dokončených partií proti tomuto soupeři */
+  h2h?: { me: number; opp: number; games: number } | null;
+}
+
+export interface GameClock {
+  initialMs: number;
+  incrementMs: number;
+  /** zbývající čas v okamžiku turnStartedAt */
+  w: number;
+  b: number;
+  /** čí hodiny běží (null = stojí: před prvním tahem obou hráčů nebo po konci) */
+  running: 'w' | 'b' | null;
+  turnStartedAt: string | null;
+}
+
+/** Tempa partie na hodiny: minuty na partii + sekundy za tah. */
+export const TIME_CONTROLS: { id: string; label: string; kind: string }[] = [
+  { id: '3+2', label: '3 + 2', kind: 'bleskovka' },
+  { id: '5+0', label: '5 + 0', kind: 'bleskovka' },
+  { id: '5+3', label: '5 + 3', kind: 'bleskovka' },
+  { id: '10+0', label: '10 + 0', kind: 'rapid' },
+  { id: '10+5', label: '10 + 5', kind: 'rapid' },
+  { id: '15+10', label: '15 + 10', kind: 'rapid' },
+  { id: '30+0', label: '30 + 0', kind: 'klasika' },
+];
+
+export function clockLabel(c: GameClock): string {
+  return `${Math.round(c.initialMs / 60_000)} + ${Math.round(c.incrementMs / 1000)}`;
+}
+
+/** Zbývající čas na hodinách v daném okamžiku (čas serveru). */
+export function clockLeft(c: GameClock, color: 'w' | 'b', serverNow: number): number {
+  const base = c[color];
+  if (c.running !== color || !c.turnStartedAt) return base;
+  return base - (serverNow - new Date(c.turnStartedAt).getTime());
+}
+
+/** Formát hodin: „4:05“, pod 10 s „7.3“. */
+export function formatClock(ms: number): string {
+  if (ms <= 0) return '0:00';
+  if (ms < 10_000) return (Math.floor(ms / 100) / 10).toFixed(1);
+  const s = Math.ceil(ms / 1000);
+  const m = Math.floor(s / 60);
+  if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
 }
 
 export const MOVE_LIMITS: { hours: number | null; label: string }[] = [
@@ -106,8 +153,8 @@ export async function register(name: string): Promise<Identity> {
 
 export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
-  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null) =>
-    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours }) }),
+  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null) =>
+    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock }) }),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
   join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),
@@ -138,6 +185,7 @@ export const REASON: Record<string, string> = {
   fifty: 'pravidlo 50 tahů',
   agreement: 'dohoda',
   timeout: 'vypršel čas na tah',
+  flag: 'došel čas',
 };
 
 export function resultText(g: OnlineGame): string {

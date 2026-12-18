@@ -3,7 +3,19 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
-  import { api, myTurn, resultText, inviteUrl, formatLeft, REACTIONS, MOVE_LIMITS, type OnlineGame } from '../lib/online';
+  import {
+    api,
+    myTurn,
+    resultText,
+    inviteUrl,
+    formatLeft,
+    formatClock,
+    clockLeft,
+    clockLabel,
+    REACTIONS,
+    MOVE_LIMITS,
+    type OnlineGame,
+  } from '../lib/online';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
   import { reviewGame } from '../lib/review';
@@ -30,7 +42,12 @@
   // čas serveru minus čas zařízení (kvůli odpočtu limitu na tah)
   let clockOffset = 0;
   let now = $state(Date.now());
-  const ticker = setInterval(() => (now = Date.now()), 15_000);
+  // u běžících hodin překreslujeme 10× za sekundu, jinak stačí občas (limit na tah)
+  $effect(() => {
+    const fast = !!game?.clock?.running && game.status === 'active';
+    const t = setInterval(() => (now = Date.now()), fast ? 100 : 15_000);
+    return () => clearInterval(t);
+  });
   // bubliny s reakcemi u jmen hráčů
   let bubbles = $state<{ w: string | null; b: string | null }>({ w: null, b: null });
   const bubbleTimers: Record<'w' | 'b', ReturnType<typeof setTimeout> | undefined> = { w: undefined, b: undefined };
@@ -99,6 +116,69 @@
   const opponent = $derived(game ? (game.myColor === 'w' ? game.black : game.white) : null);
   const viewReview = $derived(reviews && viewPly ? reviews[viewPly - 1] : null);
 
+  // ---------- hodiny ----------
+  const serverNow = $derived(now + clockOffset);
+  function timeLeft(color: 'w' | 'b'): number | null {
+    if (!game?.clock) return null;
+    return clockLeft(game.clock, color, serverNow);
+  }
+  let lowWarned = false;
+  let flagSent = false;
+  $effect(() => {
+    if (!game?.clock || game.status !== 'active' || !game.myColor) return;
+    const run = game.clock.running;
+    if (!run) return;
+    const left = clockLeft(game.clock, run, serverNow);
+    // varování, když mi dochází čas
+    if (run === game.myColor) {
+      if (left < 10_000 && left > 0 && !lowWarned) {
+        lowWarned = true;
+        sound.warn();
+        haptic('warn');
+      } else if (left > 15_000) lowWarned = false;
+    }
+    // soupeři došel čas: server partii ukončí sám, pro jistotu ho po chvíli pobídneme
+    if (run !== game.myColor && left < -1500 && !flagSent) {
+      flagSent = true;
+      api
+        .claim(gameId)
+        .then((g) => apply(g))
+        .catch(() => {});
+    }
+  });
+
+  // ---------- skóre: sebrané figury a materiálová převaha ----------
+  const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+  const START_COUNT: Record<string, number> = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+  const GLYPH: Record<'w' | 'b', Record<string, string>> = {
+    // figury, které sebral bílý, jsou černé a naopak
+    w: { q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' },
+    b: { q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+  };
+  const material = $derived.by(() => {
+    const cnt: Record<'w' | 'b', Record<string, number>> = {
+      w: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+      b: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+    };
+    for (const ch of fen.split(' ')[0]) {
+      const t = ch.toLowerCase();
+      if (t in VALUE) cnt[ch === t ? 'b' : 'w'][t]++;
+    }
+    const sum = (c: Record<string, number>) => Object.entries(c).reduce((s, [t, n]) => s + VALUE[t] * n, 0);
+    const taken = (by: 'w' | 'b') => {
+      const other = cnt[by === 'w' ? 'b' : 'w'];
+      return Object.keys(START_COUNT)
+        .map((t) => GLYPH[by][t].repeat(Math.max(0, START_COUNT[t] - other[t])))
+        .join('');
+    };
+    return { diff: sum(cnt.w) - sum(cnt.b), taken: { w: taken('w'), b: taken('b') } };
+  });
+
+  function half(n: number): string {
+    const whole = Math.floor(n);
+    return n - whole >= 0.5 ? (whole ? `${whole}½` : '½') : String(whole);
+  }
+
   function apply(g: OnlineGame) {
     const prev = game;
     checkReactions(prev, g);
@@ -161,7 +241,20 @@
     r.move.captured ? sound.capture() : sound.move();
     // okamžitě ukázat tah, server ho potvrdí
     const version = game.version;
-    game = { ...game, moves: [...game.moves, uci], fen: r.chess.fen(), drawOffer: null };
+    let clock = game.clock ?? null;
+    if (clock && game.myColor) {
+      const mine =
+        clock.running === game.myColor
+          ? Math.max(0, clockLeft(clock, game.myColor, serverNow)) + clock.incrementMs
+          : clock[game.myColor];
+      clock = {
+        ...clock,
+        [game.myColor]: mine,
+        running: game.moves.length + 1 >= 2 ? (game.myColor === 'w' ? 'b' : 'w') : null,
+        turnStartedAt: new Date(serverNow).toISOString(),
+      };
+    }
+    game = { ...game, moves: [...game.moves, uci], fen: r.chess.fen(), drawOffer: null, clock };
     sending = true;
     try {
       game = await api.move(gameId, uci, version, game.moves.length - 1);
@@ -277,7 +370,6 @@
   });
   onDestroy(() => {
     alive = false;
-    clearInterval(ticker);
     clearTimeout(bubbleTimers.w);
     clearTimeout(bubbleTimers.b);
     ctrl?.abort();
@@ -304,15 +396,37 @@
 
 <svelte:window onkeydown={onKey} />
 
+{#snippet bar(color: 'w' | 'b', top: boolean)}
+  {@const p = color === 'w' ? game?.white : game?.black}
+  {@const left = timeLeft(color)}
+  {@const running = !!game && game.status === 'active' && game.clock?.running === color}
+  {@const lead = color === 'w' ? material.diff : -material.diff}
+  <div class="player" class:top>
+    <span class="dot {color}"></span>
+    <span class="pname">{p?.name ?? '…'}</span>
+    {#if bubbles[color]}<span class="bubble" aria-live="polite">{bubbles[color]}</span>{/if}
+    <span class="taken" aria-label="Sebrané figury">{material.taken[color]}{#if lead > 0}<span class="lead">+{lead}</span>{/if}</span>
+    {#if !top && game?.myColor && game.status !== 'waiting'}
+      <span class="react">
+        <button class="react-btn" aria-label="Poslat reakci" aria-expanded={showReactions} onclick={() => (showReactions = !showReactions)}>😊</button>
+        {#if showReactions}
+          <span class="react-pick" role="group" aria-label="Reakce">
+            {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
+          </span>
+        {/if}
+      </span>
+    {/if}
+    {#if left !== null}
+      <span class="clock" class:running class:low={left < 20_000} class:out={left <= 0} role="timer" aria-label="Čas: {p?.name ?? ''}"
+        >{formatClock(left)}</span
+      >
+    {/if}
+  </div>
+{/snippet}
+
 <section class="og">
   <div class="board-col">
-    <div class="player top">
-      <span class="dot {orientation === 'white' ? 'b' : 'w'}"></span>
-      {orientation === 'white' ? (game?.black?.name ?? '…') : (game?.white?.name ?? '…')}
-      {#if bubbles[orientation === 'white' ? 'b' : 'w']}
-        <span class="bubble" aria-live="polite">{bubbles[orientation === 'white' ? 'b' : 'w']}</span>
-      {/if}
-    </div>
+    {@render bar(orientation === 'white' ? 'b' : 'w', true)}
     <Board
       {fen}
       {orientation}
@@ -321,28 +435,7 @@
       {shapes}
       onmove={onMove}
     />
-    <div class="player">
-      <span class="dot {orientation === 'white' ? 'w' : 'b'}"></span>
-      {orientation === 'white' ? (game?.white?.name ?? '…') : (game?.black?.name ?? '…')}
-      {#if bubbles[orientation === 'white' ? 'w' : 'b']}
-        <span class="bubble">{bubbles[orientation === 'white' ? 'w' : 'b']}</span>
-      {/if}
-      {#if game?.myColor && game.status !== 'waiting'}
-        <span class="react">
-          <button
-            class="react-btn"
-            aria-label="Poslat reakci"
-            aria-expanded={showReactions}
-            onclick={() => (showReactions = !showReactions)}>😊</button
-          >
-          {#if showReactions}
-            <span class="react-pick" role="group" aria-label="Reakce">
-              {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
-            </span>
-          {/if}
-        </span>
-      {/if}
-    </div>
+    {@render bar(orientation === 'white' ? 'w' : 'b', false)}
   </div>
 
   <div class="side">
@@ -387,6 +480,17 @@
           Sleduješ partii.
         {/if}
         {#if sending}<span class="muted small">odesílám…</span>{/if}
+        {#if game.clock && game.status === 'active'}
+          <span class="limit small muted">
+            ⏱ {clockLabel(game.clock)}{#if !game.clock.running}{' · '}hodiny se spustí po prvním tahu obou hráčů{/if}
+          </span>
+        {/if}
+        {#if game.h2h && game.h2h.games > 0 && opponent}
+          <span class="limit small">
+            Vzájemné skóre: <strong>Ty {half(game.h2h.me)} : {half(game.h2h.opp)} {opponent.name}</strong>
+            <span class="muted">({game.h2h.games} {game.h2h.games < 5 ? 'partie' : 'partií'})</span>
+          </span>
+        {/if}
         {#if game.status === 'active' && deadlineLeft !== null}
           <span class="limit small" class:urgent={deadlineLeft < 3 * 3600_000}>
             ⏱ {#if deadlineLeft <= 0}{myTurn(game) ? 'Tvůj čas na tah vypršel – zahraj co nejdřív' : 'Soupeři vypršel čas na tah'}{:else}{myTurn(game) ? 'Na tvůj tah zbývá' : 'Soupeři na tah zbývá'} {formatLeft(deadlineLeft)}{/if}
@@ -532,6 +636,52 @@
     padding: 0.35rem 0.2rem;
     font-weight: 600;
     position: relative;
+  }
+  .pname {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 40%;
+  }
+  .taken {
+    font-weight: 400;
+    font-size: 1.05rem;
+    letter-spacing: -0.18em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .lead {
+    letter-spacing: 0;
+    margin-left: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .clock {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.25rem;
+    font-weight: 700;
+    padding: 0.1rem 0.55rem;
+    border-radius: 8px;
+    background: var(--panel-2);
+    color: var(--muted);
+    min-width: 4.4rem;
+    text-align: center;
+  }
+  .react + .clock {
+    margin-left: 0.4rem;
+  }
+  .clock.running {
+    background: var(--accent);
+    color: #1c1a17;
+  }
+  .clock.low.running,
+  .clock.out {
+    background: #e03131;
+    color: #fff;
   }
   .bubble {
     font-size: 1.6rem;

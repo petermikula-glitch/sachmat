@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, type OnlineGame } from '../lib/online';
+  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, type OnlineGame } from '../lib/online';
   import { go } from '../lib/store.svelte';
   import OnlineGameView from './OnlineGame.svelte';
   import PushCard from '../components/PushCard.svelte';
@@ -15,6 +15,9 @@
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
   let newLimit = $state<number | null>(Number(localStorage.getItem('sachmat.moveLimit')) || null);
+  const savedClock = localStorage.getItem('sachmat.clock');
+  let newMode = $state<'corr' | 'clock'>(savedClock ? 'clock' : 'corr');
+  let newClock = $state(TIME_CONTROLS.some((t) => t.id === savedClock) ? savedClock! : '10+5');
   let busy = $state(false);
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -51,7 +54,9 @@
     error = '';
     try {
       localStorage.setItem('sachmat.moveLimit', String(newLimit ?? ''));
-      const g = await api.create(newColor, newLimit);
+      if (newMode === 'clock') localStorage.setItem('sachmat.clock', newClock);
+      else localStorage.removeItem('sachmat.clock');
+      const g = await api.create(newColor, newMode === 'clock' ? null : newLimit, newMode === 'clock' ? newClock : null);
       go(`/online/${g.id}`);
     } catch (e) {
       error = (e as Error).message;
@@ -127,13 +132,35 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend class="muted">Čas na jeden tah</legend>
+        <legend class="muted">Tempo partie</legend>
         <div class="seg">
-          {#each MOVE_LIMITS as l}
-            <label><input type="radio" bind:group={newLimit} value={l.hours} /> {l.label}</label>
-          {/each}
+          <label><input type="radio" bind:group={newMode} value="corr" /> 📬 Bez spěchu</label>
+          <label><input type="radio" bind:group={newMode} value="clock" /> ⏱ Na hodiny</label>
         </div>
       </fieldset>
+      {#if newMode === 'clock'}
+        <fieldset>
+          <legend class="muted">Čas na partii + sekundy za tah</legend>
+          <div class="seg">
+            {#each TIME_CONTROLS as t}
+              <label class="tc"><input type="radio" bind:group={newClock} value={t.id} /> <strong>{t.label}</strong> <span class="muted small">{t.kind}</span></label>
+            {/each}
+          </div>
+          <p class="muted small hint">
+            Např. 5 + 3 = každý má 5 minut na celou partii a za každý tah dostane 3 s navíc. Komu dojde čas, prohrává.
+            Hraje se naživo, takže mějte oba aplikaci otevřenou. Hodiny se spustí po prvním tahu obou hráčů.
+          </p>
+        </fieldset>
+      {:else}
+        <fieldset>
+          <legend class="muted">Čas na jeden tah</legend>
+          <div class="seg">
+            {#each MOVE_LIMITS as l}
+              <label><input type="radio" bind:group={newLimit} value={l.hours} /> {l.label}</label>
+            {/each}
+          </div>
+        </fieldset>
+      {/if}
       <button class="primary" onclick={create} disabled={busy}>Vytvořit partii a pozvat kamaráda</button>
     </div>
 
@@ -180,7 +207,7 @@
                 <span class="vs">
                   <strong>{opponent(g)}</strong>
                   <span class="muted small">
-                    {g.myColor === 'w' ? 'hraješ bílými' : g.myColor === 'b' ? 'hraješ černými' : ''} · {g.moves.length} půltahů
+                    {g.myColor === 'w' ? 'hraješ bílými' : g.myColor === 'b' ? 'hraješ černými' : ''} · {g.moves.length} půltahů{#if g.clock}{' · '}⏱ {clockLabel(g.clock)}{/if}
                   </span>
                 </span>
                 <span class="state">
@@ -237,6 +264,12 @@
     border: 1px solid var(--panel-2);
     background: var(--bg);
     color: var(--text);
+  }
+  .hint {
+    margin: 0.5rem 0 0;
+  }
+  .tc .small {
+    font-size: 0.75rem;
   }
   fieldset {
     border: 0;
