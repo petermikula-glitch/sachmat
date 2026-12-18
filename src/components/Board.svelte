@@ -8,6 +8,8 @@
   import 'chessground/assets/chessground.base.css';
   import 'chessground/assets/chessground.brown.css';
   import 'chessground/assets/chessground.cburnett.css';
+  import { settings } from '../lib/store.svelte';
+  import { boardFocus } from '../lib/boardFocus.svelte';
 
   interface Props {
     fen: string;
@@ -58,6 +60,7 @@
       check: chess.inCheck() ? (turn as 'white' | 'black') : false,
       lastMove: (lastMove ?? undefined) as Key[] | undefined,
       coordinates,
+      coordinatesOnSquares: coordinates && settings.squareNames,
       movable: {
         free: false,
         color: canMove ? (movable as 'white' | 'black') : undefined,
@@ -67,7 +70,11 @@
       highlight: {
         lastMove: true,
         check: true,
-        custom: new Map(marked.map((s) => [s as Key, 'marked'])),
+        custom: new Map<Key, string>([
+          ...marked.map((s) => [s as Key, 'marked'] as [Key, string]),
+          // pole, na které uživatel klepl v textu trenéra
+          ...boardFocus.squares.map((s) => [s as Key, 'focus'] as [Key, string]),
+        ]),
       },
       drawable: { autoShapes: shapes as DrawShape[] },
     };
@@ -110,7 +117,7 @@
 
   $effect(() => {
     // znovu nastavit při každé změně vstupů
-    void [fen, orientation, movable, lastMove, shapes, marked];
+    void [fen, orientation, movable, lastMove, shapes, marked, boardFocus.n, boardFocus.squares];
     if (!cg) return;
     const c = config();
     cg.set({ ...c, movable: { ...c.movable, events: { after: handleMove } } });
@@ -148,6 +155,73 @@
     position: relative;
     width: 100%;
     aspect-ratio: 1;
+    container-type: inline-size;
+  }
+  /* Souřadnice: větší, tučnější a kontrastnější než výchozí (na telefonu nebyly vidět) */
+  .board-wrap :global(.cg-wrap coords) {
+    opacity: 1;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+    font-size: clamp(10px, 3.4cqw, 17px);
+  }
+  .board-wrap :global(.cg-wrap coords.files) {
+    text-transform: none;
+    bottom: 1px;
+    left: 0;
+    height: auto;
+    text-align: right;
+  }
+  .board-wrap :global(.cg-wrap coords.files coord) {
+    padding-right: 0.25em;
+  }
+  .board-wrap :global(.cg-wrap coords.ranks) {
+    left: 0.2em;
+    top: 0;
+    width: auto;
+  }
+  .board-wrap :global(.cg-wrap coords.ranks coord) {
+    transform: none;
+    padding-top: 0.1em;
+  }
+  .board-wrap :global(.cg-wrap coords.squares) {
+    text-transform: none;
+    font-size: clamp(9px, 2.7cqw, 14px);
+    font-weight: 700;
+  }
+  /* tmavý text na světlých polích, světlý se stínem na tmavých */
+  .board-wrap :global(.orientation-white .ranks :nth-child(odd)),
+  .board-wrap :global(.orientation-white .files :nth-child(even)),
+  .board-wrap :global(.orientation-black .ranks :nth-child(even)),
+  .board-wrap :global(.orientation-black .files :nth-child(odd)),
+  .board-wrap :global(coords.squares:nth-of-type(odd) :nth-child(even)),
+  .board-wrap :global(coords.squares:nth-of-type(even) :nth-child(odd)) {
+    color: #5b3a17;
+    text-shadow: none;
+  }
+  .board-wrap :global(.orientation-white .ranks :nth-child(even)),
+  .board-wrap :global(.orientation-white .files :nth-child(odd)),
+  .board-wrap :global(.orientation-black .ranks :nth-child(odd)),
+  .board-wrap :global(.orientation-black .files :nth-child(even)),
+  .board-wrap :global(coords.squares:nth-of-type(odd) :nth-child(odd)),
+  .board-wrap :global(coords.squares:nth-of-type(even) :nth-child(even)) {
+    color: #fffaf0;
+    text-shadow: 0 0 2px rgb(0 0 0 / 0.55);
+  }
+  /* pole ukázané z textu trenéra */
+  :global(cg-board square.focus) {
+    box-shadow: inset 0 0 0 4px #1c7ed6;
+    background: rgb(28 126 214 / 0.35);
+    animation: sqpulse 0.9s ease-in-out 3;
+  }
+  @keyframes sqpulse {
+    50% {
+      background: rgb(28 126 214 / 0.6);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(cg-board square.focus) {
+      animation: none;
+    }
   }
   .cg-wrap {
     width: 100%;

@@ -1,6 +1,27 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { pushState, enablePush, disablePush, testPush, type PushState } from '../lib/online';
+  import { pushState, enablePush, disablePush, testPush, setReminder, type PushState } from '../lib/online';
+  import { settings, saveSettings } from '../lib/store.svelte';
+
+  /** v Nastavení se ukazuje i denní připomínka tréninku */
+  let { reminders = false }: { reminders?: boolean } = $props();
+  const HOURS = [7, 8, 9, 12, 16, 17, 18, 19, 20, 21];
+  let remindMsg = $state('');
+
+  async function changeReminder(e: Event) {
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    const hour = v === '' ? null : Number(v);
+    remindMsg = '';
+    try {
+      await setReminder(hour);
+      settings.remindHour = hour;
+      saveSettings();
+      remindMsg = hour === null ? 'Připomínka vypnutá.' : `Připomenu ti trénink každý den v ${hour}:00, pokud ještě nebudeš mít odtrénováno.`;
+    } catch (err) {
+      remindMsg = (err as Error).message;
+      (e.currentTarget as HTMLSelectElement).value = settings.remindHour === null ? '' : String(settings.remindHour);
+    }
+  }
 
   let status = $state<PushState | 'loading'>('loading');
   let busy = $state(false);
@@ -37,13 +58,26 @@
 
 {#if status !== 'loading' && status !== 'unsupported'}
   <div class="card push" class:on={status === 'on'}>
-    <h2>🔔 Upozornění na tah</h2>
+    <h2>🔔 {reminders ? 'Upozornění' : 'Upozornění na tah'}</h2>
     {#if status === 'on'}
       <p>Upozornění jsou zapnutá na tomto zařízení. Dáme ti vědět, když soupeř táhne, přijme pozvánku nebo nabídne remízu.</p>
       <div class="row">
         <button onclick={test} disabled={busy}>Vyzkoušet</button>
         <button class="link" onclick={() => run(disablePush)} disabled={busy}>Vypnout</button>
       </div>
+      {#if reminders}
+        <label class="remind">
+          <span>⏰ Denní připomínka tréninku</span>
+          <select value={settings.remindHour === null ? '' : String(settings.remindHour)} onchange={changeReminder}>
+            <option value="">Vypnuto</option>
+            {#each HOURS as h}<option value={String(h)}>v {h}:00</option>{/each}
+          </select>
+        </label>
+        <p class="muted small">
+          Přijde jen ve dnech, kdy ještě netrénuješ. Se zapnutou synchronizací ti napíše i kolik chyb čeká na zopakování.
+        </p>
+        {#if remindMsg}<p class="small" role="status">{remindMsg}</p>{/if}
+      {/if}
     {:else if status === 'off'}
       <p>Nemusíš mít aplikaci otevřenou – telefon ti dá vědět, když jsi na tahu.</p>
       <button class="primary" onclick={() => run(enablePush)} disabled={busy}>Zapnout upozornění</button>
@@ -74,6 +108,13 @@
     display: flex;
     gap: 0.75rem;
     align-items: center;
+  }
+  .remind {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.9rem 0 0.3rem;
   }
   .push.on h2 {
     color: var(--accent);

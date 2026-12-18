@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { askCoach, type ChatMsg } from '../lib/aicoach';
   import { md } from '../lib/md';
+  import { linkSquares, onSquareClick } from '../lib/boardFocus.svelte';
 
   interface Props {
     kind?: 'position' | 'game';
@@ -88,7 +89,10 @@
           {#if !m.text && busy && i === chat.length - 1}
             <p class="muted"><span class="dot"></span> Trenér přemýšlí…</p>
           {:else}
-            {#each paragraphs(m.text) as p}<p>{@html md(p).replace(/\n/g, '<br>')}</p>{/each}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div class="coach-text" onclick={onSquareClick}>
+              {#each paragraphs(m.text) as p}<p>{@html linkSquares(md(p).replace(/\n/g, '<br>'))}</p>{/each}
+            </div>
           {/if}
         {:else}
           <p>{m.text}</p>

@@ -1,5 +1,6 @@
 // Jednoduché zvuky tahů přes Web Audio (bez souborů).
 import { settings } from './store.svelte';
+import { haptic } from './device';
 
 let ctx: AudioContext | null = null;
 
@@ -22,10 +23,20 @@ function tone(freq: number, dur: number, gain = 0.08, type: OscillatorType = 'tr
 }
 
 export const sound = {
-  move: () => tone(420, 0.09),
-  capture: () => tone(260, 0.14, 0.1, 'square'),
-  check: () => tone(660, 0.18, 0.08),
+  move: () => {
+    tone(420, 0.09);
+    haptic('light');
+  },
+  capture: () => {
+    tone(260, 0.14, 0.1, 'square');
+    haptic('medium');
+  },
+  check: () => {
+    tone(660, 0.18, 0.08);
+    haptic('medium');
+  },
   warn: () => {
+    haptic('warn');
     tone(330, 0.15, 0.09, 'sawtooth');
     setTimeout(() => tone(250, 0.2, 0.09, 'sawtooth'), 140);
   },

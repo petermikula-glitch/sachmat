@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import { OWN_PUZZLES, loadPuzzles, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist } from '../lib/store.svelte';
@@ -240,6 +242,9 @@
     // když hráč ještě nezačal řešit, vybereme úlohu z celé sady
     if (step === 0 && !failedOnce && (filterId !== 'vse' || progress[puzzle.id])) load(nextPuzzle());
   });
+
+  // během tréninku nezhasínat displej
+  $effect(() => keepAwake());
 </script>
 
 <section class="puzzles">
@@ -283,7 +288,7 @@
       {:else}
         <h2 class={status === 'solved' ? 'ok' : ''}>{status === 'solved' ? 'Vyřešeno! 🎉' : 'Hotovo'}</h2>
         {#if explanation.title}<h3>{explanation.title}</h3>{/if}
-        {#if explanation.text}<p>{explanation.text}</p>{/if}
+        {#if explanation.text}<CoachText text={explanation.text} />{/if}
         <p class="muted">Řešení: {solutionSan}</p>
         <div class="chips">
           {#each visibleThemes(puzzle.tags) as t}<span class="chip">{t}</span>{/each}
@@ -365,5 +370,11 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .puzzles {
+      grid-template-columns: min(var(--board-max), 58%) minmax(0, 1fr);
+      align-items: start;
+    }
   }
 </style>

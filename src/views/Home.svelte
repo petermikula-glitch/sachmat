@@ -2,6 +2,7 @@
   import { stats, today } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
   import { mistakes } from '../lib/training.svelte';
+  import InstallCard from '../components/InstallCard.svelte';
 
   const day = $derived(stats.days[today()] ?? { puzzles: 0, games: 0 });
   const nextChapter = $derived(BOOK.find((c) => !stats.chaptersRead.includes(c.id)));
@@ -27,6 +28,8 @@
     <h1>Šachmat <span>– můj trenér</span></h1>
     <p>Méně přehlédnutí, víc kombinací. Každý den kousek.</p>
   </header>
+
+  <InstallCard />
 
   <div class="card">
     <h2>Dnešní trénink</h2>

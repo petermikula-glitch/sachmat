@@ -2,14 +2,17 @@
   import { onMount, onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import { api, myTurn, resultText, inviteUrl, formatLeft, REACTIONS, MOVE_LIMITS, type OnlineGame } from '../lib/online';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
   import { reviewGame } from '../lib/review';
   import { go } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
+  import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord } from '../lib/training.svelte';
   import AiCoach from '../components/AiCoach.svelte';
+  import ShareGame from '../components/ShareGame.svelte';
   import { gameContext } from '../lib/aicoach';
 
   let { gameId }: { gameId: string } = $props();
@@ -59,7 +62,7 @@
     if (!game?.myColor) return;
     showReactions = false;
     showBubble(game.myColor, emoji);
-    navigator.vibrate?.(20);
+    haptic('light');
     try {
       const g = await api.react(gameId, emoji);
       checkReactions(game, g);
@@ -106,7 +109,6 @@
       if (r?.chess.inCheck()) sound.check();
       else if (r?.move.captured) sound.capture();
       else sound.move();
-      navigator.vibrate?.(60);
     }
     if (prev && g.status === 'finished' && prev.status !== 'finished') sound.warn();
   }
@@ -281,7 +283,26 @@
     ctrl?.abort();
     document.removeEventListener('visibilitychange', onVisibility);
   });
+
+  // displej nezhasíná, dokud partie běží
+  $effect(() => {
+    if (game?.status === 'active') return keepAwake();
+  });
+
+  // klávesnice: ←/→ procházení tahů, Esc zpět do hry
+  function onKey(e: KeyboardEvent) {
+    if (isTyping(e) || !game) return;
+    if (e.key === 'ArrowLeft') viewPly = Math.max(0, ply - 1);
+    else if (e.key === 'ArrowRight') viewPly = ply + 1 >= game.moves.length ? null : ply + 1;
+    else if (e.key === 'Escape') {
+      viewPly = null;
+      showReactions = false;
+    } else return;
+    e.preventDefault();
+  }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <section class="og">
   <div class="board-col">
@@ -420,7 +441,7 @@
       {#if viewReview}
         <article class="card review {viewReview.cls}">
           <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
-          {#each viewReview.lines as l}<p>{l}</p>{/each}
+          {#each viewReview.lines as l}<CoachText text={l} />{/each}
         </article>
       {/if}
 
@@ -460,6 +481,16 @@
             {/if}
           </div>
         </div>
+        <ShareGame
+          game={() => ({
+            startFen: game!.startFen,
+            moves: game!.moves,
+            white: game!.white?.name ?? '?',
+            black: game!.black?.name ?? '?',
+            result: game!.result,
+            event: 'Online partie (Šachmat)',
+          })}
+        />
         {#if summary && reviews && game.myColor}
           <AiCoach
             kind="game"
@@ -686,7 +717,7 @@
   .review.good {
     border-color: #69db7c;
   }
-  .review p {
+  .review :global(p) {
     margin: 0.2rem 0;
   }
   progress {
@@ -701,5 +732,14 @@
   }
   .back {
     justify-self: start;
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .og {
+      grid-template-columns: min(calc(var(--board-max) - 5.2rem), 55%) minmax(0, 1fr);
+      align-items: start;
+    }
+    .player {
+      padding: 0.15rem 0.2rem;
+    }
   }
 </style>

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SyncCard from '../components/SyncCard.svelte';
+  import PushCard from '../components/PushCard.svelte';
+  import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
@@ -70,8 +73,24 @@
       Ukazovat ukazatel hodnocení pozice
     </label>
     <label class="switch">
+      <input type="checkbox" bind:checked={settings.squareNames} onchange={saveSettings} />
+      Názvy polí na každém poli šachovnice (a1–h8)
+    </label>
+    <span class="muted small">Pomůže, když trenér mluví o polích. Pole v jeho radách můžeš také ťuknutím ukázat na šachovnici.</span>
+    <label class="switch">
       <input type="checkbox" bind:checked={settings.sound} onchange={saveSettings} />
       Zvuky
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.haptics} onchange={saveSettings} />
+      Vibrace při tazích a chybách
+    </label>
+    {#if isIOS}
+      <span class="muted small">Na iPhonu jen jemné ťuknutí (iOS 18 a novější) a hlavně při tvých vlastních tazích.</span>
+    {/if}
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.keepAwake} onchange={saveSettings} />
+      Nezhasínat displej během hry a tréninku
     </label>
     <label class="field">
       Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>
@@ -108,11 +127,15 @@
     </p>
   </div>
 
+  <SyncCard />
+
+  <PushCard reminders />
+
   <div class="card">
-    <h2>Záloha a přenos do jiného zařízení</h2>
+    <h2>Záloha do souboru</h2>
     <p class="muted small">
-      Postup, statistiky, Moje chyby i online přezdívka jsou uložené jen v tomto zařízení. Záloha je soubor, který
-      můžeš nahrát v jiném telefonu nebo tabletu. Obsahuje i klíč k tvé online přezdívce – nesdílej ho s ostatními.
+      Postup, statistiky, Moje chyby i online přezdívka jsou uložené v tomto zařízení. Záloha je soubor, který
+      můžeš nahrát v jiném telefonu nebo tabletu (pohodlnější je propojení zařízení výše). Obsahuje i klíč k tvé online přezdívce – nesdílej ho s ostatními.
     </p>
     <div class="row">
       <button onclick={exportData}>⬇ Stáhnout zálohu</button>
@@ -126,7 +149,7 @@
 
   <div class="card danger">
     <h2>Data</h2>
-    <p class="muted small">Všechno se ukládá jen v tomto zařízení.</p>
+    <p class="muted small">Data se ukládají v tomto zařízení (a při zapnuté synchronizaci i na serveru).</p>
     <button onclick={resetAll}>Smazat všechna data</button>
   </div>
 </section>

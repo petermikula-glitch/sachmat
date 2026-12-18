@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { keepAwake } from '../lib/device';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import { engine, type Analysis } from '../lib/engine';
   import { CLASS_LABEL } from '../lib/coach';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
@@ -155,6 +157,9 @@
   }
 
   onDestroy(() => engine.cancelAll());
+
+  // během tréninku nezhasínat displej
+  $effect(() => keepAwake());
 </script>
 
 <a class="back" href="#/trenink">← Trénink</a>
@@ -218,9 +223,9 @@
         {:else}
           <p class={status === 'ok' ? 'good-text' : 'bad-text'}><strong>{verdict}</strong></p>
           <p>Minule jsi zahrál <strong>{current.playedSan}</strong> ({CLASS_LABEL[current.cls].toLowerCase()}).</p>
-          {#each current.lines as l}<p>{l}</p>{/each}
+          {#each current.lines as l}<CoachText text={l} />{/each}
           {#if current.bestLine.length}
-            <p class="muted small">Nejlepší pokračování: {current.bestLine.join(' ')}</p>
+            <p class="muted small">Nejlepší pokračování: <CoachText tag="span" text={current.bestLine.join(' ')} /></p>
           {/if}
           <div class="row">
             <button class="primary" onclick={next}>{queue.length ? 'Další' : 'Hotovo'}</button>

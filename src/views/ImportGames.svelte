@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { Chess } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import { engine } from '../lib/engine';
   import { reviewGame } from '../lib/review';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
@@ -270,7 +271,7 @@
       {#if focus}
         <article class="card">
           <h3>{moveNo(focus)} {focus.san} {CLASS_ICON[focus.cls]} – {CLASS_LABEL[focus.cls]}</h3>
-          {#each focus.lines as l}<p>{l}</p>{/each}
+          {#each focus.lines as l}<CoachText text={l} />{/each}
         </article>
       {/if}
       {#if bad.length}

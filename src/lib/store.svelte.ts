@@ -26,6 +26,14 @@ export interface Settings {
   threatPrompt: boolean;
   evalBar: boolean;
   sound: boolean;
+  /** haptická odezva (vibrace) */
+  haptics: boolean;
+  /** nezhasínat displej během hry a tréninku */
+  keepAwake: boolean;
+  /** připomínka tréninku – hodina (null = vypnuto) */
+  remindHour: number | null;
+  /** názvy polí (a1…h8) na každém poli šachovnice */
+  squareNames: boolean;
 }
 
 export interface Stats {
@@ -54,6 +62,10 @@ export const settings = $state<Settings>(
     threatPrompt: true,
     evalBar: false,
     sound: true,
+    haptics: true,
+    keepAwake: true,
+    remindHour: null,
+    squareNames: false,
   }),
 );
 

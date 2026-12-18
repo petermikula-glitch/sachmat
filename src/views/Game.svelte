@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { keepAwake, isTyping } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, type Analysis } from '../lib/engine';
   import {
@@ -19,6 +21,8 @@
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord } from '../lib/training.svelte';
   import AiCoach from '../components/AiCoach.svelte';
+  import ShareGame from '../components/ShareGame.svelte';
+  import { pgnResult } from '../lib/pgn';
   import { positionContext, gameContext } from '../lib/aicoach';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -537,7 +541,34 @@
       opponent: `počítač (${LEVELS[game.level]?.label ?? ''})`,
     });
   }
+
+  // během tréninku nezhasínat displej
+  $effect(() => keepAwake());
+
+  // klávesnice (iPad, počítač): ←/→ tahy, Home/End začátek/konec, H nápověda, T co hrozí, U zpět, F otočit, Esc zavřít
+  function onKey(e: KeyboardEvent) {
+    if (isTyping(e)) return;
+    if (e.key === 'Escape') {
+      if (showNew && loadGame()) showNew = false;
+      else if (viewPly !== null) viewPly = null;
+      return;
+    }
+    if (showNew || guard) return;
+    const k = e.key.toLowerCase();
+    if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'Home') viewPly = 0;
+    else if (e.key === 'End') viewPly = null;
+    else if (k === 'h' && myTurn && viewPly === null) askHint();
+    else if (k === 't' && myTurn && viewPly === null) showThreat();
+    else if (k === 'u' && busy === 'none') undo();
+    else if (k === 'f') flipped = !flipped;
+    else return;
+    e.preventDefault();
+  }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <section class="game">
   <div class="board-col">
@@ -574,9 +605,9 @@
       {/if}
     </div>
     <div class="toolbar">
-      <button onclick={askHint} disabled={!myTurn || viewPly !== null}>💡 Nápověda</button>
-      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady}>⚠️ Co hrozí?</button>
-      <button onclick={undo} disabled={busy !== 'none' || !game.moves.length}>↶ Zpět</button>
+      <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)">💡 Nápověda</button>
+      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)">⚠️ Co hrozí?</button>
+      <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)">↶ Zpět</button>
       <button onclick={() => (flipped = !flipped)} aria-label="Otočit šachovnici">⇅</button>
       <button onclick={() => step(-1)} aria-label="Předchozí tah">◀</button>
       <button onclick={() => step(1)} aria-label="Další tah">▶</button>
@@ -587,9 +618,9 @@
     {#if viewReview}
       <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
         <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
-        {#each viewReview.lines as l}<p>{l}</p>{/each}
+        {#each viewReview.lines as l}<CoachText text={l} />{/each}
         {#if viewReview.bestSan && viewReview.cls !== 'best'}
-          <p class="muted">Nejlepší pokračování: {viewReview.bestLine.join(' ')}</p>
+          <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={viewReview.bestLine.join(' ')} /></p>
         {/if}
         <button class="link" onclick={playFromHere}>Zahrát si tuto pozici znovu</button>
       </article>
@@ -619,7 +650,7 @@
       {#each messages as m (m.id)}
         <article class="msg {m.kind}">
           {#if m.title}<h3>{m.title}</h3>{/if}
-          {#each m.lines as l}<p>{l}</p>{/each}
+          {#each m.lines as l}<CoachText text={l} />{/each}
           {#if m.ply}<button class="link" onclick={() => selectPly(m.ply!)}>Ukázat na šachovnici</button>{/if}
         </article>
       {/each}
@@ -638,6 +669,19 @@
         context={aiPositionContext}
         resetKey={`p${gameNo}`}
         suggestions={['Jaký je tady plán?', 'Co hrozí?', 'Ohodnoť můj poslední tah']}
+      />
+    {/if}
+
+    {#if game.moves.length >= 2}
+      <ShareGame
+        game={() => ({
+          startFen: game.startFen,
+          moves: game.moves,
+          white: game.myColor === 'w' ? 'Já' : `Stockfish (${LEVELS[game.level]?.label ?? ''})`,
+          black: game.myColor === 'b' ? 'Já' : `Stockfish (${LEVELS[game.level]?.label ?? ''})`,
+          result: pgnResult(game.result, game.myColor),
+          event: 'Partie s trenérem',
+        })}
       />
     {/if}
 
@@ -835,7 +879,7 @@
     margin: 0 0 0.25rem;
     font-size: 1rem;
   }
-  .msg p {
+  .msg :global(p) {
     margin: 0.2rem 0;
   }
   .msg.good {
@@ -877,5 +921,28 @@
     display: grid;
     gap: 0.35rem;
     margin-bottom: 0.9rem;
+  }
+  /* telefon na šířku: šachovnice vlevo na celou výšku, stav a tlačítka vpravo */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .game {
+      grid-template-columns: min(var(--board-max), 58%) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+      align-items: start;
+    }
+    .board-col {
+      display: contents;
+    }
+    .board-row {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+    }
+    .status,
+    .toolbar,
+    .side {
+      grid-column: 2;
+    }
+    .status {
+      padding-top: 0;
+    }
   }
 </style>
