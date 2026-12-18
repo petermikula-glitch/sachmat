@@ -65,7 +65,7 @@
       <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
       <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>
       <li>Texty v knížce jsou původní. Vycházejí z klasické šachové literatury, která je volným dílem (Capablanca, Lasker, Nimcovič, Steinitz).</li>
-      <li>Úlohy jsou ověřené enginem Stockfish 19.</li>
+      <li>Úlohy: vlastní úvodní sada ověřená enginem Stockfish 19 a přes 5 000 úloh z otevřené databáze Lichess (licence CC0, verze z 1. 12. 2026).</li>
     </ul>
     <p class="small">
       Aplikace je open source (GPL-3.0):

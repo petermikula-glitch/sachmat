@@ -10,7 +10,7 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - **Strážce pozornosti** – při hrubé chybě tě zastaví a nabídne vrácení tahu.
   - **Co hrozí?** – ukáže, co by soupeř udělal, kdyby byl na tahu znovu.
   - Stupňovaná **nápověda**, tipy k zásadám zahájení a rozbor partie.
-- **Úlohy** – taktické motivy ověřené enginem, rating úloh, opakování chybných úloh.
+- **Úlohy** – přes 5 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
 - **Knížka** – kapitoly: myšlenkový postup proti přehlédnutím, taktické motivy, propočet variant, strategie, koncovky. Diagramy se dají přehrát a pozice zahrát s trenérem.
 - Funguje **offline** a **aktualizuje se sama** (service worker, `registerType: autoUpdate`).
 
@@ -24,6 +24,10 @@ npm run check    # kontrola typů
 ```
 
 Engine (Stockfish lite, single-threaded WASM) se při `dev`/`build` kopíruje z `node_modules/stockfish` do `public/engine/`.
+
+## Aktualizace databáze úloh
+
+Viz `scripts/select-lichess-puzzles.py` – vybere úlohy z `lichess_db_puzzle.csv.zst` do `public/data/lichess-puzzles.json`.
 
 ## Nasazení
 

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
-  import { PUZZLES, type Puzzle } from '../content/puzzles';
+  import { OWN_PUZZLES, loadPuzzles, type Puzzle } from '../content/puzzles';
+  import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist } from '../lib/store.svelte';
   import { parseUci, tryMove, cz } from '../lib/chessutil';
   import { sound } from '../lib/sound';
@@ -19,43 +21,79 @@
   })();
   let counter = Number(localStorage.getItem('sachmat.puzzleCounter') ?? '0');
 
-  /** Výběr další úlohy: nejdřív ty, které se mají zopakovat, pak nové podle ratingu. */
-  function nextPuzzle(exclude?: string): Puzzle {
-    const due = PUZZLES.filter((p) => progress[p.id]?.fail && progress[p.id].due <= counter && p.id !== exclude);
-    if (due.length) return due[0];
-    const fresh = PUZZLES.filter((p) => !progress[p.id] && p.id !== exclude).sort(
-      (a, b) => Math.abs(a.rating - stats.puzzleRating) - Math.abs(b.rating - stats.puzzleRating),
-    );
-    if (fresh.length) return fresh[0];
-    // vše vyřešeno – náhodné opakování
-    const pool = PUZZLES.filter((p) => p.id !== exclude);
-    return pool[Math.floor(Math.random() * pool.length)];
+  let all = $state<Puzzle[]>(OWN_PUZZLES);
+  let loading = $state(true);
+  let filterId = $state(localStorage.getItem('sachmat.puzzleFilter') ?? 'vse');
+
+  function pool(): Puzzle[] {
+    const f = FILTERS.find((x) => x.id === filterId) ?? FILTERS[0];
+    if (!f.themes.length) return all;
+    return all.filter((p) => p.tags.some((t) => f.themes.includes(t)));
   }
 
-  const first = nextPuzzle();
-  let puzzle = $state<Puzzle>(first);
+  /** Výběr další úlohy: nejdřív chybné k zopakování, pak nové poblíž mého ratingu. */
+  function nextPuzzle(exclude?: string): Puzzle {
+    const list = pool().filter((p) => p.id !== exclude);
+    const due = list.filter((p) => progress[p.id]?.fail && progress[p.id].due <= counter);
+    if (due.length) return due[0];
+    // úvodní vlastní úlohy (s podrobným vysvětlením) mají přednost
+    const ownFresh = list.filter((p) => p.source === 'vlastni' && !progress[p.id] && p.rating <= stats.puzzleRating + 150);
+    if (ownFresh.length) return ownFresh.sort((a, b) => a.rating - b.rating)[0];
+    const fresh = list.filter((p) => !progress[p.id]);
+    const src = fresh.length ? fresh : list;
+    // náhodně z okna ±150 kolem ratingu; když je prázdné, okno rozšíříme
+    for (const w of [150, 300, 600, 5000]) {
+      const near = src.filter((p) => Math.abs(p.rating - stats.puzzleRating) <= w);
+      if (near.length) return near[Math.floor(Math.random() * near.length)];
+    }
+    return src[0] ?? OWN_PUZZLES[0];
+  }
+
+  let puzzle = $state<Puzzle>(OWN_PUZZLES[0]);
   let step = $state(0);
-  let fen = $state(first.fen);
+  let fen = $state(OWN_PUZZLES[0].fen);
   let lastMove = $state<[string, string] | null>(null);
-  let status = $state<'play' | 'wrong' | 'solved' | 'failed'>('play');
+  let status = $state<'intro' | 'play' | 'wrong' | 'solved' | 'failed'>('intro');
   let failedOnce = $state(false);
   let marked = $state<string[]>([]);
   let shapes = $state<{ orig: string; dest: string; brush: string }[]>([]);
   let ratingDelta = $state<number | null>(null);
+  let preSan = $state('');
+  let startFen = $state('');
 
-  const solverColor = $derived(puzzle.fen.split(' ')[1] as 'w' | 'b');
+  const solverColor = $derived(startFen ? (startFen.split(' ')[1] as 'w' | 'b') : 'w');
   const orientation = $derived<'white' | 'black'>(solverColor === 'w' ? 'white' : 'black');
 
   function load(p: Puzzle) {
     puzzle = p;
     step = 0;
-    fen = p.fen;
-    lastMove = null;
-    status = 'play';
+    status = 'intro';
     failedOnce = false;
     marked = [];
     shapes = [];
     ratingDelta = null;
+    preSan = '';
+    if (p.pre) {
+      const r = tryMove(p.fen, p.pre)!;
+      startFen = r.chess.fen();
+      fen = p.fen;
+      lastMove = null;
+      preSan = cz(r.move.san);
+      // nejdřív ukážeme pozici, pak soupeř zahraje svůj tah
+      setTimeout(() => {
+        if (puzzle !== p) return;
+        fen = startFen;
+        const m = parseUci(p.pre!);
+        lastMove = [m.from, m.to];
+        r.move.captured ? sound.capture() : sound.move();
+        status = 'play';
+      }, 700);
+    } else {
+      startFen = p.fen;
+      fen = p.fen;
+      lastMove = null;
+      status = 'play';
+    }
   }
 
   function updateRating(win: boolean) {
@@ -72,17 +110,17 @@
     const pr = (progress[puzzle.id] ??= { ok: 0, fail: 0, due: 0 });
     if (win) {
       pr.ok++;
-      pr.due = counter + 20;
+      pr.fail = 0;
+      pr.due = counter + 1000;
       stats.puzzlesSolved++;
       stats.puzzleStreak++;
     } else {
       pr.fail++;
-      // chybnou úlohu zopakujeme brzy (po 3 dalších)
-      pr.due = counter + 3;
+      // chybnou úlohu zopakujeme brzy (po 5 dalších)
+      pr.due = counter + 5;
       stats.puzzlesFailed++;
       stats.puzzleStreak = 0;
     }
-    if (win && pr.fail > 0) pr.fail = 0;
     persist('sachmat.puzzles', progress);
     updateRating(win);
     saveStats();
@@ -95,24 +133,20 @@
     const r = tryMove(fen, uci);
     if (!r) return;
     const expected = puzzle.moves[step];
-    const correct =
-      uci === expected ||
-      (expected.length === 5 && uci === expected.slice(0, 4) + 'q' && expected[4] === 'q') ||
-      r.chess.isCheckmate() ||
-      (step === 0 && puzzle.accept?.includes(uci));
+    const correct = uci === expected || r.chess.isCheckmate() || (step === 0 && puzzle.accept?.includes(uci));
 
     marked = [];
     shapes = [];
     if (!correct) {
       sound.warn();
       status = 'wrong';
-      // ukážeme tah a vrátíme ho
       const prev = fen;
+      const prevLast = lastMove;
       fen = r.chess.fen();
       lastMove = [from, to];
       setTimeout(() => {
         fen = prev;
-        lastMove = null;
+        lastMove = prevLast;
       }, 600);
       if (!failedOnce) {
         failedOnce = true;
@@ -125,15 +159,16 @@
     lastMove = [from, to];
     r.move.captured ? sound.capture() : sound.move();
     status = 'play';
-    const altSolved = step === 0 && uci !== expected;
+    const altSolved = step === 0 && uci !== expected && !r.chess.isCheckmate();
     step++;
     if (altSolved || step >= puzzle.moves.length || r.chess.isCheckmate()) {
       solved();
       return;
     }
-    // odpověď soupeře
     const reply = puzzle.moves[step];
+    const p = puzzle;
     setTimeout(() => {
+      if (puzzle !== p) return;
       const rr = tryMove(fen, reply);
       if (!rr) return;
       fen = rr.chess.fen();
@@ -167,8 +202,14 @@
     shapes = [{ orig: m.from, dest: m.to, brush: 'green' }];
   }
 
+  function changeFilter() {
+    localStorage.setItem('sachmat.puzzleFilter', filterId);
+    load(nextPuzzle());
+  }
+
   const solutionSan = $derived.by(() => {
-    const c = new Chess(puzzle.fen);
+    if (!startFen) return '';
+    const c = new Chess(startFen);
     const out: string[] = [];
     for (const u of puzzle.moves) {
       try {
@@ -180,7 +221,23 @@
     return out.join(' ');
   });
 
+  const explanation = $derived.by(() => {
+    if (puzzle.explain) return { title: puzzle.title ?? '', text: puzzle.explain };
+    const t = mainTheme(puzzle.tags);
+    const mate = puzzle.tags.find((x) => /^mateIn\d$/.test(x));
+    const title = [t ? THEME[t].name : null, mate ? THEME[mate].name : null].filter(Boolean).join(' · ');
+    return { title: title || 'Taktika', text: t ? (THEME[t].tip ?? '') : '' };
+  });
+
   const done = $derived(status === 'solved' || status === 'failed');
+
+  onMount(async () => {
+    load(nextPuzzle());
+    all = await loadPuzzles();
+    loading = false;
+    // když hráč ještě nezačal řešit, vybereme úlohu z celé sady
+    if (step === 0 && !failedOnce && (filterId !== 'vse' || progress[puzzle.id])) load(nextPuzzle());
+  });
 </script>
 
 <section class="puzzles">
@@ -188,7 +245,7 @@
     <Board
       {fen}
       {orientation}
-      movable={done ? 'none' : orientation}
+      movable={done || status === 'intro' ? 'none' : orientation}
       {lastMove}
       {marked}
       {shapes}
@@ -196,41 +253,58 @@
     />
   </div>
   <div class="side">
+    <label class="filter">
+      <span class="muted small">Téma</span>
+      <select bind:value={filterId} onchange={changeFilter}>
+        {#each FILTERS as f}<option value={f.id}>{f.label}</option>{/each}
+      </select>
+    </label>
     <div class="card">
       <div class="top">
-        <span class="chip">Rating úloh: <strong>{stats.puzzleRating}</strong>
+        <span class="chip"
+          >Rating úloh: <strong>{stats.puzzleRating}</strong>
           {#if ratingDelta !== null}<span class:up={ratingDelta >= 0} class:down={ratingDelta < 0}>
               {ratingDelta >= 0 ? '+' : ''}{ratingDelta}</span
             >{/if}</span
         >
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
-      {#if status === 'play'}
+      {#if status === 'intro' || status === 'play'}
         <h2>Najdi nejlepší tah za {solverColor === 'w' ? 'bílého' : 'černého'}</h2>
-        <p class="muted">Než táhneš: šachy, braní, hrozby. Které figury nikdo nekryje?</p>
+        {#if preSan && status === 'play'}
+          <p>Soupeř právě zahrál <strong>{preSan}</strong>. Co tím chce? A co teď můžeš ty?</p>
+        {/if}
+        <p class="muted">Než táhneš: šachy, braní, hrozby. Které figury nikdo nekryje? Propočítej řešení až do konce.</p>
       {:else if status === 'wrong'}
         <h2 class="bad">To není ono</h2>
-        <p>Zkus to znovu. Podívej se, co tvůj tah dovolí soupeři – a jestli neexistuje něco silnějšího.</p>
+        <p>Zkus to znovu. Co tvůj tah dovolí soupeři? Neexistuje něco silnějšího – šach, braní, hrozba?</p>
       {:else}
         <h2 class={status === 'solved' ? 'ok' : ''}>{status === 'solved' ? 'Vyřešeno! 🎉' : 'Hotovo'}</h2>
-        <h3>{puzzle.title}</h3>
-        <p>{puzzle.explain}</p>
+        {#if explanation.title}<h3>{explanation.title}</h3>{/if}
+        {#if explanation.text}<p>{explanation.text}</p>{/if}
         <p class="muted">Řešení: {solutionSan}</p>
         <div class="chips">
-          {#each puzzle.themes as t}<span class="chip">{t}</span>{/each}
+          {#each visibleThemes(puzzle.tags) as t}<span class="chip">{t}</span>{/each}
+          <span class="chip">obtížnost {puzzle.rating}</span>
         </div>
+        {#if puzzle.source === 'lichess'}
+          <p class="small">
+            <a href="https://lichess.org/training/{puzzle.id}" target="_blank" rel="noopener">Úloha #{puzzle.id} na Lichess</a>
+          </p>
+        {/if}
       {/if}
       <div class="row">
         {#if !done}
-          <button onclick={showHint}>💡 Nápověda</button>
-          <button onclick={showSolution}>Ukaž řešení</button>
+          <button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>
+          <button onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
         {/if}
         <button class:primary={done} onclick={() => load(nextPuzzle(puzzle.id))}>Další úloha →</button>
       </div>
     </div>
     <p class="muted small">
-      Úloh v aplikaci: {PUZZLES.length}. Vyřešeno: {stats.puzzlesSolved}, nevyřešeno: {stats.puzzlesFailed}. Úlohy, ve
-      kterých chybuješ, se ti budou vracet.
+      {#if loading}Načítám databázi úloh…{:else}Úloh v aplikaci: {all.length.toLocaleString('cs-CZ')}.{/if}
+      Vyřešeno: {stats.puzzlesSolved}, nevyřešeno: {stats.puzzlesFailed}. Úlohy, ve kterých chybuješ, se ti vrátí.
+      Velká sada úloh pochází z otevřené databáze Lichess (CC0).
     </p>
   </div>
 </section>
@@ -245,6 +319,14 @@
       grid-template-columns: minmax(0, min(78vh, 62%)) minmax(280px, 1fr);
       align-items: start;
     }
+  }
+  .side {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .filter {
+    display: grid;
+    gap: 0.25rem;
   }
   .top {
     display: flex;
