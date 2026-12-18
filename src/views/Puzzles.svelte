@@ -4,9 +4,13 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
-  import { OWN_PUZZLES, loadPuzzles, type Puzzle } from '../content/puzzles';
+  import { OWN_PUZZLES, loadPuzzles, dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
-  import { stats, saveStats, bumpDay, persist } from '../lib/store.svelte';
+  import { stats, saveStats, bumpDay, persist, today } from '../lib/store.svelte';
+
+  let { daily = false }: { daily?: boolean } = $props();
+  // svelte-ignore state_referenced_locally
+  let isDaily = $state(daily);
   import { parseUci, tryMove, cz } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { recordThemes } from '../lib/training.svelte';
@@ -84,7 +88,7 @@
       preSan = cz(r.move.san);
       // nejdřív ukážeme pozici, pak soupeř zahraje svůj tah
       setTimeout(() => {
-        if (puzzle !== p) return;
+        if (puzzle?.id !== p.id) return;
         fen = startFen;
         const m = parseUci(p.pre!);
         lastMove = [m.from, m.to];
@@ -170,9 +174,9 @@
       return;
     }
     const reply = puzzle.moves[step];
-    const p = puzzle;
+    const pid = puzzle.id;
     setTimeout(() => {
-      if (puzzle !== p) return;
+      if (puzzle?.id !== pid) return;
       const rr = tryMove(fen, reply);
       if (!rr) return;
       fen = rr.chess.fen();
@@ -186,6 +190,10 @@
 
   function solved() {
     status = failedOnce ? 'failed' : 'solved';
+    if (isDaily && !stats.dailyDone.includes(today())) {
+      stats.dailyDone = [...stats.dailyDone.slice(-60), today()];
+      saveStats();
+    }
     if (!failedOnce) {
       sound.good();
       record(true);
@@ -206,9 +214,18 @@
     shapes = [{ orig: m.from, dest: m.to, brush: 'green' }];
   }
 
-  function changeFilter() {
+  async function changeFilter() {
     localStorage.setItem('sachmat.puzzleFilter', filterId);
+    isDaily = false;
+    loading = true;
+    all = await loadPuzzles(filterId);
+    loading = false;
     load(nextPuzzle());
+  }
+
+  function next() {
+    isDaily = false;
+    load(nextPuzzle(puzzle.id));
   }
 
   const solutionSan = $derived.by(() => {
@@ -236,8 +253,14 @@
   const done = $derived(status === 'solved' || status === 'failed');
 
   onMount(async () => {
+    if (isDaily) {
+      load(await dailyPuzzle(today()));
+      all = await loadPuzzles(filterId);
+      loading = false;
+      return;
+    }
     load(nextPuzzle());
-    all = await loadPuzzles();
+    all = await loadPuzzles(filterId);
     loading = false;
     // když hráč ještě nezačal řešit, vybereme úlohu z celé sady
     if (step === 0 && !failedOnce && (filterId !== 'vse' || progress[puzzle.id])) load(nextPuzzle());
@@ -276,6 +299,7 @@
         >
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
+      {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}</p>{/if}
       {#if status === 'intro' || status === 'play'}
         <h2>Najdi nejlepší tah za {solverColor === 'w' ? 'bílého' : 'černého'}</h2>
         {#if preSan && status === 'play'}
@@ -305,7 +329,7 @@
           <button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>
           <button onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
         {/if}
-        <button class:primary={done} onclick={() => load(nextPuzzle(puzzle.id))}>Další úloha →</button>
+        <button class:primary={done} onclick={next}>Další úloha →</button>
       </div>
     </div>
     <p class="muted small">
@@ -339,6 +363,11 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+  .daily {
+    margin: 0.5rem 0 0;
+    color: var(--accent);
+    font-weight: 700;
   }
   .up {
     color: #69db7c;

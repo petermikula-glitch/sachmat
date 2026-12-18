@@ -1,6 +1,6 @@
 <script lang="ts">
   import MiniChart from '../components/MiniChart.svelte';
-  import { stats, today } from '../lib/store.svelte';
+  import { stats, today, streak } from '../lib/store.svelte';
   import { history, themeStats, drill, mistakes, endgameProgress, addDays } from '../lib/training.svelte';
   import { THEME } from '../content/themes';
   import { ENDGAMES } from '../content/endgames';
@@ -87,6 +87,21 @@
       <span class="muted small">Rating úloh</span>
       <strong>{stats.puzzleRating}</strong>
       <span class="small muted">{stats.puzzlesSolved} vyřešeno</span>
+    </div>
+    <div class="card tile">
+      <span class="muted small">Odhad ratingu (partie)</span>
+      <strong>{stats.gameRating}</strong>
+      <span class="small muted">ze hry s trenérem</span>
+    </div>
+    <div class="card tile">
+      <span class="muted small">Bouřka úloh</span>
+      <strong>{stats.stormBest || '–'}</strong>
+      <span class="small muted">nejlepší výsledek</span>
+    </div>
+    <div class="card tile">
+      <span class="muted small">Série</span>
+      <strong>{streak()} 🔥</strong>
+      <span class="small muted">dní v řadě</span>
     </div>
     <div class="card tile">
       <span class="muted small">Strážce (7 dní)</span>

@@ -8,6 +8,14 @@
     <meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f5f1ea" media="(prefers-color-scheme: light)" />
     <meta name="color-scheme" content="dark light" />
+    <script>
+      // vzhled nastavit hned, ať obrazovka při startu nebliká
+      try {
+        var t = (JSON.parse(localStorage.getItem('sachmat.settings') || '{}').appTheme) || 'auto';
+        if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

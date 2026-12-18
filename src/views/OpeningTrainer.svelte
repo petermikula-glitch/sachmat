@@ -1,0 +1,283 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { Chess, type Square } from 'chess.js';
+  import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
+  import { REPERTOIRES, type RepLine } from '../content/repertoire';
+  import { persist, today, bumpDay } from '../lib/store.svelte';
+  import { cz } from '../lib/chessutil';
+  import { sound } from '../lib/sound';
+
+  let { id }: { id?: string } = $props();
+  const rep = $derived(REPERTOIRES.find((r) => r.id === id));
+
+  // ---------- opakování s rozestupy (Leitnerovy krabičky) ----------
+  interface Card {
+    box: number;
+    due: string;
+  }
+  const INTERVAL = [0, 1, 3, 7, 14, 30, 60];
+  let cards = $state<Record<string, Card>>(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem('sachmat.rep') ?? '{}');
+      } catch {
+        return {};
+      }
+    })(),
+  );
+  function addDays(d: string, n: number) {
+    const x = new Date(d + 'T12:00:00');
+    x.setDate(x.getDate() + n);
+    return x.toISOString().slice(0, 10);
+  }
+  const isDue = (l: RepLine) => !cards[l.id] || cards[l.id].due <= today();
+  const learned = (lines: RepLine[]) => lines.filter((l) => (cards[l.id]?.box ?? 0) >= 2).length;
+  const dueCount = (lines: RepLine[]) => lines.filter(isDue).length;
+
+  function grade(l: RepLine, ok: boolean) {
+    const c = cards[l.id] ?? { box: 0, due: today() };
+    const box = ok ? Math.min(INTERVAL.length - 1, c.box + 1) : 1;
+    cards = { ...cards, [l.id]: { box, due: addDays(today(), ok ? INTERVAL[box] : 0) } };
+    persist('sachmat.rep', cards);
+  }
+
+  // ---------- průchod variantou ----------
+  let line = $state<RepLine | null>(null);
+  let ply = $state(0);
+  let fen = $state(new Chess().fen());
+  let lastMove = $state<[string, string] | null>(null);
+  let mistakes = $state(0);
+  let wrongNow = $state(false);
+  let comment = $state('');
+  let finished = $state(false);
+  let sessionDone = $state(0);
+  let isNew = $state(false);
+
+  const myColor = $derived(rep?.side ?? 'w');
+  const myTurnPly = (p: number) => (p % 2 === 0 ? 'w' : 'b') === myColor;
+  const hint = $derived.by(() => {
+    if (!line || finished || ply >= line.moves.length || !myTurnPly(ply)) return [];
+    if (!isNew && !wrongNow) return [];
+    try {
+      const mv = new Chess(fen).move(line.moves[ply]);
+      return [{ orig: mv.from, dest: mv.to, brush: wrongNow ? 'red' : 'green' }];
+    } catch {
+      return [];
+    }
+  });
+
+  function nextLine() {
+    if (!rep) return;
+    const due = rep.lines.filter(isDue);
+    // nejdřív opakování, pak nové
+    const reviews = due.filter((l) => cards[l.id]);
+    const pickFrom = reviews.length ? reviews : due;
+    line = pickFrom[0] ?? null;
+    if (!line) return;
+    isNew = !cards[line.id];
+    ply = 0;
+    mistakes = 0;
+    wrongNow = false;
+    finished = false;
+    comment = '';
+    fen = new Chess().fen();
+    lastMove = null;
+    autoPlay();
+  }
+
+  function play(san: string) {
+    const c = new Chess(fen);
+    const mv = c.move(san);
+    fen = c.fen();
+    lastMove = [mv.from, mv.to];
+    mv.captured ? sound.capture() : sound.move();
+    comment = line!.comments[ply] ?? '';
+    ply++;
+  }
+
+  function autoPlay() {
+    if (!line) return;
+    if (ply >= line.moves.length) return done();
+    if (!myTurnPly(ply)) {
+      const l = line;
+      setTimeout(() => {
+        if (line !== l) return;
+        play(l.moves[ply]);
+        if (ply >= l.moves.length) done();
+      }, 500);
+    }
+  }
+
+  function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (!line || finished || !myTurnPly(ply)) return;
+    const c = new Chess(fen);
+    let mv;
+    try {
+      mv = c.move({ from, to, promotion: promotion ?? 'q' });
+    } catch {
+      return;
+    }
+    const want = new Chess(fen).move(line.moves[ply]);
+    if (mv.san !== want.san) {
+      sound.warn();
+      if (!wrongNow) mistakes++;
+      wrongNow = true;
+      comment = `V repertoáru tu hraješ **${cz(want.san)}** (šipka). Zahraj ho.`;
+      // chybný tah ukážeme a deska se vrátí
+      const keep = fen;
+      fen = c.fen();
+      setTimeout(() => (fen = keep), 500);
+      return;
+    }
+    wrongNow = false;
+    play(want.san);
+    autoPlay();
+  }
+
+  function done() {
+    if (!line || finished) return;
+    finished = true;
+    const ok = mistakes === 0;
+    grade(line, ok);
+    sessionDone++;
+    if (sessionDone === 3) bumpDay('drills');
+    if (ok) sound.good();
+  }
+
+  // jen při změně repertoáru – nextLine sám čte i mění stav, proto untrack
+  $effect(() => {
+    if (rep) untrack(nextLine);
+  });
+
+  const movesText = $derived.by(() => {
+    if (!line) return '';
+    const c = new Chess();
+    return line.moves
+      .slice(0, ply)
+      .map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}.` : '') + cz(c.move(m).san))
+      .join(' ');
+  });
+</script>
+
+{#if !rep}
+  <section class="list">
+    <a class="back" href="#/trenink">← Trénink</a>
+    <h1>Trenažér zahájení</h1>
+    <p class="muted">
+      Vyber si repertoár a opakuj ho po kouskách. Variantu, kterou zahraješ bez chyby, uvidíš znovu za pár dní; tu, ve
+      které chybuješ, hned zítra. Ke každému tahu se dozvíš, <em>proč</em> se hraje.
+    </p>
+    {#each REPERTOIRES as r}
+      <a class="card item" href="#/trenink/repertoar/{r.id}">
+        <strong>{r.name}</strong>
+        <span class="muted small">{r.description}</span>
+        <span class="meta">
+          {r.lines.length} variant · naučeno {learned(r.lines)} · na řadě {dueCount(r.lines)}
+        </span>
+      </a>
+    {/each}
+  </section>
+{:else}
+  <section class="trainer-op">
+    <div class="board-col">
+      <Board
+        {fen}
+        orientation={myColor === 'w' ? 'white' : 'black'}
+        movable={line && !finished && myTurnPly(ply) ? (myColor === 'w' ? 'white' : 'black') : 'none'}
+        {lastMove}
+        shapes={hint}
+        onmove={onMove}
+      />
+    </div>
+    <div class="side">
+      <a class="back" href="#/trenink/repertoar">← Repertoáry</a>
+      <h1>{rep.name}</h1>
+      {#if !line}
+        <div class="card">
+          <h2>Na dnes hotovo ✓</h2>
+          <p>Všechny varianty, které byly na řadě, máš zopakované. Další přijdou podle plánu opakování.</p>
+          <p class="muted small">Naučeno {learned(rep.lines)} z {rep.lines.length} variant.</p>
+        </div>
+      {:else}
+        <p class="muted small">
+          {line.opening} · {isNew ? 'nová varianta – hraj podle šipek' : 'opakování – zahraj ji zpaměti'} · na řadě
+          {dueCount(rep.lines)}
+        </p>
+        <p class="moves">{movesText || 'Výchozí postavení'}</p>
+        {#if comment}<div class="card note"><CoachText text={comment} /></div>{/if}
+        {#if finished}
+          <div class="card">
+            <h2>{mistakes === 0 ? 'Bez chyby ✓' : `Hotovo (${mistakes} ${mistakes === 1 ? 'chyba' : 'chyby'})`}</h2>
+            <p class="muted small">
+              {mistakes === 0
+                ? `Variantu uvidíš znovu za ${INTERVAL[cards[line.id]?.box ?? 1]} ${INTERVAL[cards[line.id]?.box ?? 1] === 1 ? 'den' : 'dní'}.`
+                : 'Variantu zopakuješ zítra.'}
+            </p>
+            <button class="primary" onclick={nextLine}>Další varianta →</button>
+          </div>
+        {:else if myTurnPly(ply)}
+          <p><strong>Tvůj tah.</strong></p>
+        {/if}
+      {/if}
+    </div>
+  </section>
+{/if}
+
+<style>
+  .list {
+    max-width: 46rem;
+    margin: 0 auto;
+    display: grid;
+    gap: 0.6rem;
+  }
+  .item {
+    display: grid;
+    gap: 0.25rem;
+    color: inherit;
+    text-decoration: none;
+  }
+  .meta {
+    font-size: 0.85rem;
+    color: var(--accent);
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .trainer-op {
+    display: grid;
+    gap: 0.75rem;
+  }
+  @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {
+    .trainer-op {
+      grid-template-columns: minmax(0, min(78vh, 60%)) minmax(280px, 1fr);
+      align-items: start;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .trainer-op {
+      grid-template-columns: min(var(--board-max), 58%) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+  .side {
+    display: grid;
+    gap: 0.4rem;
+    align-content: start;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+  h2 {
+    margin: 0 0 0.3rem;
+    font-size: 1.05rem;
+  }
+  .moves {
+    font-weight: 600;
+    margin: 0;
+  }
+  .note {
+    border-left: 4px solid var(--accent);
+  }
+</style>

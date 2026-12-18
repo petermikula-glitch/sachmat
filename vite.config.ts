@@ -14,7 +14,8 @@ export default defineConfig({
   plugins: [
     svelte(),
     // ve vývoji spouští Netlify Functions a lokální databázi
-    netlify(),
+    // projekt nemá edge funkce – jejich emulace (Deno) lokálně jen zdržuje start
+    netlify({ edgeFunctions: { enabled: false } }),
     VitePWA({
       // Nová verze se po nasazení stáhne a aktivuje sama, bez ptaní.
       registerType: 'autoUpdate',
@@ -44,6 +45,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,webmanifest}'],
+        // rozšířená sada úloh (~5 MB) se nestahuje předem – jen téma, které si hráč vybere
+        globIgnores: ['data/puzzles/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/puzzles/'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'ulohy', expiration: { maxEntries: 20 } },
+          },
+        ],
         // Stockfish WASM má ~1,9 MB – musí se vejít do precache kvůli offline hře.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
@@ -58,4 +68,11 @@ export default defineConfig({
     }),
   ],
   build: { target: 'es2022' },
+  // stejné hlavičky jako na Netlify (vícevláknový engine)
+  server: {
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+  },
+  preview: {
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+  },
 });

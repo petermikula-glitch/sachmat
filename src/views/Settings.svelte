@@ -5,6 +5,25 @@
   import { settings, saveSettings } from '../lib/store.svelte';
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
+  import Board from '../components/Board.svelte';
+  import { applyTheme } from '../lib/theme';
+
+  const BOARDS = [
+    ['brown', 'Hnědá'],
+    ['wood', 'Dřevo'],
+    ['blue', 'Modrá'],
+    ['green', 'Zelená'],
+    ['gray', 'Šedá'],
+    ['purple', 'Fialová'],
+  ] as const;
+  const PIECE_SETS = [
+    ['cburnett', 'Klasické'],
+    ['merida', 'Merida'],
+    ['chessnut', 'Chessnut'],
+    ['fantasy', 'Fantasy'],
+    ['mpchess', 'MPChess'],
+  ] as const;
+  const PREVIEW = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
 
   const built = new Date(__BUILD_TIME__).toLocaleString('cs-CZ');
 
@@ -54,7 +73,62 @@
   <h1>Nastavení</h1>
 
   <div class="card">
+    <h2>Vzhled</h2>
+    <label class="field">
+      Barvy aplikace
+      <select bind:value={settings.appTheme} onchange={() => (saveSettings(), applyTheme())}>
+        <option value="auto">Podle systému</option>
+        <option value="light">Světlé</option>
+        <option value="dark">Tmavé</option>
+      </select>
+    </label>
+    <div class="look">
+      <div class="preview"><Board fen={PREVIEW} coordinates={false} /></div>
+      <div class="pickers">
+        <span>Šachovnice</span>
+        <div class="chips" role="radiogroup" aria-label="Barvy šachovnice">
+          {#each BOARDS as [id, label]}
+            <button
+              role="radio"
+              aria-checked={settings.boardTheme === id}
+              class:on={settings.boardTheme === id}
+              onclick={() => ((settings.boardTheme = id), saveSettings())}
+            >
+              <span class="swatch" data-b={id}></span>{label}
+            </button>
+          {/each}
+        </div>
+        <span>Figury</span>
+        <div class="chips" role="radiogroup" aria-label="Sada figur">
+          {#each PIECE_SETS as [id, label]}
+            <button
+              role="radio"
+              aria-checked={settings.pieceSet === id}
+              class:on={settings.pieceSet === id}
+              onclick={() => ((settings.pieceSet = id), saveSettings())}>{label}</button
+            >
+          {/each}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>Trenér</h2>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.slowThink} onchange={saveSettings} />
+      Pomalé myšlení: před každým tahem kontrolní otázky
+    </label>
+    <span class="muted small">Šachy? Braní? Hrozby? Tah se odešle až po potvrzení. Nejlepší lék na přehlédnutí.</span>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.adaptive} onchange={saveSettings} />
+      Přizpůsobovat sílu trenéra mým výsledkům
+    </label>
+    <span class="muted small">Po výhře trenér trochu přidá, po prohře ubere. Odhad tvého ratingu najdeš v Pokroku.</span>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.premove} onchange={saveSettings} />
+      Předtahy v online partiích na hodiny
+    </label>
     <label class="field">
       Strážce pozornosti
       <select bind:value={settings.guard} onchange={saveSettings}>
@@ -72,11 +146,6 @@
       <input type="checkbox" bind:checked={settings.evalBar} onchange={saveSettings} />
       Ukazovat ukazatel hodnocení pozice
     </label>
-    <label class="switch">
-      <input type="checkbox" bind:checked={settings.squareNames} onchange={saveSettings} />
-      Názvy polí na každém poli šachovnice (a1–h8)
-    </label>
-    <span class="muted small">Pomůže, když trenér mluví o polích. Pole v jeho radách můžeš také ťuknutím ukázat na šachovnici.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.coachPopup} onchange={saveSettings} />
       Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
@@ -120,7 +189,7 @@
     <h2>O aplikaci a zdroje</h2>
     <ul class="small">
       <li>Engine: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
-      <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett).</li>
+      <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett, GPL-2.0+), „merida“ (Armando H. Marroquin, GPL-2.0+), „chessnut“ (Alexis Luengas, Apache-2.0), „fantasy“ (Maurizio Monge, MIT) a „mpchess“ (Maxime Chupin, GPL-3.0+) – převzaté ze sady Lichess.</li>
       <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
       <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>
       <li>Texty v knížce jsou původní. Vycházejí z klasické šachové literatury, která je volným dílem (Capablanca, Lasker, Nimcovič, Steinitz).</li>
@@ -189,4 +258,49 @@
   .small {
     font-size: 0.88rem;
   }
+  .look {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+  @media (max-width: 420px) {
+    .look {
+      grid-template-columns: 1fr;
+    }
+    .preview {
+      max-width: 200px;
+    }
+  }
+  .pickers {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .chips button {
+    font-size: 0.9rem;
+    padding: 0.3rem 0.6rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .chips button.on {
+    outline: 2px solid var(--accent);
+  }
+  .swatch {
+    width: 1em;
+    height: 1em;
+    border-radius: 3px;
+    background: linear-gradient(135deg, var(--l) 50%, var(--d) 50%);
+  }
+  .swatch[data-b='brown'] { --l: #f0d9b5; --d: #b58863; }
+  .swatch[data-b='wood'] { --l: #e9c99a; --d: #a8743f; }
+  .swatch[data-b='blue'] { --l: #dee3e6; --d: #8ca2ad; }
+  .swatch[data-b='green'] { --l: #ffffdd; --d: #86a666; }
+  .swatch[data-b='gray'] { --l: #e3e3e3; --d: #a4a4a4; }
+  .swatch[data-b='purple'] { --l: #e9e0f5; --d: #9b84bd; }
 </style>

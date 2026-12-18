@@ -1,0 +1,156 @@
+<script lang="ts">
+  // Úvodní průvodce při prvním spuštění: co aplikace umí a jak silně hraješ.
+  import Icon, { type IconName } from './Icon.svelte';
+  import { settings, saveSettings, stats, saveStats, go } from '../lib/store.svelte';
+
+  const LEVELS = [
+    { label: 'Učím se', sub: 'Znám pravidla, hraju málo', level: 1, rating: 800 },
+    { label: 'Hraju občas', sub: 'S kamarády, na internetu', level: 2, rating: 1100 },
+    { label: 'Hraju pravidelně', sub: 'Online rating kolem 1300–1500', level: 3, rating: 1400 },
+    { label: 'Jsem zkušený', sub: 'Turnaje, rating 1600+', level: 5, rating: 1700 },
+  ];
+
+  const STEPS: { icon: IconName; title: string; text: string }[] = [
+    {
+      icon: 'knight',
+      title: 'Hra s trenérem',
+      text: 'Hraješ proti počítači a trenér ti po každém tahu řekne, co bylo dobře a co ne. **Strážce pozornosti** tě zastaví, když se chystáš udělat hrubou chybu.',
+    },
+    {
+      icon: 'bolt',
+      title: 'Trénink každý den',
+      text: 'Taktické úlohy podle tvé úrovně, cvičení propočtu, strategické úlohy a trenažér zahájení. Chyby z tvých partií se ti vrátí jako úlohy.',
+    },
+    {
+      icon: 'book',
+      title: 'Knížka a slavné partie',
+      text: 'Krátké kapitoly s diagramy a kvízem na konci. Slavné partie mistrů s komentářem – na klíčových místech hádáš tah.',
+    },
+    {
+      icon: 'users',
+      title: 'Online s přáteli',
+      text: 'Pozvi kamaráda kódem nebo odkazem. Hrát můžete v klidu (tah za den) nebo na hodiny. Partie přátel můžeš i sledovat.',
+    },
+  ];
+
+  let step = $state(0);
+  let level = $state<number | null>(null);
+
+  function finish() {
+    if (level !== null) {
+      const l = LEVELS[level];
+      settings.level = l.level;
+      // odhad ratingu jen poprvé (než hráč odehraje partie)
+      if (stats.games === 0) {
+        stats.gameRating = l.rating;
+        stats.puzzleRating = Math.max(stats.puzzleRating, l.rating);
+        saveStats();
+      }
+    }
+    settings.onboarded = true;
+    saveSettings();
+  }
+
+  function startPlaying() {
+    finish();
+    go('/hra');
+  }
+</script>
+
+<div class="overlay ob" role="dialog" aria-modal="true" aria-labelledby="ob-h">
+  <div class="card box">
+    {#if step === 0}
+      <h2 id="ob-h">Vítej v Šachmatu!</h2>
+      <p>Tvůj osobní šachový trenér. Pomůže ti méně přehlížet, lépe počítat a rozumět plánům.</p>
+      <p><strong>Jak silně hraješ?</strong> Podle toho nastavím soupeře a úlohy.</p>
+      <div class="levels">
+        {#each LEVELS as l, i}
+          <button class:on={level === i} onclick={() => (level = i)}>
+            <strong>{l.label}</strong>
+            <span class="muted small">{l.sub}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="row">
+        <button class="primary" onclick={() => (step = 1)}>Pokračovat</button>
+        <button class="link" onclick={finish}>Přeskočit</button>
+      </div>
+    {:else}
+      {@const s = STEPS[step - 1]}
+      <div class="ico"><Icon name={s.icon} size={40} /></div>
+      <h2 id="ob-h">{s.title}</h2>
+      <p>{@html s.text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>
+      <div class="dots" aria-hidden="true">
+        {#each STEPS as _, i}<span class:on={i === step - 1}></span>{/each}
+      </div>
+      <div class="row">
+        {#if step < STEPS.length}
+          <button class="primary" onclick={() => step++}>Dál</button>
+          <button class="link" onclick={finish}>Přeskočit</button>
+        {:else}
+          <button class="primary" onclick={startPlaying}>Zahrát první partii</button>
+          <button onclick={finish}>Rozhlédnu se sám</button>
+        {/if}
+      </div>
+      <p class="muted small">Tip: v Nastavení si můžeš vybrat barvy šachovnice, figury i světlý nebo tmavý vzhled.</p>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .ob {
+    z-index: 60;
+  }
+  .box {
+    max-width: 28rem;
+    width: 100%;
+    display: grid;
+    gap: 0.6rem;
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  h2 {
+    margin: 0;
+  }
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+  .levels {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .levels button {
+    display: grid;
+    text-align: left;
+    gap: 0.1rem;
+  }
+  .levels button.on {
+    outline: 2px solid var(--accent);
+  }
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .ico {
+    color: var(--accent);
+  }
+  .dots {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .dots span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--panel-2);
+  }
+  .dots span.on {
+    background: var(--accent);
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+</style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, type OnlineGame } from '../lib/online';
+  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, type OnlineGame, type Friend } from '../lib/online';
+  import Icon from '../components/Icon.svelte';
   import { go } from '../lib/store.svelte';
   import OnlineGameView from './OnlineGame.svelte';
   import PushCard from '../components/PushCard.svelte';
@@ -21,6 +22,10 @@
   let busy = $state(false);
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
+  let friends = $state<Friend[]>([]);
+  let meRating = $state<{ rating: number; ratedGames: number } | null>(null);
+  /** komu posíláme výzvu (id hráče) */
+  let challengeTo = $state<string | null>(null);
 
   async function saveName() {
     if (!name.trim()) return;
@@ -43,6 +48,13 @@
       games = await api.myGames();
       updateBadge(games);
       error = '';
+      api
+        .friends()
+        .then((f) => {
+          friends = f.friends;
+          meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames };
+        })
+        .catch(() => {});
     } catch (e) {
       error = (e as Error).message;
     }
@@ -56,7 +68,13 @@
       localStorage.setItem('sachmat.moveLimit', String(newLimit ?? ''));
       if (newMode === 'clock') localStorage.setItem('sachmat.clock', newClock);
       else localStorage.removeItem('sachmat.clock');
-      const g = await api.create(newColor, newMode === 'clock' ? null : newLimit, newMode === 'clock' ? newClock : null);
+      const g = await api.create(
+        newColor,
+        newMode === 'clock' ? null : newLimit,
+        newMode === 'clock' ? newClock : null,
+        challengeTo ?? undefined,
+      );
+      challengeTo = null;
       go(`/online/${g.id}`);
     } catch (e) {
       error = (e as Error).message;
@@ -75,8 +93,50 @@
 
   function opponent(g: OnlineGame) {
     const o = g.myColor === 'w' ? g.black : g.white;
-    return o?.name ?? 'čeká se na soupeře';
+    if (o) return o.name;
+    if (g.invited && !g.invited.me) return `výzva: ${g.invited.name}`;
+    return 'čeká se na soupeře';
   }
+
+  async function accept(g: OnlineGame) {
+    busy = true;
+    try {
+      await api.join(g.id);
+      go(`/online/${g.id}`);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    busy = false;
+  }
+
+  async function decline(g: OnlineGame) {
+    busy = true;
+    try {
+      await api.cancel(g.id);
+      refresh();
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    busy = false;
+  }
+
+  const partie = (n: number) => (n >= 1 && n <= 4 ? 'partie' : 'partií');
+
+  function challenge(f: Friend) {
+    challengeTo = f.id;
+    document.getElementById('nova-partie')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const challengeName = $derived(friends.find((f) => f.id === challengeTo)?.name ?? null);
+  const incoming = $derived(games.filter((g) => g.status === 'waiting' && g.invited?.me));
+  const board = $derived(
+    meRating && me
+      ? [
+          { id: me.id, name: me.name, rating: meRating.rating, games: meRating.ratedGames, me: true },
+          ...friends.map((f) => ({ id: f.id, name: f.name, rating: f.rating, games: f.ratedGames, me: false })),
+        ].sort((a, b) => b.rating - a.rating)
+      : [],
+  );
 
   onMount(() => {
     refresh();
@@ -87,6 +147,7 @@
   onDestroy(() => clearInterval(timer));
 
   const waitingTurn = $derived(games.filter(myTurn));
+  const listed = $derived(games.filter((g) => !(g.status === 'waiting' && g.invited?.me)));
 </script>
 
 {#if !me || editName}
@@ -119,10 +180,68 @@
     <p class="muted">
       Hraješ jako <strong>{me.name}</strong>
       <button class="link" onclick={() => (editName = true)}>změnit</button>
+      {#if meRating}· rating <strong>{meRating.rating}</strong>{#if meRating.ratedGames < 10}<span class="small">?</span>{/if}{/if}
     </p>
 
-    <div class="card">
-      <h2>Nová partie</h2>
+    {#each incoming as g (g.id)}
+      <div class="card challenge-in">
+        <h2><Icon name="bolt" size={20} /> {(g.myColor === 'w' ? g.black : g.white)?.name ?? 'Kamarád'} tě vyzývá</h2>
+        <p class="muted small">
+          {g.clock ? `Na hodiny ${clockLabel(g.clock)}` : 'Bez spěchu'} · budeš hrát {g.white ? 'černými' : g.black ? 'bílými' : 'náhodnou barvou'}
+        </p>
+        <div class="row">
+          <button class="primary" disabled={busy} onclick={() => accept(g)}>Přijmout</button>
+          <button disabled={busy} onclick={() => decline(g)}>Odmítnout</button>
+        </div>
+      </div>
+    {/each}
+
+    {#if friends.length}
+      <div class="card">
+        <h2><Icon name="users" size={20} /> Přátelé</h2>
+        <ul class="friends">
+          {#each friends as f (f.id)}
+            <li>
+              <span class="dot" class:on={f.online} title={f.online ? 'online' : 'offline'}></span>
+              <span class="fname">
+                <strong>{f.name}</strong>
+                <span class="muted small">
+                  {f.rating}{f.ratedGames < 10 ? '?' : ''} · skóre {f.myScore}:{f.oppScore} ({f.games} {partie(f.games)})
+                </span>
+              </span>
+              {#if f.liveGame}
+                <a class="button small-btn" href="#/online/{f.liveGame}"><Icon name="eye" size={16} /> Sledovat</a>
+              {/if}
+              <button class="small-btn" onclick={() => challenge(f)}><Icon name="bolt" size={16} /> Vyzvat</button>
+            </li>
+          {/each}
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2><Icon name="trophy" size={20} /> Žebříček</h2>
+        <ol class="board">
+          {#each board as r, i (r.id)}
+            <li class:me={r.me}>
+              <span class="pos">{i + 1}.</span>
+              <span class="bname">{r.name}{r.me ? ' (ty)' : ''}</span>
+              <span class="muted small">{r.games} {partie(r.games)}</span>
+              <strong>{r.rating}</strong>
+            </li>
+          {/each}
+        </ol>
+        <p class="muted small">Rating se počítá z dokončených online partií (Elo). Otazník = zatím málo partií.</p>
+      </div>
+    {/if}
+
+    <div class="card" id="nova-partie">
+      <h2>{challengeName ? `Výzva pro ${challengeName}` : 'Nová partie'}</h2>
+      {#if challengeName}
+        <p class="muted small">
+          {challengeName} dostane upozornění a partii uvidí v seznamu.
+          <button class="link" onclick={() => (challengeTo = null)}>zrušit výzvu</button>
+        </p>
+      {/if}
       <fieldset>
         <legend class="muted">Hraju za</legend>
         <div class="seg">
@@ -161,7 +280,9 @@
           </div>
         </fieldset>
       {/if}
-      <button class="primary" onclick={create} disabled={busy}>Vytvořit partii a pozvat kamaráda</button>
+      <button class="primary" onclick={create} disabled={busy}>
+        {challengeName ? `Vyzvat ${challengeName}` : 'Vytvořit partii a pozvat kamaráda'}
+      </button>
     </div>
 
     <div class="card">
@@ -197,11 +318,11 @@
       </h2>
       {#if loading && !games.length}
         <p class="muted">Načítám…</p>
-      {:else if !games.length}
+      {:else if !listed.length}
         <p class="muted">Zatím žádné online partie.</p>
       {:else}
         <ul class="games">
-          {#each games as g (g.id)}
+          {#each listed as g (g.id)}
             <li>
               <a href="#/online/{g.id}" class:mine={myTurn(g)}>
                 <span class="vs">
@@ -331,6 +452,69 @@
   }
   .err {
     color: #ff8787;
+  }
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .challenge-in {
+    border: 1px solid var(--accent);
+  }
+  .friends,
+  .board {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .friends li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: 8px;
+    background: var(--panel-2);
+  }
+  .fname {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .dot {
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+    border-radius: 50%;
+    background: var(--muted, #888);
+    opacity: 0.5;
+    flex: none;
+  }
+  .dot.on {
+    background: #51cf66;
+    opacity: 1;
+  }
+  .small-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.35rem 0.6rem;
+    min-block-size: 40px;
+    font-size: 0.85rem;
+  }
+  .board li {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+  }
+  .board li.me {
+    background: var(--panel-2);
+  }
+  .pos {
+    color: var(--muted, #888);
   }
   .small {
     font-size: 0.85rem;

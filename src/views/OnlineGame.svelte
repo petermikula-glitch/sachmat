@@ -13,13 +13,14 @@
     clockLeft,
     clockLabel,
     REACTIONS,
+    QUICK_MESSAGES,
     MOVE_LIMITS,
     type OnlineGame,
   } from '../lib/online';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
   import { reviewGame } from '../lib/review';
-  import { go } from '../lib/store.svelte';
+  import { go, settings } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord } from '../lib/training.svelte';
@@ -113,6 +114,17 @@
   const fen = $derived(positions.fens[ply] ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const orientation = $derived<'white' | 'black'>(game?.myColor === 'b' ? 'black' : 'white');
   const canMove = $derived(!!game && myTurn(game) && viewPly === null && !sending);
+  // u partií na hodiny lze předtahovat (premove) – tah se zahraje hned po soupeřově
+  const usePremove = $derived(!!game?.clock && settings.premove);
+  const boardMovable = $derived<'white' | 'black' | 'none'>(
+    game && game.status === 'active' && game.myColor && viewPly === null && (canMove || usePremove) ? orientation : 'none',
+  );
+
+  function step(d: number) {
+    if (!game) return;
+    if (d < 0) viewPly = Math.max(0, ply - 1);
+    else viewPly = ply + 1 >= game.moves.length ? null : ply + 1;
+  }
   const opponent = $derived(game ? (game.myColor === 'w' ? game.black : game.white) : null);
   const viewReview = $derived(reviews && viewPly ? reviews[viewPly - 1] : null);
 
@@ -403,15 +415,18 @@
   {@const lead = color === 'w' ? material.diff : -material.diff}
   <div class="player" class:top>
     <span class="dot {color}"></span>
-    <span class="pname">{p?.name ?? '…'}</span>
-    {#if bubbles[color]}<span class="bubble" aria-live="polite">{bubbles[color]}</span>{/if}
+    <span class="pname">{p?.name ?? '…'}{#if p?.rating}<span class="rating">{p.rating}</span>{/if}</span>
+    {#if bubbles[color]}<span class="bubble" class:text={bubbles[color]!.length > 3} aria-live="polite">{bubbles[color]}</span>{/if}
     <span class="taken" aria-label="Sebrané figury">{material.taken[color]}{#if lead > 0}<span class="lead">+{lead}</span>{/if}</span>
     {#if !top && game?.myColor && game.status !== 'waiting'}
       <span class="react">
         <button class="react-btn" aria-label="Poslat reakci" aria-expanded={showReactions} onclick={() => (showReactions = !showReactions)}>😊</button>
         {#if showReactions}
           <span class="react-pick" role="group" aria-label="Reakce">
-            {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
+            <span class="emojis">
+              {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
+            </span>
+            {#each QUICK_MESSAGES as m}<button class="msg" onclick={() => react(m)}>{m}</button>{/each}
           </span>
         {/if}
       </span>
@@ -430,10 +445,12 @@
     <Board
       {fen}
       {orientation}
-      movable={canMove ? orientation : 'none'}
+      movable={boardMovable}
+      premove={usePremove}
       lastMove={positions.lasts[ply] ?? null}
       {shapes}
       onmove={onMove}
+      onswipe={step}
     />
     {@render bar(orientation === 'white' ? 'w' : 'b', false)}
   </div>
@@ -444,6 +461,12 @@
     {#if !game}
       <div class="card">{error ? error : 'Načítám partii…'}</div>
       {#if error}<button onclick={() => go('/online')}>Zpět</button>{/if}
+    {:else if game.status === 'waiting' && !game.myColor && game.invited && !game.invited.me}
+      <div class="card">
+        <h2>Soukromá výzva</h2>
+        <p>Tahle partie je výzva pro hráče <strong>{game.invited.name}</strong>. Můžeš si založit vlastní partii.</p>
+        <button onclick={() => go('/online')}>Zpět do online</button>
+      </div>
     {:else if game.status === 'waiting' && !game.myColor}
       <div class="card">
         <h2>Pozvánka do partie</h2>
@@ -452,6 +475,15 @@
           {game.white ? 'černými' : 'bílými'}.
         </p>
         <button class="primary" onclick={join} disabled={sending}>Přijmout a hrát</button>
+      </div>
+    {:else if game.status === 'waiting' && game.invited && !game.invited.me}
+      <div class="card invite">
+        <h2>Výzva odeslána</h2>
+        <p>Výzva pro <strong>{game.invited.name}</strong> je odeslaná. Jakmile ji přijme, partie začne.</p>
+        <p class="muted small"><span class="dotpulse"></span> Čekám na odpověď…</p>
+        <div class="row">
+          <button onclick={cancel}>Zrušit výzvu</button>
+        </div>
       </div>
     {:else if game.status === 'waiting'}
       <div class="card invite">
@@ -477,7 +509,8 @@
         {:else if game.myColor}
           <span class="dotpulse"></span> Táhne {opponent?.name ?? 'soupeř'}…
         {:else}
-          Sleduješ partii.
+          <span class="spect">👁 Sleduješ partii{#if game.status === 'active'} naživo{/if}.</span>
+          <span class="muted small">Tahy se ukazují průběžně, šipkami nebo přejetím po šachovnici procházíš zápis.</span>
         {/if}
         {#if sending}<span class="muted small">odesílám…</span>{/if}
         {#if game.clock && game.status === 'active'}
@@ -688,6 +721,24 @@
     line-height: 1;
     animation: pop 0.35s ease-out;
   }
+  .bubble.text {
+    font-size: 0.85rem;
+    line-height: 1.2;
+    background: var(--panel-2);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 0.2rem 0.5rem;
+    max-inline-size: 11rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rating {
+    font-weight: 400;
+    font-size: 0.8rem;
+    opacity: 0.7;
+    margin-left: 0.35rem;
+  }
   @keyframes pop {
     from {
       transform: scale(0.3);
@@ -717,13 +768,23 @@
     right: 0;
     bottom: calc(100% + 0.3rem);
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0.15rem;
     padding: 0.3rem;
+    inline-size: max-content;
+    max-inline-size: min(18rem, 80vw);
+    max-block-size: 60dvh;
+    overflow-y: auto;
     background: var(--panel);
     border: 1px solid var(--panel-2);
     border-radius: 12px;
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
     z-index: 20;
+  }
+  .emojis {
+    display: flex;
+    gap: 0.15rem;
   }
   .react-pick button {
     font-size: 1.35rem;
@@ -732,6 +793,18 @@
     border: 0;
     min-width: 2.4rem;
     min-height: 2.4rem;
+  }
+  .react-pick button.msg {
+    font-size: 0.9rem;
+    text-align: left;
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+  }
+  .react-pick button.msg:hover {
+    background: var(--panel-2);
+  }
+  .spect {
+    font-weight: 600;
   }
   .limit {
     display: block;

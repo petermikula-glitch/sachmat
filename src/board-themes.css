@@ -1,0 +1,74 @@
+/* Barevné motivy šachovnice a sady figur (vygenerováno, viz Settings). */
+.board-wrap[data-board='wood'] cg-board {
+  background-color: #e9c99a;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23e9c99a'/><path fill='%23a8743f' d='M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM0 7h1v1H0zM2 7h1v1H2zM4 7h1v1H4zM6 7h1v1H6z'/><filter id='g' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='0.08 1.6' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.15 0 0 0 0 0.05 0 0 0 0.35 0'/></filter><rect width='8' height='8' filter='url(%23g)'/></svg>");
+}
+.board-wrap[data-board='wood'] { --coord-on-light: #5b3a17; }
+.board-wrap[data-board='blue'] cg-board {
+  background-color: #dee3e6;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23dee3e6'/><path fill='%238ca2ad' d='M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM0 7h1v1H0zM2 7h1v1H2zM4 7h1v1H4zM6 7h1v1H6z'/></svg>");
+}
+.board-wrap[data-board='blue'] { --coord-on-light: #33505f; }
+.board-wrap[data-board='green'] cg-board {
+  background-color: #ffffdd;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23ffffdd'/><path fill='%2386a666' d='M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM0 7h1v1H0zM2 7h1v1H2zM4 7h1v1H4zM6 7h1v1H6z'/></svg>");
+}
+.board-wrap[data-board='green'] { --coord-on-light: #3f5a29; }
+.board-wrap[data-board='gray'] cg-board {
+  background-color: #e3e3e3;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23e3e3e3'/><path fill='%23a4a4a4' d='M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM0 7h1v1H0zM2 7h1v1H2zM4 7h1v1H4zM6 7h1v1H6z'/></svg>");
+}
+.board-wrap[data-board='gray'] { --coord-on-light: #3a3a3a; }
+.board-wrap[data-board='purple'] cg-board {
+  background-color: #e9e0f5;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23e9e0f5'/><path fill='%239b84bd' d='M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM0 7h1v1H0zM2 7h1v1H2zM4 7h1v1H4zM6 7h1v1H6z'/></svg>");
+}
+.board-wrap[data-board='purple'] { --coord-on-light: #4a3669; }
+.board-wrap[data-pieces='merida'] piece.king.white { background-image: url('/pieces/merida/wK.svg'); }
+.board-wrap[data-pieces='merida'] piece.queen.white { background-image: url('/pieces/merida/wQ.svg'); }
+.board-wrap[data-pieces='merida'] piece.rook.white { background-image: url('/pieces/merida/wR.svg'); }
+.board-wrap[data-pieces='merida'] piece.bishop.white { background-image: url('/pieces/merida/wB.svg'); }
+.board-wrap[data-pieces='merida'] piece.knight.white { background-image: url('/pieces/merida/wN.svg'); }
+.board-wrap[data-pieces='merida'] piece.pawn.white { background-image: url('/pieces/merida/wP.svg'); }
+.board-wrap[data-pieces='merida'] piece.king.black { background-image: url('/pieces/merida/bK.svg'); }
+.board-wrap[data-pieces='merida'] piece.queen.black { background-image: url('/pieces/merida/bQ.svg'); }
+.board-wrap[data-pieces='merida'] piece.rook.black { background-image: url('/pieces/merida/bR.svg'); }
+.board-wrap[data-pieces='merida'] piece.bishop.black { background-image: url('/pieces/merida/bB.svg'); }
+.board-wrap[data-pieces='merida'] piece.knight.black { background-image: url('/pieces/merida/bN.svg'); }
+.board-wrap[data-pieces='merida'] piece.pawn.black { background-image: url('/pieces/merida/bP.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.king.white { background-image: url('/pieces/chessnut/wK.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.queen.white { background-image: url('/pieces/chessnut/wQ.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.rook.white { background-image: url('/pieces/chessnut/wR.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.bishop.white { background-image: url('/pieces/chessnut/wB.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.knight.white { background-image: url('/pieces/chessnut/wN.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.pawn.white { background-image: url('/pieces/chessnut/wP.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.king.black { background-image: url('/pieces/chessnut/bK.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.queen.black { background-image: url('/pieces/chessnut/bQ.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.rook.black { background-image: url('/pieces/chessnut/bR.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.bishop.black { background-image: url('/pieces/chessnut/bB.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.knight.black { background-image: url('/pieces/chessnut/bN.svg'); }
+.board-wrap[data-pieces='chessnut'] piece.pawn.black { background-image: url('/pieces/chessnut/bP.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.king.white { background-image: url('/pieces/fantasy/wK.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.queen.white { background-image: url('/pieces/fantasy/wQ.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.rook.white { background-image: url('/pieces/fantasy/wR.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.bishop.white { background-image: url('/pieces/fantasy/wB.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.knight.white { background-image: url('/pieces/fantasy/wN.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.pawn.white { background-image: url('/pieces/fantasy/wP.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.king.black { background-image: url('/pieces/fantasy/bK.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.queen.black { background-image: url('/pieces/fantasy/bQ.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.rook.black { background-image: url('/pieces/fantasy/bR.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.bishop.black { background-image: url('/pieces/fantasy/bB.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.knight.black { background-image: url('/pieces/fantasy/bN.svg'); }
+.board-wrap[data-pieces='fantasy'] piece.pawn.black { background-image: url('/pieces/fantasy/bP.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.king.white { background-image: url('/pieces/mpchess/wK.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.queen.white { background-image: url('/pieces/mpchess/wQ.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.rook.white { background-image: url('/pieces/mpchess/wR.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.bishop.white { background-image: url('/pieces/mpchess/wB.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.knight.white { background-image: url('/pieces/mpchess/wN.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.pawn.white { background-image: url('/pieces/mpchess/wP.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.king.black { background-image: url('/pieces/mpchess/bK.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.queen.black { background-image: url('/pieces/mpchess/bQ.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.rook.black { background-image: url('/pieces/mpchess/bR.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.bishop.black { background-image: url('/pieces/mpchess/bB.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.knight.black { background-image: url('/pieces/mpchess/bN.svg'); }
+.board-wrap[data-pieces='mpchess'] piece.pawn.black { background-image: url('/pieces/mpchess/bP.svg'); }
