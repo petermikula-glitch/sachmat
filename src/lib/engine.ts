@@ -36,15 +36,15 @@ export interface PlayStrength {
 }
 
 /** Úrovně soupeře, od začátečníka po velmistra. */
-export const LEVELS: { label: string; elo: string; strength: PlayStrength }[] = [
-  { label: 'Úroveň 1', elo: '≈ 600', strength: { skill: 0, depth: 1, movetime: 200 } },
-  { label: 'Úroveň 2', elo: '≈ 900', strength: { skill: 2, depth: 2, movetime: 300 } },
-  { label: 'Úroveň 3', elo: '≈ 1100', strength: { skill: 4, depth: 4, movetime: 400 } },
-  { label: 'Úroveň 4', elo: '≈ 1300', strength: { skill: 7, depth: 6, movetime: 500 } },
-  { label: 'Úroveň 5', elo: '≈ 1500', strength: { elo: 1500, movetime: 600 } },
-  { label: 'Úroveň 6', elo: '≈ 1800', strength: { elo: 1800, movetime: 800 } },
-  { label: 'Úroveň 7', elo: '≈ 2100', strength: { elo: 2100, movetime: 1000 } },
-  { label: 'Úroveň 8', elo: '≈ 2500+', strength: { elo: 2600, movetime: 1500 } },
+export const LEVELS: { label: string; elo: string; rating: number; strength: PlayStrength }[] = [
+  { label: 'Úroveň 1', elo: '≈ 600', rating: 600, strength: { skill: 0, depth: 1, movetime: 200 } },
+  { label: 'Úroveň 2', elo: '≈ 900', rating: 900, strength: { skill: 2, depth: 2, movetime: 300 } },
+  { label: 'Úroveň 3', elo: '≈ 1100', rating: 1100, strength: { skill: 4, depth: 4, movetime: 400 } },
+  { label: 'Úroveň 4', elo: '≈ 1300', rating: 1300, strength: { skill: 7, depth: 6, movetime: 500 } },
+  { label: 'Úroveň 5', elo: '≈ 1500', rating: 1500, strength: { elo: 1500, movetime: 600 } },
+  { label: 'Úroveň 6', elo: '≈ 1800', rating: 1800, strength: { elo: 1800, movetime: 800 } },
+  { label: 'Úroveň 7', elo: '≈ 2100', rating: 2100, strength: { elo: 2100, movetime: 1000 } },
+  { label: 'Úroveň 8', elo: '≈ 2500+', rating: 2500, strength: { elo: 2600, movetime: 1500 } },
 ];
 
 class Engine {
@@ -55,25 +55,65 @@ class Engine {
   private listener: ((line: string) => void) | null = null;
   private generation = 0;
 
+  /** počet vláken, se kterými engine běží (1 = jednovláknová verze) */
+  threads = 1;
+
+  /**
+   * Engine se načítá líně – až při prvním požadavku, aby start aplikace byl rychlý.
+   * Když je stránka „cross-origin isolated“ (hlavičky COOP/COEP z netlify.toml),
+   * použije se vícevláknová verze. Když se nepovede spustit, přejde se na jednovláknovou.
+   */
   private start(): Promise<void> {
     if (this.ready) return this.ready;
-    this.worker = new Worker('/engine/stockfish-19-lite-single.js');
-    this.worker.onmessage = (e: MessageEvent) => {
+    const cores = navigator.hardwareConcurrency || 2;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+    const want = Math.max(1, Math.min(ios ? 2 : 4, cores - 1));
+    const multi = typeof SharedArrayBuffer !== 'undefined' && globalThis.crossOriginIsolated === true && want > 1;
+    this.ready = (multi ? this.boot('/engine/stockfish-19-lite.js', want) : Promise.reject(new Error('single'))).catch(
+      () => this.boot('/engine/stockfish-19-lite-single.js', 1),
+    );
+    return this.ready;
+  }
+
+  private boot(url: string, threads: number): Promise<void> {
+    this.worker?.terminate();
+    const worker = new Worker(url);
+    this.worker = worker;
+    worker.onmessage = (e: MessageEvent) => {
       const line = typeof e.data === 'string' ? e.data : String(e.data);
       this.listener?.(line);
     };
-    this.ready = new Promise((resolve) => {
+    return new Promise<void>((resolve, reject) => {
+      const fail = () => {
+        clearTimeout(timer);
+        this.listener = null;
+        worker.terminate();
+        if (this.worker === worker) this.worker = null;
+        reject(new Error('engine'));
+      };
+      const timer = setTimeout(fail, threads > 1 ? 8000 : 30000);
+      worker.onerror = fail;
       this.listener = (line) => {
         if (line === 'uciok') this.send('isready');
         if (line === 'readyok') {
+          clearTimeout(timer);
+          worker.onerror = null;
           this.listener = null;
-          this.send('setoption name Hash value 16');
+          this.threads = threads;
+          if (threads > 1) this.send(`setoption name Threads value ${threads}`);
+          this.send(`setoption name Hash value ${threads > 1 ? 32 : 16}`);
           resolve();
         }
       };
       this.send('uci');
     });
-    return this.ready;
+  }
+
+  /** Nahřát engine v klidu (např. když uživatel otevře obrazovku se šachovnicí). */
+  warmup() {
+    const idle = (globalThis as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
+    if (idle) idle(() => void this.start());
+    else setTimeout(() => void this.start(), 500);
   }
 
   private send(cmd: string) {

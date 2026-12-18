@@ -40,8 +40,12 @@ interface GameRow {
   clock_b_ms: number | null;
   version: number;
   updated_at: string | Date;
+  invited_id?: string | null;
   white_name?: string | null;
   black_name?: string | null;
+  white_rating?: number | null;
+  black_rating?: number | null;
+  invited_name?: string | null;
 }
 
 class HttpError extends Error {
@@ -93,10 +97,12 @@ async function auth(req: Request): Promise<Player> {
 
 async function loadGame(id: string): Promise<GameRow> {
   const rows = await db.sql<GameRow>`
-    SELECT g.*, w.name AS white_name, b.name AS black_name
+    SELECT g.*, w.name AS white_name, b.name AS black_name, w.rating AS white_rating, b.rating AS black_rating,
+      i.name AS invited_name
     FROM games g
     LEFT JOIN players w ON w.id = g.white_id
     LEFT JOIN players b ON b.id = g.black_id
+    LEFT JOIN players i ON i.id = g.invited_id
     WHERE g.id = ${id.toUpperCase()}`;
   if (!rows.length) throw new HttpError(404, 'Partie s tímto kódem neexistuje.');
   return rows[0];
@@ -115,9 +121,10 @@ function view(g: GameRow, me: Player) {
     drawOffer: g.draw_offer,
     rematchId: g.rematch_id,
     version: g.version,
-    white: g.white_id ? { id: g.white_id, name: g.white_name ?? '?' } : null,
-    black: g.black_id ? { id: g.black_id, name: g.black_name ?? '?' } : null,
+    white: g.white_id ? { id: g.white_id, name: g.white_name ?? '?', rating: g.white_rating ?? null } : null,
+    black: g.black_id ? { id: g.black_id, name: g.black_name ?? '?', rating: g.black_rating ?? null } : null,
     myColor,
+    invited: g.invited_id ? { id: g.invited_id, name: g.invited_name ?? '?', me: g.invited_id === me.id } : null,
     isCreator: g.creator_id === me.id,
     updatedAt: new Date(g.updated_at).toISOString(),
     moveLimitHours: g.move_limit_hours,
@@ -242,6 +249,17 @@ function deadline(g: GameRow): Date | null {
 
 const MOVE_LIMITS = [24, 72, 168];
 const REACTIONS = ['👍', '👏', '😮', '😅', '🤔', '🔥', '😂', '🤝'];
+/** rychlé zprávy (bez volného textu – nic nevhodného se nedá napsat) */
+const QUICK_MESSAGES = [
+  'Dobrou hru!',
+  'Pěkný tah!',
+  'Dobrá partie!',
+  'Ještě jednu?',
+  'Díky!',
+  'Přemýšlím…',
+  'Musím na chvíli odejít',
+  'Ups 😅',
+];
 
 /** Má hráč dost materiálu, aby vůbec mohl dát mat? (Při vypršení času jinak remíza.) */
 function canMate(c: Chess, color: 'w' | 'b'): boolean {
@@ -281,6 +299,77 @@ async function saveIfVersion(
     WHERE id = ${g.id} AND version = ${g.version}
     RETURNING id`;
   if (!rows.length) throw new HttpError(409, 'Partie se mezitím změnila, načítám znovu.');
+  // partie právě skončila → přepočítat rating obou hráčů (díky zámku verze jen jednou)
+  if (g.status !== 'finished' && next.status === 'finished' && next.result) await updateRatings(next);
+}
+
+/**
+ * Elo mezi přáteli. Počítají se jen partie, kde oba hráči odehráli aspoň jeden tah
+ * (zrušená partie po prvním tahu nic nemění). K = 40 pro prvních 10 partií, pak 24.
+ */
+async function updateRatings(g: GameRow) {
+  if (!g.white_id || !g.black_id || g.white_id === g.black_id) return;
+  const plies = g.moves ? g.moves.split(' ').length : 0;
+  if (plies < 2) return;
+  const ps = await db.sql<{ id: string; rating: number; rated_games: number }>`
+    SELECT id, rating, rated_games FROM players WHERE id IN (${g.white_id}, ${g.black_id})`;
+  const w = ps.find((p) => p.id === g.white_id);
+  const b = ps.find((p) => p.id === g.black_id);
+  if (!w || !b) return;
+  const sw = g.result === '1-0' ? 1 : g.result === '0-1' ? 0 : 0.5;
+  const ew = 1 / (1 + Math.pow(10, (b.rating - w.rating) / 400));
+  const k = (n: number) => (n < 10 ? 40 : 24);
+  const dw = Math.round(k(w.rated_games) * (sw - ew));
+  const db_ = Math.round(k(b.rated_games) * (1 - sw - (1 - ew)));
+  await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${dw}), rated_games = rated_games + 1 WHERE id = ${w.id}`;
+  await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${db_}), rated_games = rated_games + 1 WHERE id = ${b.id}`;
+}
+
+/** Přátelé = hráči, se kterými jsem hrál(a) (nebo mě vyzvali). */
+async function friends(me: Player) {
+  const rows = await db.sql<{
+    id: string;
+    name: string;
+    rating: number;
+    rated_games: number;
+    last_seen: string | Date;
+    games: number;
+    my_score: number;
+    live_game: string | null;
+  }>`
+    WITH mine AS (
+      SELECT g.*, CASE WHEN g.white_id = ${me.id} THEN g.black_id ELSE g.white_id END AS opp
+      FROM games g
+      WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id}) AND g.white_id IS NOT NULL AND g.black_id IS NOT NULL
+    )
+    SELECT p.id, p.name, p.rating, p.rated_games, p.last_seen,
+      COUNT(*) FILTER (WHERE m.status = 'finished')::int AS games,
+      COALESCE(SUM(CASE WHEN m.status <> 'finished' OR m.result IS NULL THEN 0
+        WHEN m.result = '1/2-1/2' THEN 0.5
+        WHEN (m.result = '1-0') = (m.white_id = ${me.id}) THEN 1 ELSE 0 END), 0)::float AS my_score,
+      (SELECT g2.id FROM games g2 WHERE g2.status = 'active' AND (g2.white_id = p.id OR g2.black_id = p.id)
+        ORDER BY g2.updated_at DESC LIMIT 1) AS live_game
+    FROM mine m JOIN players p ON p.id = m.opp
+    WHERE p.id <> ${me.id}
+    GROUP BY p.id
+    ORDER BY MAX(m.updated_at) DESC
+    LIMIT 50`;
+  const [self] = await db.sql<{ rating: number; rated_games: number }>`SELECT rating, rated_games FROM players WHERE id = ${me.id}`;
+  const now = Date.now();
+  return {
+    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0 },
+    friends: rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      rating: r.rating,
+      ratedGames: r.rated_games,
+      online: now - new Date(r.last_seen).getTime() < 3 * 60_000,
+      games: r.games,
+      myScore: r.my_score,
+      oppScore: r.games - r.my_score,
+      liveGame: r.live_game,
+    })),
+  };
 }
 
 async function newGameId(): Promise<string> {
@@ -624,14 +713,19 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     throw new HttpError(404, 'Neznámá akce.');
   }
 
-  // GET /api/games – moje partie
+  // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
+  if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));
+
+  // GET /api/games – moje partie (i výzvy, které mi někdo poslal)
   if (parts[0] === 'games' && parts.length === 1 && method === 'GET') {
     const rows = await db.sql<GameRow>`
-      SELECT g.*, w.name AS white_name, b.name AS black_name
+      SELECT g.*, w.name AS white_name, b.name AS black_name, w.rating AS white_rating, b.rating AS black_rating,
+        i.name AS invited_name
       FROM games g
       LEFT JOIN players w ON w.id = g.white_id
       LEFT JOIN players b ON b.id = g.black_id
-      WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id} OR g.creator_id = ${me.id})
+      LEFT JOIN players i ON i.id = g.invited_id
+      WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id} OR g.creator_id = ${me.id} OR g.invited_id = ${me.id})
         AND (g.status <> 'finished' OR g.updated_at > NOW() - INTERVAL '14 days')
       ORDER BY g.updated_at DESC
       LIMIT 50`;
@@ -646,12 +740,30 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const incMs = tc ? tc[1] * 1000 : null;
     // hodiny a limit na tah se vylučují
     const limit = !tc && MOVE_LIMITS.includes(Number(body.moveLimitHours)) ? Number(body.moveLimitHours) : null;
+    // výzva konkrétnímu příteli (musí to být někdo, s kým už jsem hrál)
+    let invited: string | null = null;
+    if (body.opponent) {
+      const opp = String(body.opponent);
+      if (!/^[0-9a-f-]{36}$/i.test(opp)) throw new HttpError(400, 'Neplatný hráč.');
+      const known = await db.sql`
+        SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
+      if (!known.length || opp === me.id) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
+      invited = opp;
+    }
     const id = await newGameId();
     await db.sql`
       INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
-        clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms)
+        clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id)
       VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${START}, ${START}, ${limit},
-        ${clockMs}, ${incMs}, ${clockMs}, ${clockMs})`;
+        ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited})`;
+    if (invited) {
+      const tcLabel = tc ? ` na hodiny ${tc[0]} + ${tc[1]}` : '';
+      context.waitUntil(
+        notify(invited, { title: 'Výzva k partii', body: `${me.name} tě vyzývá na partii${tcLabel}. Klepni a přijmi.`, gameId: id }).catch(
+          (e) => console.error(e),
+        ),
+      );
+    }
     return gameResponse(id, me, 201);
   }
 
@@ -687,6 +799,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     case 'join': {
       if (myColor) return gameResponse(id, me);
       if (g.status !== 'waiting') throw new HttpError(409, 'Partie už má oba hráče.');
+      if (g.invited_id && g.invited_id !== me.id) throw new HttpError(403, 'Tahle výzva je pro jiného hráče.');
       await saveIfVersion(g, {
         white_id: g.white_id ?? me.id,
         black_id: g.black_id ?? me.id,
@@ -759,7 +872,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       break;
     }
     case 'cancel': {
-      if (g.creator_id !== me.id || g.status !== 'waiting') throw new HttpError(409, 'Partii už nelze zrušit.');
+      // zrušit může autor, výzvu může odmítnout i vyzvaný
+      if ((g.creator_id !== me.id && g.invited_id !== me.id) || g.status !== 'waiting')
+        throw new HttpError(409, 'Partii už nelze zrušit.');
       await db.sql`DELETE FROM games WHERE id = ${g.id} AND status = 'waiting'`;
       return Response.json({ deleted: true });
     }
@@ -806,7 +921,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     case 'react': {
       if (!myColor) throw new HttpError(403, 'V této partii nehraješ.');
       const emoji = String(body.emoji ?? '');
-      if (!REACTIONS.includes(emoji)) throw new HttpError(400, 'Neznámá reakce.');
+      if (!REACTIONS.includes(emoji) && !QUICK_MESSAGES.includes(emoji)) throw new HttpError(400, 'Neznámá reakce.');
       const prev = Number((myColor === 'w' ? g.reaction_w : g.reaction_b)?.split('|')[1] ?? 0);
       if (Date.now() - prev < 2000) throw new HttpError(429, 'Pomaleji s reakcemi 🙂');
       const value = `${emoji}|${Date.now()}`;

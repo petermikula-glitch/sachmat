@@ -22,23 +22,37 @@
     --target-size: 44px;
   }
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f5f1ea;
-    --panel: #ffffff;
-    --panel-2: #ebe4d8;
-    --text: #23201c;
-    --muted: #6b645a;
-    --accent: #9a6a12;
-    --good: #2b8a3e;
-    --bad: #c92a2a;
-    color-scheme: light;
+:root {
+  /* místo pro souřadnice vedle šachovnice */
+  --cpad: clamp(15px, 4.2vw, 20px);
+}
+/* iOS přiblíží stránku při psaní do pole s písmem menším než 16 px a už ji nevrátí */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
   }
+}
+/* světlý vzhled: data-theme nastavuje src/lib/theme.ts (podle systému nebo volby v Nastavení) */
+:root[data-theme='light'] {
+  --bg: #f5f1ea;
+  --panel: #ffffff;
+  --panel-2: #ebe4d8;
+  --text: #23201c;
+  --muted: #6b645a;
+  --accent: #9a6a12;
+  --good: #2b8a3e;
+  --bad: #c92a2a;
+  color-scheme: light;
 }
 * {
   box-sizing: border-box;
 }
 html {
+  /* žádné přiblížení dvojím ťuknutím (např. rychlé ťuknutí na figuru a pole) – stránka by „ujela“ do strany;
+     přiblížení dvěma prsty zůstává */
+  touch-action: manipulation;
   scroll-padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
 }
 body {
@@ -142,7 +156,7 @@ label:has(input[type='radio']) {
   min-height: 100dvh;
 }
 main {
-  padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+  padding: max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.6rem)) max(0.75rem, env(safe-area-inset-right, 0px))
     calc(var(--nav-h) + 1.25rem + env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
   max-width: 1400px;
   margin: 0 auto;
@@ -306,12 +320,17 @@ cg-wrap,
 }
 
 /* ---------- iOS: průhledný stavový řádek má bílý text, ve světlém režimu pod něj dáme tmavý pruh ---------- */
-@media (prefers-color-scheme: light) and (display-mode: standalone) {
+@media (display-mode: standalone) {
   body::before {
     content: '';
     position: fixed;
     inset: 0 0 auto 0;
     height: env(safe-area-inset-top, 0px);
+    background: var(--bg);
+    z-index: 40;
+    pointer-events: none;
+  }
+  :root[data-theme='light'] body::before {
     background: #1c1a17;
     z-index: 40;
     pointer-events: none;

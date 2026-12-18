@@ -4,6 +4,7 @@
 // v aplikaci se zobrazují česky.
 
 import { ZAHAJENI, MATY, KOMBINACE, STRUKTURA, PRAKTICKA } from './book-extra';
+import { ITALSKA, LONDYN, OBRANA_E4, OBRANA_D4, VEZOVE_KONCOVKY, PLANY, UTOK_NA_KRALE } from './book-extra2';
 
 export type Block =
   | { t: 'h'; text: string }
@@ -23,7 +24,32 @@ export type Block =
       /** nabídnout „Zahraj si tuto pozici s trenérem“ */
       play?: boolean;
     }
-  | { t: 'go'; label: string; to: string };
+  | { t: 'go'; label: string; to: string }
+  /**
+   * Kvízová pozice: čtenář musí na desce zahrát řešení.
+   * `solution` jsou tahy v SAN; sudé indexy hraje čtenář, liché odpoví soupeř automaticky.
+   */
+  | {
+      t: 'quiz';
+      fen?: string;
+      moves?: string[];
+      question: string;
+      solution: string[];
+      explanation: string;
+      orientation?: 'white' | 'black';
+    }
+  /** Otázka s výběrem odpovědi (volitelně s diagramem). */
+  | {
+      t: 'choice';
+      question: string;
+      options: string[];
+      correct: number;
+      explanation: string;
+      fen?: string;
+      moves?: string[];
+      arrows?: [string, string, ('green' | 'red' | 'blue' | 'yellow')?][];
+      orientation?: 'white' | 'black';
+    };
 
 export interface Chapter {
   id: string;
@@ -427,12 +453,28 @@ export const BOOK: Chapter[] = [
   byId('jak-trenovat'),
   byId('pozornost'),
   ZAHAJENI,
+  ITALSKA,
+  LONDYN,
+  OBRANA_E4,
+  OBRANA_D4,
   byId('taktika'),
   MATY,
   KOMBINACE,
+  UTOK_NA_KRALE,
   byId('propocet'),
   byId('strategie'),
+  PLANY,
   STRUKTURA,
   byId('koncovky'),
+  VEZOVE_KONCOVKY,
   PRAKTICKA,
+];
+
+/** Části knížky pro přehledný obsah. */
+export const PARTS: { title: string; ids: string[] }[] = [
+  { title: 'Základy tréninku', ids: ['jak-trenovat', 'pozornost'] },
+  { title: 'Zahájení', ids: ['zahajeni', 'italska', 'londynsky-system', 'obrana-e4', 'obrana-d4'] },
+  { title: 'Taktika a útok', ids: ['taktika', 'maty', 'kombinace', 'utok-na-krale', 'propocet'] },
+  { title: 'Strategie', ids: ['strategie', 'plany-stredni-hry', 'struktura'] },
+  { title: 'Koncovky a praxe', ids: ['koncovky', 'vezove-koncovky', 'prakticka-hra'] },
 ];

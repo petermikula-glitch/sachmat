@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { Chessground } from 'chessground';
-  import type { Api } from 'chessground/api';
-  import type { Key } from 'chessground/types';
-  import type { DrawShape } from 'chessground/draw';
+  import { Chessground } from '@lichess-org/chessground';
+  import type { Api } from '@lichess-org/chessground/api';
+  import type { Key } from '@lichess-org/chessground/types';
+  import type { DrawShape } from '@lichess-org/chessground/draw';
   import { Chess, type Square } from 'chess.js';
-  import 'chessground/assets/chessground.base.css';
-  import 'chessground/assets/chessground.brown.css';
-  import 'chessground/assets/chessground.cburnett.css';
+  import '@lichess-org/chessground/assets/chessground.base.css';
+  import '@lichess-org/chessground/assets/chessground.brown.css';
+  import '@lichess-org/chessground/assets/chessground.cburnett.css';
+  import '../board-themes.css';
   import { settings } from '../lib/store.svelte';
   import { boardFocus } from '../lib/boardFocus.svelte';
 
@@ -20,7 +21,21 @@
     shapes?: { orig: string; dest?: string; brush?: string }[];
     marked?: string[];
     coordinates?: boolean;
+    /** povolit předtah, když je na tahu soupeř */
+    premove?: boolean;
+    /** editor pozice: figury se dají volně přesouvat a odhodit mimo desku */
+    editable?: boolean;
+    /** skrýt figury (cvičení „naslepo“) */
+    hidePieces?: boolean;
     onmove?: (from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') => void;
+    /** švihnutí prstem po desce: -1 = zpět (doprava), 1 = vpřed (doleva) */
+    onswipe?: (dir: -1 | 1) => void;
+    /** klepnutí na pole (cvičení, editor) */
+    onselect?: (sq: Square) => void;
+    /** editor: změna rozestavení (část FEN s figurami) */
+    onchange?: (placement: string) => void;
+    /** přístup k API chessground (editor) */
+    onready?: (api: Api) => void;
   }
 
   let {
@@ -31,7 +46,14 @@
     shapes = [],
     marked = [],
     coordinates = true,
+    premove = false,
+    editable = false,
+    hidePieces = false,
     onmove,
+    onswipe,
+    onselect,
+    onchange,
+    onready,
   }: Props = $props();
 
   let el: HTMLDivElement;
@@ -39,8 +61,13 @@
   let promo = $state<{ from: Square; to: Square; color: 'w' | 'b' } | null>(null);
 
   function dests(f: string): Map<Key, Key[]> {
-    const chess = new Chess(f);
     const map = new Map<Key, Key[]>();
+    let chess: Chess;
+    try {
+      chess = new Chess(f);
+    } catch {
+      return map;
+    }
     for (const m of chess.moves({ verbose: true })) {
       const arr = map.get(m.from as Key) ?? [];
       arr.push(m.to as Key);
@@ -49,24 +76,51 @@
     return map;
   }
 
+  function turnOf(f: string): 'white' | 'black' {
+    return f.split(' ')[1] === 'b' ? 'black' : 'white';
+  }
+
   function config() {
-    const chess = new Chess(fen);
-    const turn = chess.turn() === 'w' ? 'white' : 'black';
-    const canMove = movable !== 'none' && movable === turn;
+    if (editable) {
+      return {
+        fen,
+        orientation,
+        coordinates,
+        coordinatesOnSquares: false,
+        lastMove: undefined,
+        check: false,
+        movable: { free: true, color: 'both' as const, dests: new Map(), showDests: false },
+        premovable: { enabled: false },
+        draggable: { enabled: true, showGhost: true, deleteOnDropOff: true },
+        highlight: { lastMove: false, check: false, custom: new Map<Key, string>() },
+        drawable: { autoShapes: shapes as DrawShape[] },
+      };
+    }
+    let inCheck = false;
+    try {
+      inCheck = new Chess(fen).inCheck();
+    } catch {
+      /* neplatná pozice */
+    }
+    const turn = turnOf(fen);
+    const mine = movable !== 'none' && movable === turn;
+    const pre = premove && movable !== 'none' && movable !== turn;
     return {
       fen,
       orientation,
-      turnColor: turn as 'white' | 'black',
-      check: chess.inCheck() ? (turn as 'white' | 'black') : false,
+      turnColor: turn,
+      check: inCheck ? turn : false,
       lastMove: (lastMove ?? undefined) as Key[] | undefined,
       coordinates,
-      coordinatesOnSquares: coordinates && settings.squareNames,
+      coordinatesOnSquares: false,
       movable: {
         free: false,
-        color: canMove ? (movable as 'white' | 'black') : undefined,
-        dests: canMove ? dests(fen) : new Map(),
+        color: mine || pre ? (movable as 'white' | 'black') : undefined,
+        dests: mine ? dests(fen) : new Map(),
         showDests: true,
       },
+      premovable: { enabled: pre || (premove && mine), showDests: true, castle: true },
+      draggable: { enabled: true, showGhost: true, deleteOnDropOff: false },
       highlight: {
         lastMove: true,
         check: true,
@@ -81,8 +135,13 @@
   }
 
   function handleMove(orig: Key, dest: Key) {
-    const chess = new Chess(fen);
-    const piece = chess.get(orig as Square);
+    if (editable) return;
+    let piece;
+    try {
+      piece = new Chess(fen).get(orig as Square);
+    } catch {
+      return;
+    }
     if (piece?.type === 'p' && (dest[1] === '8' || dest[1] === '1')) {
       promo = { from: orig as Square, to: dest as Square, color: piece.color };
       return;
@@ -102,27 +161,66 @@
     cg?.set(config());
   }
 
+  function events() {
+    return {
+      select: (k: Key) => onselect?.(k as Square),
+      change: () => {
+        if (editable && cg) onchange?.(cg.getFen());
+      },
+    };
+  }
+
   onMount(() => {
     cg = Chessground(el, {
       ...config(),
       animation: { enabled: true, duration: 180 },
-      premovable: { enabled: false },
-      draggable: { enabled: true, showGhost: true },
       blockTouchScroll: true,
       movable: { ...config().movable, events: { after: handleMove } },
+      events: events(),
     });
+    onready?.(cg);
   });
 
   onDestroy(() => cg?.destroy());
 
   $effect(() => {
     // znovu nastavit při každé změně vstupů
-    void [fen, orientation, movable, lastMove, shapes, marked, boardFocus.n, boardFocus.squares];
+    void [fen, orientation, movable, lastMove, shapes, marked, boardFocus.n, boardFocus.squares, premove, editable];
     if (!cg) return;
     const c = config();
+    if (editable && cg.getFen() === fen.split(' ')[0]) {
+      // editor: neresetovat desku, kterou uživatel právě upravuje
+      cg.set({ orientation });
+      return;
+    }
     cg.set({ ...c, movable: { ...c.movable, events: { after: handleMove } } });
     cg.setAutoShapes(shapes as DrawShape[]);
+    // předtah se zahraje, jakmile jsme na tahu
+    if (premove && movable !== 'none' && movable === turnOf(fen)) {
+      queueMicrotask(() => cg?.playPremove());
+    }
   });
+
+  // ---------- švihnutí prstem: listování tahy ----------
+  let touch: { x: number; y: number; t: number; piece: boolean } | null = null;
+  function onTouchStart(e: TouchEvent) {
+    if (!onswipe || e.touches.length !== 1 || !cg) return (touch = null);
+    const t = e.touches[0];
+    const key = cg.getKeyAtDomPos([t.clientX, t.clientY]);
+    touch = { x: t.clientX, y: t.clientY, t: Date.now(), piece: !!(key && cg.state.pieces.get(key)) };
+  }
+  function onTouchEnd(e: TouchEvent) {
+    if (!touch || !onswipe) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touch.x;
+    const dy = t.clientY - touch.y;
+    const fast = Date.now() - touch.t < 600;
+    // tah figurou není švihnutí
+    if (!touch.piece && fast && Math.abs(dx) > 50 && Math.abs(dy) < Math.abs(dx) * 0.6) {
+      onswipe(dx > 0 ? -1 : 1);
+    }
+    touch = null;
+  }
 
   const PIECES = [
     ['q', 'Dáma'],
@@ -133,7 +231,16 @@
   const roleName = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' } as const;
 </script>
 
-<div class="board-wrap">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="board-wrap"
+  class:coords-out={coordinates}
+  class:hide-pieces={hidePieces}
+  data-board={settings.boardTheme}
+  data-pieces={settings.pieceSet}
+  ontouchstart={onTouchStart}
+  ontouchend={onTouchEnd}
+>
   <div class="cg-wrap" bind:this={el}></div>
   {#if promo}
     <div class="promo" role="dialog" aria-label="Proměna pěšce">
@@ -142,10 +249,11 @@
         {#each PIECES as [p, label]}
           <button class="promo-btn cg-wrap" onclick={() => choosePromo(p)} aria-label={label}>
             <piece class="{roleName[p]} {promo.color === 'w' ? 'white' : 'black'}"></piece>
+            <span>{label}</span>
           </button>
         {/each}
       </div>
-      <button class="link" onclick={cancelPromo}>Zrušit</button>
+      <button class="cancel" onclick={cancelPromo}>Zrušit</button>
     </div>
   {/if}
 </div>
@@ -157,55 +265,48 @@
     aspect-ratio: 1;
     container-type: inline-size;
   }
-  /* Souřadnice: větší, tučnější a kontrastnější než výchozí (na telefonu nebyly vidět) */
+  /* Souřadnice vně šachovnice: vlevo čísla řad, dole písmena sloupců.
+     Nepřekrývají figury a jsou čitelné na všech barvách šachovnice. */
+  .board-wrap.coords-out {
+    padding: 0 0 var(--cpad) var(--cpad);
+  }
+  /* souřadnice jsou mimo plochu desky – nesmí se oříznout */
+  .board-wrap.coords-out > :global(.cg-wrap) {
+    overflow: visible;
+  }
+  .board-wrap.coords-out :global(cg-board) {
+    border-radius: 4px;
+    overflow: hidden;
+  }
   .board-wrap :global(.cg-wrap coords) {
     opacity: 1;
     font-family: system-ui, -apple-system, sans-serif;
     font-weight: 700;
-    font-size: clamp(10px, 3.4cqw, 17px);
-  }
-  .board-wrap :global(.cg-wrap coords.files) {
+    font-size: clamp(12px, 3.4vw, 15px);
+    line-height: 1;
+    color: var(--text);
+    text-shadow: none;
     text-transform: none;
-    bottom: 1px;
-    left: 0;
-    height: auto;
-    text-align: right;
   }
-  .board-wrap :global(.cg-wrap coords.files coord) {
-    padding-right: 0.25em;
+  .board-wrap :global(.cg-wrap coords coord) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: none;
+    padding: 0;
+    color: inherit;
   }
   .board-wrap :global(.cg-wrap coords.ranks) {
-    left: 0.2em;
+    left: calc(-1 * var(--cpad));
     top: 0;
-    width: auto;
+    width: var(--cpad);
+    height: 100%;
   }
-  .board-wrap :global(.cg-wrap coords.ranks coord) {
-    transform: none;
-    padding-top: 0.1em;
-  }
-  .board-wrap :global(.cg-wrap coords.squares) {
-    text-transform: none;
-    font-size: clamp(9px, 2.7cqw, 14px);
-    font-weight: 700;
-  }
-  /* tmavý text na světlých polích, světlý se stínem na tmavých */
-  .board-wrap :global(.orientation-white .ranks :nth-child(odd)),
-  .board-wrap :global(.orientation-white .files :nth-child(even)),
-  .board-wrap :global(.orientation-black .ranks :nth-child(even)),
-  .board-wrap :global(.orientation-black .files :nth-child(odd)),
-  .board-wrap :global(coords.squares:nth-of-type(odd) :nth-child(even)),
-  .board-wrap :global(coords.squares:nth-of-type(even) :nth-child(odd)) {
-    color: #5b3a17;
-    text-shadow: none;
-  }
-  .board-wrap :global(.orientation-white .ranks :nth-child(even)),
-  .board-wrap :global(.orientation-white .files :nth-child(odd)),
-  .board-wrap :global(.orientation-black .ranks :nth-child(odd)),
-  .board-wrap :global(.orientation-black .files :nth-child(even)),
-  .board-wrap :global(coords.squares:nth-of-type(odd) :nth-child(odd)),
-  .board-wrap :global(coords.squares:nth-of-type(even) :nth-child(even)) {
-    color: #fffaf0;
-    text-shadow: 0 0 2px rgb(0 0 0 / 0.55);
+  .board-wrap :global(.cg-wrap coords.files) {
+    left: 0;
+    bottom: calc(-1 * var(--cpad));
+    width: 100%;
+    height: var(--cpad);
   }
   /* pole ukázané z textu trenéra */
   :global(cg-board square.focus) {
@@ -230,34 +331,63 @@
   :global(cg-board square.marked) {
     background: radial-gradient(circle, rgba(255, 200, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 60%, transparent 70%);
   }
+  .hide-pieces :global(piece) {
+    visibility: hidden;
+  }
   .promo {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.72);
+    background: rgba(0, 0, 0, 0.75);
     display: grid;
     place-content: center;
-    gap: 0.75rem;
+    justify-items: center;
+    gap: 3cqw;
     text-align: center;
     z-index: 10;
     color: #fff;
+    font-size: clamp(14px, 4cqw, 20px);
+  }
+  .promo p {
+    margin: 0;
+    font-weight: 700;
   }
   .promo-choices {
-    display: flex;
-    gap: 0.5rem;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 3cqw;
   }
   .promo-btn {
-    width: 64px;
-    height: 64px;
+    width: min(30cqw, 140px);
+    height: min(30cqw, 140px);
     background: #f0d9b5;
-    border-radius: 8px;
+    border-radius: 12px;
     position: relative;
     padding: 0;
+    border: 3px solid transparent;
+    color: #2b2116;
+  }
+  .promo-btn:hover,
+  .promo-btn:focus-visible {
+    border-color: var(--accent);
   }
   .promo-btn :global(piece) {
     position: absolute;
-    inset: 4px;
+    inset: 6% 12% 20%;
     width: auto;
     height: auto;
-    background-size: cover;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+  .promo-btn span {
+    position: absolute;
+    inset: auto 0 4% 0;
+    font-size: clamp(11px, 3.2cqw, 15px);
+    font-weight: 700;
+  }
+  .cancel {
+    background: transparent;
+    color: #fff;
+    border: 1px solid rgb(255 255 255 / 0.5);
   }
 </style>

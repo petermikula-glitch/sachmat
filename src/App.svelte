@@ -13,18 +13,32 @@
   import Endgames from './views/Endgames.svelte';
   import Progress from './views/Progress.svelte';
   import ImportGames from './views/ImportGames.svelte';
+  import Drills from './views/Drills.svelte';
+  import Storm from './views/Storm.svelte';
+  import PlanPuzzles from './views/PlanPuzzles.svelte';
+  import Typical from './views/Typical.svelte';
+  import OpeningTrainer from './views/OpeningTrainer.svelte';
+  import Editor from './views/Editor.svelte';
+  import FamousGames from './views/FamousGames.svelte';
+  import Glossary from './views/Glossary.svelte';
+  import Onboarding from './components/Onboarding.svelte';
+  import Icon, { type IconName } from './components/Icon.svelte';
+  import { settings, stats } from './lib/store.svelte';
+  import { initTheme } from './lib/theme';
+
+  initTheme();
 
   const parts = $derived(route.path.split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
   const navKey = $derived(section === 'ulohy' || section === 'pokrok' ? 'trenink' : section);
 
-  const NAV = [
-    { href: '#/', key: '', label: 'Domů', icon: '⌂' },
-    { href: '#/hra', key: 'hra', label: 'Hra', icon: '♞' },
-    { href: '#/online', key: 'online', label: 'Online', icon: '👥' },
-    { href: '#/trenink', key: 'trenink', label: 'Trénink', icon: '⚡' },
-    { href: '#/knizka', key: 'knizka', label: 'Knížka', icon: '📖' },
-    { href: '#/nastaveni', key: 'nastaveni', label: 'Nastavení', icon: '⚙' },
+  const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
+    { href: '#/', key: '', label: 'Domů', icon: 'home' },
+    { href: '#/hra', key: 'hra', label: 'Hra', icon: 'knight' },
+    { href: '#/online', key: 'online', label: 'Online', icon: 'users' },
+    { href: '#/trenink', key: 'trenink', label: 'Trénink', icon: 'bolt' },
+    { href: '#/knizka', key: 'knizka', label: 'Knížka', icon: 'book' },
+    { href: '#/nastaveni', key: 'nastaveni', label: 'Nastavení', icon: 'gear' },
   ];
 </script>
 
@@ -40,7 +54,7 @@
       {#if section === 'hra'}
         <Game />
       {:else if section === 'ulohy'}
-        <Puzzles />
+        {#key parts[1]}<Puzzles daily={parts[1] === 'dnes'} />{/key}
       {:else if section === 'trenink'}
         {#if parts[1] === 'chyby'}
           <Mistakes />
@@ -50,13 +64,31 @@
           <Endgames id={parts[2]} />
         {:else if parts[1] === 'import'}
           <ImportGames />
+        {:else if parts[1] === 'propocet'}
+          {#key parts[2]}<Drills type={parts[2]} />{/key}
+        {:else if parts[1] === 'bourka'}
+          <Storm />
+        {:else if parts[1] === 'plany'}
+          <PlanPuzzles />
+        {:else if parts[1] === 'typicke'}
+          <Typical />
+        {:else if parts[1] === 'repertoar'}
+          {#key parts[2]}<OpeningTrainer id={parts[2]} />{/key}
+        {:else if parts[1] === 'editor'}
+          <Editor />
         {:else}
           <Training />
         {/if}
       {:else if section === 'pokrok'}
         <Progress />
       {:else if section === 'knizka'}
-        {#key parts[1]}<Book id={parts[1]} />{/key}
+        {#if parts[1] === 'partie'}
+          {#key parts[2]}<FamousGames id={parts[2]} />{/key}
+        {:else if parts[1] === 'slovnicek'}
+          <Glossary term={parts[2]} />
+        {:else}
+          {#key parts[1]}<Book id={parts[1]} />{/key}
+        {/if}
       {:else if section === 'online'}
         {#key parts[1]}<Online id={parts[1]} />{/key}
       {:else if section === 'nastaveni'}
@@ -69,9 +101,12 @@
   <nav class="bottom" aria-label="Navigace">
     {#each NAV as n}
       <a href={n.href} class:active={navKey === n.key} aria-current={navKey === n.key ? 'page' : undefined}>
-        <span class="i" aria-hidden="true">{n.icon}</span>
+        <span class="i"><Icon name={n.icon} /></span>
         <span>{n.label}</span>
       </a>
     {/each}
   </nav>
 </div>
+{#if !settings.onboarded && stats.games + stats.puzzlesSolved === 0}
+  <Onboarding />
+{/if}

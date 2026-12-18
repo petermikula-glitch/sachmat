@@ -1,8 +1,24 @@
 <script lang="ts">
-  import { stats, today } from '../lib/store.svelte';
+  import { stats, today, streak, dailyProgress } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
   import { mistakes } from '../lib/training.svelte';
   import InstallCard from '../components/InstallCard.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Board from '../components/Board.svelte';
+  import { dailyPuzzle, type Puzzle } from '../content/puzzles';
+  import { tryMove } from '../lib/chessutil';
+
+  const days = $derived(streak());
+  const plan = $derived(dailyProgress());
+  const R = 34;
+  const CIRC = 2 * Math.PI * R;
+
+  let daily = $state<{ p: Puzzle; fen: string } | null>(null);
+  const dailyDone = $derived(stats.dailyDone.includes(today()));
+  dailyPuzzle(today()).then((p) => {
+    const r = p.pre ? tryMove(p.fen, p.pre) : null;
+    daily = { p, fen: r ? r.chess.fen() : p.fen };
+  });
 
   const day = $derived(stats.days[today()] ?? { puzzles: 0, games: 0 });
   const nextChapter = $derived(BOOK.find((c) => !stats.chaptersRead.includes(c.id)));
@@ -31,6 +47,45 @@
 
   <InstallCard />
 
+  <div class="card today">
+    <div class="ring" title="Dnešní plán">
+      <svg viewBox="0 0 80 80" width="80" height="80" role="img" aria-label="Dnešní plán splněn na {Math.round(plan.value * 100)} %">
+        <circle cx="40" cy="40" r={R} class="track" />
+        <circle
+          cx="40"
+          cy="40"
+          r={R}
+          class="fill"
+          class:full={plan.value >= 1}
+          stroke-dasharray="{CIRC * plan.value} {CIRC}"
+          transform="rotate(-90 40 40)"
+        />
+        <text x="40" y="45" text-anchor="middle">{Math.round(plan.value * 100)}%</text>
+      </svg>
+    </div>
+    <div class="today-text">
+      <strong>{plan.value >= 1 ? 'Dnešní plán splněn! 🎉' : 'Dnešní plán'}</strong>
+      <span class="muted small">{plan.parts.map((p) => `${p.label} ${Math.min(p.done, p.goal)}/${p.goal}`).join(' · ')}</span>
+      <span class="streak" class:off={!days}>
+        <Icon name="flame" size={18} />
+        {days ? `${days} ${days === 1 ? 'den' : days < 5 ? 'dny' : 'dní'} v řadě` : 'Začni dnes sérii tréninku'}
+      </span>
+    </div>
+  </div>
+
+  {#if daily}
+    <a class="card daily" href="#/ulohy/dnes">
+      <div class="mini"><Board fen={daily.fen} orientation={daily.fen.split(' ')[1] === 'w' ? 'white' : 'black'} coordinates={false} /></div>
+      <div>
+        <strong>Taktika dne</strong>
+        <span class="muted small">
+          {dailyDone ? 'Dnes vyřešeno ✓ Zítra bude nová.' : `Na tahu je ${daily.fen.split(' ')[1] === 'w' ? 'bílý' : 'černý'}. Najdeš nejlepší tah?`}
+        </span>
+        <span class="chip">obtížnost {daily.p.rating}</span>
+      </div>
+    </a>
+  {/if}
+
   <div class="card">
     <h2>Dnešní trénink</h2>
     <ul class="goals">
@@ -58,22 +113,22 @@
 
   <nav class="tiles" aria-label="Hlavní části">
     <a class="tile" href="#/hra">
-      <span class="ico" aria-hidden="true">♞</span>
+      <span class="ico"><Icon name="knight" size={28} /></span>
       <strong>{hasGame ? 'Pokračovat v partii' : 'Hrát s trenérem'}</strong>
       <span class="muted">Trenér hlídá tvou pozornost a vysvětluje chyby.</span>
     </a>
     <a class="tile" href="#/online">
-      <span class="ico" aria-hidden="true">👥</span>
+      <span class="ico"><Icon name="users" size={28} /></span>
       <strong>Online s přáteli</strong>
       <span class="muted">Pozvi kamaráda kódem nebo odkazem a hrajte spolu.</span>
     </a>
     <a class="tile" href="#/trenink">
-      <span class="ico" aria-hidden="true">⚡</span>
+      <span class="ico"><Icon name="bolt" size={28} /></span>
       <strong>Trénink</strong>
       <span class="muted">Úlohy (rating {stats.puzzleRating}), Moje chyby, Strážce, koncovky.</span>
     </a>
     <a class="tile" href="#/knizka">
-      <span class="ico" aria-hidden="true">📖</span>
+      <span class="ico"><Icon name="book" size={28} /></span>
       <strong>Knížka</strong>
       <span class="muted">{stats.chaptersRead.length}/{BOOK.length} kapitol přečteno.</span>
     </a>
@@ -88,6 +143,7 @@
       <div><dt>Zachráněné hrubé chyby</dt><dd>{stats.blundersSaved}</dd></div>
       <div><dt>Hrubé chyby v partiích</dt><dd>{stats.blundersPlayed}</dd></div>
       <div><dt>Úlohy vyřešeno</dt><dd>{stats.puzzlesSolved}</dd></div>
+      <div><dt>Odhad ratingu (partie)</dt><dd>{stats.gameRating}</dd></div>
     </dl>
   </div>
 </section>
@@ -180,7 +236,72 @@
     border-color: var(--accent);
   }
   .ico {
-    font-size: 1.8rem;
+    color: var(--accent);
+  }
+  .today {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+  .ring .track {
+    fill: none;
+    stroke: var(--panel-2);
+    stroke-width: 8;
+  }
+  .ring .fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.6s;
+  }
+  .ring .fill.full {
+    stroke: var(--good);
+  }
+  .ring text {
+    fill: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .today-text {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: #ff922b;
+    font-weight: 700;
+  }
+  .streak.off {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .daily {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid transparent;
+  }
+  .daily:hover,
+  .daily:focus-visible {
+    border-color: var(--accent);
+  }
+  .daily > div:last-child {
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
+  }
+  .mini {
+    width: 110px;
+    flex: none;
+    pointer-events: none;
   }
   .stats {
     display: grid;

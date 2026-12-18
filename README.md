@@ -16,17 +16,29 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - **Strážce** – rychlé kolo 10 pozic: „Je tento tah bezpečný?“ a „Co hrozí?“, měří úspěšnost a čas.
   - **Koncovky** – 8 základních koncovek (maty, pravidlo čtverce, opozice, Lucena, Philidor) proti plné síle enginu.
   - **Import partií** z Lichess a Chess.com (veřejná API) s rozborem a uložením chyb.
+  - **Bouřka úloh** – 3 minuty, co nejvíc úloh se stoupající obtížností (chyba −10 s, série 5 správných +3 s), rekord se ukládá.
+  - **Propočet a vizualizace** – cesta jezdce (kolik tahů na pole), naslepo („kde skončila figura po těchto tazích?“) a „spočítej všechny šachy a braní“.
+  - **Strategické úlohy** – „vyber nejlepší plán ze tří“ s vysvětlením každé možnosti.
+  - **Typické pozice** – izolovaný pěšec, opačné rošády, minoritní útok… s plánem a hrou proti enginu.
+  - **Trenažér zahájení** – repertoár s opakováním v rozestupech (Leitnerovy přihrádky 0, 1, 3, 7, 14, 30, 60 dní).
+  - **Editor pozice** – postav libovolnou pozici, nech ji rozebrat (3 nejlepší varianty) nebo ji dohraj s trenérem.
+- **Taktika dne** na úvodní obrazovce (stejná úloha pro všechny, mění se o půlnoci), **série dní** 🔥 a **kruh denního plánu** (10 úloh, 1 partie, 1 cvičení).
+- **Hra s trenérem navíc** – graf hodnocení po partii (ťuknutím přejdeš na tah), název zahájení (lichess-org/chess-openings, CC0), režim **pomalého myšlení** (před každým tahem kontrolní seznam: šachy, braní, hrozby), **odhad ratingu** z partií a volitelně **adaptivní síla** soupeře, předtahy (premove) a přejetí prstem po šachovnici pro procházení tahů.
+- **Vzhled** – světlý/tmavý/automatický motiv, 6 barev šachovnice (hnědá, dřevo, modrá, zelená, šedá, fialová), 5 sad figur, SVG ikony, úvodní průvodce pro nové hráče.
 - **Můj pokrok** – přesnost a hrubé chyby v čase, úspěšnost podle taktických témat, rady co trénovat.
 - **AI trenér** – otázky k pozici nebo rozbor partie vlastními slovy. Volá Claude (`claude-opus-5-5`) přes Netlify AI Gateway z funkce `/api/coach`; klíč doplňuje Netlify sám (proměnné `ANTHROPIC_API_KEY` a `ANTHROPIC_BASE_URL`), v repozitáři nic není. Varianty bere jen z analýzy Stockfishe, kterou mu aplikace pošle. Denní limity: `AI_DAILY_LIMIT_PLAYER` (výchozí 30 otázek na hráče) a `AI_DAILY_LIMIT_TOTAL` (výchozí 200 celkem), nastavují se v proměnných prostředí na Netlify. Spotřebovává kredity AI Gateway.
 - **Synchronizace mezi zařízeními** (Nastavení → „iPhone, iPad a další zařízení“) – jedno zařízení vytvoří párovací kód (6 znaků, platí 10 minut, jednorázový), druhé ho zadá a dostane vlastní token ke stejnému hráči (tabulka `player_tokens`). Data (chyby, statistiky, historie, nastavení…) se ukládají po klíčích do `player_data`. Při startu a návratu do aplikace se data stáhnou, sloučí (chyby podle id, historie sjednocením, čísla ve statistikách maximem) a nahrají; server odmítne přepsat klíč, který mezitím změnilo jiné zařízení (`/api/sync`, `/api/link`, `/api/link/claim`).
 - **Záloha** – export a import všech dat do souboru JSON (Nastavení).
 - **Denní připomínka tréninku** – v Nastavení se zvolí hodina; plánovaná funkce `netlify/functions/remind.mts` (každou hodinu) pošle push jen tomu, kdo ten den ještě netrénoval, a napíše, kolik chyb čeká na zopakování (časové pásmo podle zařízení).
 - **Export partie** – PGN přes systémové sdílení (nebo schránku) a odkaz na rozbor na Lichess.
-- **Značení polí** – výrazné souřadnice, volitelně název na každém poli (Nastavení), a pole či tahy zmíněné v radách trenéra (např. „f7“, „Dxf7“) jdou ťuknutím zvýraznit na šachovnici.
+- **Značení polí** – výrazné souřadnice na okrajích šachovnice a pole či tahy zmíněné v radách trenéra (např. „f7“, „Dxf7“) jdou ťuknutím zvýraznit na šachovnici.
 - **iPhone a iPad** – rozložení na šířku (šachovnice vlevo, ovládání vpravo, navigace v liště), tmavý pruh pod stavovým řádkem ve světlém režimu, návod k přidání na plochu (iOS 26: „Otevřít jako webovou aplikaci“), trvalé úložiště (`navigator.storage.persist`), displej nezhasne během partie a úloh (Wake Lock), jemná haptika při tazích (iOS 18+), klávesové zkratky pro iPad s klávesnicí (←/→ procházení, H nápověda, T hrozba, U zpět, F otočit, Esc).
-- **Úlohy** – přes 5 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
-- **Knížka** – 11 kapitol: jak trénovat, myšlenkový postup proti přehlédnutím, zásady a pasti v zahájení, taktické motivy, matové obrazce, kombinace, propočet variant, strategie, pěšci a slabá pole, koncovky, praktická hra. Diagramy se dají přehrát a pozice zahrát s trenérem.
-- **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení, volitelný limit času na tah (1, 3 nebo 7 dní – po vypršení si soupeř může vzít výhru) a emoji reakce.
+- **Úlohy** – přes 41 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Základních 5 000 je v aplikaci vždy (i offline), rozšířené sady po tématech (`public/data/puzzles/*.json`) se stahují až při výběru tématu. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
+- **Knížka** – 18 kapitol v pěti částech: jak trénovat, myšlenkový postup proti přehlédnutím, zásady zahájení, italská hra, londýnský systém, obrana proti 1.e4 a 1.d4, taktické motivy, matové obrazce, kombinace, útok na krále, propočet variant, strategie, plány ve střední hře, pěšci a slabá pole, koncovky, věžové koncovky, praktická hra. Diagramy se dají přehrát a pozice zahrát s trenérem. Na konci každé kapitoly je **kvíz** (zahraj tah na šachovnici nebo vyber odpověď), pojmy v textu odkazují do **slovníčku**.
+- **Slavné partie** – komentované partie (Morphy, Anderssen, Steinitz, Lasker, Capablanca, Rubinstein, Fischer, Karpov…) s česky psanými poznámkami a zastávkami „Co bys teď zahrál?“.
+- **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení, volitelný limit času na tah (1, 3 nebo 7 dní – po vypršení si soupeř může vzít výhru), emoji reakce a rychlé zprávy („Dobrou hru!“, „Pěkný tah!“…).
+  - **Přátelé a žebříček** – přátelé jsou hráči, se kterými už jsi hrál(a): vidíš, kdo je online, vzájemné skóre a můžeš je přímo **vyzvat** (dostanou push, výzvu může přijmout jen vyzvaný). Online partie mají **rating** (Elo, K = 40 prvních 10 partií, pak 24) a žebříček mezi přáteli.
+  - **Sledování** – rozehranou partii přítele lze sledovat naživo.
   - **Partie na hodiny** – tempa 3+2, 5+0, 5+3, 10+0, 10+5, 15+10 a 30+0 (minuty na partii + sekundy za tah). Čas počítá server (sloupce `clock_*` v tabulce `games`), hodiny se spustí po prvním tahu obou hráčů, tah se zpožděním sítě do 0,4 s se do času nepočítá. Komu dojde čas, prohrává (remíza, když soupeř nemá materiál na mat). Při partii na hodiny se nepošle push na každý tah, jen na konec partie.
   - **Skóre u obou hráčů** – nad a pod šachovnicí jméno, hodiny, sebrané figury a materiálová převaha (+N). Ve stavu partie je vzájemné skóre z dokončených partií proti tomuto soupeři. Backend: Netlify Functions (`netlify/functions/api.mts`) + Netlify Database (Postgres, migrace v `netlify/database/migrations`).
 - **Push upozornění na tah** – Web Push (VAPID, knihovna `web-push`). Klíče VAPID si server vygeneruje sám při prvním použití a drží je jen v databázi (tabulka `app_secrets`), nic se nenastavuje ručně. Obsluha v service workeru je v `public/push-sw.js`. Na iPhonu/iPadu fungují jen z aplikace přidané na plochu (iOS 16.4+).
@@ -39,15 +51,18 @@ npm install
 npm run dev      # vývojový server
 npm run build    # produkční build do dist/
 npm run check    # kontrola typů
+npm test         # testy (Vitest): obsah knížky/úloh/partií, šachová logika, online API nad PGlite
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) spouští kontrolu typů, testy a build u každého pull requestu.
 
 Pro online hru lokálně: `npm i -g netlify-cli`, `netlify database migrations apply` a pak `npm run dev` (Vite plugin `@netlify/vite-plugin` spustí funkce i lokální databázi).
 
-Engine (Stockfish lite, single-threaded WASM) se při `dev`/`build` kopíruje z `node_modules/stockfish` do `public/engine/`.
+Engine (Stockfish 19 lite) se při `dev`/`build` kopíruje z `node_modules/stockfish` do `public/engine/`. Načte se až při prvním výpočtu. Když prohlížeč umí `SharedArrayBuffer` a stránka je izolovaná (hlavičky COOP/COEP v `netlify.toml`), běží vícevláknová verze (2–4 vlákna), jinak jednovláknová.
 
 ## Aktualizace databáze úloh
 
-Viz `scripts/select-lichess-puzzles.py` – vybere úlohy z `lichess_db_puzzle.csv.zst` do `public/data/lichess-puzzles.json`.
+Viz `scripts/select-lichess-puzzles.py` – vybere úlohy z `lichess_db_puzzle.csv.zst` do `public/data/lichess-puzzles.json`. Rozšířené sady po tématech vytvoří `scripts/select-puzzle-chunks.py` (do `public/data/puzzles/`). Názvy zahájení: `scripts/build-openings.mjs` (z TSV souborů lichess-org/chess-openings).
 
 ## Nasazení
 
@@ -57,3 +72,4 @@ Netlify buildí podle `netlify.toml` (`npm run build` → `dist`). Push do `main
 ## Licence
 
 GPL-3.0-or-later (kvůli Stockfishi a chessgroundu, které jsou GPL-3.0).
+Sady figur z projektu Lichess: cburnett (GPLv2+), merida (GPLv2+), chessnut (Apache 2.0), fantasy (MIT), mpchess (GPLv3+). Úlohy a názvy zahájení: Lichess, CC0.

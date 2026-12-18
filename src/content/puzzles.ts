@@ -164,22 +164,50 @@ export const OWN_PUZZLES: Puzzle[] = (
   ] as Omit<Puzzle, 'source'>[]
 ).map((p) => ({ ...p, source: 'vlastni' as const }));
 
-let cache: Puzzle[] | null = null;
+type Raw = [string, string, string, number, string];
+let base: Puzzle[] | null = null;
+const chunks = new Map<string, Puzzle[]>();
 
-/** Načte všechny úlohy: vlastní + výběr z databáze Lichess (načítá se až při otevření Úloh). */
-export async function loadPuzzles(): Promise<Puzzle[]> {
-  if (cache) return cache;
-  let raw: [string, string, string, number, string][] = [];
-  try {
-    const res = await fetch('/data/lichess-puzzles.json');
-    if (res.ok) raw = await res.json();
-  } catch {
-    /* offline a bez cache – zůstanou vlastní úlohy */
-  }
-  const lichess: Puzzle[] = raw.map(([id, fen, moves, rating, themes]) => {
+function parse(raw: Raw[]): Puzzle[] {
+  return raw.map(([id, fen, moves, rating, themes]) => {
     const m = moves.split(' ');
-    return { id, fen, pre: m[0], moves: m.slice(1), rating, tags: themes.split(' '), source: 'lichess' };
+    return { id, fen, pre: m[0], moves: m.slice(1), rating, tags: themes.split(' '), source: 'lichess' as const };
   });
-  cache = [...OWN_PUZZLES, ...lichess];
-  return cache;
+}
+
+async function fetchJson(url: string): Promise<Raw[]> {
+  try {
+    const res = await fetch(url);
+    if (res.ok) return await res.json();
+  } catch {
+    /* offline a bez cache */
+  }
+  return [];
+}
+
+/** Témata, pro která existuje rozšířená sada úloh (public/data/puzzles/<id>.json). */
+export const CHUNKED = ['mat1', 'mat2', 'mat3', 'odtazeni', 'vazba', 'vidlicka', 'mezitah', 'kombinace', 'pozornost', 'koncovka'];
+
+/**
+ * Načte úlohy: vlastní + základní výběr z databáze Lichess (je i offline)
+ * a pro zvolené téma navíc rozšířenou sadu (načítá se až při výběru tématu).
+ */
+export async function loadPuzzles(filter?: string): Promise<Puzzle[]> {
+  base ??= [...OWN_PUZZLES, ...parse(await fetchJson('/data/lichess-puzzles.json'))];
+  if (filter && CHUNKED.includes(filter) && !chunks.has(filter)) {
+    const list = parse(await fetchJson(`/data/puzzles/${filter}.json`));
+    if (list.length) chunks.set(filter, list);
+  }
+  const out = [...base];
+  for (const list of chunks.values()) out.push(...list);
+  return out;
+}
+
+/** Deterministická „taktika dne“ – pro všechny stejná, mění se o půlnoci. */
+export async function dailyPuzzle(day: string): Promise<Puzzle> {
+  const all = await loadPuzzles();
+  const pool = all.filter((p) => p.source === 'lichess' && p.rating >= 1100 && p.rating <= 1800);
+  let h = 2166136261;
+  for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return pool.length ? pool[Math.abs(h) % pool.length] : OWN_PUZZLES[0];
 }

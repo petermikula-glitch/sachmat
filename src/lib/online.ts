@@ -3,7 +3,33 @@
 export interface OnlinePlayer {
   id: string;
   name: string;
+  rating?: number | null;
 }
+
+export interface Friend {
+  id: string;
+  name: string;
+  rating: number;
+  ratedGames: number;
+  online: boolean;
+  games: number;
+  myScore: number;
+  oppScore: number;
+  /** probíhající partie přítele (dá se sledovat) */
+  liveGame: string | null;
+}
+
+/** Rychlé zprávy v online partii (stejný seznam je na serveru). */
+export const QUICK_MESSAGES = [
+  'Dobrou hru!',
+  'Pěkný tah!',
+  'Dobrá partie!',
+  'Ještě jednu?',
+  'Díky!',
+  'Přemýšlím…',
+  'Musím na chvíli odejít',
+  'Ups 😅',
+];
 
 export interface OnlineGame {
   id: string;
@@ -32,6 +58,8 @@ export interface OnlineGame {
   clock?: GameClock | null;
   /** vzájemné skóre z dokončených partií proti tomuto soupeři */
   h2h?: { me: number; opp: number; games: number } | null;
+  /** výzva konkrétnímu hráči */
+  invited?: { id: string; name: string; me: boolean } | null;
 }
 
 export interface GameClock {
@@ -153,8 +181,9 @@ export async function register(name: string): Promise<Identity> {
 
 export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
-  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null) =>
-    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock }) }),
+  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string) =>
+    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent }) }),
+  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number }; friends: Friend[] }>('friends'),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
   join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),

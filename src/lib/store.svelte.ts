@@ -36,7 +36,24 @@ export interface Settings {
   squareNames: boolean;
   /** rady trenéra ve vyskakovacím okně na telefonu a iPadu na výšku */
   coachPopup: boolean;
+  /** barvy šachovnice */
+  boardTheme: BoardTheme;
+  /** sada figur */
+  pieceSet: PieceSet;
+  /** vzhled aplikace: podle systému / světlý / tmavý */
+  appTheme: 'auto' | 'light' | 'dark';
+  /** „Pomalé myšlení“ – před odesláním tahu kontrolní otázky */
+  slowThink: boolean;
+  /** trenér přizpůsobuje sílu podle výsledků */
+  adaptive: boolean;
+  /** předtahy v online partiích na hodiny */
+  premove: boolean;
+  /** úvodní průvodce už proběhl */
+  onboarded: boolean;
 }
+
+export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
+export type PieceSet = 'cburnett' | 'merida' | 'chessnut' | 'fantasy' | 'mpchess';
 
 export interface Stats {
   games: number;
@@ -53,8 +70,29 @@ export interface Stats {
   puzzleStreak: number;
   chaptersRead: string[];
   /** den (YYYY-MM-DD) → počet úloh / partií */
-  days: Record<string, { puzzles: number; games: number }>;
+  days: Record<string, DayStats>;
+  /** odhad ratingu z partií s trenérem */
+  gameRating: number;
+  /** rekord v bouřce úloh (3 minuty) */
+  stormBest: number;
+  /** vyřešené taktiky dne (YYYY-MM-DD) */
+  dailyDone: string[];
+  /** rekordy ve cvičeních propočtu */
+  drillBest: Record<string, number>;
+  /** přečtené / splněné kvízy kapitol */
+  quizzesDone: string[];
+  /** přehrané slavné partie */
+  gamesStudied: string[];
 }
+
+export interface DayStats {
+  puzzles: number;
+  games: number;
+  drills?: number;
+  reading?: number;
+}
+/** denní plán: kolik „bodů“ je potřeba pro splnění dne */
+export const DAILY_GOAL = { puzzles: 10, games: 1, drills: 1 };
 
 export const settings = $state<Settings>(
   load('sachmat.settings', {
@@ -69,6 +107,13 @@ export const settings = $state<Settings>(
     remindHour: null,
     squareNames: false,
     coachPopup: true,
+    boardTheme: 'brown',
+    pieceSet: 'cburnett',
+    appTheme: 'auto',
+    slowThink: false,
+    adaptive: false,
+    premove: true,
+    onboarded: false,
   }),
 );
 
@@ -88,6 +133,12 @@ export const stats = $state<Stats>(
     puzzleStreak: 0,
     chaptersRead: [],
     days: {},
+    gameRating: 1000,
+    stormBest: 0,
+    dailyDone: [],
+    drillBest: {},
+    quizzesDone: [],
+    gamesStudied: [],
   }),
 );
 
@@ -103,11 +154,44 @@ export function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function bumpDay(kind: 'puzzles' | 'games') {
+export function bumpDay(kind: 'puzzles' | 'games' | 'drills' | 'reading', n = 1) {
   const t = today();
   stats.days[t] ??= { puzzles: 0, games: 0 };
-  stats.days[t][kind]++;
+  stats.days[t][kind] = (stats.days[t][kind] ?? 0) + n;
   saveStats();
+}
+
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Byl den „aktivní“ (aspoň jedna úloha, partie nebo cvičení)? */
+export function activeDay(d?: DayStats) {
+  return !!d && (d.puzzles > 0 || d.games > 0 || (d.drills ?? 0) > 0 || (d.reading ?? 0) > 0);
+}
+
+/** Série dní po sobě s tréninkem (dnešek se počítá, i když ještě neproběhl). */
+export function streak(): number {
+  const d = new Date();
+  let n = 0;
+  if (!activeDay(stats.days[dayKey(d)])) d.setDate(d.getDate() - 1);
+  while (activeDay(stats.days[dayKey(d)])) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+/** Splnění dnešního plánu 0–1 (třetina za úlohy, partii a cvičení/čtení). */
+export function dailyProgress(): { value: number; parts: { label: string; done: number; goal: number }[] } {
+  const d = stats.days[today()] ?? { puzzles: 0, games: 0 };
+  const parts = [
+    { label: 'Úlohy', done: d.puzzles, goal: DAILY_GOAL.puzzles },
+    { label: 'Partie', done: d.games, goal: DAILY_GOAL.games },
+    { label: 'Cvičení nebo čtení', done: (d.drills ?? 0) + (d.reading ?? 0), goal: DAILY_GOAL.drills },
+  ];
+  const value = parts.reduce((a, p) => a + Math.min(1, p.done / p.goal), 0) / parts.length;
+  return { value, parts };
 }
 
 /** Jednoduchá navigace přes #hash. */
@@ -121,4 +205,4 @@ export function go(path: string) {
 }
 
 /** Pozice, kterou má otevřít obrazovka Hra (např. z knížky „Zahraj si to“). */
-export const pending = $state<{ fen: string | null }>({ fen: null });
+export const pending = $state<{ fen: string | null; title?: string; lines?: string[] }>({ fen: null });

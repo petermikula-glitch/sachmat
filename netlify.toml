@@ -37,3 +37,12 @@
   for = "/engine/*.wasm"
   [headers.values]
     Content-Type = "application/wasm"
+
+# Izolace stránky (cross-origin isolation) – umožní vícevláknový Stockfish (SharedArrayBuffer).
+# Aplikace nenačítá žádné cizí obrázky ani skripty; API je na stejné doméně.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "require-corp"
+    Cross-Origin-Resource-Policy = "same-origin"

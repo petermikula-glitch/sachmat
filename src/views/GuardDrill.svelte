@@ -9,7 +9,7 @@
   import { THEME, mainTheme } from '../content/themes';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { sound } from '../lib/sound';
-  import { stats, today } from '../lib/store.svelte';
+  import { stats, today, bumpDay } from '../lib/store.svelte';
   import { drill, recordDrill, saveDrill } from '../lib/training.svelte';
 
   // Cvičení pozornosti nad pozicemi z databáze Lichess. Tah „pre“ z úlohy je skutečná chyba,
@@ -94,6 +94,7 @@
   async function nextRound() {
     if (n >= ROUNDS) {
       phase = 'summary';
+      bumpDay('drills');
       if (correct > drill.best) {
         drill.best = correct;
         saveDrill();
