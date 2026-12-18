@@ -1,0 +1,243 @@
+// Klient pro online partie (volá Netlify Function /api/*).
+
+export interface OnlinePlayer {
+  id: string;
+  name: string;
+}
+
+export interface OnlineGame {
+  id: string;
+  startFen: string;
+  moves: string[];
+  fen: string;
+  status: 'waiting' | 'active' | 'finished';
+  result: string | null;
+  reason: string | null;
+  drawOffer: 'w' | 'b' | null;
+  rematchId: string | null;
+  version: number;
+  white: OnlinePlayer | null;
+  black: OnlinePlayer | null;
+  myColor: 'w' | 'b' | null;
+  isCreator: boolean;
+  updatedAt: string;
+}
+
+interface Identity {
+  id: string;
+  name: string;
+  token: string;
+}
+
+const KEY = 'sachmat.online';
+
+export function identity(): Identity | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const me = identity();
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (me) headers.authorization = `Bearer ${me.token}`;
+  let res: Response;
+  try {
+    res = await fetch(`/api/${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError(0, 'Nejsi připojený k internetu.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
+  return data as T;
+}
+
+export async function register(name: string): Promise<Identity> {
+  const me = identity();
+  if (me) {
+    const p = await call<OnlinePlayer>('player', { method: 'POST', body: JSON.stringify({ name }) });
+    const updated = { ...me, name: p.name };
+    localStorage.setItem(KEY, JSON.stringify(updated));
+    return updated;
+  }
+  const p = await call<Identity>('player', { method: 'POST', body: JSON.stringify({ name }) });
+  localStorage.setItem(KEY, JSON.stringify(p));
+  return p;
+}
+
+export const api = {
+  myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
+  create: (color: 'w' | 'b' | 'random') => call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color }) }),
+  get: (id: string, since = -1, signal?: AbortSignal) =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
+  join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),
+  move: (id: string, uci: string, version: number) =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ uci, version }) }),
+  resign: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/resign`, { method: 'POST' }),
+  draw: (id: string, action: 'offer' | 'accept' | 'decline') =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}/draw`, { method: 'POST', body: JSON.stringify({ action }) }),
+  cancel: (id: string) => call<{ deleted: boolean }>(`games/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  rematch: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/rematch`, { method: 'POST' }),
+};
+
+export function myTurn(g: OnlineGame): boolean {
+  if (g.status !== 'active' || !g.myColor) return false;
+  const turn = (g.moves.length % 2 === 0) === (g.startFen.split(' ')[1] === 'w') ? 'w' : 'b';
+  return turn === g.myColor;
+}
+
+export const REASON: Record<string, string> = {
+  mate: 'mat',
+  resign: 'vzdání',
+  stalemate: 'pat',
+  insufficient: 'nedostatek materiálu',
+  repetition: 'trojí opakování',
+  fifty: 'pravidlo 50 tahů',
+  agreement: 'dohoda',
+};
+
+export function resultText(g: OnlineGame): string {
+  if (g.status !== 'finished' || !g.result) return '';
+  const why = g.reason ? ` (${REASON[g.reason] ?? g.reason})` : '';
+  if (g.result === '1/2-1/2') return `Remíza${why}`;
+  const winner = g.result === '1-0' ? 'w' : 'b';
+  if (g.myColor) return (winner === g.myColor ? 'Vyhrál jsi' : 'Prohrál jsi') + why;
+  return (winner === 'w' ? 'Vyhrál bílý' : 'Vyhrál černý') + why;
+}
+
+/** Odkaz pro pozvání kamaráda. */
+export function inviteUrl(id: string): string {
+  return `${location.origin}/#/online/${id}`;
+}
+
+/** Ikona aplikace ukáže počet partií, kde jsem na tahu (kde to systém umí). */
+export function updateBadge(games: OnlineGame[]) {
+  const n = games.filter(myTurn).length;
+  const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+  try {
+    if (n && nav.setAppBadge) nav.setAppBadge(n).catch(() => {});
+    else if (nav.clearAppBadge) nav.clearAppBadge().catch(() => {});
+  } catch {
+    /* nepodporováno */
+  }
+}
+
+// ---------- Push notifikace ----------
+
+export type PushState =
+  | 'unsupported' // prohlížeč push neumí
+  | 'needs-install' // iPhone/iPad: funguje jen z aplikace přidané na plochu
+  | 'denied' // uživatel upozornění zakázal v nastavení
+  | 'off'
+  | 'on';
+
+const isIos = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () =>
+  matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
+  const b64 = (s + '='.repeat((4 - (s.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null;
+  return (await navigator.serviceWorker.getRegistration()) ?? null;
+}
+
+export async function pushState(): Promise<PushState> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
+    return isIos() && !isStandalone() ? 'needs-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await registration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+
+async function sendSubscription(sub: PushSubscription) {
+  await call('push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+}
+
+/** Zapne upozornění: požádá o povolení, přihlásí odběr a pošle ho na server. Musí se volat z kliknutí. */
+export async function enablePush(): Promise<PushState> {
+  if (!identity()) throw new ApiError(0, 'Nejdřív si nastav přezdívku.');
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
+  const reg = (await registration()) ?? (await navigator.serviceWorker.ready);
+  const { publicKey } = await call<{ publicKey: string }>('push/key');
+  const key = base64UrlToBytes(publicKey);
+  let sub = await reg.pushManager.getSubscription();
+  // starý odběr s jiným klíčem nejde použít
+  if (sub) {
+    const old = sub.options.applicationServerKey;
+    const same = old && new Uint8Array(old).every((b, i) => b === key[i]);
+    if (!same) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+  }
+  try {
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  } catch {
+    throw new ApiError(0, 'Prohlížeč odběr upozornění odmítl. V anonymním okně upozornění nefungují.');
+  }
+  try {
+    await sendSubscription(sub);
+  } catch (e) {
+    // server odběr nepřijal – nenechávej v prohlížeči odběr, o kterém server neví
+    await sub.unsubscribe().catch(() => {});
+    throw e;
+  }
+  return 'on';
+}
+
+export async function disablePush(): Promise<PushState> {
+  const sub = await (await registration())?.pushManager.getSubscription();
+  if (sub) {
+    await call('push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe();
+  }
+  return 'off';
+}
+
+export const testPush = () => call('push/test', { method: 'POST' });
+
+/**
+ * Po spuštění aplikace: existující odběr znovu ohlásí serveru (mohl se změnit nebo patřit jiné přezdívce)
+ * a poslouchá zprávy ze service workeru (obnovený odběr, otevření partie z upozornění).
+ */
+export function initPush() {
+  if (!('serviceWorker' in navigator)) return;
+  const refresh = async () => {
+    if (!identity() || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const sub = await (await registration())?.pushManager.getSubscription();
+    if (sub) await sendSubscription(sub).catch(() => {});
+    else await enablePush().catch(() => {});
+  };
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'push-resubscribe') refresh();
+    if (e.data?.type === 'navigate' && typeof e.data.url === 'string') {
+      const i = e.data.url.indexOf('#');
+      if (i >= 0) location.hash = e.data.url.slice(i + 1);
+    }
+  });
+  refresh();
+}

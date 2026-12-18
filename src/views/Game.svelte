@@ -1,0 +1,833 @@
+<script lang="ts">
+  import { onMount, onDestroy } from 'svelte';
+  import { Chess, type Square } from 'chess.js';
+  import Board from '../components/Board.svelte';
+  import EvalBar from '../components/EvalBar.svelte';
+  import { engine, LEVELS, type Analysis } from '../lib/engine';
+  import {
+    reviewMove,
+    describeThreat,
+    hint,
+    openingTip,
+    CLASS_ICON,
+    CLASS_LABEL,
+    type MoveReview,
+    type Arrow,
+  } from '../lib/coach';
+  import { cz, nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
+  import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
+  import { sound } from '../lib/sound';
+
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+  interface SavedGame {
+    startFen: string;
+    moves: string[];
+    myColor: 'w' | 'b';
+    level: number;
+    reviews: (MoveReview | null)[];
+    result: string | null;
+    tips: string[];
+    counted: boolean;
+  }
+
+  interface Msg {
+    id: number;
+    kind: 'coach' | 'tip' | 'warn' | 'info' | 'good';
+    title?: string;
+    lines: string[];
+    ply?: number;
+  }
+
+  function loadGame(): SavedGame | null {
+    try {
+      const raw = localStorage.getItem('sachmat.game');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  let game = $state<SavedGame>(
+    loadGame() ?? {
+      startFen: START,
+      moves: [],
+      myColor: 'w',
+      level: settings.level,
+      reviews: [],
+      result: null,
+      tips: [],
+      counted: false,
+    },
+  );
+
+  let messages = $state<Msg[]>([]);
+  let msgId = 0;
+  let busy = $state<'none' | 'coach' | 'engine'>('none');
+  let guard = $state<{ review: MoveReview; step: number } | null>(null);
+  let hintLevel = $state(0);
+  let extraArrows = $state<Arrow[]>([]);
+  let marked = $state<string[]>([]);
+  let viewPly = $state<number | null>(null);
+  let showNew = $state(false);
+  let flipped = $state(false);
+  let liveScore = $state<Analysis | null>(null);
+  let newColor = $state<'w' | 'b' | 'random'>(settings.color);
+  let newLevel = $state(settings.level);
+
+  /** rozbor pozice, kde je hráč na tahu (počítá se, zatímco přemýšlí) */
+  let beforeFen = '';
+  let beforePromise: Promise<Analysis> | null = null;
+
+  const positions = $derived.by(() => {
+    const c = new Chess(game.startFen);
+    const fens = [c.fen()];
+    const sans: string[] = [];
+    const lasts: ([string, string] | null)[] = [null];
+    for (const u of game.moves) {
+      const m = c.move(parseUci(u));
+      fens.push(c.fen());
+      sans.push(cz(m.san));
+      lasts.push([m.from, m.to]);
+    }
+    return { fens, sans, lasts, over: c.isGameOver(), chess: c };
+  });
+
+  const ply = $derived(viewPly ?? game.moves.length);
+  const fen = $derived(positions.fens[ply]);
+  const liveFen = $derived(positions.fens[positions.fens.length - 1]);
+  const turn = $derived(liveFen.split(' ')[1] as 'w' | 'b');
+  const myTurn = $derived(turn === game.myColor && !game.result && busy === 'none' && !guard);
+  const orientation = $derived<'white' | 'black'>(
+    (game.myColor === 'w') !== flipped ? 'white' : 'black',
+  );
+  const viewReview = $derived(viewPly !== null && viewPly > 0 ? game.reviews[viewPly - 1] : null);
+
+  const shapes = $derived.by(() => {
+    const a: Arrow[] = viewReview ? viewReview.arrows : extraArrows;
+    return a.map((x) => ({ orig: x.orig, dest: x.dest, brush: x.brush }));
+  });
+
+  function save() {
+    persist('sachmat.game', game);
+  }
+
+  function say(kind: Msg['kind'], lines: string[], title?: string, ply?: number) {
+    messages = [{ id: ++msgId, kind, lines, title, ply }, ...messages].slice(0, 30);
+  }
+
+  function analyseBefore() {
+    if (game.result) return;
+    if (turn !== game.myColor) return;
+    beforeFen = liveFen;
+    beforePromise = engine.analyse(liveFen, { depth: 14, movetime: 1500 });
+    beforePromise.then((a) => (liveScore = a)).catch(() => {});
+  }
+
+  function getBefore(fenNow: string): Promise<Analysis> {
+    if (beforePromise && beforeFen === fenNow) return beforePromise;
+    beforeFen = fenNow;
+    beforePromise = engine.analyse(fenNow, { depth: 14, movetime: 1500 });
+    return beforePromise;
+  }
+
+  function resetHelpers() {
+    hintLevel = 0;
+    extraArrows = [];
+    marked = [];
+  }
+
+  async function onUserMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (!myTurn) return;
+    const fenBefore = liveFen;
+    const uci = from + to + (promotion ?? '');
+    const r = tryMove(fenBefore, uci);
+    if (!r) return;
+    resetHelpers();
+    viewPly = null;
+    game.moves.push(uci);
+    if (r.move.captured) sound.capture();
+    else sound.move();
+    busy = 'coach';
+    try {
+      const before = await getBefore(fenBefore);
+      const after = await engine.analyse(r.chess.fen(), { depth: 14, movetime: 1500 });
+      liveScore = after;
+      const review = reviewMove(game.moves.length, fenBefore, uci, before, after);
+      const guarded =
+        (settings.guard === 'blunder' && review.cls === 'blunder') ||
+        (settings.guard === 'mistake' && (review.cls === 'blunder' || review.cls === 'mistake'));
+      if (guarded && !r.chess.isCheckmate()) {
+        busy = 'none';
+        guard = { review, step: 0 };
+        sound.warn();
+        return;
+      }
+      await accept(review, r.chess.fen());
+    } catch (e) {
+      busy = 'none';
+      if ((e as Error).message !== 'zrušeno') console.error(e);
+    }
+  }
+
+  async function accept(review: MoveReview, fenAfter: string) {
+    game.reviews[game.moves.length - 1] = review;
+    const myMoveNo = Math.ceil(game.moves.length / 2);
+    if (review.cls === 'blunder') stats.blundersPlayed++;
+    const kind: Msg['kind'] =
+      review.cls === 'best' || review.cls === 'good'
+        ? 'good'
+        : review.cls === 'ok'
+          ? 'coach'
+          : 'warn';
+    // Hratelné tahy nekomentujeme dlouze, aby trenér nebyl otravný.
+    if (review.cls !== 'ok' || review.lines.length > 1)
+      say(kind, review.lines, `${review.san} – ${review.title}`, game.moves.length);
+    if (review.cls === 'best' && review.lines.length > 1) sound.good();
+    const shown = new Set(game.tips);
+    const tip = openingTip(review.fenBefore, review.uci, myMoveNo, shown);
+    if (tip) {
+      game.tips = [...shown];
+      say('tip', [tip], 'Tip trenéra');
+    }
+    save();
+    if (checkEnd()) return;
+    await engineMove(fenAfter);
+  }
+
+  async function engineMove(fenNow: string) {
+    busy = 'engine';
+    try {
+      const [a] = await Promise.all([
+        engine.play(fenNow, LEVELS[game.level].strength),
+        new Promise((r) => setTimeout(r, 350)),
+      ]);
+      if (!a.bestmove || liveFen !== fenNow) {
+        busy = 'none';
+        return;
+      }
+      const r = tryMove(fenNow, a.bestmove)!;
+      game.moves.push(a.bestmove);
+      game.reviews[game.moves.length - 1] = null;
+      if (r.chess.inCheck()) sound.check();
+      else if (r.move.captured) sound.capture();
+      else sound.move();
+      save();
+      busy = 'none';
+      if (checkEnd()) return;
+      analyseBefore();
+      if (settings.threatPrompt) maybePromptThreat();
+    } catch (e) {
+      busy = 'none';
+      if ((e as Error).message !== 'zrušeno') console.error(e);
+    }
+  }
+
+  /** Po soupeřově tahu: zkontrolujeme, jestli něco hrozí, a hráče na to upozorníme otázkou. */
+  async function maybePromptThreat() {
+    const fenNow = liveFen;
+    const nf = nullMoveFen(fenNow);
+    if (!nf) {
+      say('info', ['Jsi v šachu! Nejdřív se musíš bránit.'], 'Šach');
+      return;
+    }
+    try {
+      const base = await getBefore(fenNow);
+      const a = await engine.analyse(nf, { depth: 10, movetime: 600 });
+      if (liveFen !== fenNow) return;
+      const t = describeThreat(nf, a, game.myColor, baseWin(base));
+      if (t.arrow) {
+        threatReady = { fen: fenNow, text: t.text, arrow: t.arrow };
+        say('info', ['Soupeř něco chystá. Než potáhneš: co hrozí? Šachy, braní, útoky…'], 'Pozor, dívej se!');
+      }
+    } catch {
+      /* zrušeno */
+    }
+  }
+  function baseWin(a: Analysis): number {
+    const sc = a.lines[0]?.score;
+    return sc ? winPct(sc, game.myColor) : 50;
+  }
+  let threatReady = $state<{ fen: string; text: string; arrow: Arrow } | null>(null);
+
+  async function showThreat() {
+    const fenNow = liveFen;
+    if (threatReady && threatReady.fen === fenNow) {
+      extraArrows = [threatReady.arrow];
+      say('warn', [threatReady.text], 'Co hrozí');
+      threatReady = null;
+      return;
+    }
+    const nf = nullMoveFen(fenNow);
+    if (!nf) {
+      say('info', ['Jsi v šachu – hrozba je jasná: musíš se bránit.']);
+      return;
+    }
+    busy = 'coach';
+    try {
+      const base = await getBefore(fenNow);
+      const a = await engine.analyse(nf, { depth: 12, movetime: 900 });
+      const t = describeThreat(nf, a, game.myColor, baseWin(base));
+      extraArrows = t.arrow ? [t.arrow] : [];
+      say(t.arrow ? 'warn' : 'info', [t.text], 'Co hrozí');
+    } catch {
+      /* zrušeno */
+    }
+    busy = 'none';
+  }
+
+  async function askHint() {
+    if (!myTurn) return;
+    busy = 'coach';
+    try {
+      const a = await getBefore(liveFen);
+      hintLevel = Math.min(3, hintLevel + 1);
+      const h = hint(liveFen, a, hintLevel);
+      extraArrows = h.arrows;
+      marked = h.squares;
+      say('coach', [h.text], `Nápověda ${hintLevel}/3`);
+    } catch {
+      /* zrušeno */
+    }
+    busy = 'none';
+  }
+
+  function guardTakeBack() {
+    if (!guard) return;
+    game.moves.pop();
+    stats.blundersSaved++;
+    saveStats();
+    say('info', ['Dobře, že ses zastavil. Podívej se znovu: co může soupeř udělat po tvém tahu?'], 'Tah vrácen');
+    guard = null;
+    save();
+    analyseBefore();
+  }
+
+  async function guardPlayAnyway() {
+    if (!guard) return;
+    const g = guard;
+    guard = null;
+    busy = 'coach';
+    const fenAfter = positions.fens[positions.fens.length - 1];
+    await accept(g.review, fenAfter);
+  }
+
+  function checkEnd(): boolean {
+    const c = new Chess(liveFen);
+    if (!c.isGameOver()) return false;
+    let result: string;
+    let outcome: 'win' | 'loss' | 'draw';
+    if (c.isCheckmate()) {
+      const loser = c.turn();
+      outcome = loser === game.myColor ? 'loss' : 'win';
+      result = outcome === 'win' ? 'Vyhrál jsi matem!' : 'Prohrál jsi – mat.';
+    } else {
+      outcome = 'draw';
+      result = c.isStalemate()
+        ? 'Remíza – pat.'
+        : c.isThreefoldRepetition()
+          ? 'Remíza – trojí opakování pozice.'
+          : c.isInsufficientMaterial()
+            ? 'Remíza – nedostatek materiálu.'
+            : 'Remíza.';
+    }
+    finish(result, outcome);
+    return true;
+  }
+
+  function finish(result: string, outcome: 'win' | 'loss' | 'draw') {
+    game.result = result;
+    if (!game.counted) {
+      game.counted = true;
+      stats.games++;
+      if (outcome === 'win') stats.wins++;
+      else if (outcome === 'loss') stats.losses++;
+      else stats.draws++;
+      const mine = game.reviews.filter((r): r is MoveReview => !!r);
+      if (mine.length >= 5) {
+        stats.accuracySum += accuracy(mine);
+        stats.accuracyGames++;
+      }
+      saveStats();
+      bumpDay('games');
+    }
+    save();
+    const s = summary();
+    say(
+      'info',
+      [
+        result,
+        `Přesnost: ${s.acc} %. Nepřesnosti: ${s.inacc}, chyby: ${s.mist}, hrubé chyby: ${s.blund}.`,
+        'Klepni na své tahy v seznamu a projdi si, co šlo lépe.',
+      ],
+      'Konec partie',
+    );
+  }
+
+  function accuracy(list: MoveReview[]): number {
+    if (!list.length) return 0;
+    return Math.round(list.reduce((s, r) => s + r.accuracy, 0) / list.length);
+  }
+
+  function summary() {
+    const mine = game.reviews.filter((r): r is MoveReview => !!r);
+    return {
+      acc: accuracy(mine),
+      inacc: mine.filter((r) => r.cls === 'inaccuracy').length,
+      mist: mine.filter((r) => r.cls === 'mistake').length,
+      blund: mine.filter((r) => r.cls === 'blunder').length,
+    };
+  }
+
+  function resign() {
+    if (game.result || !game.moves.length) return;
+    if (!confirm('Opravdu se vzdát?')) return;
+    engine.cancelAll();
+    busy = 'none';
+    finish('Vzdal ses.', 'loss');
+  }
+
+  function undo() {
+    if (busy !== 'none' || guard) return;
+    engine.cancelAll();
+    // vrátit až po poslední vlastní tah
+    let n = game.moves.length;
+    if (!n) return;
+    const startTurn = game.startFen.split(' ')[1];
+    const colorOf = (i: number) => ((i % 2 === 0) === (startTurn === 'w') ? 'w' : 'b');
+    do {
+      n--;
+    } while (n > 0 && colorOf(n) !== game.myColor);
+    if (colorOf(n) !== game.myColor) return;
+    game.moves = game.moves.slice(0, n);
+    game.reviews = game.reviews.slice(0, n);
+    game.result = null;
+    viewPly = null;
+    resetHelpers();
+    save();
+    say('info', ['Tah vrácen. Zkus to znovu.']);
+    analyseBefore();
+  }
+
+  function startNew(fenStart = START) {
+    engine.newGame();
+    const color = newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
+    settings.color = newColor;
+    settings.level = newLevel;
+    saveSettings();
+    game = {
+      startFen: fenStart,
+      moves: [],
+      myColor: color,
+      level: newLevel,
+      reviews: [],
+      result: null,
+      tips: [],
+      counted: false,
+    };
+    messages = [];
+    guard = null;
+    viewPly = null;
+    flipped = false;
+    liveScore = null;
+    threatReady = null;
+    resetHelpers();
+    busy = 'none';
+    save();
+    showNew = false;
+    say(
+      'coach',
+      [
+        `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo}).`,
+        settings.guard !== 'off'
+          ? 'Strážce pozornosti je zapnutý: když uděláš hrubou chybu, zastavím tě a dám ti šanci to opravit.'
+          : 'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
+        'Před každým tahem si projdi: Co chtěl soupeř? Šachy, braní, hrozby – jeho i moje.',
+      ],
+      'Nová partie',
+    );
+    const turnNow = fenStart.split(' ')[1];
+    if (turnNow !== color) engineMove(fenStart);
+    else analyseBefore();
+  }
+
+  function selectPly(p: number) {
+    viewPly = p === game.moves.length ? null : p;
+  }
+
+  function step(d: number) {
+    const p = Math.max(0, Math.min(game.moves.length, ply + d));
+    selectPly(p);
+  }
+
+  function playFromHere() {
+    if (viewPly === null) return;
+    const f = positions.fens[viewPly];
+    newColor = f.split(' ')[1] as 'w' | 'b';
+    startNew(f);
+  }
+
+  onMount(() => {
+    if (pending.fen) {
+      const f = pending.fen;
+      pending.fen = null;
+      newColor = f.split(' ')[1] as 'w' | 'b';
+      startNew(f);
+      return;
+    }
+    if (!loadGame()) {
+      showNew = true;
+      return;
+    }
+    say('info', ['Pokračujeme v rozehrané partii.'], 'Vítej zpět');
+    if (!game.result) {
+      if (turn !== game.myColor) engineMove(liveFen);
+      else analyseBefore();
+    }
+  });
+
+  onDestroy(() => engine.cancelAll());
+
+  const movePairs = $derived.by(() => {
+    const out: { no: number; w?: number; b?: number }[] = [];
+    const startBlack = game.startFen.split(' ')[1] === 'b';
+    const startNo = +game.startFen.split(' ')[5] || 1;
+    positions.sans.forEach((_, i) => {
+      const idx = i + (startBlack ? 1 : 0);
+      const no = startNo + Math.floor(idx / 2);
+      if (idx % 2 === 0) out.push({ no, w: i });
+      else {
+        if (!out.length || out[out.length - 1].no !== no) out.push({ no });
+        out[out.length - 1].b = i;
+      }
+    });
+    return out;
+  });
+
+  const scoreForBar = $derived(viewReview?.scoreAfter ?? liveScore?.lines[0]?.score);
+</script>
+
+<section class="game">
+  <div class="board-col">
+    <div class="board-row">
+      {#if settings.evalBar}
+        <EvalBar score={scoreForBar} {orientation} />
+      {/if}
+      <div class="board-box">
+        <Board
+          {fen}
+          {orientation}
+          movable={viewPly === null && myTurn ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
+          lastMove={positions.lasts[ply]}
+          {shapes}
+          {marked}
+          onmove={onUserMove}
+        />
+      </div>
+    </div>
+    <div class="status" aria-live="polite">
+      {#if game.result}
+        <strong>{game.result}</strong>
+      {:else if viewPly !== null}
+        Prohlížíš tah {viewPly}. <button class="link" onclick={() => (viewPly = null)}>Zpět do hry</button>
+      {:else if busy === 'coach'}
+        <span class="dot"></span> Trenér se dívá na tah…
+      {:else if busy === 'engine'}
+        <span class="dot"></span> Soupeř přemýšlí…
+      {:else if myTurn}
+        Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).
+      {/if}
+      {#if settings.evalBar && scoreForBar}
+        <span class="score">{formatScore(scoreForBar, game.myColor)}</span>
+      {/if}
+    </div>
+    <div class="toolbar">
+      <button onclick={askHint} disabled={!myTurn || viewPly !== null}>💡 Nápověda</button>
+      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady}>⚠️ Co hrozí?</button>
+      <button onclick={undo} disabled={busy !== 'none' || !game.moves.length}>↶ Zpět</button>
+      <button onclick={() => (flipped = !flipped)} aria-label="Otočit šachovnici">⇅</button>
+      <button onclick={() => step(-1)} aria-label="Předchozí tah">◀</button>
+      <button onclick={() => step(1)} aria-label="Další tah">▶</button>
+    </div>
+  </div>
+
+  <div class="side">
+    {#if viewReview}
+      <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
+        <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
+        {#each viewReview.lines as l}<p>{l}</p>{/each}
+        {#if viewReview.bestSan && viewReview.cls !== 'best'}
+          <p class="muted">Nejlepší pokračování: {viewReview.bestLine.join(' ')}</p>
+        {/if}
+        <button class="link" onclick={playFromHere}>Zahrát si tuto pozici znovu</button>
+      </article>
+    {/if}
+
+    {#if movePairs.length}
+    <div class="moves" role="list" aria-label="Zápis partie">
+      {#each movePairs as pair}
+        <div class="pair" role="listitem">
+          <span class="no">{pair.no}.</span>
+          {#each [pair.w, pair.b] as i}
+            {#if i !== undefined}
+              {@const r = game.reviews[i]}
+              <button class="mv {r ? r.cls : ''}" class:active={ply === i + 1} onclick={() => selectPly(i + 1)}>
+                {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{CLASS_ICON[r.cls]}</sup>{/if}
+              </button>
+            {:else}
+              <span class="mv empty">…</span>
+            {/if}
+          {/each}
+        </div>
+      {/each}
+    </div>
+    {/if}
+
+    <div class="feed">
+      {#each messages as m (m.id)}
+        <article class="msg {m.kind}">
+          {#if m.title}<h3>{m.title}</h3>{/if}
+          {#each m.lines as l}<p>{l}</p>{/each}
+          {#if m.ply}<button class="link" onclick={() => selectPly(m.ply!)}>Ukázat na šachovnici</button>{/if}
+        </article>
+      {/each}
+    </div>
+
+    <div class="actions">
+      <button class="primary" onclick={() => (showNew = true)}>Nová partie</button>
+      {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
+    </div>
+  </div>
+</section>
+
+{#if guard}
+  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="guard-title">
+    <div class="dialog guard">
+      <h2 id="guard-title">✋ Zastav se!</h2>
+      <p>Tah <strong>{guard.review.san}</strong> je {guard.review.cls === 'blunder' ? 'hrubá chyba' : 'chyba'}.</p>
+      {#if guard.step === 0}
+        <p>Podívej se na pozici očima soupeře: jaký má šach, braní nebo hrozbu?</p>
+        <button class="link" onclick={() => guard && (guard.step = 1)}>Nevidím to – ukaž proč</button>
+      {:else}
+        {#each guard.review.lines as l}<p>{l}</p>{/each}
+      {/if}
+      <div class="row">
+        <button class="primary" onclick={guardTakeBack}>Vrátit tah a přemýšlet</button>
+        <button onclick={guardPlayAnyway}>Hrát přesto</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if showNew}
+  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title">
+    <div class="dialog">
+      <h2 id="new-title">Nová partie</h2>
+      <fieldset>
+        <legend>Hraju za</legend>
+        <div class="seg">
+          <label><input type="radio" bind:group={newColor} value="w" /> Bílé</label>
+          <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
+          <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
+        </div>
+      </fieldset>
+      <label class="field">
+        Síla soupeře: <strong>{LEVELS[newLevel].label}</strong> <span class="muted">({LEVELS[newLevel].elo})</span>
+        <input type="range" min="0" max={LEVELS.length - 1} bind:value={newLevel} />
+      </label>
+      <label class="field">
+        Strážce pozornosti
+        <select bind:value={settings.guard} onchange={saveSettings}>
+          <option value="blunder">Zastavit mě u hrubých chyb</option>
+          <option value="mistake">Zastavit mě i u chyb</option>
+          <option value="off">Vypnuto</option>
+        </select>
+      </label>
+      <div class="row">
+        <button class="primary" onclick={() => startNew()}>Začít</button>
+        {#if loadGame()}<button onclick={() => (showNew = false)}>Zrušit</button>{/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .game {
+    display: grid;
+    gap: 0.75rem;
+    container: game / inline-size;
+  }
+  @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {
+    .game {
+      grid-template-columns: minmax(0, min(78vh, 62%)) minmax(280px, 1fr);
+      align-items: start;
+    }
+  }
+  .board-row {
+    display: flex;
+    gap: 6px;
+  }
+  .board-box {
+    flex: 1;
+    min-width: 0;
+  }
+  .status {
+    min-height: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.25rem 0;
+  }
+  .score {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: blink 1s infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .toolbar button {
+    flex: 1 1 auto;
+  }
+  .pulse {
+    border-color: var(--warn);
+    box-shadow: 0 0 0 2px var(--warn);
+    animation: glow 1.4s infinite;
+  }
+  @keyframes glow {
+    50% {
+      box-shadow: 0 0 0 5px color-mix(in srgb, var(--warn) 30%, transparent);
+    }
+  }
+  .side {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .moves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    max-height: 9.5rem;
+    overflow-y: auto;
+    padding: 0.5rem;
+    background: var(--panel);
+    border-radius: var(--radius);
+  }
+  .pair {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  .no {
+    color: var(--muted);
+    font-size: 0.85rem;
+    min-width: 1.6rem;
+  }
+  .mv {
+    background: none;
+    border: 0;
+    padding: 0.15rem 0.3rem;
+    min-block-size: 32px;
+    min-inline-size: 0;
+    color: var(--text);
+    font: inherit;
+    border-radius: 4px;
+  }
+  .mv.active {
+    background: var(--accent);
+    color: #1c1a17;
+  }
+  .mv sup {
+    font-size: 0.7em;
+    margin-left: 1px;
+  }
+  .mv.blunder sup {
+    color: #ff6b6b;
+  }
+  .mv.mistake sup {
+    color: #ffa94d;
+  }
+  .mv.inaccuracy sup {
+    color: #ffd43b;
+  }
+  .mv.best sup,
+  .mv.good sup {
+    color: #69db7c;
+  }
+  .mv.empty {
+    color: var(--muted);
+  }
+  .feed {
+    display: grid;
+    gap: 0.5rem;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  .msg {
+    background: var(--panel);
+    border-left: 4px solid var(--muted);
+    border-radius: var(--radius);
+    padding: 0.6rem 0.8rem;
+  }
+  .msg h3 {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+  }
+  .msg p {
+    margin: 0.2rem 0;
+  }
+  .msg.good {
+    border-color: #69db7c;
+  }
+  .msg.warn {
+    border-color: #ff8787;
+  }
+  .msg.tip {
+    border-color: #74c0fc;
+  }
+  .msg.coach {
+    border-color: var(--accent);
+  }
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .guard h2 {
+    color: #ff8787;
+  }
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0 0 0.75rem;
+  }
+  .seg {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .seg label {
+    background: var(--panel-2);
+    padding: 0 0.8rem;
+    border-radius: 999px;
+    gap: 0.35rem;
+  }
+  .field {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+  }
+</style>

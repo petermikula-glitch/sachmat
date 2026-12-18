@@ -1,0 +1,226 @@
+:root {
+  --bg: #1c1a17;
+  --panel: #2a2723;
+  --panel-2: #36322d;
+  --text: #ece7df;
+  --muted: #a8a196;
+  --accent: #e8c27a;
+  --warn: #ffa94d;
+  --radius: 10px;
+  --target-size: 24px;
+  --nav-h: 3.6rem;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f1ea;
+    --panel: #ffffff;
+    --panel-2: #ebe4d8;
+    --text: #23201c;
+    --muted: #6b645a;
+    --accent: #9a6a12;
+    color-scheme: light;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-wrap: break-word;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+h1 {
+  font-size: 1.5rem;
+}
+a {
+  color: var(--accent);
+}
+:where(button, select, input:not([type='checkbox'], [type='radio'], [type='range']), .button) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+button,
+.button,
+select {
+  font: inherit;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+button:hover:not(:disabled),
+.button:hover {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.primary,
+.button.primary {
+  background: var(--accent);
+  color: #1c1a17;
+  font-weight: 600;
+}
+button.link {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  padding: 0.2rem 0;
+  text-decoration: underline;
+  justify-content: flex-start;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+  min-block-size: var(--target-size);
+}
+label:has(input[type='radio']) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-size);
+  cursor: pointer;
+}
+.muted {
+  color: var(--muted);
+}
+.card {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--panel-2);
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.85rem;
+}
+.shell {
+  min-height: 100dvh;
+}
+main {
+  padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+    calc(var(--nav-h) + 1.25rem + env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+  max-width: 1400px;
+  margin: 0 auto;
+}
+nav.bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--panel-2);
+  padding: 0.25rem max(0.25rem, env(safe-area-inset-right, 0px)) max(0.25rem, env(safe-area-inset-bottom, 0px))
+    max(0.25rem, env(safe-area-inset-left, 0px));
+  z-index: 20;
+}
+nav.bottom a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-block-size: 48px;
+  justify-content: center;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 8px;
+}
+nav.bottom a .i {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+nav.bottom a.active {
+  color: var(--accent);
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 50;
+}
+.dialog {
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 1.2rem;
+  width: min(30rem, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.dialog h2 {
+  margin-top: 0;
+}
+.toast {
+  background: var(--accent);
+  color: #1c1a17;
+  border-radius: var(--radius);
+  padding: 0.5rem 0.9rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.toast .link {
+  color: #1c1a17;
+}
+/* šachovnice: barvy polí jako Lichess „brown“ */
+cg-wrap,
+.cg-wrap {
+  border-radius: 4px;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
