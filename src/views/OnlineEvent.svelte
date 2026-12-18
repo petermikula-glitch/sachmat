@@ -1,19 +1,35 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, points, eventUrl, MOVE_LIMITS, type OnlineEvent } from '../lib/online';
+  import { api, identity, register, points, eventUrl, MOVE_LIMITS, type OnlineEvent } from '../lib/online';
   import { go } from '../lib/store.svelte';
   import Icon from '../components/Icon.svelte';
 
   let { id }: { id: string } = $props();
 
-  const me = identity();
+  let me = $state(identity());
+  let nick = $state('');
   let ev = $state<OnlineEvent | null>(null);
   let error = $state('');
   let busy = $state(false);
   let copied = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
 
+  async function signUp(e: SubmitEvent) {
+    e.preventDefault();
+    if (!nick.trim()) return;
+    busy = true;
+    try {
+      me = await register(nick.trim());
+      error = '';
+      await load();
+    } catch (err) {
+      error = (err as Error).message;
+    }
+    busy = false;
+  }
+
   async function load() {
+    if (!me) return;
     try {
       ev = await api.event(id);
       error = '';
@@ -95,7 +111,20 @@
 
 <section class="event">
   <a class="back" href="#/online">← Online</a>
-  {#if error && !ev}
+  {#if !me}
+    <div class="card">
+      <h1>Pozvánka do zápasu nebo turnaje</h1>
+      <p class="muted">Abys mohl(a) hrát, zvol si přezdívku. Registrace není potřeba.</p>
+      <form class="signup" onsubmit={signUp}>
+        <label class="field">
+          Tvoje přezdívka
+          <input bind:value={nick} maxlength="24" autocomplete="nickname" placeholder="např. Petr" required />
+        </label>
+        <button class="primary" disabled={busy || !nick.trim()}>Pokračovat</button>
+      </form>
+      {#if error}<p class="bad-text">{error}</p>{/if}
+    </div>
+  {:else if error && !ev}
     <div class="card"><p class="bad-text">{error}</p></div>
   {:else if !ev}
     <p class="muted">Načítám…</p>
@@ -231,6 +260,19 @@
 </section>
 
 <style>
+  .signup .field {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.8rem;
+  }
+  .signup input {
+    font: inherit;
+    padding: 0.5rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--panel-2);
+    background: var(--bg);
+    color: var(--text);
+  }
   .event {
     max-width: 44rem;
     margin: 0 auto;
