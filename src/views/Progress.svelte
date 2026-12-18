@@ -1,7 +1,9 @@
 <script lang="ts">
   import MiniChart from '../components/MiniChart.svelte';
+  import Icon from '../components/Icon.svelte';
   import { stats, today, streak } from '../lib/store.svelte';
-  import { history, themeStats, drill, mistakes, endgameProgress, addDays } from '../lib/training.svelte';
+  import { history, themeStats, drill, mistakes, endgameProgress, addDays, kindLog, kindTotals } from '../lib/training.svelte';
+  import { KIND_INFO, type MistakeKind } from '../lib/coach';
   import { THEME } from '../content/themes';
   import { ENDGAMES } from '../content/endgames';
 
@@ -61,6 +63,30 @@
     return out.slice(0, 4);
   });
 
+  // Proč jsem to přehlédl – typy chyb za 3 měsíce a po měsících
+  const kinds = $derived((void kindLog, kindTotals(3)));
+  const kindMax = $derived(Math.max(1, ...kinds.map((k) => k.n)));
+  const MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+  const months = $derived(
+    Object.keys(kindLog)
+      .sort()
+      .slice(-6)
+      .map((m) => {
+        const counts = kindLog[m];
+        const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+        const top = (Object.entries(counts) as [MistakeKind, number][]).sort((a, b) => b[1] - a[1])[0];
+        return { m, label: `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`, total, top };
+      })
+      .reverse(),
+  );
+
+  function exportPdf() {
+    const prev = document.title;
+    document.title = `Šachmat – můj pokrok ${today()}`;
+    window.print();
+    document.title = prev;
+  }
+
   function trend(now: number | null, before: number | null, higherIsBetter: boolean) {
     if (now === null || before === null) return '';
     const d = now - before;
@@ -69,8 +95,14 @@
   }
 </script>
 
-<section class="narrow">
-  <h1>Můj pokrok</h1>
+<section class="narrow progress">
+  <div class="head">
+    <h1>Můj pokrok</h1>
+    <button class="no-print" onclick={exportPdf} title="Uložit přehled jako PDF nebo vytisknout">
+      <Icon name="upload" size={18} /> Export do PDF
+    </button>
+  </div>
+  <p class="print-only muted">Šachmat – můj trenér · přehled ze dne {today()}</p>
 
   <div class="tiles">
     <div class="card tile">
@@ -128,6 +160,35 @@
       </ul>
     </div>
   {/if}
+
+  <div class="card">
+    <h2>Proč jsem to přehlédl?</h2>
+    {#if kinds.length}
+      <p class="muted small">Typy chyb a hrubých chyb z tvých partií za poslední 3 měsíce. Klepnutím otevřeš cvičení na daný typ.</p>
+      <ul class="themes kinds">
+        {#each kinds as k}
+          <li>
+            <a href={KIND_INFO[k.kind].drill}>{KIND_INFO[k.kind].label}</a>
+            <span class="bar warnbar" style:--w={`${(k.n / kindMax) * 100}%`} aria-hidden="true"></span>
+            <span class="num">{k.n}×</span>
+          </li>
+        {/each}
+      </ul>
+      <p class="small tip">💡 {KIND_INFO[kinds[0].kind].tip}</p>
+      {#if months.length > 1}
+        <table>
+          <thead><tr><th>Měsíc</th><th>Chyb</th><th>Nejčastěji</th></tr></thead>
+          <tbody>
+            {#each months as mo}
+              <tr><td>{mo.label}</td><td>{mo.total}</td><td>{mo.top ? KIND_INFO[mo.top[0]].label : '–'}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    {:else}
+      <p class="muted small">Až trenér v partii najde chybu, zařadí ji podle toho, co ti uteklo (visící figura, vidlička, šach, mat…). Tady pak uvidíš své nejčastější slepé místo.</p>
+    {/if}
+  </div>
 
   {#if recent.length >= 2}
     <div class="card">
@@ -226,6 +287,42 @@
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .kinds li {
+    grid-template-columns: minmax(9rem, 15rem) 1fr 3rem;
+  }
+  .kinds a {
+    color: inherit;
+  }
+  .warnbar {
+    background: linear-gradient(to right, var(--warn) var(--w), var(--panel-2) var(--w)) !important;
+  }
+  .tip {
+    margin: 0.6rem 0 0;
+  }
+  .print-only {
+    display: none;
+  }
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+    .print-only {
+      display: block;
+    }
+    .progress {
+      max-width: none;
+    }
+    .progress :global(details) {
+      display: block;
+    }
   }
   .bar {
     height: 0.6rem;

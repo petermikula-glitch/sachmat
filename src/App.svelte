@@ -21,6 +21,7 @@
   import Editor from './views/Editor.svelte';
   import FamousGames from './views/FamousGames.svelte';
   import Glossary from './views/Glossary.svelte';
+  import OnlineEvent from './views/OnlineEvent.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Icon, { type IconName } from './components/Icon.svelte';
   import { settings, stats } from './lib/store.svelte';
@@ -28,7 +29,7 @@
 
   initTheme();
 
-  const parts = $derived(route.path.split('/').filter(Boolean));
+  const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
   const navKey = $derived(section === 'ulohy' || section === 'pokrok' ? 'trenink' : section);
 
@@ -54,7 +55,7 @@
       {#if section === 'hra'}
         <Game />
       {:else if section === 'ulohy'}
-        {#key parts[1]}<Puzzles daily={parts[1] === 'dnes'} />{/key}
+        {#key route.path}<Puzzles daily={parts[1] === 'dnes'} />{/key}
       {:else if section === 'trenink'}
         {#if parts[1] === 'chyby'}
           <Mistakes />
@@ -90,7 +91,11 @@
           {#key parts[1]}<Book id={parts[1]} />{/key}
         {/if}
       {:else if section === 'online'}
-        {#key parts[1]}<Online id={parts[1]} />{/key}
+        {#if parts[1] === 'z' && parts[2]}
+          {#key parts[2]}<OnlineEvent id={parts[2].toUpperCase()} />{/key}
+        {:else}
+          {#key parts[1]}<Online id={parts[1]} />{/key}
+        {/if}
       {:else if section === 'nastaveni'}
         <Settings />
       {:else}

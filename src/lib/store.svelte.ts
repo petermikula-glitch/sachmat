@@ -50,6 +50,8 @@ export interface Settings {
   premove: boolean;
   /** úvodní průvodce už proběhl */
   onboarded: boolean;
+  /** styl soupeře v partii s trenérem */
+  opponentStyle: 'engine' | 'human';
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -90,6 +92,8 @@ export interface DayStats {
   games: number;
   drills?: number;
   reading?: number;
+  /** zopakované chyby */
+  mistakes?: number;
 }
 /** denní plán: kolik „bodů“ je potřeba pro splnění dne */
 export const DAILY_GOAL = { puzzles: 10, games: 1, drills: 1 };
@@ -114,6 +118,7 @@ export const settings = $state<Settings>(
     adaptive: false,
     premove: true,
     onboarded: false,
+    opponentStyle: 'human',
   }),
 );
 
@@ -154,7 +159,7 @@ export function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function bumpDay(kind: 'puzzles' | 'games' | 'drills' | 'reading', n = 1) {
+export function bumpDay(kind: 'puzzles' | 'games' | 'drills' | 'reading' | 'mistakes', n = 1) {
   const t = today();
   stats.days[t] ??= { puzzles: 0, games: 0 };
   stats.days[t][kind] = (stats.days[t][kind] ?? 0) + n;
@@ -167,7 +172,7 @@ function dayKey(d: Date) {
 
 /** Byl den „aktivní“ (aspoň jedna úloha, partie nebo cvičení)? */
 export function activeDay(d?: DayStats) {
-  return !!d && (d.puzzles > 0 || d.games > 0 || (d.drills ?? 0) > 0 || (d.reading ?? 0) > 0);
+  return !!d && (d.puzzles > 0 || d.games > 0 || (d.drills ?? 0) > 0 || (d.reading ?? 0) > 0 || (d.mistakes ?? 0) > 0);
 }
 
 /** Série dní po sobě s tréninkem (dnešek se počítá, i když ještě neproběhl). */

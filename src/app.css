@@ -1,14 +1,22 @@
 :root {
-  --bg: #1c1a17;
-  --panel: #2a2723;
-  --panel-2: #36322d;
-  --text: #ece7df;
-  --muted: #a8a196;
-  --accent: #e8c27a;
+  --bg: #17150f;
+  --panel: #24211c;
+  --panel-2: #312d27;
+  --text: #efe9df;
+  --muted: #aaa294;
+  --accent: #e9c07a;
+  --accent-2: #d39a3c;
   --warn: #ffa94d;
   --good: #69db7c;
   --bad: #ff8787;
-  --radius: 10px;
+  --c-blue: #74c0fc;
+  --c-orange: #ffa94d;
+  --c-green: #8ce99a;
+  --line: rgb(255 255 255 / 0.07);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.65);
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --radius: 14px;
   --target-size: 24px;
   --nav-h: 3.6rem;
   color-scheme: dark;
@@ -42,8 +50,15 @@
   --text: #23201c;
   --muted: #6b645a;
   --accent: #9a6a12;
+  --accent-2: #b07a1c;
   --good: #2b8a3e;
   --bad: #c92a2a;
+  --c-blue: #1971c2;
+  --c-orange: #d9480f;
+  --c-green: #2b8a3e;
+  --line: rgb(60 40 10 / 0.09);
+  --shadow-sm: 0 1px 2px rgb(60 40 10 / 0.08);
+  --shadow: 0 1px 2px rgb(60 40 10 / 0.08), 0 12px 28px -16px rgb(60 40 10 / 0.3);
   color-scheme: light;
 }
 * {
@@ -59,6 +74,10 @@ body {
   margin: 0;
   min-height: 100dvh;
   overflow-wrap: break-word;
+  /* jemná teplá záře shora */
+  background:
+    radial-gradient(90rem 32rem at 50% -12rem, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%) no-repeat,
+    var(--bg);
 }
 h1,
 h2,
@@ -66,7 +85,10 @@ h3 {
   text-wrap: balance;
 }
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.6rem;
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 a {
   color: var(--accent);
@@ -81,19 +103,27 @@ select {
   font: inherit;
   background: var(--panel-2);
   color: var(--text);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.45rem 0.9rem;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
+  transition:
+    border-color 0.15s,
+    transform 0.1s,
+    filter 0.15s;
 }
 button:hover:not(:disabled),
 .button:hover {
   border-color: var(--accent);
+}
+button:active:not(:disabled),
+.button:active {
+  transform: scale(0.97);
 }
 button:disabled {
   opacity: 0.45;
@@ -101,9 +131,19 @@ button:disabled {
 }
 button.primary,
 .button.primary {
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  border-color: transparent;
   color: #1c1a17;
-  font-weight: 600;
+  font-weight: 650;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent-2) 60%, transparent);
+}
+:root[data-theme='light'] button.primary,
+:root[data-theme='light'] .button.primary {
+  color: #fff;
+}
+button.primary:hover:not(:disabled),
+.button.primary:hover {
+  filter: brightness(1.06);
 }
 button.link {
   background: none;
@@ -116,6 +156,10 @@ button.link {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+input[type='radio'],
+input[type='checkbox'] {
+  accent-color: var(--accent-2);
 }
 input[type='range'] {
   width: 100%;
@@ -134,7 +178,21 @@ label:has(input[type='radio']) {
 .card {
   background: var(--panel);
   border-radius: var(--radius);
-  padding: 0.9rem 1rem;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+a.card {
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+a.card:hover,
+a.card:focus-visible {
+  border-color: var(--accent);
+}
+.card h2 {
+  font-size: 1.12rem;
 }
 .row {
   display: flex;
@@ -192,13 +250,26 @@ nav.bottom a .i {
   font-size: 1.25rem;
   line-height: 1;
 }
+nav.bottom a .i {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  transition: background 0.2s;
+}
 nav.bottom a.active {
   color: var(--accent);
+  font-weight: 650;
+}
+nav.bottom a.active .i {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -206,7 +277,8 @@ nav.bottom a.active {
 }
 .dialog {
   background: var(--panel);
-  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
   padding: 1.2rem;
   width: min(30rem, 100%);
   max-height: 90dvh;
@@ -366,4 +438,36 @@ button.sq {
 .coach-text .sq:focus-visible {
   background: color-mix(in srgb, var(--accent) 25%, transparent);
   outline: none;
+}
+
+/* ---------- Tisk / export do PDF (Můj pokrok) ---------- */
+@media print {
+  :root {
+    --bg: #fff;
+    --panel: #fff;
+    --panel-2: #eee;
+    --text: #111;
+    --muted: #555;
+    --line: #ccc;
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+  }
+  body::before,
+  nav.bottom,
+  .toast {
+    display: none !important;
+  }
+  main {
+    padding: 0;
+  }
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

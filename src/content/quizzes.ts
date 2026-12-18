@@ -2,6 +2,7 @@
 // `quiz`: čtenář hraje řešení na desce (SAN, sudé indexy hraje čtenář, liché soupeř).
 // `choice`: otázka s výběrem odpovědi. Všechny pozice jsou ověřené enginem.
 import type { Block } from './book';
+import { PREHLED_QUIZ } from './book-extra3';
 
 export const QUIZZES: Record<string, Block[]> = {
   'jak-trenovat': [
@@ -709,4 +710,5 @@ export const QUIZZES: Record<string, Block[]> = {
       explanation: 'Po Vxg7+ Kxg7 Dxh6+ Kg8 přijde Dh7 mat. Věž se obětovala, aby král přišel o pěšcový štít.',
     },
   ],
+  'prehled-zahajeni': PREHLED_QUIZ,
 };

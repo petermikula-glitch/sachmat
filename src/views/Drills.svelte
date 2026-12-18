@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, tick } from 'svelte';
   import { Chess, type Square, type Move } from 'chess.js';
   import Board from '../components/Board.svelte';
   import Icon from '../components/Icon.svelte';
-  import { loadPuzzles } from '../content/puzzles';
+  import { loadPuzzles, type Puzzle } from '../content/puzzles';
+  import { engine } from '../lib/engine';
+  import { winPct } from '../lib/chessutil';
   import { stats, saveStats, bumpDay } from '../lib/store.svelte';
   import { tryMove, cz, NAME } from '../lib/chessutil';
   import { sound } from '../lib/sound';
@@ -29,6 +31,18 @@
       title: 'Šachy a braní',
       icon: 'target',
       text: 'Spočítej všechny šachy a všechna braní strany na tahu. Návyk, který chrání před přehlédnutím.',
+    },
+    {
+      id: 'zakryte',
+      title: 'Kombinace naslepo',
+      icon: 'brain',
+      text: 'Pozici vidíš 10 sekund, pak figury zmizí. Celou kombinaci na 2–3 tahy zahraj zpaměti na prázdné desce.',
+    },
+    {
+      id: 'kandidati',
+      title: 'Kandidátní tahy',
+      icon: 'list',
+      text: 'Než si vybereš tah, najdi všechny vážné možnosti. Zadej své kandidáty a trenér ukáže, které silné tahy ti unikly.',
     },
   ] as const;
   const ROUNDS = 10;
@@ -67,6 +81,8 @@
     if (type === 'jezdec') knightRound();
     else if (type === 'naslepo') void blindRound();
     else if (type === 'sachy') void countRound();
+    else if (type === 'zakryte') void hiddenRound();
+    else if (type === 'kandidati') void candRound();
   }
 
   function restart() {
@@ -250,6 +266,156 @@
     );
   }
 
+  // ---------- 4) kombinace naslepo ----------
+  const LOOK_SECONDS = 10;
+  let hPuzzle: Puzzle | null = null;
+  let hStep = 0;
+  let hidden = $state(false);
+  let countdown = $state(0);
+  let hMoves = $state<string[]>([]);
+  let hTimer: ReturnType<typeof setInterval> | null = null;
+  let tacticPool: Puzzle[] = [];
+  const hMovable = $derived<'white' | 'black' | 'none'>(
+    type === 'zakryte' && hidden && phase === 'ask' ? (fen.split(' ')[1] === 'w' ? 'white' : 'black') : 'none',
+  );
+
+  function stopTimer() {
+    if (hTimer) clearInterval(hTimer);
+    hTimer = null;
+  }
+  async function hiddenRound() {
+    stopTimer();
+    if (!tacticPool.length) {
+      const all = await loadPuzzles();
+      tacticPool = all.filter((p) => p.pre && p.moves.length >= 3 && p.moves.length <= 5);
+    }
+    // obtížnost roste s koly i s mým ratingem úloh
+    const target = stats.puzzleRating - 250 + round * 40;
+    const near = tacticPool.filter((p) => Math.abs(p.rating - target) < 250);
+    hPuzzle = pick(near.length ? near : tacticPool);
+    const start = tryMove(hPuzzle.fen, hPuzzle.pre!)!.chess.fen();
+    fen = start;
+    hStep = 0;
+    hMoves = [];
+    lastMove = [hPuzzle.pre!.slice(0, 2), hPuzzle.pre!.slice(2, 4)];
+    orientation = start.split(' ')[1] === 'w' ? 'white' : 'black';
+    hidden = false;
+    countdown = LOOK_SECONDS;
+    hTimer = setInterval(() => {
+      countdown--;
+      if (countdown <= 0) hideNow();
+    }, 1000);
+  }
+  function hideNow() {
+    stopTimer();
+    countdown = 0;
+    hidden = true;
+  }
+  function hiddenMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (type !== 'zakryte' || !hPuzzle || phase !== 'ask') return;
+    const uci = from + to + (promotion ?? '');
+    const want = hPuzzle.moves[hStep];
+    const r = tryMove(fen, uci);
+    if (!r) return;
+    const lastOfSolution = hStep === hPuzzle.moves.length - 1;
+    const ok = uci === want || (lastOfSolution && r.chess.isCheckmate());
+    if (!ok) {
+      revealHidden(false, `Tah ${cz(r.move.san)} to nebyl.`);
+      return;
+    }
+    fen = r.chess.fen();
+    lastMove = [from, to];
+    hMoves = [...hMoves, cz(r.move.san)];
+    hStep++;
+    if (hStep >= hPuzzle.moves.length) {
+      revealHidden(true, 'Celá kombinace zahraná zpaměti!');
+      return;
+    }
+    // odpověď soupeře – deska zůstává prázdná, tah se jen napíše
+    const reply = tryMove(fen, hPuzzle.moves[hStep])!;
+    fen = reply.chess.fen();
+    lastMove = [reply.move.from, reply.move.to];
+    hMoves = [...hMoves, cz(reply.move.san)];
+    hStep++;
+  }
+  function revealHidden(ok: boolean, text: string) {
+    stopTimer();
+    hidden = false;
+    const p = hPuzzle!;
+    const start = tryMove(p.fen, p.pre!)!.chess.fen();
+    const c = new Chess(start);
+    const sol = p.moves.map((u) => cz(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san));
+    fen = start;
+    lastMove = null;
+    const first = p.moves[0];
+    shapes = [{ orig: first.slice(0, 2), dest: first.slice(2, 4), brush: 'green' }];
+    answered(ok, `${text} Řešení: ${sol.join(' ')}.`);
+  }
+
+  // ---------- 5) kandidátní tahy ----------
+  type Cand = { uci: string; san: string };
+  let cands = $state<Cand[]>([]);
+  let candBusy = $state(false);
+  let candStart = '';
+  async function candRound() {
+    const pool = await positionsPool();
+    const f = pick(pool);
+    candStart = f;
+    fen = f;
+    orientation = f.split(' ')[1] === 'w' ? 'white' : 'black';
+    cands = [];
+    shapes = [];
+    // na pozadí si engine pozici rozebere, ať je vyhodnocení rychlé
+    void engine.analyse(f, { depth: 12, movetime: 1200, multipv: 5 });
+  }
+  async function candMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (type !== 'kandidati' || phase !== 'ask') return;
+    const uci = from + to + (promotion ?? '');
+    const r = tryMove(candStart, uci);
+    // deska se po každém tahu vrátí do výchozí pozice
+    fen = candStart + ' ';
+    await tick();
+    fen = candStart;
+    if (!r || cands.some((c) => c.uci === uci)) return;
+    cands = [...cands, { uci, san: cz(r.move.san) }];
+    shapes = cands.map((c) => ({ orig: c.uci.slice(0, 2), dest: c.uci.slice(2, 4), brush: 'blue' }));
+  }
+  function removeCand(uci: string) {
+    cands = cands.filter((c) => c.uci !== uci);
+    shapes = cands.map((c) => ({ orig: c.uci.slice(0, 2), dest: c.uci.slice(2, 4), brush: 'blue' }));
+  }
+  async function checkCands() {
+    candBusy = true;
+    const a = await engine.analyse(candStart, { depth: 12, movetime: 1200, multipv: 5 });
+    candBusy = false;
+    const me = candStart.split(' ')[1] as 'w' | 'b';
+    const best = a.lines[0] ? winPct(a.lines[0].score, me) : 50;
+    // „vážné“ tahy: nejlepší a ty, které ztrácejí nejvýš 8 % šance na výhru
+    const strong = a.lines.filter((l) => l.pv[0] && best - winPct(l.score, me) <= 8).map((l) => l.pv[0]);
+    const found = strong.filter((u) => cands.some((c) => c.uci === u));
+    const missed = strong.filter((u) => !cands.some((c) => c.uci === u));
+    const bestFound = !!a.bestmove && cands.some((c) => c.uci === a.bestmove);
+    shapes = [
+      ...strong.map((u) => ({ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: found.includes(u) ? 'green' : 'red' })),
+      ...cands.filter((c) => !strong.includes(c.uci)).map((c) => ({ orig: c.uci.slice(0, 2), dest: c.uci.slice(2, 4), brush: 'blue' })),
+    ];
+    const name = (u: string) => sanOfStart(u);
+    answered(
+      bestFound,
+      (bestFound ? 'Nejlepší tah máš mezi kandidáty. ' : `Nejlepší tah ${name(a.bestmove ?? '')} ti utekl. `) +
+        (missed.length ? `Další silné tahy, které chyběly (červeně): ${missed.map(name).join(', ')}.` : 'Našel jsi všechny silné tahy.') +
+        (cands.length > strong.length + 3 ? ' Tip: kandidátů stačí 3–5, ale musí být mezi nimi šachy, braní a hrozby.' : ''),
+    );
+  }
+  const sanOfStart = (u: string) => (tryMove(candStart, u) ? cz(tryMove(candStart, u)!.move.san) : u);
+
+  function boardMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (type === 'zakryte') hiddenMove(from, to, promotion);
+    else if (type === 'kandidati') void candMove(from, to, promotion);
+  }
+
+  $effect(() => () => stopTimer());
+
   // jen při změně typu cvičení – restart sám čte i mění stav
   $effect(() => {
     if (type) untrack(restart);
@@ -281,6 +447,9 @@
         {marked}
         {lastMove}
         coordinates={true}
+        movable={type === 'zakryte' ? hMovable : type === 'kandidati' && phase === 'ask' ? orientation : 'none'}
+        hidePieces={type === 'zakryte' && hidden}
+        onmove={boardMove}
         onselect={blindSelect}
       />
     </div>
@@ -333,6 +502,33 @@
               <button disabled={phase !== 'ask'} onclick={() => captures++}>+</button>
             </div>
             {#if phase === 'ask'}<button class="primary" onclick={answerCount}>Zkontrolovat</button>{/if}
+          {:else if type === 'zakryte'}
+            {#if !hidden && phase === 'ask'}
+              <p>Na tahu je <strong>{orientation === 'white' ? 'bílý' : 'černý'}</strong> a má vynucenou kombinaci. Zapamatuj si pozici.</p>
+              <p class="count">{countdown} s</p>
+              <button onclick={hideNow}>Už to mám – skrýt figury</button>
+            {:else if phase === 'ask'}
+              <p>Figury jsou skryté. Zahraj první tah kombinace (táhni z pole na pole). Odpovědi soupeře se napíšou sem:</p>
+              <p class="moves">{hMoves.length ? hMoves.join('  ') : '…'}</p>
+              <button onclick={() => revealHidden(false, 'Ukázal sis řešení.')}>Nevím – ukázat řešení</button>
+            {/if}
+          {:else if type === 'kandidati'}
+            <p>
+              Na tahu je <strong>{orientation === 'white' ? 'bílý' : 'černý'}</strong>. Zahraj na desce všechny tahy, které bys
+              vážně zvažoval (deska se vždy vrátí). Pak je nech zkontrolovat.
+            </p>
+            <div class="cands">
+              {#each cands as c (c.uci)}
+                <button class="chip" disabled={phase !== 'ask'} onclick={() => removeCand(c.uci)} title="Odebrat">{c.san} ×</button>
+              {:else}
+                <span class="muted small">Zatím žádní kandidáti. Nezapomeň na šachy, braní a hrozby.</span>
+              {/each}
+            </div>
+            {#if phase === 'ask'}
+              <button class="primary" disabled={!cands.length || candBusy} onclick={checkCands}>
+                {candBusy ? 'Trenér počítá…' : 'Zkontrolovat kandidáty'}
+              </button>
+            {/if}
           {/if}
           {#if feedback}
             <p class:ok={feedback.ok} class:bad={!feedback.ok}>{feedback.ok ? '✓ ' : '✗ '}{feedback.text}</p>
@@ -397,6 +593,23 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     word-spacing: 0.4em;
+  }
+  .count {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin: 0.2rem 0;
+    color: var(--accent);
+  }
+  .cands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.5rem 0;
+  }
+  .cands button.chip {
+    min-height: 36px;
+    border: none;
+    cursor: pointer;
   }
   .counter {
     display: flex;

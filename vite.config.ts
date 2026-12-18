@@ -32,8 +32,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#1c1a17',
-        theme_color: '#1c1a17',
+        background_color: '#17150f',
+        theme_color: '#17150f',
         categories: ['education', 'games'],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -44,14 +44,19 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,webmanifest}'],
-        // rozšířená sada úloh (~5 MB) se nestahuje předem – jen téma, které si hráč vybere
-        globIgnores: ['data/puzzles/**'],
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,webmanifest,woff2}'],
+        // rozšířená sada úloh (~5 MB) a „lidská“ kniha zahájení se nestahují předem – jen co hráč použije
+        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/puzzles/'),
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'ulohy', expiration: { maxEntries: 20 } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/book/'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'kniha-zahajeni', expiration: { maxEntries: 8 } },
           },
         ],
         // Stockfish WASM má ~1,9 MB – musí se vejít do precache kvůli offline hře.

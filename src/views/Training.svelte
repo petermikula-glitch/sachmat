@@ -39,7 +39,7 @@
     <a class="tile card" href="#/trenink/propocet">
       <span class="ico"><Icon name="eye" size={26} /></span>
       <strong>Propočet a vizualizace</strong>
-      <span class="muted">Cesta jezdce, tahy naslepo, spočítej šachy a braní.</span>
+      <span class="muted">Cesta jezdce, tahy naslepo, šachy a braní, kombinace naslepo, kandidátní tahy.</span>
     </a>
   </nav>
   <h2 class="sec">Strategie a zahájení</h2>

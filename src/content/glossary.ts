@@ -1,6 +1,8 @@
 // Slovníček šachových pojmů. Texty jsou původní, psané pro tuto aplikaci.
 // Seřazeno podle české abecedy. `aliases` obsahují ohýbané a jiné tvary (pro automatické odkazy v textu).
 
+import { PREHLED_TERMS } from './book-extra3';
+
 export interface Term {
   id: string;
   term: string;
@@ -9,7 +11,7 @@ export interface Term {
   chapter?: string;
 }
 
-export const GLOSSARY: Term[] = [
+const BASE_TERMS: Term[] = [
   {
     id: 'aktivita-figur',
     term: 'aktivita figur',
@@ -575,3 +577,6 @@ export const GLOSSARY: Term[] = [
     chapter: 'koncovky',
   },
 ];
+
+/** Všechny pojmy včetně přehledu zahájení, seřazené podle české abecedy. */
+export const GLOSSARY: Term[] = [...BASE_TERMS, ...PREHLED_TERMS].sort((a, b) => a.term.localeCompare(b.term, 'cs'));

@@ -63,6 +63,118 @@ export interface MoveReview {
   /** vysvětlení po větách */
   lines: string[];
   arrows: Arrow[];
+  /** typ přehlédnutí u chyb a hrubých chyb */
+  kind?: MistakeKind;
+}
+
+/** Proč jsem to přehlédl? Typy chyb pro přehled v Pokroku. */
+export type MistakeKind =
+  | 'visici'
+  | 'vidlicka'
+  | 'sach'
+  | 'mat'
+  | 'zakladni-rada'
+  | 'prehlednuty-mat'
+  | 'prilezitost'
+  | 'pozicni';
+
+export const KIND_INFO: Record<MistakeKind, { label: string; tip: string; drill: string }> = {
+  visici: {
+    label: 'Nechal jsem figuru bez ochrany',
+    tip: 'Před každým tahem: „Co po tomhle tahu napadá soupeř a je to kryté?“',
+    drill: '#/trenink/strazce',
+  },
+  vidlicka: {
+    label: 'Přehlédl jsem soupeřovu vidličku',
+    tip: 'Hledej pole, ze kterých soupeřův jezdec nebo dáma napadne dvě tvé figury naráz.',
+    drill: '#/ulohy?filtr=vidlicka',
+  },
+  sach: {
+    label: 'Přehlédl jsem soupeřův šach',
+    tip: 'Projdi všechny šachy, které soupeř může dát – i ty „nesmyslné“.',
+    drill: '#/trenink/propocet/sachy',
+  },
+  mat: {
+    label: 'Dovolil jsem mat',
+    tip: 'Když je tvůj král málo krytý, zeptej se před každým tahem: „Může mi dát soupeř šach a co pak?“',
+    drill: '#/ulohy?filtr=mat2',
+  },
+  'zakladni-rada': {
+    label: 'Mat na základní řadě',
+    tip: 'Udělej králi „okénko“ (h3/h6 nebo g3/g6), než se otevřou linie.',
+    drill: '#/ulohy?filtr=mat1',
+  },
+  'prehlednuty-mat': {
+    label: 'Přehlédl jsem vlastní mat',
+    tip: 'Než zahraješ tichý tah, projdi všechny své šachy.',
+    drill: '#/ulohy?filtr=mat2',
+  },
+  prilezitost: {
+    label: 'Přehlédl jsem vlastní taktiku',
+    tip: 'Šachy, braní, hrozby – v tomhle pořadí hledej nejdřív své silné tahy.',
+    drill: '#/trenink/propocet/kandidati',
+  },
+  pozicni: {
+    label: 'Strategická chyba',
+    tip: 'Hledej plán: nejhůř postavená figura, slabá pole, otevřené linie.',
+    drill: '#/trenink/plany',
+  },
+};
+
+/** Zařadí chybu podle toho, co hráč přehlédl. */
+export function mistakeKind(
+  fenBefore: string,
+  uci: string,
+  bestUci: string | null,
+  after: Analysis,
+  sBefore: Score | undefined,
+  sAfter: Score,
+): MistakeKind {
+  const me = fenBefore.split(' ')[1] as Color;
+  const sign = me === 'w' ? 1 : -1;
+  const played = tryMove(fenBefore, uci);
+  if (!played) return 'pozicni';
+  const fenAfter = played.chess.fen();
+  // 1) dovolil jsem mat
+  if (sAfter.mate !== undefined && sAfter.mate * sign < 0) {
+    const pv = after.lines[0]?.pv ?? (after.bestmove ? [after.bestmove] : []);
+    const c = new Chess(fenAfter);
+    let last: ReturnType<Chess['move']> | null = null;
+    for (const u of pv) {
+      try {
+        last = c.move(parseUci(u));
+      } catch {
+        break;
+      }
+    }
+    if (c.isCheckmate() && last) {
+      const k = c.findPiece({ type: 'k', color: me })[0];
+      const rank = me === 'w' ? '1' : '8';
+      if (k && k[1] === rank && (last.piece === 'r' || last.piece === 'q') && last.to[1] === rank) return 'zakladni-rada';
+    }
+    return 'mat';
+  }
+  // 2) měl jsem mat a nezahrál ho
+  if (sBefore?.mate !== undefined && sBefore.mate * sign > 0) return 'prehlednuty-mat';
+  // 3) co udělá soupeř
+  const reply = after.bestmove ? tryMove(fenAfter, after.bestmove) : null;
+  if (reply) {
+    const m = reply.move;
+    if (forkTargets(reply.chess, m.to).length >= 2) return 'vidlicka';
+    if (m.captured) {
+      const defended = played.chess.attackers(m.to, me).length > 0;
+      if (!defended || VALUE[m.captured] > VALUE[m.piece]) return 'visici';
+    }
+    if (m.san.includes('+')) return 'sach';
+  }
+  const hangingBefore = new Set(hangingPieces(new Chess(fenBefore), me).map((h) => h.sq));
+  if (hangingPieces(played.chess, me).some((h) => !hangingBefore.has(h.sq) || h.sq === played.move.to)) return 'visici';
+  // 4) nevyužil jsem vlastní taktiku
+  if (bestUci) {
+    const b = tryMove(fenBefore, bestUci);
+    if (b && (b.move.captured || b.move.san.includes('+') || forkTargets(b.chess, b.move.to).length >= 2)) return 'prilezitost';
+  }
+  return 'pozicni';
 }
 
 function classify(drop: number, isBest: boolean): MoveClass {
@@ -216,6 +328,9 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
     }
   }
 
+  const kind = cls === 'mistake' || cls === 'blunder' ? mistakeKind(fenBefore, uci, bestUci, after, sBefore, sAfter) : undefined;
+  if (kind && kind !== 'pozicni') lines.push(`💡 ${KIND_INFO[kind].tip}`);
+
   return {
     ply,
     uci,
@@ -232,6 +347,7 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
     title,
     lines,
     arrows,
+    kind,
   };
 }
 

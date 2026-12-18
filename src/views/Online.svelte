@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, type OnlineGame, type Friend } from '../lib/online';
+  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
   import { go } from '../lib/store.svelte';
   import OnlineGameView from './OnlineGame.svelte';
@@ -26,6 +26,11 @@
   let meRating = $state<{ rating: number; ratedGames: number } | null>(null);
   /** komu posíláme výzvu (id hráče) */
   let challengeTo = $state<string | null>(null);
+  /** formát: jedna partie, zápas na více partií, turnaj */
+  let newKind = $state<'game' | 'match' | 'tournament'>('game');
+  let matchCount = $state(3);
+  let tourName = $state('');
+  let events = $state<OnlineEvent[]>([]);
 
   async function saveName() {
     if (!name.trim()) return;
@@ -49,6 +54,10 @@
       updateBadge(games);
       error = '';
       api
+        .events()
+        .then((e) => (events = e))
+        .catch(() => {});
+      api
         .friends()
         .then((f) => {
           friends = f.friends;
@@ -68,6 +77,21 @@
       localStorage.setItem('sachmat.moveLimit', String(newLimit ?? ''));
       if (newMode === 'clock') localStorage.setItem('sachmat.clock', newClock);
       else localStorage.removeItem('sachmat.clock');
+      if (newKind !== 'game') {
+        const clock = newKind === 'match' && newMode === 'clock' ? newClock : null;
+        const ev = await api.createEvent({
+          kind: newKind,
+          name: newKind === 'tournament' ? tourName.trim() : undefined,
+          gamesCount: matchCount,
+          clock,
+          moveLimitHours: clock ? null : newLimit,
+          opponent: newKind === 'match' ? (challengeTo ?? undefined) : undefined,
+        });
+        challengeTo = null;
+        go(`/online/z/${ev.id}`);
+        busy = false;
+        return;
+      }
       const g = await api.create(
         newColor,
         newMode === 'clock' ? null : newLimit,
@@ -82,13 +106,38 @@
     busy = false;
   }
 
-  function joinByCode() {
+  async function joinByCode() {
     const c = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (c.length !== 6) {
       error = 'Kód partie má 6 znaků.';
       return;
     }
-    go(`/online/${c}`);
+    // kód může patřit partii, nebo zápasu či turnaji
+    try {
+      await api.get(c);
+      go(`/online/${c}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        try {
+          await api.event(c);
+          go(`/online/z/${c}`);
+          return;
+        } catch {
+          /* ani zápas */
+        }
+      }
+      error = (e as Error).message;
+    }
+  }
+
+  const EV_STATUS = { open: 'čeká na hráče', active: 'hraje se', finished: 'dohráno' } as const;
+  function eventLine(e: OnlineEvent): string {
+    if (e.kind === 'match' && e.standings.length === 2) {
+      const [x, y] = e.standings;
+      return `${x.name} ${points(x.points)} : ${points(y.points)} ${y.name}`;
+    }
+    const pos = e.standings.findIndex((r) => r.id === me?.id);
+    return `${e.players.length} hráčů${e.status !== 'open' && pos >= 0 ? ` · jsi ${pos + 1}. s ${points(e.standings[pos].points)} b.` : ''}`;
   }
 
   function opponent(g: OnlineGame) {
@@ -243,21 +292,52 @@
         </p>
       {/if}
       <fieldset>
-        <legend class="muted">Hraju za</legend>
+        <legend class="muted">Formát</legend>
         <div class="seg">
-          <label><input type="radio" bind:group={newColor} value="w" /> Bílé</label>
-          <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
-          <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
+          <label><input type="radio" bind:group={newKind} value="game" /> Jedna partie</label>
+          <label><input type="radio" bind:group={newKind} value="match" /> 🥊 Zápas</label>
+          <label><input type="radio" bind:group={newKind} value="tournament" disabled={!!challengeName} /> 🏆 Turnaj</label>
         </div>
       </fieldset>
-      <fieldset>
-        <legend class="muted">Tempo partie</legend>
-        <div class="seg">
-          <label><input type="radio" bind:group={newMode} value="corr" /> 📬 Bez spěchu</label>
-          <label><input type="radio" bind:group={newMode} value="clock" /> ⏱ Na hodiny</label>
-        </div>
-      </fieldset>
-      {#if newMode === 'clock'}
+      {#if newKind === 'game'}
+        <fieldset>
+          <legend class="muted">Hraju za</legend>
+          <div class="seg">
+            <label><input type="radio" bind:group={newColor} value="w" /> Bílé</label>
+            <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
+            <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
+          </div>
+        </fieldset>
+      {:else if newKind === 'match'}
+        <fieldset>
+          <legend class="muted">Počet partií</legend>
+          <div class="seg">
+            {#each [2, 3, 4, 5, 6] as n}<label><input type="radio" bind:group={matchCount} value={n} /> {n}</label>{/each}
+          </div>
+          <p class="muted small hint">
+            Barvy se v každé partii prohodí a po partii začne hned další. Vyhrává, kdo má víc bodů – při náskoku zápas skončí dřív.
+          </p>
+        </fieldset>
+      {:else}
+        <label class="field">
+          <span class="muted">Název turnaje</span>
+          <input bind:value={tourName} maxlength="40" placeholder="např. Vánoční turnaj" />
+        </label>
+        <p class="muted small hint">
+          Každý s každým jednu partii (3–8 hráčů). Partie běží souběžně bez spěchu, proto jen s limitem na tah. Tabulka se počítá
+          sama.
+        </p>
+      {/if}
+      {#if newKind !== 'tournament'}
+        <fieldset>
+          <legend class="muted">Tempo partie</legend>
+          <div class="seg">
+            <label><input type="radio" bind:group={newMode} value="corr" /> 📬 Bez spěchu</label>
+            <label><input type="radio" bind:group={newMode} value="clock" /> ⏱ Na hodiny</label>
+          </div>
+        </fieldset>
+      {/if}
+      {#if newMode === 'clock' && newKind !== 'tournament'}
         <fieldset>
           <legend class="muted">Čas na partii + sekundy za tah</legend>
           <div class="seg">
@@ -281,7 +361,15 @@
         </fieldset>
       {/if}
       <button class="primary" onclick={create} disabled={busy}>
-        {challengeName ? `Vyzvat ${challengeName}` : 'Vytvořit partii a pozvat kamaráda'}
+        {newKind === 'tournament'
+          ? 'Založit turnaj a pozvat přátele'
+          : newKind === 'match'
+            ? challengeName
+              ? `Vyzvat ${challengeName} na zápas`
+              : 'Založit zápas a pozvat kamaráda'
+            : challengeName
+              ? `Vyzvat ${challengeName}`
+              : 'Vytvořit partii a pozvat kamaráda'}
       </button>
     </div>
 
@@ -310,6 +398,25 @@
     {#if error}<p class="err">{error}</p>{/if}
 
     <PushCard />
+
+    {#if events.length}
+      <div class="card">
+        <h2><Icon name="trophy" size={20} /> Zápasy a turnaje</h2>
+        <ul class="games">
+          {#each events as e (e.id)}
+            <li>
+              <a href="#/online/z/{e.id}" class:mine={e.status === 'open' && !e.joined}>
+                <span class="vs">
+                  <strong>{e.kind === 'match' ? '🥊' : '🏆'} {e.name}</strong>
+                  <span class="muted small">{eventLine(e)}</span>
+                </span>
+                <span class="chip" class:turn={e.status === 'open' && !e.joined}>{e.status === 'open' && !e.joined ? 'pozvánka' : EV_STATUS[e.status]}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
 
     <div class="card">
       <h2>

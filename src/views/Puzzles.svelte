@@ -6,7 +6,7 @@
   import CoachText from '../components/CoachText.svelte';
   import { OWN_PUZZLES, loadPuzzles, dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
-  import { stats, saveStats, bumpDay, persist, today } from '../lib/store.svelte';
+  import { stats, saveStats, bumpDay, persist, today, route } from '../lib/store.svelte';
 
   let { daily = false }: { daily?: boolean } = $props();
   // svelte-ignore state_referenced_locally
@@ -30,6 +30,9 @@
 
   let all = $state<Puzzle[]>(OWN_PUZZLES);
   let loading = $state(true);
+  // odkaz z osobního plánu může rovnou vybrat téma: #/ulohy?filtr=vidlicka
+  const linked = new URLSearchParams(route.path.split('?')[1] ?? '').get('filtr');
+  if (linked && FILTERS.some((f) => f.id === linked)) localStorage.setItem('sachmat.puzzleFilter', linked);
   let filterId = $state(localStorage.getItem('sachmat.puzzleFilter') ?? 'vse');
 
   function pool(): Puzzle[] {

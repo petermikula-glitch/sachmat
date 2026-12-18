@@ -5,7 +5,7 @@
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { engine, type Analysis } from '../lib/engine';
-  import { CLASS_LABEL } from '../lib/coach';
+  import { CLASS_LABEL, KIND_INFO } from '../lib/coach';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { today } from '../lib/store.svelte';
@@ -223,6 +223,7 @@
         {:else}
           <p class={status === 'ok' ? 'good-text' : 'bad-text'}><strong>{verdict}</strong></p>
           <p>Minule jsi zahrál <strong>{current.playedSan}</strong> ({CLASS_LABEL[current.cls].toLowerCase()}).</p>
+          {#if current.kind}<p class="small"><span class="chip">Proč: {KIND_INFO[current.kind].label.toLowerCase()}</span> {KIND_INFO[current.kind].tip}</p>{/if}
           {#each current.lines as l}<CoachText text={l} />{/each}
           {#if current.bestLine.length}
             <p class="muted small">Nejlepší pokračování: <CoachText tag="span" text={current.bestLine.join(' ')} /></p>

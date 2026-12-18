@@ -117,7 +117,8 @@
         free: false,
         color: mine || pre ? (movable as 'white' | 'black') : undefined,
         dests: mine ? dests(fen) : new Map(),
-        showDests: true,
+        // naslepo neprozrazujeme, kam figury můžou
+        showDests: !hidePieces,
       },
       premovable: { enabled: pre || (premove && mine), showDests: true, castle: true },
       draggable: { enabled: true, showGhost: true, deleteOnDropOff: false },
@@ -185,7 +186,7 @@
 
   $effect(() => {
     // znovu nastavit při každé změně vstupů
-    void [fen, orientation, movable, lastMove, shapes, marked, boardFocus.n, boardFocus.squares, premove, editable];
+    void [fen, orientation, movable, lastMove, shapes, marked, boardFocus.n, boardFocus.squares, premove, editable, hidePieces];
     if (!cg) return;
     const c = config();
     if (editable && cg.getFen() === fen.split(' ')[0]) {

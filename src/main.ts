@@ -1,4 +1,5 @@
 import { mount } from 'svelte';
+import '@fontsource-variable/fraunces/wght.css';
 import './app.css';
 import { initPwa } from './lib/pwa.svelte';
 import { initPush } from './lib/online';
