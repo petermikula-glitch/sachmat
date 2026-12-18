@@ -1,0 +1,113 @@
+<script lang="ts">
+  import { settings, saveSettings } from '../lib/store.svelte';
+  import { LEVELS } from '../lib/engine';
+  import { checkForUpdate, updateState } from '../lib/pwa.svelte';
+
+  const built = new Date(__BUILD_TIME__).toLocaleString('cs-CZ');
+
+  function resetAll() {
+    if (!confirm('Smazat všechna data (postup, statistiky, rozehranou partii)?')) return;
+    for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) localStorage.removeItem(k);
+    location.reload();
+  }
+</script>
+
+<section class="settings">
+  <h1>Nastavení</h1>
+
+  <div class="card">
+    <h2>Trenér</h2>
+    <label class="field">
+      Strážce pozornosti
+      <select bind:value={settings.guard} onchange={saveSettings}>
+        <option value="blunder">Zastavit mě u hrubých chyb</option>
+        <option value="mistake">Zastavit mě i u chyb</option>
+        <option value="off">Vypnuto</option>
+      </select>
+      <span class="muted small">Když zahraješ chybu, trenér tě zastaví a dá ti šanci tah vzít zpět.</span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.threatPrompt} onchange={saveSettings} />
+      Upozorňovat, když soupeř něco chystá
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.evalBar} onchange={saveSettings} />
+      Ukazovat ukazatel hodnocení pozice
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.sound} onchange={saveSettings} />
+      Zvuky
+    </label>
+    <label class="field">
+      Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>
+      <span class="muted">({LEVELS[settings.level].elo})</span>
+      <input type="range" min="0" max={LEVELS.length - 1} bind:value={settings.level} onchange={saveSettings} />
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>Aplikace</h2>
+    <p>Verze {__APP_VERSION__} · sestaveno {built}</p>
+    <p class="muted small">
+      Aplikace se aktualizuje sama: po každém otevření zkontroluje, jestli je k dispozici nová verze, a nainstaluje ji.
+    </p>
+    <button onclick={checkForUpdate} disabled={updateState.checking}>
+      {updateState.checking ? 'Kontroluji…' : 'Zkontrolovat aktualizace'}
+    </button>
+    {#if updateState.message}<p class="muted small">{updateState.message}</p>{/if}
+  </div>
+
+  <div class="card">
+    <h2>O aplikaci a zdroje</h2>
+    <ul class="small">
+      <li>Engine: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
+      <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett).</li>
+      <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
+      <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>
+      <li>Texty v knížce jsou původní. Vycházejí z klasické šachové literatury, která je volným dílem (Capablanca, Lasker, Nimcovič, Steinitz).</li>
+      <li>Úlohy jsou ověřené enginem Stockfish 19.</li>
+    </ul>
+    <p class="small">
+      Aplikace je open source (GPL-3.0):
+      <a href="https://github.com/petermikula-glitch/sachmat" target="_blank" rel="noopener">github.com/petermikula-glitch/sachmat</a>
+    </p>
+  </div>
+
+  <div class="card danger">
+    <h2>Data</h2>
+    <p class="muted small">Všechno se ukládá jen v tomto zařízení.</p>
+    <button onclick={resetAll}>Smazat všechna data</button>
+  </div>
+</section>
+
+<style>
+  .settings {
+    display: grid;
+    gap: 1rem;
+    max-width: 40rem;
+    margin: 0 auto;
+  }
+  h2 {
+    margin: 0 0 0.6rem;
+    font-size: 1.1rem;
+  }
+  .field {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+  }
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-block-size: 44px;
+  }
+  .switch input {
+    width: 1.3rem;
+    height: 1.3rem;
+    accent-color: var(--accent);
+  }
+  .small {
+    font-size: 0.88rem;
+  }
+</style>
