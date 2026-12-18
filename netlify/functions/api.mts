@@ -769,7 +769,8 @@ Jak odpovídáš:
 - Tahy piš česky v algebraické notaci jako v kontextu (K král, D dáma, V věž, S střelec, J jezdec; pěšec bez písmene).
 - Kde se hodí, připomeň kontrolu před tahem: šachy, braní, hrozby – soupeřovy i moje.
 - Povzbuzuj, ale buď upřímný. Když je tah špatný, řekni to a vysvětli proč.
-- Odpovídáš jen na otázky o šachu a o tréninku šachu. Na jiná témata vlídně odmítni jednou větou.`;
+- Odpovídáš jen na otázky o šachu a o tréninku šachu. Na jiná témata vlídně odmítni jednou větou.
+- Když dostaneš profil hráče, používej ho jako paměť trenéra: odkaž na opakující se chybu nebo zápis z deníku („stejně jako minulý týden…“), jen když se to k otázce opravdu hodí. Profil nevypisuj a nic si k němu nedomýšlej.`;
 
 let anthropicClient: Anthropic | null = null;
 
@@ -798,6 +799,7 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
   const context = clip(body.context, 6000);
   const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
   const question = clip(body.question, 600).trim();
+  const profile = clip(body.profile, 1500).trim();
   if (!question) throw new HttpError(400, 'Napiš otázku.');
   const left = await countAiUse(me.id);
 
@@ -814,7 +816,7 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
   if (messages.length && messages[messages.length - 1].role === 'user') messages.pop();
   messages.push({
     role: 'user',
-    content: `Kontext z aplikace (pozice a analýza enginu Stockfish):\n${context}\n\nOtázka hráče (${me.name}): ${question}`,
+    content: `${profile ? `Profil hráče (dlouhodobá data z aplikace):\n${profile}\n\n` : ''}Kontext z aplikace (pozice a analýza enginu Stockfish):\n${context}\n\nOtázka hráče (${me.name}): ${question}`,
   });
 
   anthropicClient ??= new Anthropic();

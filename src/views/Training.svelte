@@ -3,14 +3,24 @@
   import { mistakes, drill, endgameProgress } from '../lib/training.svelte';
   import { ENDGAMES } from '../content/endgames';
   import Icon from '../components/Icon.svelte';
+  import { woodpecker } from '../lib/drills.svelte';
+  import { course, currentLesson, courseProgress } from '../lib/course.svelte';
+  import { LESSONS } from '../content/curriculum';
 
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const drillToday = $derived(drill.days[today()]);
+  const curLesson = $derived(currentLesson(LESSONS, course));
+  const coursePassed = $derived(courseProgress(LESSONS, course).passed);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
 </script>
 
 <section class="narrow">
   <h1>Trénink</h1>
+  <a class="tile card course" href="#/kurz">
+    <span class="ico"><Icon name="cap" size={26} /></span>
+    <strong>Kurz: {coursePassed} / {LESSONS.length} lekcí {#if curLesson}<span class="chip turn">další: {curLesson.title}</span>{/if}</strong>
+    <span class="muted">{course.diagnosis ? 'Lekce s výkladem, procvičováním a testem. Splněný test otevře další lekci.' : 'Začni vstupním testem – zařadím tě na správnou úroveň a povedu tě lekci po lekci.'}</span>
+  </a>
   <h2 class="sec">Pozornost a taktika</h2>
   <nav class="tiles" aria-label="Pozornost a taktika">
     <a class="tile card" href="#/trenink/chyby">
@@ -41,9 +51,24 @@
       <strong>Propočet a vizualizace</strong>
       <span class="muted">Cesta jezdce, tahy naslepo, šachy a braní, kombinace naslepo, kandidátní tahy.</span>
     </a>
+    <a class="tile card" href="#/trenink/datel">
+      <span class="ico"><Icon name="repeat" size={26} /></span>
+      <strong>Woodpecker {#if woodpecker.set}<span class="chip">cyklus {woodpecker.set.cycles.length || 1}</span>{/if}</strong>
+      <span class="muted">Pevná sada úloh dokola, každý cyklus rychleji. Vzory se vryjí do paměti.</span>
+    </a>
   </nav>
   <h2 class="sec">Strategie a zahájení</h2>
   <nav class="tiles" aria-label="Strategie a zahájení">
+    <a class="tile card" href="#/trenink/hodnoceni">
+      <span class="ico"><Icon name="scale" size={26} /></span>
+      <strong>Hodnocení pozice</strong>
+      <span class="muted">Kdo stojí lépe a proč? Materiál, aktivita, král, struktura – porovnej se Stockfishem.</span>
+    </a>
+    <a class="tile card" href="#/trenink/hadej">
+      <span class="ico"><Icon name="star" size={26} /></span>
+      <strong>Hádej tah</strong>
+      <span class="muted">Hraj za mistra slavné partie a tipuj jeho tahy. Body podle enginu.</span>
+    </a>
     <a class="tile card" href="#/trenink/plany">
       <span class="ico"><Icon name="compass" size={26} /></span>
       <strong>Vyber nejlepší plán</strong>
@@ -63,6 +88,11 @@
       <span class="ico"><Icon name="crown" size={26} /></span>
       <strong>Koncovky</strong>
       <span class="muted">Dohraj klíčové koncovky proti Stockfishi. Zvládnuto {egSolved}/{ENDGAMES.length}.</span>
+    </a>
+    <a class="tile card" href="#/trenink/technika">
+      <span class="ico"><Icon name="trophy" size={26} /></span>
+      <strong>Technika</strong>
+      <span class="muted">Dotáhni vyhranou pozici, nebo udrž horší – proti enginu v plné síle.</span>
     </a>
   </nav>
   <h2 class="sec">Rozbor</h2>
@@ -100,6 +130,10 @@
     gap: 0.25rem;
     text-decoration: none;
     color: inherit;
+  }
+  .course {
+    border-color: var(--accent);
+    margin-bottom: 0.5rem;
   }
   .tile strong {
     display: flex;

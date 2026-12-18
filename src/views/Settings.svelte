@@ -121,6 +121,26 @@
     </label>
     <span class="muted small">Šachy? Braní? Hrozby? Tah se odešle až po potvrzení. Nejlepší lék na přehlédnutí.</span>
     <label class="switch">
+      <input type="checkbox" bind:checked={settings.socratic} onchange={saveSettings} />
+      Nápověda otázkami (navádění)
+    </label>
+    <span class="muted small">Místo hotového tahu se trenér ptá: co hrozí, které figury nejsou kryté, kterou figurou… Odpovídáš ťuknutím na šachovnici.</span>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.askWhy} onchange={saveSettings} />
+      V kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“
+    </label>
+    <span class="muted small">Trenér hodnotí i tvůj myšlenkový postup, nejen tah. Nejvýš čtyřikrát za partii.</span>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.reflect} onchange={saveSettings} />
+      Po partii nejdřív vlastní rozbor, pak engine
+    </label>
+    <span class="muted small">Kde byl podle tebe zlom? Co tě překvapilo? Trenér pak tvůj odhad porovná s rozborem.</span>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.aiProfile} onchange={saveSettings} />
+      AI trenér si pamatuje můj profil
+    </label>
+    <span class="muted small">K otázce se přiloží krátké shrnutí: časté chyby, slabá témata, kurz a poslední zápisy z deníku. Díky tomu může navázat na minulé partie.</span>
+    <label class="switch">
       <input type="checkbox" bind:checked={settings.adaptive} onchange={saveSettings} />
       Přizpůsobovat sílu trenéra mým výsledkům
     </label>

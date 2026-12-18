@@ -5,10 +5,13 @@
   import { buildPlan, planProgress } from '../lib/plan';
   import { KIND_INFO } from '../lib/coach';
   import InstallCard from '../components/InstallCard.svelte';
+  import JournalCard from '../components/JournalCard.svelte';
   import Icon from '../components/Icon.svelte';
   import Board from '../components/Board.svelte';
   import { dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { tryMove } from '../lib/chessutil';
+  import { course, currentLesson } from '../lib/course.svelte';
+  import { LESSONS } from '../content/curriculum';
 
   const days = $derived(streak());
   const R = 34;
@@ -34,6 +37,12 @@
   })();
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const kinds = $derived((void kindLog, kindTotals(3)));
+  const planLesson = $derived.by(() => {
+    const doneToday = course.active === today();
+    if (!course.diagnosis) return { id: 'test', title: 'Vstupní test', doneToday, diagnostic: true };
+    const l = currentLesson(LESSONS, course);
+    return l ? { id: l.id, title: l.title, doneToday } : undefined;
+  });
   const steps = $derived.by(() => {
     const g = drill.days[today()];
     return buildPlan({
@@ -50,6 +59,7 @@
       },
       nextChapter,
       puzzleRating: stats.puzzleRating,
+      lesson: planLesson,
     });
   });
   const progress = $derived(planProgress(steps));
@@ -114,6 +124,8 @@
       {/each}
     </ol>
   </div>
+
+  <JournalCard active={day.puzzles + day.games + (day.drills ?? 0) + (day.reading ?? 0) > 0} />
 
   {#if blind}
     <a class="card blind" href={KIND_INFO[blind.kind].drill}>

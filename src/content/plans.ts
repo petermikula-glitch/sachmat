@@ -369,7 +369,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: '…e5 – vyměnit pěšce ve středu.',
         correct: false,
-        why: 'Po dxe5 se černý sám zbaví jediného cíle. Pozice je pak symetrická a úplně remízová.',
+        why: 'Pěšec e5 nic nekryje: po Jxe5 (ne dxe5?? Vxd1+) je černý o pěšce slabší a cíl na d4 mu zůstane.',
       },
       {
         text: '…g5 a …h5 – postup pěšci na královském křídle.',

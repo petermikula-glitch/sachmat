@@ -28,6 +28,24 @@
   import { positionContext, gameContext } from '../lib/aicoach';
   import EvalGraph from '../components/EvalGraph.svelte';
   import { openingOf, type Opening } from '../lib/openings';
+  import SocraticPanel from '../components/SocraticPanel.svelte';
+  import CoachSheet from '../components/CoachSheet.svelte';
+  import {
+    threatQuiz,
+    threatAnswerOk,
+    moveFacts,
+    whyFeedback,
+    compareReflection,
+    turningPoint,
+    REASONS,
+    SURPRISES,
+    type ThreatQuiz,
+    type MoveFacts,
+    type Reason,
+    type Surprise,
+    type ReflectionResult,
+  } from '../lib/why';
+  import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -100,6 +118,90 @@
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
   let newStyle = $state<'engine' | 'human'>(settings.opponentStyle ?? 'human');
+
+  // ---- úkoly od trenéra: navádění otázkami, „Co hrozí?“, „Proč tento tah?“ ----
+  type Task =
+    | { kind: 'socratic'; fen: string; best: string }
+    | { kind: 'threat'; fen: string; quiz: ThreatQuiz; arrow: Arrow; result?: { ok: boolean; text: string } }
+    | { kind: 'why'; review: MoveReview; facts: MoveFacts; answer?: { ok: boolean; text: string }; resolve: () => void };
+  let task = $state<Task | null>(null);
+  let picked = $state<string[]>([]);
+  let taskShapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
+  /** kolikrát se trenér v partii zeptal (nejvýš 4×) a u kterého tahu naposledy */
+  let asked = 0;
+  let lastAskPly = -99;
+  /** kritický okamžik: po tahu se zeptáme „proč?“ */
+  let critical = false;
+  let reminded = false;
+  const MAX_ASK = 4;
+
+  function tapSquare(sq: string) {
+    if (!task || task.kind === 'why') return;
+    if (task.kind === 'threat' && task.result) return;
+    picked = picked.includes(sq) ? picked.filter((x) => x !== sq) : [...picked, sq];
+  }
+
+  function closeTask() {
+    task = null;
+    picked = [];
+    taskShapes = [];
+  }
+
+  function answerThreat(giveUp = false) {
+    if (!task || task.kind !== 'threat') return;
+    const ok = !giveUp && threatAnswerOk(task.quiz, picked);
+    recordThinking('threat', ok);
+    task.result = {
+      ok,
+      text: (ok ? 'Správně, vidíš to! ' : giveUp ? '' : 'Tohle to není. ') + task.quiz.text,
+    };
+    taskShapes = [
+      { orig: task.arrow.orig, dest: task.arrow.dest, brush: 'red' },
+      ...task.quiz.answer.map((s) => ({ orig: s, brush: 'red' })),
+    ];
+  }
+
+  function answerWhy(reason: Reason) {
+    if (!task || task.kind !== 'why' || task.answer) return;
+    const fb = whyFeedback(task.review, reason, task.facts);
+    recordThinking('why', fb.ok);
+    task.answer = fb;
+  }
+
+  function finishWhy() {
+    if (!task || task.kind !== 'why') return;
+    const t = task;
+    closeTask();
+    t.resolve();
+  }
+
+  function revealSocratic(uci: string) {
+    const m = parseUci(uci);
+    extraArrows = [{ orig: m.from, dest: m.to, brush: 'green' }];
+    hintLevel = 3;
+  }
+
+  function moveLabel(i: number): string {
+    const startB = game.startFen.split(' ')[1] === 'b';
+    const k = i + (startB ? 1 : 0);
+    return `${Math.floor(k / 2) + 1}.${k % 2 ? '..' : ''} ${positions.sans[i] ?? ''}`;
+  }
+
+  // ---- sebereflexe po partii ----
+  let reflect = $state<{ guess: number | null | undefined; surprise: Surprise | null; note: string; result: ReflectionResult | null } | null>(null);
+
+  function submitReflection() {
+    if (!reflect || reflect.guess === undefined) return;
+    const res = compareReflection(game.reviews, positions.sans, reflect.guess, reflect.surprise);
+    reflect.result = res;
+    recordThinking('reflect', res.verdict === 'exact' || res.verdict === 'near' || (res.verdict === 'none' && reflect.guess === null));
+    if (reflect.note.trim()) addJournal(reflect.note, 'partie');
+    say('coach', res.lines, 'Tvůj rozbor vs. engine', undefined, false);
+  }
+
+  const myMoveIdx = $derived(
+    game.reviews.map((r, i) => (r ? i : -1)).filter((i) => i >= 0),
+  );
 
   /** rozbor pozice, kde je hráč na tahu (počítá se, zatímco přemýšlí) */
   let beforeFen = '';
@@ -184,14 +286,14 @@
     if (game.result) return;
     if (turn !== game.myColor) return;
     beforeFen = liveFen;
-    beforePromise = engine.analyse(liveFen, { depth: 14, movetime: 1500 });
+    beforePromise = engine.analyse(liveFen, { depth: 14, movetime: 1500, multipv: 2 });
     beforePromise.then((a) => (liveScore = a)).catch(() => {});
   }
 
   function getBefore(fenNow: string): Promise<Analysis> {
     if (beforePromise && beforeFen === fenNow) return beforePromise;
     beforeFen = fenNow;
-    beforePromise = engine.analyse(fenNow, { depth: 14, movetime: 1500 });
+    beforePromise = engine.analyse(fenNow, { depth: 14, movetime: 1500, multipv: 2 });
     return beforePromise;
   }
 
@@ -203,6 +305,7 @@
 
   async function onUserMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
     if (!myTurn) return;
+    if (task?.kind === 'threat') closeTask();
     const fenBefore = liveFen;
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fenBefore, uci);
@@ -231,6 +334,15 @@
         sound.warn();
         return;
       }
+      if (critical && settings.askWhy && !r.chess.isGameOver()) {
+        critical = false;
+        const facts = moveFacts(fenBefore, uci);
+        if (facts) {
+          clearPopups();
+          await new Promise<void>((resolve) => (task = { kind: 'why', review, facts, resolve }));
+        }
+      }
+      critical = false;
       await accept(review, r.chess.fen());
     } catch (e) {
       busy = 'none';
@@ -243,6 +355,8 @@
     const myMoveNo = Math.ceil(game.moves.length / 2);
     if (review.cls === 'blunder') stats.blundersPlayed++;
     addMistake(review, 'hra', 'partie s trenérem');
+    if (opening && review.kind && (review.cls === 'mistake' || review.cls === 'blunder') && myMoveNo <= 20)
+      rememberOpeningMistake(opening.name, { kind: review.kind, san: review.san, moveNo: myMoveNo });
     const kind: Msg['kind'] =
       review.cls === 'best' || review.cls === 'good'
         ? 'good'
@@ -305,7 +419,7 @@
       busy = 'none';
       if (checkEnd()) return;
       analyseBefore();
-      if (settings.threatPrompt) maybePromptThreat();
+      if (settings.threatPrompt || settings.askWhy) maybePromptThreat();
     } catch (e) {
       busy = 'none';
       if ((e as Error).message !== 'zrušeno') console.error(e);
@@ -325,9 +439,37 @@
       const a = await engine.analyse(nf, { depth: 10, movetime: 600 });
       if (liveFen !== fenNow) return;
       const t = describeThreat(nf, a, game.myColor, baseWin(base));
-      if (t.arrow) {
+      const canAsk = settings.askWhy && asked < MAX_ASK && game.moves.length >= 8 && game.moves.length - lastAskPly >= 6;
+      if (t.arrow && canAsk && !task) {
+        const quiz = threatQuiz(fenNow, `${t.arrow.orig}${t.arrow.dest}`);
+        if (quiz) {
+          asked++;
+          lastAskPly = game.moves.length;
+          critical = true;
+          clearPopups();
+          picked = [];
+          task = { kind: 'threat', fen: fenNow, quiz, arrow: t.arrow };
+          return;
+        }
+      }
+      if (t.arrow && settings.threatPrompt) {
         threatReady = { fen: fenNow, text: t.text, arrow: t.arrow };
         say('info', ['Soupeř něco chystá. Než potáhneš: co hrozí? Šachy, braní, útoky…'], 'Pozor, dívej se!', undefined, true, 'threat');
+        return;
+      }
+      // jediný dobrý tah: velký rozdíl mezi nejlepším a druhým nejlepším tahem
+      const [l1, l2] = base.lines;
+      if (canAsk && l1 && l2 && winPct(l1.score, game.myColor) - winPct(l2.score, game.myColor) >= 20) {
+        asked++;
+        lastAskPly = game.moves.length;
+        critical = true;
+        say(
+          'tip',
+          ['Kritická chvíle: tady je jen jeden dobrý tah. Než táhneš – co chce soupeř? Jaké mám šachy, braní a hrozby?'],
+          'Pozor, důležitý tah',
+          undefined,
+          true,
+        );
       }
     } catch {
       /* zrušeno */
@@ -372,6 +514,13 @@
     busy = 'coach';
     try {
       const a = await getBefore(liveFen);
+      if (settings.socratic && a.bestmove && !task) {
+        picked = [];
+        taskShapes = [];
+        task = { kind: 'socratic', fen: liveFen, best: a.bestmove };
+        busy = 'none';
+        return;
+      }
       hintLevel = Math.min(3, hintLevel + 1);
       const h = hint(liveFen, a, hintLevel);
       extraArrows = h.arrows;
@@ -446,6 +595,8 @@
     }
     save();
     void computeEvals();
+    closeTask();
+    if (settings.reflect && myMoveIdx.length >= 8 && !reflect) reflect = { guess: undefined, surprise: null, note: '', result: null };
     const s = summary();
     say(
       'info',
@@ -542,6 +693,14 @@
       if (o) opening = o;
       else if (atStart) opening = null;
     });
+  });
+
+  // trenér si pamatuje: minulá chyba ve stejném zahájení
+  $effect(() => {
+    if (!opening || reminded || game.result || game.moves.length > 16) return;
+    const text = openingReminder(opening.name);
+    reminded = true;
+    if (text) say('tip', [text], 'Trenér si pamatuje', undefined, true);
   });
 
   // ---------- pomalé myšlení: kontrola před odesláním tahu ----------
@@ -646,6 +805,12 @@
     threatReady = null;
     tentative = null;
     opening = null;
+    closeTask();
+    reflect = null;
+    asked = 0;
+    lastAskPly = -99;
+    critical = false;
+    reminded = false;
     resetHelpers();
     busy = 'none';
     save();
@@ -818,11 +983,12 @@
         <Board
           fen={tentative ? tentative.fen : fen}
           {orientation}
-          movable={viewPly === null && myTurn && !tentative ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
+          movable={viewPly === null && myTurn && !tentative && !(task && task.kind !== 'threat') && !(task?.kind === 'threat' && !task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
           lastMove={tentative ? [tentative.from, tentative.to] : positions.lasts[ply]}
-          {shapes}
-          {marked}
+          shapes={task ? taskShapes : shapes}
+          marked={task ? picked : marked}
           onmove={onBoardMove}
+          onselect={tapSquare}
           onswipe={(d) => !tentative && step(d)}
         />
       </div>
@@ -832,6 +998,8 @@
         <strong>{game.result}</strong>
       {:else if viewPly !== null}
         Prohlížíš tah {viewPly}. <button class="link" onclick={() => (viewPly = null)}>Zpět do hry</button>
+      {:else if task?.kind === 'why'}
+        Odpověz trenérovi pod šachovnicí.
       {:else if busy === 'coach'}
         <span class="dot"></span> Trenér se dívá na tah…
       {:else if busy === 'engine'}
@@ -943,7 +1111,7 @@
   </div>
 </section>
 
-{#if popup && !guard && !showNew}
+{#if popup && !guard && !showNew && !reflect && !task}
   {#key popup.id}
     <CoachPopup
       kind={popup.kind}
@@ -960,6 +1128,87 @@
       onaction={popup.action === 'threat' && myTurn && viewPly === null ? showThreat : undefined}
     />
   {/key}
+{/if}
+
+{#if task && !guard && !showNew}
+  <CoachSheet
+    title={task.kind === 'socratic' ? 'Naveď mě' : task.kind === 'threat' ? 'Co ti hrozí?' : 'Proč tento tah?'}
+    anchor=".game .board-row"
+  >
+    {#if task.kind === 'socratic'}
+      <SocraticPanel plain fen={task.fen} best={task.best} bind:picked bind:shapes={taskShapes} onclose={closeTask} onreveal={revealSocratic} />
+    {:else if task.kind === 'threat'}
+      {#if !task.result}
+        <p>Soupeř zahrál <strong>{positions.sans[positions.sans.length - 1]}</strong>. Co ti teď hrozí? Ťukni na ohroženou figuru nebo na pole, kam soupeř chce táhnout.</p>
+        <p class="muted small">{#if picked.length}Vybráno: {picked.join(', ')}{:else}Ťukni na šachovnici.{/if}</p>
+        <div class="row">
+          <button class="primary" disabled={!picked.length} onclick={() => answerThreat()}>Zkontrolovat</button>
+          <button onclick={() => answerThreat(true)}>Nevím</button>
+        </div>
+      {:else}
+        <p class={task.result.ok ? 'good-text' : 'bad-text'}>{task.result.text}</p>
+        <p class="muted small">Teď najdi tah, který hrozbu řeší – nebo něco ještě silnějšího.</p>
+        <div class="row"><button class="primary" onclick={closeTask}>Jdu táhnout</button></div>
+      {/if}
+    {:else}
+      {#if !task.answer}
+        <p>Kritická chvíle. Proč jsi zahrál <strong>{task.review.san}</strong>?</p>
+        <div class="reasons">
+          {#each REASONS as r}<button onclick={() => answerWhy(r.id)}>{r.label}</button>{/each}
+        </div>
+      {:else}
+        <p class={task.answer.ok ? 'good-text' : 'bad-text'}>{task.answer.text}</p>
+        <div class="row"><button class="primary" onclick={finishWhy}>Pokračovat</button></div>
+      {/if}
+    {/if}
+  </CoachSheet>
+{/if}
+
+{#if reflect && !showNew}
+  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="refl-h">
+    <div class="dialog reflect">
+      <h2 id="refl-h">Nejdřív ty, pak engine</h2>
+      {#if !reflect.result}
+        <p class="muted">Než se podíváš na rozbor: jak jsi partii viděl ty? Tak pracují silní hráči – nejdřív vlastní rozbor.</p>
+        <h3>1. Kde byl podle tebe zlom partie?</h3>
+        <div class="pick moves-pick">
+          {#each myMoveIdx as i}
+            <button class:sel={reflect.guess === i} aria-pressed={reflect.guess === i} onclick={() => reflect && (reflect.guess = i)}>{moveLabel(i)}</button>
+          {/each}
+          <button class:sel={reflect.guess === null} aria-pressed={reflect.guess === null} onclick={() => reflect && (reflect.guess = null)}>Žádný zlom</button>
+        </div>
+        <h3>2. Co tě u soupeře nejvíc překvapilo?</h3>
+        <div class="pick">
+          {#each SURPRISES as o}
+            <button class:sel={reflect.surprise === o.id} aria-pressed={reflect.surprise === o.id} onclick={() => reflect && (reflect.surprise = o.id)}>{o.label}</button>
+          {/each}
+        </div>
+        <label class="field">
+          <span>3. Co si z partie odnáším <span class="muted">(nepovinné, uloží se do deníku)</span></span>
+          <textarea bind:value={reflect.note} rows="2" maxlength="280" placeholder="např. Před výměnou dám se podívám na šachy soupeře."></textarea>
+        </label>
+        <div class="row">
+          <button class="primary" disabled={reflect.guess === undefined} onclick={submitReflection}>Porovnat s rozborem</button>
+          <button class="link" onclick={() => (reflect = null)}>Přeskočit</button>
+        </div>
+      {:else}
+        {#each reflect.result.lines as l}<CoachText text={l} />{/each}
+        <div class="row">
+          {#if turningPoint(game.reviews)}
+            <button
+              class="primary"
+              onclick={() => {
+                const tp = turningPoint(game.reviews);
+                reflect = null;
+                if (tp) selectPly(tp.index + 1);
+              }}>Ukázat zlom</button
+            >
+          {/if}
+          <button onclick={() => (reflect = null)}>Zavřít</button>
+        </div>
+      {/if}
+    </div>
+  </div>
 {/if}
 
 {#if tentative}
@@ -1380,6 +1629,59 @@
     align-items: flex-start;
   }
   .slow .row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .reasons {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .reasons button {
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .reflect {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .reflect h3 {
+    margin: 0.3rem 0 0;
+    font-size: 0.98rem;
+  }
+  .pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .moves-pick {
+    max-height: 9.5rem;
+    overflow-y: auto;
+  }
+  .pick button {
+    min-block-size: 2.2rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.9rem;
+  }
+  .pick button.sel {
+    background: var(--accent-2);
+    color: var(--bg);
+    border-color: var(--accent-2);
+  }
+  .reflect textarea {
+    width: 100%;
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border-radius: 10px;
+    border: 1px solid var(--panel-2);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .reflect .field {
+    display: grid;
+    gap: 0.3rem;
+  }
+  .row {
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;

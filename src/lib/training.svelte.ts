@@ -128,7 +128,8 @@ export const kindLog = $state<Record<string, Partial<Record<MistakeKind, number>
 
 export function logKind(kind: MistakeKind, date = today()) {
   const month = date.slice(0, 7);
-  const m = (kindLog[month] ??= {});
+  kindLog[month] ??= {};
+  const m = kindLog[month];
   m[kind] = (m[kind] ?? 0) + 1;
   persist('sachmat.kinds', kindLog);
 }
@@ -190,7 +191,8 @@ export const themeStats = $state<Record<string, { ok: number; fail: number }>>(l
 
 export function recordThemes(tags: string[], win: boolean) {
   for (const t of tags) {
-    const s = (themeStats[t] ??= { ok: 0, fail: 0 });
+    themeStats[t] ??= { ok: 0, fail: 0 };
+    const s = themeStats[t];
     if (win) s.ok++;
     else s.fail++;
   }
@@ -209,7 +211,8 @@ export interface DrillDay {
 export const drill = $state<{ days: Record<string, DrillDay>; best: number }>(load('sachmat.drill', { days: {}, best: 0 }));
 
 export function recordDrill(ok: boolean, ms: number) {
-  const d = (drill.days[today()] ??= { ok: 0, fail: 0, ms: 0 });
+  drill.days[today()] ??= { ok: 0, fail: 0, ms: 0 };
+  const d = drill.days[today()];
   if (ok) d.ok++;
   else d.fail++;
   d.ms += Math.min(ms, 120_000);
@@ -225,7 +228,8 @@ export const endgameProgress = $state<Record<string, { solved: number; tries: nu
 );
 
 export function recordEndgame(id: string, solved: boolean, moves: number) {
-  const e = (endgameProgress[id] ??= { solved: 0, tries: 0 });
+  endgameProgress[id] ??= { solved: 0, tries: 0 };
+  const e = endgameProgress[id];
   e.tries++;
   if (solved) {
     e.solved++;

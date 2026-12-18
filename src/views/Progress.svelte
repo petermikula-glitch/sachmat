@@ -6,9 +6,32 @@
   import { KIND_INFO, type MistakeKind } from '../lib/coach';
   import { THEME } from '../content/themes';
   import { ENDGAMES } from '../content/endgames';
+  import { thinking, journal } from '../lib/memory.svelte';
+  import { evalStats, techniqueStats, woodpecker, formatMs } from '../lib/drills.svelte';
+  import { course, courseProgress } from '../lib/course.svelte';
+  import { LESSONS } from '../content/curriculum';
+  import { FACTORS, type FactorId } from '../lib/evaluate';
 
   const SRC: Record<string, string> = { hra: 'trenér', online: 'online', import: 'import' };
 
+  const pc = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '–');
+  const thinkRows = $derived(
+    [
+      { label: 'Co hrozí? – hrozbu soupeře najdu', ok: thinking.threatOk, n: thinking.threatAsked },
+      { label: 'Proč tento tah? – správné zdůvodnění', ok: thinking.whyOk, n: thinking.whyAsked },
+      { label: 'Sebereflexe – zlom partie odhadnut', ok: thinking.reflectHit, n: thinking.reflections },
+      { label: 'Sokratovská nápověda – správné odpovědi', ok: thinking.socraticOk, n: thinking.socratic },
+      { label: 'Hodnocení pozice – dobrý odhad', ok: evalStats.ok, n: evalStats.total },
+      { label: 'Technika – dotažená výhra', ok: techniqueStats.win.ok, n: techniqueStats.win.tries },
+      { label: 'Technika – udržená remíza', ok: techniqueStats.hold.ok, n: techniqueStats.hold.tries },
+    ].filter((r) => r.n > 0),
+  );
+  const evalMiss = $derived(
+    (Object.entries(evalStats.missed) as [FactorId, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2),
+  );
+  const coursePc = $derived(courseProgress(LESSONS, course));
+  const wpDone = $derived(woodpecker.set?.cycles.filter((c) => c.finished) ?? []);
+  const recentNotes = $derived(journal.slice(-5).reverse());
   const recent = $derived(history.slice(-30));
   const short = (d: string) => {
     const [, m, day] = d.split('-').map(Number);
@@ -161,6 +184,39 @@
     </div>
   {/if}
 
+  {#if thinkRows.length || course.diagnosis || wpDone.length}
+    <div class="card">
+      <h2>Myšlenkový postup</h2>
+      {#if course.diagnosis}
+        <p class="small">Kurz: splněno {coursePc.passed} / {coursePc.total} lekcí · vstupní test {course.diagnosis.rating} (úroveň {course.diagnosis.level}). <a href="#/kurz">Do kurzu →</a></p>
+      {/if}
+      {#if thinkRows.length}
+        <table>
+          <tbody>
+            {#each thinkRows as r}<tr><td>{r.label}</td><td class="num">{pc(r.ok, r.n)}</td><td class="muted small">{r.ok}/{r.n}</td></tr>{/each}
+          </tbody>
+        </table>
+      {/if}
+      {#if evalMiss.length}
+        <p class="small tip">💡 Při hodnocení pozice nejčastěji přehlížíš: {evalMiss.map(([f]) => FACTORS.find((x) => x.id === f)?.label.toLowerCase()).join(', ')}.</p>
+      {/if}
+      {#if wpDone.length}
+        <p class="small">Woodpecker: {wpDone.map((c, i) => `${i + 1}. cyklus ${formatMs(c.ms)}`).join(' → ')}</p>
+      {/if}
+    </div>
+  {/if}
+
+  {#if recentNotes.length}
+    <div class="card">
+      <h2>Můj deník</h2>
+      <ul class="notes">
+        {#each recentNotes as j}
+          <li><span class="muted small">{short(j.date)}</span> {j.text} {#if j.recall}<span class="chip">{j.recall === 'ano' ? '✓ daří se' : 'zatím ne'}</span>{/if}</li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+
   <div class="card">
     <h2>Proč jsem to přehlédl?</h2>
     {#if kinds.length}
@@ -239,6 +295,13 @@
 </section>
 
 <style>
+  .notes {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
   .narrow {
     max-width: 44rem;
     margin: 0 auto;

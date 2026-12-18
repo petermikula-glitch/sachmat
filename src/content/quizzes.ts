@@ -141,7 +141,7 @@ export const QUIZZES: Record<string, Block[]> = {
       fen: 'r7/8/8/3k4/8/8/4B1PP/6K1 w - - 0 1',
       question: 'Bílý na tahu vyhraje věž. Jak?',
       solution: ['Bf3+', 'Kc5', 'Bxa8'],
-      explanation: 'Sf3+ je obrácená vazba (rentgen): střelec šachuje krále a za ním na stejné diagonále stojí věž a8. Král uhne a věž padne.',
+      explanation: 'Sf3+ je obrácená vazba: střelec šachuje krále a za ním na stejné diagonále stojí věž a8. Král uhne a věž padne.',
     },
     {
       t: 'quiz',

@@ -1,0 +1,171 @@
+<script lang="ts">
+  import PuzzleRunner from '../components/PuzzleRunner.svelte';
+  import EvalQuiz from '../components/EvalQuiz.svelte';
+  import { loadPuzzles, type Puzzle } from '../content/puzzles';
+  import { loadPositions, pickFresh, type EvalPosition } from '../content/positions';
+  import { LEVELS } from '../content/curriculum';
+  import { AREAS, course, saveCourse, diagnosticPuzzles, diagnose, weakestAreas, type Area, type Diagnosis } from '../lib/course.svelte';
+  import { seeded } from '../lib/drills.svelte';
+  import { stats, saveStats, today } from '../lib/store.svelte';
+
+  type Item = { kind: 'puzzle'; area: Area; puzzle: Puzzle } | { kind: 'eval'; pos: EvalPosition };
+
+  let items = $state<Item[]>([]);
+  let i = $state(0);
+  let loading = $state(false);
+  let error = $state('');
+  let results: { area: Area; rating: number; ok: boolean }[] = [];
+  let evalOk = 0;
+  let evalN = 0;
+  let result = $state<Diagnosis | null>(null);
+
+  const cur = $derived(items[i]);
+  const levelInfo = $derived(result ? LEVELS.find((l) => l.level === result!.level) : undefined);
+
+  async function start() {
+    loading = true;
+    error = '';
+    const [all, pos] = await Promise.all([loadPuzzles(), loadPositions()]);
+    loading = false;
+    const ps = diagnosticPuzzles(all);
+    if (ps.length < 12) {
+      error = 'Úlohy se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.';
+      return;
+    }
+    const evals = pos.eval.length ? pickFresh(pos.eval, new Set(), 6, seeded(7)).map((x) => x.item) : [];
+    items = [...ps.map((p) => ({ kind: 'puzzle' as const, area: p.area, puzzle: p.puzzle })), ...evals.map((e) => ({ kind: 'eval' as const, pos: e }))];
+    i = 0;
+    results = [];
+    evalOk = evalN = 0;
+    result = null;
+  }
+
+  function onPuzzle(ok: boolean) {
+    const it = cur;
+    if (it?.kind !== 'puzzle') return;
+    results.push({ area: it.area, rating: it.puzzle.rating, ok });
+  }
+
+  function onEval(r: { ok: boolean }) {
+    evalN++;
+    if (r.ok) evalOk++;
+  }
+
+  function next() {
+    if (i + 1 < items.length) {
+      i++;
+      return;
+    }
+    const d = diagnose(results, evalOk, evalN, today());
+    result = d;
+    course.diagnosis = d;
+    course.active = d.date;
+    saveCourse();
+    // nováček bez historie úloh: rating úloh nastavíme podle diagnostiky
+    if (stats.puzzlesSolved + stats.puzzlesFailed < 30) {
+      stats.puzzleRating = d.rating;
+      saveStats();
+    }
+    items = [];
+  }
+
+  const areaLabel = (a: Area) => AREAS.find((x) => x.id === a)?.label ?? a;
+</script>
+
+{#if cur}
+  <a class="back" href="#/kurz" onclick={() => (items = [])}>← Kurz</a>
+  {#if cur.kind === 'puzzle'}
+    {#key cur.puzzle.id}
+      <PuzzleRunner puzzle={cur.puzzle} hints={false} explain={false} onresult={onPuzzle} onnext={next} nextLabel="Další →">
+        {#snippet header()}
+          <p class="muted small">Vstupní test · {i + 1} / {items.length} · bez nápověd, jeden pokus. Klidně přemýšlej.</p>
+        {/snippet}
+      </PuzzleRunner>
+    {/key}
+  {:else}
+    <p class="muted small">Vstupní test · {i + 1} / {items.length} · hodnocení pozice</p>
+    {#key cur.pos.fen}
+      <EvalQuiz fen={cur.pos.fen} cp={cur.pos.cp} best={cur.pos.best} onresult={onEval} onnext={next} nextLabel={i + 1 >= items.length ? 'Vyhodnotit test →' : 'Další →'} />
+    {/key}
+  {/if}
+{:else}
+  <a class="back" href="#/kurz">← Kurz</a>
+  <section class="narrow">
+    <h1>Vstupní diagnostika</h1>
+    {#if result}
+      <div class="card">
+        <h2>Odhad tvé síly: {result.rating}</h2>
+        <p>
+          Doporučuji začít na úrovni <strong>{result.level}{levelInfo ? ` – ${levelInfo.title}` : ''}</strong>. Lekce
+          před ní jsou otevřené, kdyby sis chtěl něco zopakovat.
+        </p>
+        <ul class="areas">
+          {#each AREAS as a}
+            {@const r = result.areas[a.id]}
+            {#if r}
+              <li>
+                <span>{a.label}</span>
+                <span class="dots" aria-label="{r.ok} z {r.n}">{#each Array(r.n) as _, k}<span class:on={k < r.ok}></span>{/each}</span>
+              </li>
+            {/if}
+          {/each}
+          {#if result.eval.n}
+            <li>
+              <span>Hodnocení pozice</span>
+              <span class="dots" aria-label="{result.eval.ok} z {result.eval.n}">{#each Array(result.eval.n) as _, k}<span class:on={k < result.eval.ok}></span>{/each}</span>
+            </li>
+          {/if}
+        </ul>
+        {#if weakestAreas(result).length}
+          <p class="muted small">Nejvíc ti zatím chybí: {weakestAreas(result).map((a) => areaLabel(a).split(' (')[0].toLowerCase()).join(', ')}. Na tyhle oblasti se zaměří i denní plán.</p>
+        {/if}
+        <div class="row"><a class="button primary" href="#/kurz">Pokračovat do kurzu →</a></div>
+      </div>
+    {:else}
+      <p>
+        Krátký test (asi 15–20 minut) ukáže, kde jsi silný a kde ti to ještě uniká: {AREAS.length} oblastí taktiky po třech
+        úlohách od lehké po těžší a k tomu 6 pozic k ohodnocení. Podle výsledku tě zařadím do kurzu a nastavím obtížnost úloh.
+      </p>
+      <p class="muted small">Nápovědy jsou vypnuté a každá úloha má jen jeden pokus – jde o poctivý obrázek, ne o body.</p>
+      {#if course.diagnosis}
+        <p class="small">Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, úroveň {course.diagnosis.level}.</p>
+      {/if}
+      <div class="row">
+        <button class="primary" disabled={loading} onclick={start}>{loading ? 'Načítám…' : course.diagnosis ? 'Udělat test znovu' : 'Začít test'}</button>
+      </div>
+      {#if error}<p class="bad-text">{error}</p>{/if}
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .areas {
+    list-style: none;
+    padding: 0;
+    margin: 0.6rem 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .areas li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .dots {
+    display: inline-flex;
+    gap: 4px;
+    flex: none;
+  }
+  .dots span {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+  }
+  .dots span.on {
+    background: var(--good);
+    border-color: var(--good);
+  }
+</style>

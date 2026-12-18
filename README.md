@@ -6,6 +6,16 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 
 ## Co umí
 
+- **Šachový učitel (v0.10)**:
+  - **Kurz** (`#/kurz`) – 24 lekcí ve třech úrovních (pozornost a taktika → kombinace a propočet → strategie a technika). Každá lekce má výklad s přehrávatelným příkladem, postup v partii, procvičování na úlohách z Lichess podle témat a test; splněný test otevře další lekci. **Vstupní diagnostika** (`#/kurz/test`, 18 úloh v šesti oblastech + 6 pozic k ohodnocení) odhadne sílu, zařadí do úrovně a nastaví rating úloh. Denní plán navrhuje aktuální lekci.
+  - **Nejdřív ty, pak engine** – po partii hráč nejdřív sám označí zlom partie a co ho překvapilo, trenér to pak porovná s rozborem (metoda Dvoreckého). Volitelný zápis do deníku.
+  - **Vysvětli svůj tah** – v kritických chvílích (soupeřova hrozba, nebo pozice s jediným dobrým tahem) se trenér zeptá „Co hrozí?“ (odpověď ťuknutím na pole) nebo „Proč tento tah?“ a hodnotí i myšlenku, nejen tah. Nejvýš 4× za partii.
+  - **Sokratovská nápověda** – místo hotového tahu otázky s odpovědí ťuknutím: „Které soupeřovy figury nejsou kryté?“, „Kterou figurou?“, „Kam?“. V úlohách i ve hře.
+  - **Hodnocení pozice** (`#/trenink/hodnoceni`) – kdo stojí lépe a proč (materiál, aktivita, král, struktura, volný pěšec, vývin) na 400 klidných pozicích z otevřené databáze hodnocení Lichess (CC0) se Stockfishem; trenér sleduje, které faktory hráč přehlíží.
+  - **Hádej tah** (`#/trenink/hadej`) – u slavných partií tipuješ každý tah mistra: shoda 3 body, stejně dobrý tah podle enginu 2, hratelný 1.
+  - **Technika** (`#/trenink/technika`) – dotáhni vyhranou koncovku proti plné síle enginu, nebo udrž horší (120 + 120 pozic z Lichess eval DB).
+  - **Woodpecker** (`#/trenink/datel`) – pevná sada 50/100/200 úloh kolem tvého ratingu, řešená v cyklech, každý s cílem za polovinu času.
+  - **Trenér si pamatuje** – AI trenér dostává krátký profil (časté chyby, slabá témata, kurz, chyby v zahájení, deník; lze vypnout), ve hře připomene chybu z minula ve stejném zahájení, na úvodní obrazovce je **deník** „Co jsem se dnes naučil?“ a po týdnu otázka, jestli se to daří dodržovat. Data pozic sestavuje `scripts/build-positions.py`.
 - **Tvůj plán na dnes** (úvodní obrazovka) – osobní plán na 15–20 minut sestavený z tvých dat: chyby k zopakování, 8 úloh na téma, ve kterém nejčastěji chybuješ, cvičení na zlozvyk, partie a další kapitola knížky. U každého kroku je vysvětlení „proč“.
 - **Proč jsem to přehlédl?** – každá chyba z partie dostane typ (nechaná figura bez ochrany, přehlédnutá vidlička, šach, mat, slabá základní řada, nevyužitá taktika, přehlédnutý mat, poziční chyba) s tipem a odkazem na cvičení. V Mém pokroku je přehled typů po měsících a „slepé místo“ na úvodní obrazovce.
 - **Hra s trenérem** – soupeř Stockfish 19 (8 úrovní síly).

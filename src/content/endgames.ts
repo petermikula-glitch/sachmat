@@ -53,7 +53,7 @@ export const ENDGAMES: Endgame[] = [
     idea: [
       'Věží odřízni krále na části šachovnice a zmenšuj ji.',
       'Svého krále postav do opozice (proti soupeřovu králi přes jedno pole) – pak šach věží zatlačí krále o řadu zpět.',
-      'Když je soupeř v opozici a ty zrovna nemáš šach, udělej „čekací tah“ věží po řadě.',
+      'Když soupeřův král do opozice nevstoupil (stojí o sloupec vedle), udělej „čekací tah“ věží po řadě, aby do ní musel.',
     ],
   },
   {
@@ -79,7 +79,7 @@ export const ENDGAMES: Endgame[] = [
     moves: 8,
     intro: 'Černý pěšec běží k proměně. Stihneš ho chytit?',
     idea: [
-      'Nakresli si v duchu čtverec od pěšce k proměnnému poli. Když do něj král vstoupí, pěšce dohoní.',
+      'Nakresli si v duchu čtverec od pěšce k poli proměny. Když do něj král vstoupí, pěšce dohoní.',
       'Král jde po úhlopříčce – tak se nejrychleji dostane i dopředu, i do strany.',
     ],
   },
@@ -94,7 +94,7 @@ export const ENDGAMES: Endgame[] = [
     idea: [
       'Drž krále před pěšcem a ustupuj rovně dozadu, ne do strany.',
       'Opozice: když králové stojí proti sobě přes jedno pole a táhnout musí soupeř, musí ti uhnout.',
-      'Až pěšec dojde na 7. řadu se šachem, ustup do rohu tak, aby soupeř dostal pat nebo pěšce ztratil.',
+      'Až pěšec dojde se šachem na 7. řadu, postav krále na pole proměny přímo před něj – soupeř pak buď dá pat, nebo pěšce ztratí.',
     ],
   },
   {
