@@ -56,6 +56,11 @@
       <strong>{hasGame ? 'Pokračovat v partii' : 'Hrát s trenérem'}</strong>
       <span class="muted">Trenér hlídá tvou pozornost a vysvětluje chyby.</span>
     </a>
+    <a class="tile" href="#/online">
+      <span class="ico" aria-hidden="true">👥</span>
+      <strong>Online s přáteli</strong>
+      <span class="muted">Pozvi kamaráda kódem nebo odkazem a hrajte spolu.</span>
+    </a>
     <a class="tile" href="#/ulohy">
       <span class="ico" aria-hidden="true">⚡</span>
       <strong>Taktické úlohy</strong>

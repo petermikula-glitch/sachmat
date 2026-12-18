@@ -12,6 +12,7 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - Stupňovaná **nápověda**, tipy k zásadám zahájení a rozbor partie.
 - **Úlohy** – přes 5 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
 - **Knížka** – kapitoly: myšlenkový postup proti přehlédnutím, taktické motivy, propočet variant, strategie, koncovky. Diagramy se dají přehrát a pozice zahrát s trenérem.
+- **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení. Backend: Netlify Functions (`netlify/functions/api.mts`) + Netlify Database (Postgres, migrace v `netlify/database/migrations`).
 - Funguje **offline** a **aktualizuje se sama** (service worker, `registerType: autoUpdate`).
 
 ## Vývoj
@@ -22,6 +23,8 @@ npm run dev      # vývojový server
 npm run build    # produkční build do dist/
 npm run check    # kontrola typů
 ```
+
+Pro online hru lokálně: `npm i -g netlify-cli`, `netlify database migrations apply` a pak `npm run dev` (Vite plugin `@netlify/vite-plugin` spustí funkce i lokální databázi).
 
 Engine (Stockfish lite, single-threaded WASM) se při `dev`/`build` kopíruje z `node_modules/stockfish` do `public/engine/`.
 

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import netlify from '@netlify/vite-plugin';
 import pkg from './package.json' with { type: 'json' };
 
 const buildTime = new Date().toISOString();
@@ -12,6 +13,8 @@ export default defineConfig({
   },
   plugins: [
     svelte(),
+    // ve vývoji spouští Netlify Functions a lokální databázi
+    netlify(),
     VitePWA({
       // Nová verze se po nasazení stáhne a aktivuje sama, bez ptaní.
       registerType: 'autoUpdate',
@@ -45,6 +48,8 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         navigateFallback: '/index.html',
+        // API se nikdy necachuje
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],

@@ -6,6 +6,7 @@
   import Puzzles from './views/Puzzles.svelte';
   import Book from './views/Book.svelte';
   import Settings from './views/Settings.svelte';
+  import Online from './views/Online.svelte';
 
   const parts = $derived(route.path.split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
@@ -13,6 +14,7 @@
   const NAV = [
     { href: '#/', key: '', label: 'Domů', icon: '⌂' },
     { href: '#/hra', key: 'hra', label: 'Hra', icon: '♞' },
+    { href: '#/online', key: 'online', label: 'Online', icon: '👥' },
     { href: '#/ulohy', key: 'ulohy', label: 'Úlohy', icon: '⚡' },
     { href: '#/knizka', key: 'knizka', label: 'Knížka', icon: '📖' },
     { href: '#/nastaveni', key: 'nastaveni', label: 'Nastavení', icon: '⚙' },
@@ -34,6 +36,8 @@
         <Puzzles />
       {:else if section === 'knizka'}
         {#key parts[1]}<Book id={parts[1]} />{/key}
+      {:else if section === 'online'}
+        {#key parts[1]}<Online id={parts[1]} />{/key}
       {:else if section === 'nastaveni'}
         <Settings />
       {:else}
