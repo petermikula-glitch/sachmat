@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { keepAwake } from '../lib/device';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import { engine } from '../lib/engine';
   import { loadPuzzles, type Puzzle } from '../content/puzzles';
   import { THEME, mainTheme } from '../content/themes';
@@ -250,6 +252,9 @@
     }
   });
   onDestroy(() => engine.cancelAll());
+
+  // během tréninku nezhasínat displej
+  $effect(() => keepAwake());
 </script>
 
 <a class="back" href="#/trenink">← Trénink</a>
@@ -303,7 +308,7 @@
           <p>Zahraj za soupeře jeho nejsilnější odpověď.</p>
         {:else if feedback}
           <p class={feedback.ok ? 'good-text' : 'bad-text'}><strong>{feedback.text[0]}</strong></p>
-          {#each feedback.text.slice(1) as t}<p>{t}</p>{/each}
+          {#each feedback.text.slice(1) as t}<CoachText text={t} />{/each}
           <button class="primary" onclick={nextRound}>{n >= ROUNDS ? 'Výsledek' : 'Další pozice'}</button>
         {/if}
       {/if}

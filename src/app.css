@@ -264,3 +264,87 @@ cg-wrap,
   color: var(--bg);
   font-weight: 600;
 }
+
+/* ---------- Telefon na šířku: navigace vlevo, šachovnice na celou výšku ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  :root {
+    --rail-w: calc(4.4rem + env(safe-area-inset-left, 0px));
+    /* největší šachovnice, která se vejde na výšku displeje */
+    --board-max: calc(100dvh - max(0.5rem, env(safe-area-inset-top, 0px)) - max(0.5rem, env(safe-area-inset-bottom, 0px)) - 0.25rem);
+  }
+  html {
+    scroll-padding-bottom: 0;
+  }
+  main {
+    padding: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+      max(0.5rem, env(safe-area-inset-bottom, 0px)) calc(var(--rail-w) + 0.6rem);
+  }
+  nav.bottom {
+    top: 0;
+    right: auto;
+    width: var(--rail-w);
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    border-top: 0;
+    border-right: 1px solid var(--panel-2);
+    padding: max(0.25rem, env(safe-area-inset-top, 0px)) 0.2rem max(0.25rem, env(safe-area-inset-bottom, 0px))
+      max(0.2rem, env(safe-area-inset-left, 0px));
+  }
+  nav.bottom a {
+    flex: 0 1 auto;
+    min-block-size: 44px;
+    font-size: 0.66rem;
+  }
+  .trainer {
+    grid-template-columns: min(var(--board-max), 58%) minmax(0, 1fr);
+    align-items: start;
+  }
+  .overlay {
+    padding-left: calc(var(--rail-w) + 0.5rem);
+  }
+}
+
+/* ---------- iOS: průhledný stavový řádek má bílý text, ve světlém režimu pod něj dáme tmavý pruh ---------- */
+@media (prefers-color-scheme: light) and (display-mode: standalone) {
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top, 0px);
+    background: #1c1a17;
+    z-index: 40;
+    pointer-events: none;
+  }
+}
+
+/* ---------- Dotyk: žádné přiblížení dvojím ťuknutím na ovládacích prvcích ---------- */
+button,
+.button,
+a,
+label,
+select,
+summary,
+nav.bottom {
+  touch-action: manipulation;
+}
+
+/* ---------- Pole v textu trenéra (klepnutím se ukážou na šachovnici) ---------- */
+.coach-text .sq,
+button.sq {
+  all: unset;
+  display: inline;
+  cursor: pointer;
+  font-weight: 600;
+  color: inherit;
+  border-bottom: 2px dotted var(--accent);
+  padding: 0 1px;
+  border-radius: 3px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.coach-text .sq:hover,
+.coach-text .sq:focus-visible {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  outline: none;
+}

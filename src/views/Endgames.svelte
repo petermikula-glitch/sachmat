@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import CoachText from '../components/CoachText.svelte';
   import { engine } from '../lib/engine';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { sound } from '../lib/sound';
@@ -167,6 +169,9 @@
   });
 
   onDestroy(() => engine.cancelAll());
+
+  // během tréninku nezhasínat displej
+  $effect(() => keepAwake());
 </script>
 
 {#if !eg}
@@ -202,7 +207,7 @@
     <div class="side">
       <div class="card">
         <h2>{eg.title}</h2>
-        <p>{eg.intro}</p>
+        <CoachText text={eg.intro} />
         <p class="muted small">
           {eg.goal === 'draw' ? `Vydrž ${eg.moves} tahů` : `Limit ${eg.moves} tahů`} · tvoje tahy: {myMoves}
           {#if hints} · nápověd: {hints}{/if}
@@ -223,7 +228,7 @@
       <details class="card" open={status === 'lost'}>
         <summary>Myšlenka úlohy</summary>
         <ul>
-          {#each eg.idea as t}<li>{t}</li>{/each}
+          {#each eg.idea as t}<CoachText tag="li" text={t} />{/each}
         </ul>
       </details>
       {#if sanList.length}
@@ -283,7 +288,7 @@
     padding-left: 1.2rem;
     margin-bottom: 0;
   }
-  details li + li {
+  details :global(li + li) {
     margin-top: 0.35rem;
   }
 </style>

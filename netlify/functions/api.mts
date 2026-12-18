@@ -4,8 +4,8 @@
 import type { Config, Context } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
 import { Chess } from 'chess.js';
-import { generateVAPIDKeys, sendNotification } from 'web-push';
 import Anthropic from '@anthropic-ai/sdk';
+import { isPushEndpoint, notify, turnOf, vapid } from '../lib/push.mts';
 
 const db = getDatabase();
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -77,8 +77,12 @@ async function auth(req: Request): Promise<Player> {
   const h = req.headers.get('authorization') ?? '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : '';
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, 'Chybí přihlášení hráče.');
+  const hash = await sha256(token);
+  // původní token je přímo u hráče, tokeny dalších propojených zařízení v player_tokens
   const rows = await db.sql<Player>`
-    UPDATE players SET last_seen = NOW() WHERE token_hash = ${await sha256(token)} RETURNING id, name`;
+    UPDATE players SET last_seen = NOW()
+    WHERE token_hash = ${hash} OR id = (SELECT player_id FROM player_tokens WHERE token_hash = ${hash})
+    RETURNING id, name`;
   if (!rows.length) throw new HttpError(401, 'Neznámý hráč.');
   return rows[0];
 }
@@ -179,81 +183,6 @@ function endState(c: Chess): { status: 'active' | 'finished'; result: string | n
   return { status: 'active', result: null, reason: null };
 }
 
-
-// ---------- Push notifikace ----------
-
-// Odběry přijímáme jen od skutečných push služeb prohlížečů (ochrana před zneužitím serveru k požadavkům jinam).
-const PUSH_HOSTS = [/\.googleapis\.com$/, /\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
-
-function isPushEndpoint(endpoint: string): boolean {
-  try {
-    const u = new URL(endpoint);
-    return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some((r) => r.test(u.hostname));
-  } catch {
-    return false;
-  }
-}
-
-interface Vapid {
-  publicKey: string;
-  privateKey: string;
-}
-let vapidCache: Vapid | null = null;
-
-/** Klíče VAPID: při prvním použití se vygenerují a uloží do databáze (nikde jinde nejsou). */
-async function vapid(): Promise<Vapid> {
-  if (vapidCache) return vapidCache;
-  const rows = await db.sql<{ value: string }>`SELECT value FROM app_secrets WHERE name = 'vapid'`;
-  if (rows.length) return (vapidCache = JSON.parse(rows[0].value));
-  const keys = generateVAPIDKeys();
-  await db.sql`INSERT INTO app_secrets (name, value) VALUES ('vapid', ${JSON.stringify(keys)}) ON CONFLICT (name) DO NOTHING`;
-  const again = await db.sql<{ value: string }>`SELECT value FROM app_secrets WHERE name = 'vapid'`;
-  return (vapidCache = JSON.parse(again[0].value));
-}
-
-function turnOf(g: GameRow): 'w' | 'b' {
-  const n = g.moves ? g.moves.split(' ').length : 0;
-  return (n % 2 === 0) === (g.start_fen.split(' ')[1] === 'w') ? 'w' : 'b';
-}
-
-/** Kolik aktivních partií čeká na tah hráče (pro odznak na ikoně). */
-async function pendingCount(playerId: string): Promise<number> {
-  const rows = await db.sql<GameRow>`
-    SELECT * FROM games WHERE status = 'active' AND (white_id = ${playerId} OR black_id = ${playerId})`;
-  return rows.filter((g) => (turnOf(g) === 'w' ? g.white_id : g.black_id) === playerId).length;
-}
-
-/** Pošle upozornění na všechna zařízení hráče. Neplatné odběry smaže. */
-async function notify(playerId: string | null, msg: { title: string; body: string; gameId: string }) {
-  if (!playerId) return;
-  const subs = await db.sql<{ endpoint: string; p256dh: string; auth: string }>`
-    SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE player_id = ${playerId}`;
-  if (!subs.length) return;
-  const keys = await vapid();
-  const payload = JSON.stringify({
-    ...msg,
-    url: msg.gameId ? `/#/online/${msg.gameId}` : '/#/online',
-    badge: await pendingCount(playerId),
-  });
-  const subject = Netlify.env.get('URL') || 'https://sachmat-trener.netlify.app';
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
-          vapidDetails: { subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
-          TTL: 60 * 60 * 24,
-          urgency: 'high',
-          // stejné téma = nové upozornění nahradí starší, ještě nedoručené
-          ...(msg.gameId ? { topic: `game${msg.gameId}` } : {}),
-        });
-      } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode;
-        if (code === 404 || code === 410) await db.sql`DELETE FROM push_subscriptions WHERE endpoint = ${s.endpoint}`;
-        else console.error('push', code, (e as Error).message);
-      }
-    }),
-  );
-}
 
 /** Po změně partie upozorní soupeře toho, kdo akci provedl. */
 function notifyOpponent(context: Context, g: GameRow, actor: Player, kind: string) {
@@ -411,6 +340,77 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
   });
 }
 
+// ---------- Synchronizace mezi zařízeními ----------
+
+const SYNC_KEY = /^sachmat\.[A-Za-z]{1,30}$/;
+const SYNC_EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build']);
+const SYNC_MAX_VALUE = 1_500_000;
+const SYNC_MAX_KEYS = 30;
+
+async function syncPull(me: Player, since: string | null) {
+  const [{ now }] = await db.sql<{ now: Date }>`SELECT NOW() AS now`;
+  const sinceDate = since && !Number.isNaN(Date.parse(since)) ? new Date(since) : new Date(0);
+  const rows = await db.sql<{ key: string; value: string; updated_at: Date }>`
+    SELECT key, value, updated_at FROM player_data WHERE player_id = ${me.id} AND updated_at > ${sinceDate}`;
+  return {
+    serverTime: new Date(now).toISOString(),
+    items: rows.map((r) => ({ key: r.key, value: r.value, updatedAt: new Date(r.updated_at).toISOString() })),
+  };
+}
+
+/**
+ * Uloží změněné klíče. Klíč, který mezitím změnilo jiné zařízení (po čase `base`, kdy si toto zařízení
+ * naposledy stáhlo data), se nepřepíše – vrátí se jako konflikt a zařízení ho nejdřív sloučí.
+ */
+async function syncPush(me: Player, items: unknown, base: unknown) {
+  if (!Array.isArray(items) || items.length > SYNC_MAX_KEYS) throw new HttpError(400, 'Neplatná data.');
+  for (const it of items as { key?: unknown; value?: unknown }[]) {
+    const key = String(it?.key ?? '');
+    const value = it?.value;
+    if (!SYNC_KEY.test(key) || SYNC_EXCLUDED.has(key)) throw new HttpError(400, `Klíč ${key} nelze synchronizovat.`);
+    if (typeof value !== 'string' || value.length > SYNC_MAX_VALUE) throw new HttpError(413, 'Data jsou příliš velká.');
+  }
+  const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM player_data WHERE player_id = ${me.id}`;
+  if (n + items.length > SYNC_MAX_KEYS * 2) throw new HttpError(400, 'Příliš mnoho dat.');
+  const baseDate = typeof base === 'string' && !Number.isNaN(Date.parse(base)) ? new Date(base) : new Date(0);
+  const saved: string[] = [];
+  const conflicts: string[] = [];
+  for (const it of items as { key: string; value: string }[]) {
+    const rows = await db.sql<{ key: string }>`
+      INSERT INTO player_data (player_id, key, value, updated_at) VALUES (${me.id}, ${it.key}, ${it.value}, clock_timestamp())
+      ON CONFLICT (player_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp()
+      WHERE player_data.updated_at <= ${baseDate}
+      RETURNING key`;
+    (rows.length ? saved : conflicts).push(it.key);
+  }
+  return { saved, conflicts };
+}
+
+/** Kód pro propojení dalšího zařízení (platí 10 minut, jednorázový). */
+async function createLinkCode(me: Player) {
+  await db.sql`DELETE FROM link_codes WHERE player_id = ${me.id} OR expires_at < NOW()`;
+  for (let i = 0; i < 5; i++) {
+    const code = randomCode(6);
+    const rows = await db.sql<{ expires_at: Date }>`
+      INSERT INTO link_codes (code, player_id, expires_at) VALUES (${code}, ${me.id}, NOW() + INTERVAL '10 minutes')
+      ON CONFLICT (code) DO NOTHING RETURNING expires_at`;
+    if (rows.length) return { code, expiresAt: new Date(rows[0].expires_at).toISOString() };
+  }
+  throw new HttpError(500, 'Kód se nepodařilo vytvořit.');
+}
+
+async function claimLinkCode(raw: unknown) {
+  const code = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) throw new HttpError(400, 'Kód má 6 znaků.');
+  const rows = await db.sql<{ player_id: string }>`
+    DELETE FROM link_codes WHERE code = ${code} AND expires_at > NOW() RETURNING player_id`;
+  if (!rows.length) throw new HttpError(404, 'Kód neplatí. Vytvoř na druhém zařízení nový.');
+  const token = randomToken();
+  await db.sql`INSERT INTO player_tokens (token_hash, player_id) VALUES (${await sha256(token)}, ${rows[0].player_id})`;
+  const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${rows[0].player_id}`;
+  return { id: p.id, name: p.name, token };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
@@ -431,12 +431,45 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     return Response.json({ id: p.id, name: p.name, token }, { status: 201 });
   }
 
+  // POST /api/link/claim – nové zařízení se připojí kódem k existujícímu hráči
+  if (parts[0] === 'link' && parts[1] === 'claim' && method === 'POST') {
+    return Response.json(await claimLinkCode(body.code), { status: 201 });
+  }
+
   // GET /api/push/key – veřejný klíč VAPID pro odběr upozornění
   if (parts[0] === 'push' && parts[1] === 'key' && method === 'GET') {
     return Response.json({ publicKey: (await vapid()).publicKey });
   }
 
   const me = await auth(req);
+
+  // POST /api/link – kód pro propojení dalšího zařízení
+  if (parts[0] === 'link' && !parts[1] && method === 'POST') return Response.json(await createLinkCode(me));
+
+  // GET /api/sync?since=… | POST /api/sync {items}
+  if (parts[0] === 'sync') {
+    if (method === 'GET') return Response.json(await syncPull(me, new URL(req.url).searchParams.get('since')));
+    if (method === 'POST') return Response.json(await syncPush(me, body.items, body.base));
+  }
+
+  // POST /api/remind {hour, tz} – denní připomínka tréninku (hour null = vypnuto)
+  if (parts[0] === 'remind' && method === 'POST') {
+    const hour = body.hour === null || body.hour === undefined ? null : Number(body.hour);
+    if (hour !== null && !(Number.isInteger(hour) && hour >= 0 && hour <= 23)) throw new HttpError(400, 'Neplatná hodina.');
+    let tz = String(body.tz ?? 'Europe/Prague').slice(0, 64);
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: tz });
+    } catch {
+      tz = 'Europe/Prague';
+    }
+    await db.sql`UPDATE players SET remind_hour = ${hour}, remind_tz = ${tz} WHERE id = ${me.id}`;
+    return Response.json({ hour, tz });
+  }
+  if (parts[0] === 'remind' && method === 'GET') {
+    const [r] = await db.sql<{ remind_hour: number | null; remind_tz: string | null }>`
+      SELECT remind_hour, remind_tz FROM players WHERE id = ${me.id}`;
+    return Response.json({ hour: r?.remind_hour ?? null, tz: r?.remind_tz ?? null });
+  }
 
   // POST /api/coach – otázka pro AI trenéra (odpověď se streamuje jako text)
   if (parts[0] === 'coach' && method === 'POST') return coach(body, me);

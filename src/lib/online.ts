@@ -272,3 +272,12 @@ export function initPush() {
   });
   refresh();
 }
+
+/** Denní připomínka tréninku (hodina v místním čase, null = vypnuto). */
+export async function setReminder(hour: number | null): Promise<void> {
+  if (!identity()) throw new ApiError(401, 'Nejdřív zapni upozornění.');
+  await call('remind', {
+    method: 'POST',
+    body: JSON.stringify({ hour, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Prague' }),
+  });
+}
