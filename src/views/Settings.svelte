@@ -5,6 +5,41 @@
 
   const built = new Date(__BUILD_TIME__).toLocaleString('cs-CZ');
 
+  let backupMsg = $state('');
+
+  function exportData() {
+    const data: Record<string, string> = {};
+    for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) data[k] = localStorage.getItem(k)!;
+    const blob = new Blob([JSON.stringify({ app: 'sachmat', version: __APP_VERSION__, exported: new Date().toISOString(), data }, null, 1)], {
+      type: 'application/json',
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sachmat-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    backupMsg = 'Záloha stažena. Ulož si ji třeba na Disk nebo pošli do druhého zařízení.';
+  }
+
+  async function importData(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed?.app !== 'sachmat' || typeof parsed.data !== 'object') throw new Error();
+      const keys = Object.keys(parsed.data).filter((k) => k.startsWith('sachmat.') && typeof parsed.data[k] === 'string');
+      if (!keys.length) throw new Error();
+      if (!confirm(`Nahrát zálohu z ${new Date(parsed.exported).toLocaleString('cs-CZ')}? Současná data v tomto zařízení se nahradí.`)) return;
+      for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) localStorage.removeItem(k);
+      for (const k of keys) localStorage.setItem(k, parsed.data[k]);
+      location.reload();
+    } catch {
+      backupMsg = 'Tohle není platná záloha Šachmatu.';
+    }
+  }
+
   function resetAll() {
     if (!confirm('Smazat všechna data (postup, statistiky, rozehranou partii)?')) return;
     for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) localStorage.removeItem(k);
@@ -71,6 +106,22 @@
       Aplikace je open source (GPL-3.0):
       <a href="https://github.com/petermikula-glitch/sachmat" target="_blank" rel="noopener">github.com/petermikula-glitch/sachmat</a>
     </p>
+  </div>
+
+  <div class="card">
+    <h2>Záloha a přenos do jiného zařízení</h2>
+    <p class="muted small">
+      Postup, statistiky, Moje chyby i online přezdívka jsou uložené jen v tomto zařízení. Záloha je soubor, který
+      můžeš nahrát v jiném telefonu nebo tabletu. Obsahuje i klíč k tvé online přezdívce – nesdílej ho s ostatními.
+    </p>
+    <div class="row">
+      <button onclick={exportData}>⬇ Stáhnout zálohu</button>
+      <label class="button">
+        ⬆ Nahrát zálohu
+        <input type="file" accept="application/json,.json" onchange={importData} hidden />
+      </label>
+    </div>
+    {#if backupMsg}<p class="small" role="status">{backupMsg}</p>{/if}
   </div>
 
   <div class="card danger">

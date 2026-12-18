@@ -1,6 +1,7 @@
 <script lang="ts">
   import { stats, today } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
+  import { mistakes } from '../lib/training.svelte';
 
   const day = $derived(stats.days[today()] ?? { puzzles: 0, games: 0 });
   const nextChapter = $derived(BOOK.find((c) => !stats.chaptersRead.includes(c.id)));
@@ -13,7 +14,9 @@
       return false;
     }
   })();
+  const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const goals = $derived([
+    ...(due ? [{ label: `Zopakovat Moje chyby (${due})`, done: 0, of: 1, href: '#/trenink/chyby' }] : []),
     { label: '10 úloh', done: Math.min(day.puzzles, 10), of: 10, href: '#/ulohy' },
     { label: '1 partie s trenérem', done: Math.min(day.games, 1), of: 1, href: '#/hra' },
   ]);
@@ -61,10 +64,10 @@
       <strong>Online s přáteli</strong>
       <span class="muted">Pozvi kamaráda kódem nebo odkazem a hrajte spolu.</span>
     </a>
-    <a class="tile" href="#/ulohy">
+    <a class="tile" href="#/trenink">
       <span class="ico" aria-hidden="true">⚡</span>
-      <strong>Taktické úlohy</strong>
-      <span class="muted">Vidličky, vazby, maty. Rating {stats.puzzleRating}.</span>
+      <strong>Trénink</strong>
+      <span class="muted">Úlohy (rating {stats.puzzleRating}), Moje chyby, Strážce, koncovky.</span>
     </a>
     <a class="tile" href="#/knizka">
       <span class="ico" aria-hidden="true">📖</span>
@@ -74,7 +77,7 @@
   </nav>
 
   <div class="card">
-    <h2>Tvůj postup</h2>
+    <h2>Tvůj postup <a class="more" href="#/pokrok">Můj pokrok →</a></h2>
     <dl class="stats">
       <div><dt>Partie</dt><dd>{stats.games}</dd></div>
       <div><dt>Výhry / remízy / prohry</dt><dd>{stats.wins} / {stats.draws} / {stats.losses}</dd></div>
@@ -105,7 +108,15 @@
     margin: 0;
     color: var(--muted);
   }
+  .more {
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin-left: auto;
+  }
   h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
     margin: 0 0 0.5rem;
     font-size: 1.1rem;
   }

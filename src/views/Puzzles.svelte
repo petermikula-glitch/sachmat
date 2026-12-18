@@ -7,6 +7,7 @@
   import { stats, saveStats, bumpDay, persist } from '../lib/store.svelte';
   import { parseUci, tryMove, cz } from '../lib/chessutil';
   import { sound } from '../lib/sound';
+  import { recordThemes } from '../lib/training.svelte';
 
   interface Progress {
     [id: string]: { ok: number; fail: number; due: number };
@@ -122,6 +123,7 @@
       stats.puzzleStreak = 0;
     }
     persist('sachmat.puzzles', progress);
+    recordThemes(puzzle.tags, win);
     updateRating(win);
     saveStats();
     bumpDay('puzzles');

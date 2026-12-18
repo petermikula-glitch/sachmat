@@ -5,6 +5,7 @@ import type { Config, Context } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
 import { Chess } from 'chess.js';
 import { generateVAPIDKeys, sendNotification } from 'web-push';
+import Anthropic from '@anthropic-ai/sdk';
 
 const db = getDatabase();
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -29,6 +30,10 @@ interface GameRow {
   reason: string | null;
   draw_offer: 'w' | 'b' | null;
   rematch_id: string | null;
+  move_limit_hours: number | null;
+  turn_started_at: string | Date | null;
+  reaction_w: string | null;
+  reaction_b: string | null;
   version: number;
   updated_at: string | Date;
   white_name?: string | null;
@@ -107,7 +112,28 @@ function view(g: GameRow, me: Player) {
     myColor,
     isCreator: g.creator_id === me.id,
     updatedAt: new Date(g.updated_at).toISOString(),
+    moveLimitHours: g.move_limit_hours,
+    deadline: deadline(g)?.toISOString() ?? null,
+    serverTime: new Date().toISOString(),
+    reactions: { w: g.reaction_w, b: g.reaction_b },
   };
+}
+
+/** Do kdy musí hráč na tahu táhnout (jen u partií s limitem). */
+function deadline(g: GameRow): Date | null {
+  if (g.status !== 'active' || !g.move_limit_hours || !g.turn_started_at) return null;
+  return new Date(new Date(g.turn_started_at).getTime() + g.move_limit_hours * 3600_000);
+}
+
+const MOVE_LIMITS = [24, 72, 168];
+const REACTIONS = ['👍', '👏', '😮', '😅', '🤔', '🔥', '😂', '🤝'];
+
+/** Má hráč dost materiálu, aby vůbec mohl dát mat? (Při vypršení času jinak remíza.) */
+function canMate(c: Chess, color: 'w' | 'b'): boolean {
+  const pieces = c.board().flat().filter((p) => p && p.color === color && p.type !== 'k');
+  if (!pieces.length) return false;
+  if (pieces.length === 1 && (pieces[0]!.type === 'n' || pieces[0]!.type === 'b')) return false;
+  return true;
 }
 
 function replay(g: GameRow): Chess {
@@ -119,14 +145,16 @@ function replay(g: GameRow): Chess {
 }
 
 /** Zapíše změnu jen tehdy, když mezitím nikdo jiný partii nezměnil (optimistický zámek). */
-async function saveIfVersion(g: GameRow, patch: Partial<GameRow>): Promise<void> {
+async function saveIfVersion(g: GameRow, patch: Partial<GameRow>, opts: { resetClock?: boolean } = {}): Promise<void> {
   const next = { ...g, ...patch };
+  const reset = !!opts.resetClock;
   const rows = await db.sql`
     UPDATE games SET
       white_id = ${next.white_id}, black_id = ${next.black_id},
       moves = ${next.moves}, fen = ${next.fen}, status = ${next.status},
       result = ${next.result}, reason = ${next.reason}, draw_offer = ${next.draw_offer},
       rematch_id = ${next.rematch_id},
+      turn_started_at = CASE WHEN ${reset} THEN NOW() ELSE turn_started_at END,
       version = version + 1, updated_at = NOW()
     WHERE id = ${g.id} AND version = ${g.version}
     RETURNING id`;
@@ -265,10 +293,122 @@ function notifyOpponent(context: Context, g: GameRow, actor: Player, kind: strin
     case 'rematch':
       body = `${n} chce odvetu! Barvy se prohodily.`;
       break;
+    case 'timeout':
+      title = 'Konec partie';
+      body =
+        g.result === '1/2-1/2'
+          ? `Vypršel ti čas na tah. ${n} nemá materiál na mat, takže je to remíza.`
+          : `Vypršel ti čas na tah, ${n} si vzal(a) výhru.`;
+      break;
     default:
       return;
   }
   context.waitUntil(notify(opponentId, { title, body, gameId: g.id }).catch((e) => console.error(e)));
+}
+
+// ---------- AI trenér (Claude přes Netlify AI Gateway) ----------
+
+const COACH_MODEL = 'claude-opus-5-5';
+const AI_LIMIT_PLAYER = Number(Netlify.env.get('AI_DAILY_LIMIT_PLAYER') ?? 30);
+const AI_LIMIT_TOTAL = Number(Netlify.env.get('AI_DAILY_LIMIT_TOTAL') ?? 200);
+
+const COACH_SYSTEM = `Jsi trpělivý a přátelský šachový trenér v aplikaci „Šachmat – můj trenér“. Mluvíš česky, tykáš.
+
+Hráč zná pravidla a chce se zlepšit. Jeho hlavní slabina je nepozornost: přehlíží hrozby soupeře a nekryté figury. Chce rozvíjet propočet, kombinace a strategické myšlení.
+
+Jak odpovídáš:
+- Krátce a srozumitelně: obvykle 3–8 vět, u rozboru celé partie nejvýš asi 250 slov. Žádné nadpisy, jen krátké odstavce nebo stručné odrážky.
+- Konkrétní varianty ber jen z analýzy enginu, kterou dostaneš v kontextu. Varianty si nevymýšlej a nepočítej je sám – engine je v taktice spolehlivější. Ty vysvětluješ proč: plány, slabá pole, aktivitu figur, struktury pěšců, co hrozí.
+- Tahy piš česky v algebraické notaci jako v kontextu (K král, D dáma, V věž, S střelec, J jezdec; pěšec bez písmene).
+- Kde se hodí, připomeň kontrolu před tahem: šachy, braní, hrozby – soupeřovy i moje.
+- Povzbuzuj, ale buď upřímný. Když je tah špatný, řekni to a vysvětli proč.
+- Odpovídáš jen na otázky o šachu a o tréninku šachu. Na jiná témata vlídně odmítni jednou větou.`;
+
+let anthropicClient: Anthropic | null = null;
+
+function clip(v: unknown, max: number): string {
+  return String(v ?? '').slice(0, max);
+}
+
+/** Započítá dotaz; vyhodí chybu, když je překročený denní limit. */
+async function countAiUse(playerId: string) {
+  const [total] = await db.sql<{ n: number }>`SELECT COALESCE(SUM(count), 0)::int AS n FROM ai_usage WHERE day = CURRENT_DATE`;
+  if (total.n >= AI_LIMIT_TOTAL) throw new HttpError(429, 'AI trenér má pro dnešek vyčerpaný limit. Zkus to zítra.');
+  const [row] = await db.sql<{ count: number }>`
+    INSERT INTO ai_usage (player_id, day, count) VALUES (${playerId}, CURRENT_DATE, 1)
+    ON CONFLICT (player_id, day) DO UPDATE SET count = ai_usage.count + 1
+    RETURNING count`;
+  if (row.count > AI_LIMIT_PLAYER) {
+    await db.sql`UPDATE ai_usage SET count = count - 1 WHERE player_id = ${playerId} AND day = CURRENT_DATE`;
+    throw new HttpError(429, `Dnešní limit otázek pro AI trenéra (${AI_LIMIT_PLAYER}) je vyčerpaný. Trenér si odpočine do zítřka.`);
+  }
+  return AI_LIMIT_PLAYER - row.count;
+}
+
+async function coach(body: Record<string, unknown>, me: Player): Promise<Response> {
+  if (!Netlify.env.get('ANTHROPIC_API_KEY'))
+    throw new HttpError(503, 'AI trenér zatím není na serveru zapnutý.');
+  const context = clip(body.context, 6000);
+  const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
+  const question = clip(body.question, 600).trim();
+  if (!question) throw new HttpError(400, 'Napiš otázku.');
+  const left = await countAiUse(me.id);
+
+  const messages: Anthropic.MessageParam[] = [];
+  for (const h of history) {
+    const role = (h as { role?: string }).role === 'assistant' ? 'assistant' : 'user';
+    const text = clip((h as { text?: string }).text, 2000);
+    if (!text) continue;
+    // role se musí střídat, první zpráva je od uživatele
+    if (!messages.length && role === 'assistant') continue;
+    if (messages.length && messages[messages.length - 1].role === role) continue;
+    messages.push({ role, content: text });
+  }
+  if (messages.length && messages[messages.length - 1].role === 'user') messages.pop();
+  messages.push({
+    role: 'user',
+    content: `Kontext z aplikace (pozice a analýza enginu Stockfish):\n${context}\n\nOtázka hráče (${me.name}): ${question}`,
+  });
+
+  anthropicClient ??= new Anthropic();
+  const stream = anthropicClient.messages.stream({
+    model: COACH_MODEL,
+    max_tokens: 4000,
+    system: [{ type: 'text', text: COACH_SYSTEM, cache_control: { type: 'ephemeral' } }],
+    // rozbor celé partie si zaslouží víc přemýšlení, rychlé otázky stačí s nízkým úsilím
+    output_config: { effort: body.kind === 'game' ? 'medium' : 'low' },
+    messages,
+  });
+
+  const encoder = new TextEncoder();
+  const out = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for await (const event of stream) {
+          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta')
+            controller.enqueue(encoder.encode(event.delta.text));
+        }
+        const final = await stream.finalMessage();
+        if (final.stop_reason === 'refusal')
+          controller.enqueue(encoder.encode('\n\nNa tohle ti bohužel neodpovím. Zeptej se mě na něco jiného ze šachu.'));
+        else if (final.stop_reason === 'max_tokens') controller.enqueue(encoder.encode(' …'));
+      } catch (e) {
+        console.error('coach', e);
+        controller.enqueue(encoder.encode('\n\n[Trenér se teď nemůže spojit s AI. Zkus to za chvíli.]'));
+      }
+      controller.close();
+    },
+    cancel() {
+      stream.abort();
+    },
+  });
+  return new Response(out, {
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-ai-left': String(Math.max(0, left)),
+    },
+  });
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -297,6 +437,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   }
 
   const me = await auth(req);
+
+  // POST /api/coach – otázka pro AI trenéra (odpověď se streamuje jako text)
+  if (parts[0] === 'coach' && method === 'POST') return coach(body, me);
 
   // POST /api/push/subscribe | unsubscribe | test
   if (parts[0] === 'push' && method === 'POST') {
@@ -345,10 +488,11 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // POST /api/games – založit partii {color: 'w'|'b'|'random'}
   if (parts[0] === 'games' && parts.length === 1 && method === 'POST') {
     const color = body.color === 'b' ? 'b' : body.color === 'w' ? 'w' : Math.random() < 0.5 ? 'w' : 'b';
+    const limit = MOVE_LIMITS.includes(Number(body.moveLimitHours)) ? Number(body.moveLimitHours) : null;
     const id = await newGameId();
     await db.sql`
-      INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen)
-      VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${START}, ${START})`;
+      INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours)
+      VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${START}, ${START}, ${limit})`;
     return Response.json(view(await loadGame(id), me), { status: 201 });
   }
 
@@ -381,14 +525,17 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         white_id: g.white_id ?? me.id,
         black_id: g.black_id ?? me.id,
         status: 'active',
-      });
+      }, { resetClock: true });
       notifyOpponent(context, await loadGame(id), me, 'join');
       break;
     }
     case 'move': {
       if (!myColor) throw new HttpError(403, 'V této partii nehraješ.');
       if (g.status !== 'active') throw new HttpError(409, 'Partie neběží.');
-      if (Number(body.version) !== g.version) throw new HttpError(409, 'Partie se mezitím změnila.');
+      // Verze se mění i reakcí nebo nabídkou remízy; rozhoduje, že hráč vidí stejný počet tahů.
+      const plies = g.moves ? g.moves.split(' ').length : 0;
+      if (Number(body.version) !== g.version && Number(body.ply) !== plies)
+        throw new HttpError(409, 'Partie se mezitím změnila.');
       const c = replay(g);
       if (c.turn() !== myColor) throw new HttpError(409, 'Nejsi na tahu.');
       const uci = String(body.uci ?? '');
@@ -405,7 +552,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         ...end,
         // tahem se nabídka remízy soupeře ruší
         draw_offer: null,
-      });
+      }, { resetClock: true });
       notifyOpponent(context, await loadGame(id), me, 'move');
       break;
     }
@@ -440,8 +587,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       const newId = await newGameId();
       // barvy se prohodí
       await db.sql`
-        INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, status)
-        VALUES (${newId}, ${me.id}, ${g.black_id}, ${g.white_id}, ${START}, ${START}, 'active')`;
+        INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, status, move_limit_hours, turn_started_at)
+        VALUES (${newId}, ${me.id}, ${g.black_id}, ${g.white_id}, ${START}, ${START}, 'active', ${g.move_limit_hours}, NOW())`;
       try {
         await saveIfVersion(g, { rematch_id: newId });
       } catch (e) {
@@ -450,6 +597,35 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       }
       notifyOpponent(context, await loadGame(newId), me, 'rematch');
       return Response.json(view(await loadGame(newId), me), { status: 201 });
+    }
+    case 'claim': {
+      // výhra, když soupeři vypršel čas na tah
+      if (!myColor || g.status !== 'active') throw new HttpError(409, 'Partie neběží.');
+      if (turnOf(g) === myColor) throw new HttpError(409, 'Na tahu jsi ty.');
+      const dl = deadline(g);
+      if (!dl) throw new HttpError(409, 'Tato partie nemá limit na tah.');
+      if (Date.now() < dl.getTime()) throw new HttpError(409, 'Soupeři ještě čas nevypršel.');
+      const draw = !canMate(replay(g), myColor);
+      await saveIfVersion(g, {
+        status: 'finished',
+        result: draw ? '1/2-1/2' : myColor === 'w' ? '1-0' : '0-1',
+        reason: 'timeout',
+        draw_offer: null,
+      });
+      notifyOpponent(context, await loadGame(id), me, 'timeout');
+      break;
+    }
+    case 'react': {
+      if (!myColor) throw new HttpError(403, 'V této partii nehraješ.');
+      const emoji = String(body.emoji ?? '');
+      if (!REACTIONS.includes(emoji)) throw new HttpError(400, 'Neznámá reakce.');
+      const prev = Number((myColor === 'w' ? g.reaction_w : g.reaction_b)?.split('|')[1] ?? 0);
+      if (Date.now() - prev < 2000) throw new HttpError(429, 'Pomaleji s reakcemi 🙂');
+      const value = `${emoji}|${Date.now()}`;
+      // reakce nemění partii, jen zvýší verzi, aby se soupeři hned ukázala
+      if (myColor === 'w') await db.sql`UPDATE games SET reaction_w = ${value}, version = version + 1 WHERE id = ${g.id}`;
+      else await db.sql`UPDATE games SET reaction_b = ${value}, version = version + 1 WHERE id = ${g.id}`;
+      break;
     }
     default:
       throw new HttpError(404, 'Neznámá akce.');
