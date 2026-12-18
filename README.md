@@ -10,6 +10,7 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - **Strážce pozornosti** – při hrubé chybě tě zastaví a nabídne vrácení tahu.
   - **Co hrozí?** – ukáže, co by soupeř udělal, kdyby byl na tahu znovu.
   - Stupňovaná **nápověda**, tipy k zásadám zahájení a rozbor partie.
+  - Na telefonu a iPadu na výšku se rady trenéra ukazují ve **vyskakovacím okně** pod šachovnicí (na šířku vedle ní), takže není potřeba skrolovat. Lišta a zápis tahů jsou v jednom řádku. Dá se vypnout v Nastavení.
 - **Trénink** (`#/trenink`):
   - **Moje chyby** – chyby z vlastních partií (s trenérem, online i importovaných) se vrací jako úlohy podle opakování s rostoucími intervaly (1, 3, 7, 14, 30, 60 dní).
   - **Strážce** – rychlé kolo 10 pozic: „Je tento tah bezpečný?“ a „Co hrozí?“, měří úspěšnost a čas.
@@ -24,7 +25,7 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Značení polí** – výrazné souřadnice, volitelně název na každém poli (Nastavení), a pole či tahy zmíněné v radách trenéra (např. „f7“, „Dxf7“) jdou ťuknutím zvýraznit na šachovnici.
 - **iPhone a iPad** – rozložení na šířku (šachovnice vlevo, ovládání vpravo, navigace v liště), tmavý pruh pod stavovým řádkem ve světlém režimu, návod k přidání na plochu (iOS 26: „Otevřít jako webovou aplikaci“), trvalé úložiště (`navigator.storage.persist`), displej nezhasne během partie a úloh (Wake Lock), jemná haptika při tazích (iOS 18+), klávesové zkratky pro iPad s klávesnicí (←/→ procházení, H nápověda, T hrozba, U zpět, F otočit, Esc).
 - **Úlohy** – přes 5 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
-- **Knížka** – kapitoly: myšlenkový postup proti přehlédnutím, taktické motivy, propočet variant, strategie, koncovky. Diagramy se dají přehrát a pozice zahrát s trenérem.
+- **Knížka** – 11 kapitol: jak trénovat, myšlenkový postup proti přehlédnutím, zásady a pasti v zahájení, taktické motivy, matové obrazce, kombinace, propočet variant, strategie, pěšci a slabá pole, koncovky, praktická hra. Diagramy se dají přehrát a pozice zahrát s trenérem.
 - **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení, volitelný limit času na tah (1, 3 nebo 7 dní – po vypršení si soupeř může vzít výhru) a emoji reakce. Backend: Netlify Functions (`netlify/functions/api.mts`) + Netlify Database (Postgres, migrace v `netlify/database/migrations`).
 - **Push upozornění na tah** – Web Push (VAPID, knihovna `web-push`). Klíče VAPID si server vygeneruje sám při prvním použití a drží je jen v databázi (tabulka `app_secrets`), nic se nenastavuje ručně. Obsluha v service workeru je v `public/push-sw.js`. Na iPhonu/iPadu fungují jen z aplikace přidané na plochu (iOS 16.4+).
 - Funguje **offline** a **aktualizuje se sama** (service worker, `registerType: autoUpdate`).

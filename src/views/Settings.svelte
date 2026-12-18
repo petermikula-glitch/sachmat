@@ -78,6 +78,11 @@
     </label>
     <span class="muted small">Pomůže, když trenér mluví o polích. Pole v jeho radách můžeš také ťuknutím ukázat na šachovnici.</span>
     <label class="switch">
+      <input type="checkbox" bind:checked={settings.coachPopup} onchange={saveSettings} />
+      Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
+    </label>
+    <span class="muted small">Okno se ukáže pod šachovnicí, takže nemusíš skrolovat. Všechny rady najdeš i pod šachovnicí.</span>
+    <label class="switch">
       <input type="checkbox" bind:checked={settings.sound} onchange={saveSettings} />
       Zvuky
     </label>

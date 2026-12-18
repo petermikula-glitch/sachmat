@@ -34,6 +34,8 @@ export interface Settings {
   remindHour: number | null;
   /** názvy polí (a1…h8) na každém poli šachovnice */
   squareNames: boolean;
+  /** rady trenéra ve vyskakovacím okně na telefonu a iPadu na výšku */
+  coachPopup: boolean;
 }
 
 export interface Stats {
@@ -66,6 +68,7 @@ export const settings = $state<Settings>(
     keepAwake: true,
     remindHour: null,
     squareNames: false,
+    coachPopup: true,
   }),
 );
 

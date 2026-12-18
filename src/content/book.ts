@@ -3,6 +3,8 @@
 // nebo zápisem FEN. Tahy v `moves` a `line` jsou v anglické notaci (kvůli knihovně chess.js),
 // v aplikaci se zobrazují česky.
 
+import { ZAHAJENI, MATY, KOMBINACE, STRUKTURA, PRAKTICKA } from './book-extra';
+
 export type Block =
   | { t: 'h'; text: string }
   | { t: 'p'; text: string }
@@ -31,7 +33,7 @@ export interface Chapter {
   blocks: Block[];
 }
 
-export const BOOK: Chapter[] = [
+const BASE: Chapter[] = [
   {
     id: 'jak-trenovat',
     title: 'Jak s touto aplikací trénovat',
@@ -417,4 +419,20 @@ export const BOOK: Chapter[] = [
       },
     ],
   },
+];
+
+// Pořadí kapitol: základy → zahájení → taktika a maty → kombinace → propočet → strategie → koncovky → praxe.
+const byId = (id: string) => BASE.find((c) => c.id === id)!;
+export const BOOK: Chapter[] = [
+  byId('jak-trenovat'),
+  byId('pozornost'),
+  ZAHAJENI,
+  byId('taktika'),
+  MATY,
+  KOMBINACE,
+  byId('propocet'),
+  byId('strategie'),
+  STRUKTURA,
+  byId('koncovky'),
+  PRAKTICKA,
 ];

@@ -4,6 +4,7 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
+  import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, type Analysis } from '../lib/engine';
   import {
@@ -44,6 +45,7 @@
     title?: string;
     lines: string[];
     ply?: number;
+    action?: 'threat';
   }
 
   function loadGame(): SavedGame | null {
@@ -70,6 +72,14 @@
 
   let messages = $state<Msg[]>([]);
   let msgId = 0;
+  /** rady, které na telefonu vyskočí v okně (feed pod šachovnicí by nebyl vidět) */
+  let popups = $state<Msg[]>([]);
+  let popupsSeen = $state(0);
+  let popupView = $state(false);
+  const popMq =
+    typeof matchMedia === 'function'
+      ? matchMedia('(max-width: 899px), (orientation: landscape) and (max-height: 560px)')
+      : null;
   let gameNo = $state(0);
   let busy = $state<'none' | 'coach' | 'engine'>('none');
   let guard = $state<{ review: MoveReview; step: number } | null>(null);
@@ -120,8 +130,46 @@
     persist('sachmat.game', game);
   }
 
-  function say(kind: Msg['kind'], lines: string[], title?: string, ply?: number) {
-    messages = [{ id: ++msgId, kind, lines, title, ply }, ...messages].slice(0, 30);
+  function say(kind: Msg['kind'], lines: string[], title?: string, ply?: number, pop = false, action?: Msg['action']) {
+    const m: Msg = { id: ++msgId, kind, lines, title, ply, action };
+    messages = [m, ...messages].slice(0, 30);
+    if (pop && settings.coachPopup && popMq?.matches) {
+      if (popupsSeen >= popups.length) {
+        popups = [];
+        popupsSeen = 0;
+      }
+      popups = [...popups, m].slice(-5);
+    }
+  }
+
+  const popup = $derived(popups.length > popupsSeen ? popups[popupsSeen] : null);
+
+  function nextPopup() {
+    if (popupView) viewPly = null;
+    popupView = false;
+    popupsSeen++;
+    if (popupsSeen >= popups.length) {
+      popups = [];
+      popupsSeen = 0;
+    }
+  }
+
+  function clearPopups() {
+    if (popupView) viewPly = null;
+    popupView = false;
+    popups = [];
+    popupsSeen = 0;
+  }
+
+  function togglePopupView() {
+    if (!popup?.ply) return;
+    if (popupView) {
+      viewPly = null;
+      popupView = false;
+    } else {
+      selectPly(popup.ply);
+      popupView = true;
+    }
   }
 
   function analyseBefore() {
@@ -151,6 +199,7 @@
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fenBefore, uci);
     if (!r) return;
+    clearPopups();
     resetHelpers();
     viewPly = null;
     game.moves.push(uci);
@@ -169,6 +218,7 @@
         // i chyba, kterou strážce zachytil, ukazuje slepé místo – vrátí se jako úloha
         addMistake(review, 'hra', 'partie s trenérem');
         busy = 'none';
+        clearPopups();
         guard = { review, step: 0 };
         sound.warn();
         return;
@@ -193,13 +243,19 @@
           : 'warn';
     // Hratelné tahy nekomentujeme dlouze, aby trenér nebyl otravný.
     if (review.cls !== 'ok' || review.lines.length > 1)
-      say(kind, review.lines, `${review.san} – ${review.title}`, game.moves.length);
+      say(
+        kind,
+        review.lines,
+        `${review.san} – ${review.title}`,
+        game.moves.length,
+        kind === 'warn' || (kind === 'good' && review.lines.length > 1),
+      );
     if (review.cls === 'best' && review.lines.length > 1) sound.good();
     const shown = new Set(game.tips);
     const tip = openingTip(review.fenBefore, review.uci, myMoveNo, shown);
     if (tip) {
       game.tips = [...shown];
-      say('tip', [tip], 'Tip trenéra');
+      say('tip', [tip], 'Tip trenéra', undefined, true);
     }
     save();
     if (checkEnd()) return;
@@ -249,7 +305,7 @@
       const t = describeThreat(nf, a, game.myColor, baseWin(base));
       if (t.arrow) {
         threatReady = { fen: fenNow, text: t.text, arrow: t.arrow };
-        say('info', ['Soupeř něco chystá. Než potáhneš: co hrozí? Šachy, braní, útoky…'], 'Pozor, dívej se!');
+        say('info', ['Soupeř něco chystá. Než potáhneš: co hrozí? Šachy, braní, útoky…'], 'Pozor, dívej se!', undefined, true, 'threat');
       }
     } catch {
       /* zrušeno */
@@ -262,10 +318,11 @@
   let threatReady = $state<{ fen: string; text: string; arrow: Arrow } | null>(null);
 
   async function showThreat() {
+    clearPopups();
     const fenNow = liveFen;
     if (threatReady && threatReady.fen === fenNow) {
       extraArrows = [threatReady.arrow];
-      say('warn', [threatReady.text], 'Co hrozí');
+      say('warn', [threatReady.text], 'Co hrozí', undefined, true);
       threatReady = null;
       return;
     }
@@ -280,7 +337,7 @@
       const a = await engine.analyse(nf, { depth: 12, movetime: 900 });
       const t = describeThreat(nf, a, game.myColor, baseWin(base));
       extraArrows = t.arrow ? [t.arrow] : [];
-      say(t.arrow ? 'warn' : 'info', [t.text], 'Co hrozí');
+      say(t.arrow ? 'warn' : 'info', [t.text], 'Co hrozí', undefined, true);
     } catch {
       /* zrušeno */
     }
@@ -289,6 +346,7 @@
 
   async function askHint() {
     if (!myTurn) return;
+    clearPopups();
     busy = 'coach';
     try {
       const a = await getBefore(liveFen);
@@ -296,7 +354,7 @@
       const h = hint(liveFen, a, hintLevel);
       extraArrows = h.arrows;
       marked = h.squares;
-      say('coach', [h.text], `Nápověda ${hintLevel}/3`);
+      say('coach', [h.text], `Nápověda ${hintLevel}/3`, undefined, true);
     } catch {
       /* zrušeno */
     }
@@ -373,6 +431,8 @@
         'Klepni na své tahy v seznamu a projdi si, co šlo lépe.',
       ],
       'Konec partie',
+      undefined,
+      true,
     );
   }
 
@@ -411,6 +471,7 @@
       n--;
     } while (n > 0 && colorOf(n) !== game.myColor);
     if (colorOf(n) !== game.myColor) return;
+    clearPopups();
     game.moves = game.moves.slice(0, n);
     game.reviews = game.reviews.slice(0, n);
     game.result = null;
@@ -438,6 +499,7 @@
       counted: false,
     };
     messages = [];
+    clearPopups();
     gameNo++;
     guard = null;
     viewPly = null;
@@ -458,6 +520,8 @@
         'Před každým tahem si projdi: Co chtěl soupeř? Šachy, braní, hrozby – jeho i moje.',
       ],
       'Nová partie',
+      undefined,
+      true,
     );
     const turnNow = fenStart.split(' ')[1];
     if (turnNow !== color) engineMove(fenStart);
@@ -517,6 +581,32 @@
     return out;
   });
 
+  /** poslední hodnocený vlastní tah – krátce ve stavovém řádku */
+  const lastVerdict = $derived.by(() => {
+    for (let i = game.reviews.length - 1; i >= 0; i--) {
+      const r = game.reviews[i];
+      if (r) return r;
+    }
+    return null;
+  });
+
+  let movesEl: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    void [positions.sans.length, ply];
+    const el = movesEl;
+    if (!el) return;
+    queueMicrotask(() => {
+      const act = el.querySelector('.mv.active') as HTMLElement | null;
+      if (el.scrollWidth <= el.clientWidth + 2) {
+        if (act && el.scrollHeight > el.clientHeight) el.scrollTop = act.offsetTop - el.clientHeight / 2;
+        else if (!act) el.scrollTop = el.scrollHeight;
+        return;
+      }
+      // jeden vodorovný řádek (telefon): posunout na aktivní nebo poslední tah
+      el.scrollLeft = act ? act.offsetLeft - el.clientWidth / 2 : el.scrollWidth;
+    });
+  });
+
   const scoreForBar = $derived(viewReview?.scoreAfter ?? liveScore?.lines[0]?.score);
 
   /** kontext pro AI trenéra: pozice, na kterou se hráč právě dívá */
@@ -549,7 +639,8 @@
   function onKey(e: KeyboardEvent) {
     if (isTyping(e)) return;
     if (e.key === 'Escape') {
-      if (showNew && loadGame()) showNew = false;
+      if (popup) nextPopup();
+      else if (showNew && loadGame()) showNew = false;
       else if (viewPly !== null) viewPly = null;
       return;
     }
@@ -599,35 +690,29 @@
         <span class="dot"></span> Soupeř přemýšlí…
       {:else if myTurn}
         Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).
+        {#if lastVerdict && lastVerdict.cls !== 'ok'}
+          <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
+            {lastVerdict.san}<sup>{CLASS_ICON[lastVerdict.cls]}</sup>
+          </button>
+        {/if}
       {/if}
       {#if settings.evalBar && scoreForBar}
         <span class="score">{formatScore(scoreForBar, game.myColor)}</span>
       {/if}
     </div>
     <div class="toolbar">
-      <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)">💡 Nápověda</button>
-      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)">⚠️ Co hrozí?</button>
-      <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)">↶ Zpět</button>
-      <button onclick={() => (flipped = !flipped)} aria-label="Otočit šachovnici">⇅</button>
-      <button onclick={() => step(-1)} aria-label="Předchozí tah">◀</button>
-      <button onclick={() => step(1)} aria-label="Další tah">▶</button>
+      <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">Nápověda</span></button>
+      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
+      <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
+      <button onclick={() => (flipped = !flipped)} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>
+      <button class="nav" onclick={() => step(-1)} aria-label="Předchozí tah">◀</button>
+      <button class="nav" onclick={() => step(1)} aria-label="Další tah">▶</button>
     </div>
   </div>
 
   <div class="side">
-    {#if viewReview}
-      <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
-        <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
-        {#each viewReview.lines as l}<CoachText text={l} />{/each}
-        {#if viewReview.bestSan && viewReview.cls !== 'best'}
-          <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={viewReview.bestLine.join(' ')} /></p>
-        {/if}
-        <button class="link" onclick={playFromHere}>Zahrát si tuto pozici znovu</button>
-      </article>
-    {/if}
-
     {#if movePairs.length}
-    <div class="moves" role="list" aria-label="Zápis partie">
+    <div class="moves" role="list" aria-label="Zápis partie" bind:this={movesEl}>
       {#each movePairs as pair}
         <div class="pair" role="listitem">
           <span class="no">{pair.no}.</span>
@@ -644,6 +729,17 @@
         </div>
       {/each}
     </div>
+    {/if}
+
+    {#if viewReview}
+      <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
+        <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
+        {#each viewReview.lines as l}<CoachText text={l} />{/each}
+        {#if viewReview.bestSan && viewReview.cls !== 'best'}
+          <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={viewReview.bestLine.join(' ')} /></p>
+        {/if}
+        <button class="link" onclick={playFromHere}>Zahrát si tuto pozici znovu</button>
+      </article>
     {/if}
 
     <div class="feed">
@@ -692,8 +788,27 @@
   </div>
 </section>
 
+{#if popup && !guard && !showNew}
+  {#key popup.id}
+    <CoachPopup
+      kind={popup.kind}
+      title={popup.title}
+      lines={popup.lines}
+      index={popupsSeen + 1}
+      total={popups.length}
+      anchor=".game .board-row"
+      showLabel={popup.ply ? 'Ukázat tah' : undefined}
+      showing={popupView}
+      onshow={popup.ply ? togglePopupView : undefined}
+      onclose={nextPopup}
+      actionLabel={popup.action === 'threat' ? '⚠️ Co hrozí?' : undefined}
+      onaction={popup.action === 'threat' && myTurn && viewPly === null ? showThreat : undefined}
+    />
+  {/key}
+{/if}
+
 {#if guard}
-  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="guard-title">
+  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="guard-title">
     <div class="dialog guard">
       <h2 id="guard-title">✋ Zastav se!</h2>
       <p>Tah <strong>{guard.review.san}</strong> je {guard.review.cls === 'blunder' ? 'hrubá chyba' : 'chyba'}.</p>
@@ -921,6 +1036,104 @@
     display: grid;
     gap: 0.35rem;
     margin-bottom: 0.9rem;
+  }
+  .verdict {
+    background: none;
+    border: 0;
+    padding: 0 0.3rem;
+    min-block-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .verdict sup {
+    font-size: 0.75em;
+  }
+  .verdict.blunder sup {
+    color: #ff6b6b;
+  }
+  .verdict.mistake sup {
+    color: #ffa94d;
+  }
+  .verdict.inaccuracy sup {
+    color: #e0b000;
+  }
+  .verdict.best sup,
+  .verdict.good sup {
+    color: #40a050;
+  }
+  /* úzký displej (telefon na výšku): lišta v jednom řádku, zápis tahů v jednom řádku */
+  @container game (max-width: 620px) {
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 0.7fr));
+      gap: 0.3rem;
+    }
+    .toolbar button {
+      flex-direction: column;
+      gap: 0;
+      padding: 0.2rem 0.1rem;
+      min-block-size: 48px;
+      font-size: 0.72rem;
+      line-height: 1.15;
+    }
+    .toolbar .ti {
+      font-size: 1.15rem;
+      line-height: 1.2;
+    }
+    .toolbar .nav {
+      font-size: 1rem;
+    }
+    .moves {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      max-height: none;
+      padding: 0.1rem 0.4rem;
+      gap: 0 0.45rem;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+    .moves::-webkit-scrollbar {
+      display: none;
+    }
+    .pair {
+      flex: none;
+    }
+    .status {
+      min-height: 1.8rem;
+      padding-top: 0;
+    }
+  }
+  @media (max-width: 899px) {
+    .game,
+    .side {
+      gap: 0.5rem;
+    }
+  }
+  /* nízký telefon na výšku (např. iPhone SE): šachovnici trochu zmenšit, aby pod ní zbylo místo */
+  @media (max-width: 899px) and (orientation: portrait) {
+    .board-row {
+      max-width: max(16rem, calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px) - 13rem));
+      margin-inline: auto;
+      width: 100%;
+    }
+  }
+  /* Strážce na telefonu: okno dole, šachovnice zůstane vidět */
+  @media (max-width: 899px) and (orientation: portrait) {
+    .overlay.sheet {
+      place-items: end center;
+      background: rgba(0, 0, 0, 0.3);
+      padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 0.5rem);
+    }
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .overlay.sheet {
+      place-items: end end;
+      background: rgba(0, 0, 0, 0.3);
+    }
+    .overlay.sheet .dialog {
+      width: min(26rem, 44vw);
+    }
   }
   /* telefon na šířku: šachovnice vlevo na celou výšku, stav a tlačítka vpravo */
   @media (orientation: landscape) and (max-height: 560px) {
