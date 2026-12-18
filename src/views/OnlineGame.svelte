@@ -2,12 +2,15 @@
   import { onMount, onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
-  import { api, myTurn, resultText, inviteUrl, type OnlineGame } from '../lib/online';
+  import { api, myTurn, resultText, inviteUrl, formatLeft, REACTIONS, MOVE_LIMITS, type OnlineGame } from '../lib/online';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
   import { reviewGame } from '../lib/review';
   import { go } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
+  import { addMistakes, addGameRecord } from '../lib/training.svelte';
+  import AiCoach from '../components/AiCoach.svelte';
+  import { gameContext } from '../lib/aicoach';
 
   let { gameId }: { gameId: string } = $props();
 
@@ -17,9 +20,59 @@
   let viewPly = $state<number | null>(null);
   let copied = $state(false);
   let reviews = $state<(MoveReview | null)[] | null>(null);
+  let savedMistakes = $state(0);
   let reviewProgress = $state<[number, number] | null>(null);
   let alive = true;
   let ctrl: AbortController | null = null;
+  // čas serveru minus čas zařízení (kvůli odpočtu limitu na tah)
+  let clockOffset = 0;
+  let now = $state(Date.now());
+  const ticker = setInterval(() => (now = Date.now()), 15_000);
+  // bubliny s reakcemi u jmen hráčů
+  let bubbles = $state<{ w: string | null; b: string | null }>({ w: null, b: null });
+  const bubbleTimers: Record<'w' | 'b', ReturnType<typeof setTimeout> | undefined> = { w: undefined, b: undefined };
+  let showReactions = $state(false);
+
+  function showBubble(color: 'w' | 'b', emoji: string) {
+    bubbles[color] = emoji;
+    clearTimeout(bubbleTimers[color]);
+    bubbleTimers[color] = setTimeout(() => (bubbles[color] = null), 4000);
+  }
+
+  /** Ukáže reakce, které přibyly od minulého stavu (jen čerstvé, ne staré při načtení). */
+  function checkReactions(prev: OnlineGame | null, g: OnlineGame) {
+    if (g.serverTime) clockOffset = new Date(g.serverTime).getTime() - Date.now();
+    for (const c of ['w', 'b'] as const) {
+      const val = g.reactions?.[c];
+      if (!val || val === prev?.reactions?.[c]) continue;
+      const [emoji, ts] = val.split('|');
+      if (Date.now() + clockOffset - Number(ts) < 60_000) showBubble(c, emoji);
+    }
+  }
+
+  const deadlineLeft = $derived(game?.deadline ? new Date(game.deadline).getTime() - (now + clockOffset) : null);
+  const canClaim = $derived(
+    !!game && game.status === 'active' && !!game.myColor && !myTurn(game) && deadlineLeft !== null && deadlineLeft <= 0,
+  );
+
+  async function react(emoji: string) {
+    if (!game?.myColor) return;
+    showReactions = false;
+    showBubble(game.myColor, emoji);
+    navigator.vibrate?.(20);
+    try {
+      const g = await api.react(gameId, emoji);
+      checkReactions(game, g);
+      game = g;
+      ctrl?.abort();
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
+  function claim() {
+    if (confirm('Soupeři vypršel čas na tah. Ukončit partii a připsat si výhru?')) act(() => api.claim(gameId));
+  }
 
   const positions = $derived.by(() => {
     if (!game) return { fens: [] as string[], sans: [] as string[], lasts: [] as ([string, string] | null)[] };
@@ -45,6 +98,7 @@
 
   function apply(g: OnlineGame) {
     const prev = game;
+    checkReactions(prev, g);
     game = g;
     // zvuk a vibrace, když soupeř táhl
     if (prev && g.moves.length > prev.moves.length && myTurn(g)) {
@@ -108,7 +162,7 @@
     game = { ...game, moves: [...game.moves, uci], fen: r.chess.fen(), drawOffer: null };
     sending = true;
     try {
-      game = await api.move(gameId, uci, version);
+      game = await api.move(gameId, uci, version, game.moves.length - 1);
       ctrl?.abort();
       error = '';
     } catch (e) {
@@ -180,6 +234,11 @@
     reviewProgress = [0, 1];
     try {
       reviews = await reviewGame(game.startFen, game.moves, game.myColor, (d, t) => (reviewProgress = [d, t]));
+      const opp = (game.myColor === 'w' ? game.black : game.white)?.name ?? 'soupeř';
+      savedMistakes = addMistakes(reviews, 'online', `online proti ${opp}`);
+      const res = game.result;
+      const outcome = res === '1/2-1/2' ? 'draw' : (res === '1-0') === (game.myColor === 'w') ? 'win' : 'loss';
+      addGameRecord(reviews, { source: 'online', outcome, label: `proti ${opp}`, key: `online-${game.id}` });
     } catch (e) {
       error = (e as Error).message;
     }
@@ -216,6 +275,9 @@
   });
   onDestroy(() => {
     alive = false;
+    clearInterval(ticker);
+    clearTimeout(bubbleTimers.w);
+    clearTimeout(bubbleTimers.b);
     ctrl?.abort();
     document.removeEventListener('visibilitychange', onVisibility);
   });
@@ -226,6 +288,9 @@
     <div class="player top">
       <span class="dot {orientation === 'white' ? 'b' : 'w'}"></span>
       {orientation === 'white' ? (game?.black?.name ?? '…') : (game?.white?.name ?? '…')}
+      {#if bubbles[orientation === 'white' ? 'b' : 'w']}
+        <span class="bubble" aria-live="polite">{bubbles[orientation === 'white' ? 'b' : 'w']}</span>
+      {/if}
     </div>
     <Board
       {fen}
@@ -238,6 +303,24 @@
     <div class="player">
       <span class="dot {orientation === 'white' ? 'w' : 'b'}"></span>
       {orientation === 'white' ? (game?.white?.name ?? '…') : (game?.black?.name ?? '…')}
+      {#if bubbles[orientation === 'white' ? 'w' : 'b']}
+        <span class="bubble">{bubbles[orientation === 'white' ? 'w' : 'b']}</span>
+      {/if}
+      {#if game?.myColor && game.status !== 'waiting'}
+        <span class="react">
+          <button
+            class="react-btn"
+            aria-label="Poslat reakci"
+            aria-expanded={showReactions}
+            onclick={() => (showReactions = !showReactions)}>😊</button
+          >
+          {#if showReactions}
+            <span class="react-pick" role="group" aria-label="Reakce">
+              {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
+            </span>
+          {/if}
+        </span>
+      {/if}
     </div>
   </div>
 
@@ -283,7 +366,23 @@
           Sleduješ partii.
         {/if}
         {#if sending}<span class="muted small">odesílám…</span>{/if}
+        {#if game.status === 'active' && deadlineLeft !== null}
+          <span class="limit small" class:urgent={deadlineLeft < 3 * 3600_000}>
+            ⏱ {#if deadlineLeft <= 0}{myTurn(game) ? 'Tvůj čas na tah vypršel – zahraj co nejdřív' : 'Soupeři vypršel čas na tah'}{:else}{myTurn(game) ? 'Na tvůj tah zbývá' : 'Soupeři na tah zbývá'} {formatLeft(deadlineLeft)}{/if}
+            <span class="muted">(limit {MOVE_LIMITS.find((l) => l.hours === game!.moveLimitHours)?.label ?? `${game.moveLimitHours} h`})</span>
+          </span>
+        {/if}
       </div>
+
+      {#if canClaim}
+        <div class="card offer">
+          <p>{opponent?.name ?? 'Soupeř'} nestihl táhnout v časovém limitu.</p>
+          <div class="row">
+            <button class="primary" onclick={claim} disabled={sending}>🏆 Ukončit a vzít si výhru</button>
+          </div>
+          <p class="muted small">Nebo počkej – jakmile soupeř zahraje, partie normálně pokračuje.</p>
+        </div>
+      {/if}
 
       {#if game.status === 'active' && game.drawOffer && game.myColor && game.drawOffer !== game.myColor}
         <div class="card offer">
@@ -341,6 +440,12 @@
               Tvoje přesnost: <strong>{summary.acc} %</strong>. Nepřesnosti {summary.inacc}, chyby {summary.mist}, hrubé
               chyby {summary.blund}. Klepni na tahy označené ?, ?! a ?? a přečti si vysvětlení.
             </p>
+            {#if savedMistakes}
+              <p class="muted">
+                {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do
+                <a href="#/trenink/chyby">Mých chyb</a> – vrátí se ti jako úlohy.
+              </p>
+            {/if}
           {:else if reviewProgress}
             <p>Trenér rozebírá partii… {reviewProgress[0]}/{reviewProgress[1]}</p>
             <progress max={reviewProgress[1]} value={reviewProgress[0]}></progress>
@@ -355,6 +460,23 @@
             {/if}
           </div>
         </div>
+        {#if summary && reviews && game.myColor}
+          <AiCoach
+            kind="game"
+            title="Rozbor partie s AI trenérem"
+            resetKey={game.id}
+            context={() =>
+              gameContext({
+                startFen: game!.startFen,
+                moves: game!.moves,
+                myColor: game!.myColor!,
+                reviews: reviews!,
+                result: resultText(game!),
+                opponent: opponent?.name,
+              })}
+            suggestions={['Shrň mi partii', 'Kde se partie zlomila?', 'Na co se zaměřit v tréninku?']}
+          />
+        {/if}
       {/if}
     {/if}
     {#if error && game}<p class="err">{error}</p>{/if}
@@ -377,6 +499,65 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.35rem 0.2rem;
+    font-weight: 600;
+    position: relative;
+  }
+  .bubble {
+    font-size: 1.6rem;
+    line-height: 1;
+    animation: pop 0.35s ease-out;
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.3);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bubble {
+      animation: none;
+    }
+  }
+  .react {
+    margin-left: auto;
+    position: relative;
+    font-weight: 400;
+  }
+  .react-btn {
+    padding: 0.15rem 0.5rem;
+    font-size: 1.1rem;
+  }
+  .react-pick {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.3rem);
+    display: flex;
+    gap: 0.15rem;
+    padding: 0.3rem;
+    background: var(--panel);
+    border: 1px solid var(--panel-2);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+    z-index: 20;
+  }
+  .react-pick button {
+    font-size: 1.35rem;
+    padding: 0.2rem 0.3rem;
+    background: none;
+    border: 0;
+    min-width: 2.4rem;
+    min-height: 2.4rem;
+  }
+  .limit {
+    display: block;
+    margin-top: 0.3rem;
+  }
+  .limit.urgent {
+    color: var(--bad);
     font-weight: 600;
   }
   .dot {

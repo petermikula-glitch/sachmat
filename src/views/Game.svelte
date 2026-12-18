@@ -17,6 +17,9 @@
   import { cz, nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
+  import { addMistake, addGameRecord } from '../lib/training.svelte';
+  import AiCoach from '../components/AiCoach.svelte';
+  import { positionContext, gameContext } from '../lib/aicoach';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -63,6 +66,7 @@
 
   let messages = $state<Msg[]>([]);
   let msgId = 0;
+  let gameNo = $state(0);
   let busy = $state<'none' | 'coach' | 'engine'>('none');
   let guard = $state<{ review: MoveReview; step: number } | null>(null);
   let hintLevel = $state(0);
@@ -158,6 +162,8 @@
         (settings.guard === 'blunder' && review.cls === 'blunder') ||
         (settings.guard === 'mistake' && (review.cls === 'blunder' || review.cls === 'mistake'));
       if (guarded && !r.chess.isCheckmate()) {
+        // i chyba, kterou strážce zachytil, ukazuje slepé místo – vrátí se jako úloha
+        addMistake(review, 'hra', 'partie s trenérem');
         busy = 'none';
         guard = { review, step: 0 };
         sound.warn();
@@ -174,6 +180,7 @@
     game.reviews[game.moves.length - 1] = review;
     const myMoveNo = Math.ceil(game.moves.length / 2);
     if (review.cls === 'blunder') stats.blundersPlayed++;
+    addMistake(review, 'hra', 'partie s trenérem');
     const kind: Msg['kind'] =
       review.cls === 'best' || review.cls === 'good'
         ? 'good'
@@ -348,6 +355,7 @@
         stats.accuracySum += accuracy(mine);
         stats.accuracyGames++;
       }
+      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label });
       saveStats();
       bumpDay('games');
     }
@@ -426,6 +434,7 @@
       counted: false,
     };
     messages = [];
+    gameNo++;
     guard = null;
     viewPly = null;
     flipped = false;
@@ -505,6 +514,29 @@
   });
 
   const scoreForBar = $derived(viewReview?.scoreAfter ?? liveScore?.lines[0]?.score);
+
+  /** kontext pro AI trenéra: pozice, na kterou se hráč právě dívá */
+  function aiPositionContext() {
+    const lastMine = [...game.reviews.slice(0, ply)].reverse().find((r) => r) ?? null;
+    return positionContext({
+      fen,
+      myColor: game.myColor,
+      startFen: game.startFen,
+      moves: game.moves.slice(0, ply),
+      lastReview: viewReview ?? lastMine,
+      note: `Soupeř: počítač, síla ${LEVELS[game.level]?.label ?? ''}.${game.result ? ` Partie skončila: ${game.result}.` : ''}`,
+    });
+  }
+  function aiGameContext() {
+    return gameContext({
+      startFen: game.startFen,
+      moves: game.moves,
+      myColor: game.myColor,
+      reviews: game.reviews,
+      result: game.result,
+      opponent: `počítač (${LEVELS[game.level]?.label ?? ''})`,
+    });
+  }
 </script>
 
 <section class="game">
@@ -592,6 +624,22 @@
         </article>
       {/each}
     </div>
+
+    {#if game.result && game.moves.length >= 10}
+      <AiCoach
+        kind="game"
+        title="Rozbor partie s AI trenérem"
+        context={aiGameContext}
+        resetKey={`g${gameNo}`}
+        suggestions={['Shrň mi partii', 'Co byl můj hlavní problém?', 'Na co se zaměřit v tréninku?']}
+      />
+    {:else}
+      <AiCoach
+        context={aiPositionContext}
+        resetKey={`p${gameNo}`}
+        suggestions={['Jaký je tady plán?', 'Co hrozí?', 'Ohodnoť můj poslední tah']}
+      />
+    {/if}
 
     <div class="actions">
       <button class="primary" onclick={() => (showNew = true)}>Nová partie</button>

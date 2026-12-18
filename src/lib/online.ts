@@ -21,6 +21,32 @@ export interface OnlineGame {
   myColor: 'w' | 'b' | null;
   isCreator: boolean;
   updatedAt: string;
+  /** limit na jeden tah v hodinách (null = bez limitu) */
+  moveLimitHours?: number | null;
+  /** do kdy musí táhnout hráč na tahu */
+  deadline?: string | null;
+  serverTime?: string;
+  /** poslední reakce každé strany ve tvaru „emoji|čas“ */
+  reactions?: { w: string | null; b: string | null };
+}
+
+export const MOVE_LIMITS: { hours: number | null; label: string }[] = [
+  { hours: null, label: 'Bez limitu' },
+  { hours: 24, label: '1 den' },
+  { hours: 72, label: '3 dny' },
+  { hours: 168, label: '7 dní' },
+];
+export const REACTIONS = ['👍', '👏', '😮', '😅', '🤔', '🔥', '😂', '🤝'];
+
+/** Zbývající čas jako text: „2 d 5 h“, „3 h 12 min“, „8 min“. */
+export function formatLeft(ms: number): string {
+  if (ms <= 0) return 'vypršel';
+  const min = Math.floor(ms / 60_000);
+  const h = Math.floor(min / 60);
+  const d = Math.floor(h / 24);
+  if (d) return `${d} d ${h % 24} h`;
+  if (h) return `${h} h ${min % 60} min`;
+  return `${Math.max(1, min)} min`;
 }
 
 interface Identity {
@@ -80,12 +106,16 @@ export async function register(name: string): Promise<Identity> {
 
 export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
-  create: (color: 'w' | 'b' | 'random') => call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color }) }),
+  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null) =>
+    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours }) }),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
   join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),
-  move: (id: string, uci: string, version: number) =>
-    call<OnlineGame>(`games/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ uci, version }) }),
+  move: (id: string, uci: string, version: number, ply: number) =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ uci, version, ply }) }),
+  claim: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/claim`, { method: 'POST' }),
+  react: (id: string, emoji: string) =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}/react`, { method: 'POST', body: JSON.stringify({ emoji }) }),
   resign: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/resign`, { method: 'POST' }),
   draw: (id: string, action: 'offer' | 'accept' | 'decline') =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/draw`, { method: 'POST', body: JSON.stringify({ action }) }),
@@ -107,6 +137,7 @@ export const REASON: Record<string, string> = {
   repetition: 'trojí opakování',
   fifty: 'pravidlo 50 tahů',
   agreement: 'dohoda',
+  timeout: 'vypršel čas na tah',
 };
 
 export function resultText(g: OnlineGame): string {

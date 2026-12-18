@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, myTurn, resultText, updateBadge, type OnlineGame } from '../lib/online';
+  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, type OnlineGame } from '../lib/online';
   import { go } from '../lib/store.svelte';
   import OnlineGameView from './OnlineGame.svelte';
   import PushCard from '../components/PushCard.svelte';
@@ -14,6 +14,7 @@
   let error = $state('');
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
+  let newLimit = $state<number | null>(Number(localStorage.getItem('sachmat.moveLimit')) || null);
   let busy = $state(false);
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -49,7 +50,8 @@
     busy = true;
     error = '';
     try {
-      const g = await api.create(newColor);
+      localStorage.setItem('sachmat.moveLimit', String(newLimit ?? ''));
+      const g = await api.create(newColor, newLimit);
       go(`/online/${g.id}`);
     } catch (e) {
       error = (e as Error).message;
@@ -122,6 +124,14 @@
           <label><input type="radio" bind:group={newColor} value="w" /> Bílé</label>
           <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
           <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="muted">Čas na jeden tah</legend>
+        <div class="seg">
+          {#each MOVE_LIMITS as l}
+            <label><input type="radio" bind:group={newLimit} value={l.hours} /> {l.label}</label>
+          {/each}
         </div>
       </fieldset>
       <button class="primary" onclick={create} disabled={busy}>Vytvořit partii a pozvat kamaráda</button>

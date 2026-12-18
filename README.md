@@ -1,6 +1,6 @@
 # Šachmat – můj trenér
 
-PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chyby a hlídá pozornost, taktické úlohy a knížka.
+PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chyby a hlídá pozornost, trénink z vlastních chyb, taktické úlohy, koncovky, AI trenér a knížka.
 
 **Web:** https://sachmat-trener.netlify.app
 
@@ -10,9 +10,17 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - **Strážce pozornosti** – při hrubé chybě tě zastaví a nabídne vrácení tahu.
   - **Co hrozí?** – ukáže, co by soupeř udělal, kdyby byl na tahu znovu.
   - Stupňovaná **nápověda**, tipy k zásadám zahájení a rozbor partie.
+- **Trénink** (`#/trenink`):
+  - **Moje chyby** – chyby z vlastních partií (s trenérem, online i importovaných) se vrací jako úlohy podle opakování s rostoucími intervaly (1, 3, 7, 14, 30, 60 dní).
+  - **Strážce** – rychlé kolo 10 pozic: „Je tento tah bezpečný?“ a „Co hrozí?“, měří úspěšnost a čas.
+  - **Koncovky** – 8 základních koncovek (maty, pravidlo čtverce, opozice, Lucena, Philidor) proti plné síle enginu.
+  - **Import partií** z Lichess a Chess.com (veřejná API) s rozborem a uložením chyb.
+- **Můj pokrok** – přesnost a hrubé chyby v čase, úspěšnost podle taktických témat, rady co trénovat.
+- **AI trenér** – otázky k pozici nebo rozbor partie vlastními slovy. Volá Claude (`claude-opus-5-5`) přes Netlify AI Gateway z funkce `/api/coach`; klíč doplňuje Netlify sám (proměnné `ANTHROPIC_API_KEY` a `ANTHROPIC_BASE_URL`), v repozitáři nic není. Varianty bere jen z analýzy Stockfishe, kterou mu aplikace pošle. Denní limity: `AI_DAILY_LIMIT_PLAYER` (výchozí 30 otázek na hráče) a `AI_DAILY_LIMIT_TOTAL` (výchozí 200 celkem), nastavují se v proměnných prostředí na Netlify. Spotřebovává kredity AI Gateway.
+- **Záloha** – export a import všech dat do souboru JSON (Nastavení), např. pro přenos do jiného zařízení.
 - **Úlohy** – přes 5 000 úloh z otevřené databáze Lichess (CC0) + vlastní úvodní sada s podrobným vysvětlením. Filtr podle témat (pozornost, vidličky, vazby, maty…), rating, opakování chybných úloh.
 - **Knížka** – kapitoly: myšlenkový postup proti přehlédnutím, taktické motivy, propočet variant, strategie, koncovky. Diagramy se dají přehrát a pozice zahrát s trenérem.
-- **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení. Backend: Netlify Functions (`netlify/functions/api.mts`) + Netlify Database (Postgres, migrace v `netlify/database/migrations`).
+- **Online hra s přáteli** – bez registrace (jen přezdívka), pozvánka kódem nebo odkazem, tahy ověřuje server, remíza, vzdání, odveta, rozbor partie trenérem po skončení, volitelný limit času na tah (1, 3 nebo 7 dní – po vypršení si soupeř může vzít výhru) a emoji reakce. Backend: Netlify Functions (`netlify/functions/api.mts`) + Netlify Database (Postgres, migrace v `netlify/database/migrations`).
 - **Push upozornění na tah** – Web Push (VAPID, knihovna `web-push`). Klíče VAPID si server vygeneruje sám při prvním použití a drží je jen v databázi (tabulka `app_secrets`), nic se nenastavuje ručně. Obsluha v service workeru je v `public/push-sw.js`. Na iPhonu/iPadu fungují jen z aplikace přidané na plochu (iOS 16.4+).
 - Funguje **offline** a **aktualizuje se sama** (service worker, `registerType: autoUpdate`).
 
