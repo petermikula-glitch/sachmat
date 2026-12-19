@@ -1,7 +1,7 @@
 // Synchronizace mezi zařízeními: propojení kódem a přenos dat přes skutečné API – viz e2e/README.md.
 // „Zařízení“ jsou samostatné prohlížeče s vlastním úložištěm; synchronizaci spouští tlačítko v Nastavení.
 import { test, expect, seed, open, state, boardReady, serverSql } from './helpers';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 test.use({ api: true });
 
@@ -29,9 +29,6 @@ async function syncCard(page: Page) {
   if ((await group.getAttribute('open')) === null) await group.locator('summary').click();
   return page.locator('.card.sync');
 }
-/** hláška karty („Vše je synchronizované.“…) – ne rámeček s kódem, který má stejnou roli */
-const message = (card: Locator) => card.locator('p[role=status]');
-
 type Marked = { __e2eOld?: boolean };
 /** Označí načtenou stránku, aby šlo poznat, že ji aplikace mezitím sama obnovila. */
 const mark = (page: Page) => page.evaluate(() => void ((window as Marked).__e2eOld = true));
@@ -51,12 +48,19 @@ async function sync(page: Page): Promise<boolean> {
     const card = await syncCard(page);
     await mark(page);
     await card.getByRole('button', { name: 'Synchronizovat teď' }).click();
-    await expect(message(card)).toHaveText(/Vše je synchronizované|Načtena data z jiného zařízení/);
-    // (hláška mohla mezitím zmizet s obnovovanou stránkou – i to znamená „načtena data“)
-    const got = await message(card).innerText().then((t) => /Načtena/.test(t), () => true);
-    if (!got) return pulled;
+    // výsledek: „Vše je synchronizované.“, nebo „Načtena data…“ a obnovení stránky (hláška s ní zmizí), nebo chyba
+    const result = await page.waitForFunction(() => {
+      if (!(window as Marked).__e2eOld) return 'reloaded';
+      const card = document.querySelector('.card.sync');
+      const error = card?.querySelector('p[role=alert]')?.textContent;
+      if (error) return `error: ${error}`;
+      return card?.querySelector('p[role=status]')?.textContent?.includes('Vše je synchronizované') ? 'done' : null;
+    });
+    const outcome = await result.jsonValue();
+    if (outcome === 'done') return pulled;
+    expect(outcome, 'synchronizace má projít bez chyby').toBe('reloaded');
+    await expect(page.locator('main h1').first()).toBeVisible();
     pulled = true;
-    await reloaded(page);
   }
   throw new Error('synchronizace se neustálila');
 }

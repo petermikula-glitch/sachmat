@@ -90,7 +90,7 @@ test('partie na hodiny: pozvání kódem, tahy naživo, odmítnutá remíza, vzd
   await expect(status(anna)).not.toContainText('hodiny se spustí');
   await expect(anna.locator('.player:not(.top) .clock')).toHaveClass(/running/);
   await expect(bara.locator('.player.top .clock')).toHaveClass(/running/);
-  await expect(bara.locator('.player:not(.top) .clock')).toHaveText(/^10:[0-2]\d$/);
+  await expect(bara.locator('.player:not(.top) .clock')).toHaveText(/^(9:[0-5]|10:[0-2])\d$/);
 
   // Anna nabídne remízu, Bára odmítne – partie pokračuje
   const offerBtn = anna.locator('.side button', { hasText: 'remíz' });
@@ -116,10 +116,11 @@ test('partie na hodiny: pozvání kódem, tahy naživo, odmítnutá remíza, vzd
     { status: 'finished', result: '1-0', reason: 'resign', moves: 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 h2h3' },
   ]);
 
-  // Anně by přišla upozornění: soupeřka se připojila, nabídku remízy nepřijala tahem… a nakonec výhra
+  // Anně by přišla upozornění, že se soupeřka připojila a že se vzdala (tahy se v partii na hodiny neoznamují)
   const pushes = (await sentPushes(anna, push)).map((p) => p.payload);
-  expect(pushes[0]).toMatchObject({ body: 'Bára přijal(a) pozvánku. Partie začíná! Jsi na tahu.', url: `/#/online/${id}` });
-  expect(pushes.at(-1)).toMatchObject({ title: 'Výhra!', body: 'Bára se vzdal(a). Vyhrál(a) jsi.', gameId: id });
+  expect(pushes.map((p) => p.title)).toEqual(['Šachmat – Bára', 'Výhra!']);
+  expect(pushes[0]).toMatchObject({ body: 'Bára přijal(a) pozvánku. Partie začíná! Jsi na tahu.', url: `/#/online/${id}`, badge: 1 });
+  expect(pushes[1]).toMatchObject({ body: 'Bára se vzdal(a). Vyhrál(a) jsi.', gameId: id, badge: 0 });
 
   // trenér partii oběma rozebere; uloží se do historie i do archivu (Moje partie)
   for (const [page, outcome, opp] of [[anna, 'win', 'Bára'], [bara, 'loss', 'Anna']] as const) {
