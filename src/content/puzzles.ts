@@ -188,16 +188,32 @@ async function fetchJson(url: string): Promise<Raw[]> {
 /** Témata, pro která existuje rozšířená sada úloh (public/data/puzzles/<id>.json). */
 export const CHUNKED = ['mat1', 'mat2', 'mat3', 'odtazeni', 'vazba', 'vidlicka', 'mezitah', 'kombinace', 'pozornost', 'koncovka'];
 
+/** Počet úloh v aplikaci celkem (základní výběr + rozšířené sady), pro texty. */
+export const PUZZLE_TOTAL_TEXT = 'přes 40 000';
+
+const pendingChunks = new Map<string, Promise<void>>();
+/** Načte rozšířenou sadu jednoho tématu (jednou; při chybě se příště zkusí znovu). */
+export function loadChunk(id: string): Promise<void> {
+  if (chunks.has(id)) return Promise.resolve();
+  let p = pendingChunks.get(id);
+  if (!p) {
+    p = fetchJson(`/data/puzzles/${id}.json`).then((raw) => {
+      const list = parse(raw);
+      if (list.length) chunks.set(id, list);
+      pendingChunks.delete(id);
+    });
+    pendingChunks.set(id, p);
+  }
+  return p;
+}
+
 /**
  * Načte úlohy: vlastní + základní výběr z databáze Lichess (je i offline)
  * a pro zvolené téma navíc rozšířenou sadu (načítá se až při výběru tématu).
  */
 export async function loadPuzzles(filter?: string): Promise<Puzzle[]> {
   base ??= [...OWN_PUZZLES, ...parse(await fetchJson('/data/lichess-puzzles.json'))];
-  if (filter && CHUNKED.includes(filter) && !chunks.has(filter)) {
-    const list = parse(await fetchJson(`/data/puzzles/${filter}.json`));
-    if (list.length) chunks.set(filter, list);
-  }
+  if (filter && CHUNKED.includes(filter)) await loadChunk(filter);
   const out = [...base];
   for (const list of chunks.values()) out.push(...list);
   return out;

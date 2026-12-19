@@ -46,6 +46,10 @@
     type ReflectionResult,
   } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
+  import GameReport from '../components/GameReport.svelte';
+  import WalkPanel from '../components/WalkPanel.svelte';
+  import { reviewGameFull } from '../lib/review';
+  import { addMistakes } from '../lib/training.svelte';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -62,6 +66,13 @@
     evals?: (number | null)[];
     /** styl soupeře: Stockfish s omezenou silou, nebo „lidský“ */
     style?: 'engine' | 'human';
+    /** s trenérem (rady, varování), nebo naostro (bez pomoci, rozbor až po partii) */
+    mode?: 'coach' | 'real';
+    outcome?: 'win' | 'loss' | 'draw';
+    /** naostro: rozbor celé partie po skončení je hotový */
+    reviewed?: boolean;
+    /** přesnost a historie partie už jsou zapsané ve statistikách */
+    recorded?: boolean;
   }
 
   interface Msg {
@@ -118,6 +129,15 @@
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
   let newStyle = $state<'engine' | 'human'>(settings.opponentStyle ?? 'human');
+  let newMode = $state<'coach' | 'real'>(settings.gameMode ?? 'coach');
+  /** partie naostro: během hry žádné rady, nápovědy ani hodnocení */
+  const real = $derived(game.mode === 'real');
+  const live = $derived(real && !game.result);
+  /** průchod dohranou partií s trenérem */
+  let walk = $state(false);
+  /** naostro: průběh rozboru celé partie [hotovo, celkem] */
+  let reviewProgress = $state<[number, number] | null>(null);
+  let reviewSignal = { cancelled: false };
 
   // ---- úkoly od trenéra: navádění otázkami, „Co hrozí?“, „Proč tento tah?“ ----
   type Task =
@@ -139,6 +159,8 @@
     if (!task || task.kind === 'why') return;
     if (task.kind === 'threat' && task.result) return;
     picked = picked.includes(sq) ? picked.filter((x) => x !== sq) : [...picked, sq];
+    // „Co hrozí?“ – stačí jedno ťuknutí, hned vyhodnotíme
+    if (task.kind === 'threat') answerThreat();
   }
 
   function closeTask() {
@@ -230,7 +252,12 @@
   const viewReview = $derived(viewPly !== null && viewPly > 0 ? game.reviews[viewPly - 1] : null);
 
   const shapes = $derived.by(() => {
-    const a: Arrow[] = viewReview ? viewReview.arrows : extraArrows;
+    let a: Arrow[] = viewReview ? viewReview.arrows : extraArrows;
+    // při procházení: u slušných, ale ne nejlepších tahů ukázat i nejpřesnější tah
+    if (viewReview && (viewReview.cls === 'good' || viewReview.cls === 'ok') && viewReview.bestUci && !a.some((x) => x.brush === 'green')) {
+      const b = parseUci(viewReview.bestUci);
+      a = [...a, { orig: b.from, dest: b.to, brush: 'green' }];
+    }
     return a.map((x) => ({ orig: x.orig, dest: x.dest, brush: x.brush }));
   });
 
@@ -322,6 +349,13 @@
     game.moves.push(uci);
     if (r.move.captured) sound.capture();
     else sound.move();
+    if (game.mode === 'real') {
+      // naostro: žádný rozbor během hry – trenér se podívá až po partii
+      game.reviews[game.moves.length - 1] = null;
+      save();
+      if (!checkEnd()) await engineMove(r.chess.fen());
+      return;
+    }
     busy = 'coach';
     try {
       const before = await getBefore(fenBefore);
@@ -430,6 +464,7 @@
       save();
       busy = 'none';
       if (checkEnd()) return;
+      if (game.mode === 'real') return;
       analyseBefore();
       if (settings.threatPrompt || settings.askWhy) maybePromptThreat();
     } catch (e) {
@@ -451,7 +486,11 @@
       const a = await engine.analyse(nf, { depth: 10, movetime: 600 });
       if (liveFen !== fenNow) return;
       const t = describeThreat(nf, a, game.myColor, baseWin(base));
-      const canAsk = settings.askWhy && asked < MAX_ASK && game.moves.length >= 8 && game.moves.length - lastAskPly >= 6;
+      // po mé chybě se neptáme – vysvětlení chyby hrozbu už ukazuje a otázka by ho zakryla
+      const myLast = game.reviews[game.moves.length - 2];
+      const afterMyError = !!myLast && (myLast.cls === 'inaccuracy' || myLast.cls === 'mistake' || myLast.cls === 'blunder');
+      const canAsk =
+        settings.askWhy && !afterMyError && asked < MAX_ASK && game.moves.length >= 8 && game.moves.length - lastAskPly >= 6;
       if (t.arrow && canAsk && !task) {
         const quiz = threatQuiz(fenNow, `${t.arrow.orig}${t.arrow.dest}`);
         if (quiz) {
@@ -464,7 +503,7 @@
           return;
         }
       }
-      if (t.arrow && settings.threatPrompt) {
+      if (t.arrow && settings.threatPrompt && !afterMyError) {
         threatReady = { fen: fenNow, text: t.text, arrow: t.arrow };
         say('info', ['Soupeř něco chystá. Než potáhneš: co hrozí? Šachy, braní, útoky…'], 'Pozor, dívej se!', undefined, true, 'threat');
         return;
@@ -598,39 +637,94 @@
 
   function finish(result: string, outcome: 'win' | 'loss' | 'draw') {
     game.result = result;
+    game.outcome = outcome;
     if (!game.counted) {
       game.counted = true;
       stats.games++;
       if (outcome === 'win') stats.wins++;
       else if (outcome === 'loss') stats.losses++;
       else stats.draws++;
-      const mine = game.reviews.filter((r): r is MoveReview => !!r);
-      if (mine.length >= 5) {
-        stats.accuracySum += accuracy(mine);
-        stats.accuracyGames++;
-      }
-      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label });
       ratingNote = updateRating(outcome);
       saveStats();
       bumpDay('games');
     }
     save();
-    void computeEvals();
     closeTask();
-    if (settings.reflect && myMoveIdx.length >= 8 && !reflect) reflect = { guess: undefined, surprise: null, note: '', result: null };
-    const s = summary();
+    if (game.mode === 'real' && !game.reviewed) {
+      say('info', [result, ...(ratingNote ? [ratingNote] : []), 'Teď partii rozeberu tah po tahu – hodnocení najdeš pod šachovnicí.'], 'Konec partie', undefined, true);
+      void runFullReview();
+      return;
+    }
+    afterReview(outcome);
     say(
       'info',
-      [
-        result,
-        `Přesnost: ${s.acc} %. Nepřesnosti: ${s.inacc}, chyby: ${s.mist}, hrubé chyby: ${s.blund}.`,
-        'Klepni na své tahy v seznamu a projdi si, co šlo lépe.',
-        ...(ratingNote ? [ratingNote] : []),
-      ],
+      [result, ...(ratingNote ? [ratingNote] : []), 'Hodnocení partie najdeš pod šachovnicí – můžeš si ji projít s trenérem.'],
       'Konec partie',
       undefined,
       true,
     );
+  }
+
+  /** Po rozboru: přesnost, historie partií, (naostro) chyby do opakování, sebereflexe. */
+  function afterReview(outcome: 'win' | 'loss' | 'draw') {
+    if (!game.recorded) {
+      game.recorded = true;
+      const mine = game.reviews.filter((r): r is MoveReview => !!r);
+      if (mine.length >= 5) {
+        stats.accuracySum += accuracy(mine);
+        stats.accuracyGames++;
+      }
+      if (game.mode === 'real') {
+        stats.blundersPlayed += mine.filter((r) => r.cls === 'blunder').length;
+        addMistakes(game.reviews, 'hra', 'partie naostro');
+      }
+      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label });
+      saveStats();
+      save();
+    }
+    void computeEvals();
+    if (settings.reflect && myMoveIdx.length >= 8 && !reflect) reflect = { guess: undefined, surprise: null, note: '', result: null };
+  }
+
+  /** Naostro: po partii trenér rozebere všechny tahy (dá se přerušit a dokončí se při návratu). */
+  async function runFullReview() {
+    const no = gameNo;
+    reviewSignal.cancelled = true;
+    const sig = (reviewSignal = { cancelled: false });
+    reviewProgress = [0, 1];
+    try {
+      const res = await reviewGameFull(
+        game.startFen,
+        game.moves,
+        game.myColor,
+        (d, t) => {
+          if (no === gameNo) reviewProgress = [d, t];
+        },
+        sig,
+      );
+      if (no !== gameNo || destroyed) return;
+      game.reviews = res.reviews;
+      game.evals = res.evals;
+      game.reviewed = true;
+      reviewProgress = null;
+      save();
+      afterReview(game.outcome ?? 'draw');
+    } catch {
+      if (no === gameNo) reviewProgress = null;
+    }
+  }
+
+  function startWalk() {
+    clearPopups();
+    walk = true;
+    viewPly = 0;
+  }
+  function walkTo(p: number) {
+    viewPly = Math.max(0, Math.min(game.moves.length, p));
+  }
+  function endWalk() {
+    walk = false;
+    viewPly = null;
   }
 
   let ratingNote = '';
@@ -718,7 +812,7 @@
 
   // trenér si pamatuje: minulá chyba ve stejném zahájení
   $effect(() => {
-    if (!opening || reminded || game.result || game.moves.length > 16) return;
+    if (!opening || reminded || game.result || game.moves.length > 16 || game.mode === 'real') return;
     const text = openingReminder(opening.name);
     reminded = true;
     if (text) say('tip', [text], 'Trenér si pamatuje', undefined, true);
@@ -748,7 +842,7 @@
   }
 
   function undo() {
-    if (busy !== 'none' || guard) return;
+    if (busy !== 'none' || guard || game.mode === 'real') return;
     engine.cancelAll();
     // vrátit až po poslední vlastní tah
     let n = game.moves.length;
@@ -776,13 +870,18 @@
     settings.color = newColor;
     settings.level = newLevel;
     settings.opponentStyle = newStyle;
+    settings.gameMode = newMode;
     saveSettings();
+    reviewSignal.cancelled = true;
+    reviewProgress = null;
+    walk = false;
     game = {
       startFen: fenStart,
       moves: [],
       myColor: color,
       level: newLevel,
       style: newStyle,
+      mode: newMode,
       reviews: [],
       result: null,
       tips: [],
@@ -807,22 +906,29 @@
     busy = 'none';
     save();
     showNew = false;
+    const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : ''}.`;
     say(
       'coach',
-      [
-        `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : ''}.`,
-        settings.guard !== 'off'
-          ? 'Strážce pozornosti je zapnutý: když uděláš hrubou chybu, zastavím tě a dám ti šanci to opravit.'
-          : 'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
-        'Před každým tahem si projdi: Co chtěl soupeř? Šachy, braní, hrozby – jeho i moje.',
-      ],
-      'Nová partie',
+      newMode === 'real'
+        ? [
+            vs,
+            'Hraješ naostro: žádné nápovědy, varování ani vracení tahů. Hraj s tím, co ses naučil.',
+            'Po partii ti ohodnotím každý tah a můžeš si ji se mnou projít.',
+          ]
+        : [
+            vs,
+            settings.guard !== 'off'
+              ? 'Strážce pozornosti je zapnutý: když uděláš hrubou chybu, zastavím tě a dám ti šanci to opravit.'
+              : 'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
+            'Před každým tahem si projdi: Co chtěl soupeř? Šachy, braní, hrozby – jeho i moje.',
+          ],
+      newMode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
       undefined,
       true,
     );
     const turnNow = fenStart.split(' ')[1];
     if (turnNow !== color) engineMove(fenStart);
-    else analyseBefore();
+    else if (newMode !== 'real') analyseBefore();
   }
 
   function selectPly(p: number) {
@@ -859,17 +965,18 @@
       showNew = true;
       return;
     }
-    say('info', ['Pokračujeme v rozehrané partii.'], 'Vítej zpět');
-    if (game.result) void computeEvals();
+    if (game.result && game.mode === 'real' && !game.reviewed) void runFullReview();
+    else if (game.result) void computeEvals();
     if (!game.result) {
       if (turn !== game.myColor) engineMove(liveFen);
-      else analyseBefore();
+      else if (game.mode !== 'real') analyseBefore();
     }
   });
 
   let destroyed = false;
   onDestroy(() => {
     destroyed = true;
+    reviewSignal.cancelled = true;
     engine.cancelAll();
   });
 
@@ -925,7 +1032,18 @@
     });
   });
 
-  const scoreForBar = $derived(viewReview?.scoreAfter ?? liveScore?.lines[0]?.score);
+  /** šance bílého (0–100) → přibližné hodnocení v centipěšcích (pro ukazatel z grafu partie) */
+  function cpFromWin(w: number): number {
+    const x = Math.max(-0.999, Math.min(0.999, (w - 50) / 50));
+    return Math.round(-Math.log(2 / (x + 1) - 1) / 0.00368208);
+  }
+  const scoreForBar = $derived.by(() => {
+    if (live) return undefined;
+    const sc = viewReview?.scoreAfter ?? (viewPly === null ? liveScore?.lines[0]?.score : undefined);
+    if (sc) return sc;
+    const w = game.evals?.[ply];
+    return w === null || w === undefined ? undefined : { cp: cpFromWin(w) };
+  });
 
   /** kontext pro AI trenéra: pozice, na kterou se hráč právě dívá */
   function aiPositionContext() {
@@ -968,9 +1086,9 @@
     else if (e.key === 'ArrowRight') step(1);
     else if (e.key === 'Home') viewPly = 0;
     else if (e.key === 'End') viewPly = null;
-    else if (k === 'h' && myTurn && viewPly === null) askHint();
-    else if (k === 't' && myTurn && viewPly === null) showThreat();
-    else if (k === 'u' && busy === 'none') undo();
+    else if (k === 'h' && myTurn && viewPly === null && !live) askHint();
+    else if (k === 't' && myTurn && viewPly === null && !live) showThreat();
+    else if (k === 'u' && busy === 'none' && !real) undo();
     else if (k === 'f') flipped = !flipped;
     else return;
     e.preventDefault();
@@ -982,7 +1100,7 @@
 <section class="game">
   <div class="board-col">
     <div class="board-row">
-      {#if settings.evalBar}
+      {#if settings.evalBar && !live}
         <EvalBar score={scoreForBar} {orientation} />
       {/if}
       <div class="board-box">
@@ -1012,7 +1130,8 @@
         <span class="dot"></span> Soupeř přemýšlí…
       {:else if myTurn}
         <span class="turn">Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).</span>
-        {#if lastVerdict && lastVerdict.cls !== 'ok'}
+        {#if live}<span class="real-chip" title="Bez nápověd a hodnocení – rozbor po partii">naostro</span>{/if}
+        {#if lastVerdict && lastVerdict.cls !== 'ok' && !live}
           <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
             {lastVerdict.san}<sup>{CLASS_ICON[lastVerdict.cls]}</sup>
           </button>
@@ -1021,12 +1140,14 @@
       {#if settings.evalBar && scoreForBar}
         <span class="score">{formatScore(scoreForBar, game.myColor)}</span>
       {/if}
-      {#if opening}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
+      {#if opening && !live}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
     </div>
-    <div class="toolbar">
+    <div class="toolbar" class:real>
+      {#if !real}
       <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">{hintLevel >= 1 ? 'Ukaž tah' : 'Nápověda'}</span></button>
       <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
       <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
+      {/if}
       <button onclick={() => (flipped = !flipped)} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>
       <button class="nav" onclick={() => step(-1)} aria-label="Předchozí tah">◀</button>
       <button class="nav" onclick={() => step(1)} aria-label="Další tah">▶</button>
@@ -1034,6 +1155,21 @@
   </div>
 
   <div class="side">
+    {#if walk && game.result}
+      <WalkPanel
+        reviews={game.reviews}
+        sans={positions.sans}
+        {ply}
+        myColor={game.myColor}
+        startFen={game.startFen}
+        evals={game.evals}
+        onply={walkTo}
+        onclose={endWalk}
+        onplayhere={playFromHere}
+      />
+    {:else if game.result && game.moves.length >= 2}
+      <GameReport reviews={game.reviews} progress={reviewProgress} onwalk={reviewProgress ? undefined : startWalk} />
+    {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
         <EvalGraph values={game.evals} current={ply} marks={evalMarks} onselect={selectPly} />
@@ -1060,7 +1196,7 @@
     </div>
     {/if}
 
-    {#if viewReview}
+    {#if viewReview && !walk}
       <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
         <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
         {#each viewReview.lines as l}<CoachText text={l} />{/each}
@@ -1081,7 +1217,9 @@
       {/each}
     </div>
 
-    {#if game.result && game.moves.length >= 10}
+    {#if live}
+      <!-- naostro: bez AI trenéra během partie -->
+    {:else if game.result && game.moves.length >= 10}
       <AiCoach
         kind="game"
         title="Rozbor partie s AI trenérem"
@@ -1105,7 +1243,7 @@
           white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
           black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
           result: pgnResult(game.result, game.myColor),
-          event: 'Partie s trenérem',
+          event: game.mode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
         })}
       />
     {/if}
@@ -1146,9 +1284,7 @@
     {:else if task.kind === 'threat'}
       {#if !task.result}
         <p>Soupeř zahrál <strong>{positions.sans[positions.sans.length - 1]}</strong>. Co ti teď hrozí? Ťukni na ohroženou figuru nebo na pole, kam soupeř chce táhnout.</p>
-        <p class="muted small">{#if picked.length}Vybráno: {picked.join(', ')}{:else}Ťukni na šachovnici.{/if}</p>
         <div class="row">
-          <button class="primary" disabled={!picked.length} onclick={() => answerThreat()}>Zkontrolovat</button>
           <button onclick={() => answerThreat(true)}>Nevím</button>
         </div>
       {:else}
@@ -1241,6 +1377,21 @@
     <div class="dialog">
       <h2 id="new-title">Nová partie</h2>
       <fieldset>
+        <legend>Jak chceš hrát?</legend>
+        <div class="modes">
+          <label class="mode" class:sel={newMode === 'coach'}>
+            <input type="radio" bind:group={newMode} value="coach" />
+            <strong>🎓 S trenérem</strong>
+            <span class="muted small">Nápovědy, „Co hrozí?“, varování před chybou a komentář ke každému tahu.</span>
+          </label>
+          <label class="mode" class:sel={newMode === 'real'}>
+            <input type="radio" bind:group={newMode} value="real" />
+            <strong>⚔️ Naostro</strong>
+            <span class="muted small">Bez rad a vracení tahů. Po partii hodnocení všech tahů a průchod s trenérem.</span>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset>
         <legend>Hraju za</legend>
         <div class="seg">
           <label><input type="radio" bind:group={newColor} value="w" /> Bílé</label>
@@ -1264,6 +1415,7 @@
             : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}
         </p>
       </fieldset>
+      {#if newMode === 'coach'}
       <label class="field">
         Strážce pozornosti
         <select bind:value={settings.guard} onchange={saveSettings}>
@@ -1272,6 +1424,7 @@
           <option value="off">Vypnuto</option>
         </select>
       </label>
+      {/if}
       <div class="row">
         <button class="primary" onclick={() => startNew()}>Začít</button>
         {#if loadGame()}<button onclick={() => (showNew = false)}>Zrušit</button>{/if}
@@ -1453,6 +1606,42 @@
     padding: 0;
     margin: 0 0 0.75rem;
   }
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .mode {
+    position: relative;
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    padding: 0.6rem 0.7rem;
+    border: 2px solid var(--panel-2);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    cursor: pointer;
+  }
+  .mode.sel {
+    border-color: var(--accent);
+  }
+  .mode input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mode:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .real-chip {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.05rem 0.5rem;
+    border-radius: 99px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
   .seg {
     display: flex;
     gap: 0.5rem;
@@ -1511,6 +1700,9 @@
       min-block-size: 48px;
       font-size: 0.72rem;
       line-height: 1.15;
+    }
+    .toolbar.real {
+      grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 0.7fr));
     }
     .toolbar .ti {
       font-size: 1.15rem;

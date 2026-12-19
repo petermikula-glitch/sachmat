@@ -231,3 +231,41 @@ describe('data pozic (Lichess eval DB)', () => {
     expect(data.hold.every((p: { cp: number }) => p.cp < 0 && p.cp > -250)).toBe(true);
   });
 });
+
+describe('v0.11: hodnocení tahů a názvy zahájení', () => {
+  it('hranice nepřesnost / chyba / hrubá chyba jako Lichess (5 / 10 / 15 %)', async () => {
+    const { classify } = await import('../src/lib/coach');
+    expect(classify(0.5, false)).toBe('best');
+    expect(classify(3, false)).toBe('ok');
+    expect(classify(6, false)).toBe('inaccuracy');
+    expect(classify(12, false)).toBe('mistake');
+    expect(classify(17, false)).toBe('blunder');
+  });
+  it('varianty zahájení česky', async () => {
+    const { czechOpeningName } = await import('../src/lib/openings');
+    expect(czechOpeningName('Italská hra: Two Knights Defense')).toBe('Italská hra: obrana dvou jezdců');
+    expect(czechOpeningName('Sicilská obrana: Najdorf Variation')).toBe('Sicilská obrana: varianta Najdorf');
+    expect(czechOpeningName('Španělská hra: Closed, Classical Defense')).toBe('Španělská hra: zavřená varianta, klasická obrana');
+    expect(czechOpeningName('Italská hra')).toBe('Italská hra');
+  });
+});
+
+describe('v0.11: klíčové momenty a týdenní slepé místo', () => {
+  const r = (ply: number, cls: MoveReview['cls'], drop: number) =>
+    ({ ply, cls, drop, bestUci: 'e2e4', uci: 'd2d4' }) as unknown as MoveReview;
+  it('vybere nejvýš 3 nejhorší chyby v pořadí partie', async () => {
+    const { keyMoments } = await import('../src/lib/coach');
+    const list = [r(1, 'best', 0), r(3, 'inaccuracy', 7), r(5, 'blunder', 40), null, r(9, 'mistake', 12), r(11, 'blunder', 30)];
+    expect(keyMoments(list).map((x) => x.ply)).toEqual([5, 9, 11]);
+    expect(keyMoments([r(1, 'good', 2)])).toEqual([]);
+  });
+  it('každý typ přehlédnutí má větu a téma úloh', async () => {
+    const { KIND_WEEK, KIND_INFO } = await import('../src/lib/coach');
+    const { FILTERS } = await import('../src/content/themes');
+    for (const k of Object.keys(KIND_INFO) as (keyof typeof KIND_WEEK)[]) {
+      expect(KIND_WEEK[k].phrase.length).toBeGreaterThan(3);
+      const f = KIND_WEEK[k].filter;
+      if (f) expect(FILTERS.some((x) => x.id === f)).toBe(true);
+    }
+  });
+});

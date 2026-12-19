@@ -4,7 +4,7 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
-  import { OWN_PUZZLES, loadPuzzles, dailyPuzzle, type Puzzle } from '../content/puzzles';
+  import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route } from '../lib/store.svelte';
 
@@ -13,7 +13,8 @@
   let isDaily = $state(daily);
   import { parseUci, tryMove, cz } from '../lib/chessutil';
   import { sound } from '../lib/sound';
-  import { recordThemes } from '../lib/training.svelte';
+  import { recordThemes, themeStats } from '../lib/training.svelte';
+  import { weakestTheme } from '../lib/plan';
 
   interface Progress {
     [id: string]: { ok: number; fail: number; due: number };
@@ -31,14 +32,40 @@
   let all = $state<Puzzle[]>(OWN_PUZZLES);
   let loading = $state(true);
   // odkaz z osobního plánu může rovnou vybrat téma: #/ulohy?filtr=vidlicka
-  const linked = new URLSearchParams(route.path.split('?')[1] ?? '').get('filtr');
+  const params = new URLSearchParams(route.path.split('?')[1] ?? '');
+  const linked = params.get('filtr');
   if (linked && FILTERS.some((f) => f.id === linked)) localStorage.setItem('sachmat.puzzleFilter', linked);
+  // krátká série (např. 5 úloh na týdenní slepé místo): #/ulohy?filtr=vidlicka&serie=5
+  const seriesLen = Math.min(20, Math.max(0, Number(params.get('serie')) || 0));
+  let series = $state<{ ok: number; fail: number } | null>(seriesLen && linked ? { ok: 0, fail: 0 } : null);
+  const seriesDone = $derived(!!series && series.ok + series.fail >= seriesLen);
   let filterId = $state(localStorage.getItem('sachmat.puzzleFilter') ?? 'vse');
+
+  /** nejslabší téma hráče – v mixu dostane víc úloh */
+  const weak = weakestTheme(themeStats);
 
   function pool(): Puzzle[] {
     const f = FILTERS.find((x) => x.id === filterId) ?? FILTERS[0];
-    if (!f.themes.length) return all;
+    if (!f.themes.length) {
+      // mix: zhruba každá třetí úloha z tématu, ve kterém chybuješ nejvíc
+      const wf = weak ? FILTERS.find((x) => x.id === weak.id) : null;
+      if (wf && Math.random() < 0.35) {
+        const w = all.filter((p) => p.tags.some((t) => wf.themes.includes(t)));
+        if (w.length > 50) return w;
+      }
+      return all;
+    }
     return all.filter((p) => p.tags.some((t) => f.themes.includes(t)));
+  }
+
+  /** Mix bere ze všech sad: rozšířené sady se donačítají na pozadí (nejdřív slabé téma). */
+  async function loadMixInBackground() {
+    const order = [...CHUNKED].sort((a, b) => (a === weak?.id ? -1 : b === weak?.id ? 1 : Math.random() - 0.5));
+    for (const id of order) {
+      await loadChunk(id);
+      if (filterId !== 'vse') return;
+      all = await loadPuzzles('vse');
+    }
   }
 
   /** Výběr další úlohy: nejdřív chybné k zopakování, pak nové poblíž mého ratingu. */
@@ -133,6 +160,7 @@
       stats.puzzleStreak = 0;
     }
     persist('sachmat.puzzles', progress);
+    if (series && !seriesDone) win ? series.ok++ : series.fail++;
     recordThemes(puzzle.tags, win);
     updateRating(win);
     saveStats();
@@ -228,6 +256,7 @@
     all = await loadPuzzles(filterId);
     loading = false;
     load(nextPuzzle());
+    if (filterId === 'vse') void loadMixInBackground();
   }
 
   function next() {
@@ -271,6 +300,7 @@
     loading = false;
     // když hráč ještě nezačal řešit, vybereme úlohu z celé sady
     if (step === 0 && !failedOnce && (filterId !== 'vse' || progress[puzzle.id])) load(nextPuzzle());
+    if (filterId === 'vse') void loadMixInBackground();
   });
 
   // během tréninku nezhasínat displej
@@ -290,6 +320,20 @@
     />
   </div>
   <div class="side">
+    {#if series}
+      <div class="card series" class:done={seriesDone} aria-live="polite">
+        {#if seriesDone}
+          <strong>Série hotová: {series.ok} z {seriesLen} napoprvé správně.</strong>
+          <span class="muted small">
+            {series.ok >= seriesLen - 1 ? 'Výborně, tohle téma ti jde.' : 'Tohle téma si zaslouží víc pozornosti – zkus další sérii zítra.'}
+          </span>
+          <button class="link" onclick={() => (series = null)}>Řešit dál bez počítání</button>
+        {:else}
+          <strong>Série: {series.ok + series.fail + 1}. úloha z {seriesLen}</strong>
+          <progress max={seriesLen} value={series.ok + series.fail}></progress>
+        {/if}
+      </div>
+    {/if}
     <label class="filter">
       <span class="muted small">Téma</span>
       <select bind:value={filterId} onchange={changeFilter}>
@@ -340,7 +384,7 @@
       </div>
     </div>
     <p class="muted small">
-      {#if loading}Načítám databázi úloh…{:else}Úloh v aplikaci: {all.length.toLocaleString('cs-CZ')}.{/if}
+      {#if loading}Načítám databázi úloh…{:else}Úloh v aplikaci: {PUZZLE_TOTAL_TEXT}.{#if filterId === 'vse' && weak} Víc úloh dostáváš z tématu, kde chybuješ: {weak.label}.{/if}{/if}
       Vyřešeno: {stats.puzzlesSolved}, nevyřešeno: {stats.puzzlesFailed}. Úlohy, ve kterých chybuješ, se ti vrátí.
       Velká sada úloh pochází z otevřené databáze Lichess (CC0).
     </p>
@@ -348,6 +392,22 @@
 </section>
 
 <style>
+  .series {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.6rem 0.9rem;
+  }
+  .series progress {
+    width: 100%;
+  }
+  .series .link {
+    justify-self: start;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent);
+    text-decoration: underline;
+  }
   .puzzles {
     display: grid;
     /* jeden sloupec přesně na šířku obrazovky – obsah (dlouhý text) ho nesmí roztáhnout (Safari) */

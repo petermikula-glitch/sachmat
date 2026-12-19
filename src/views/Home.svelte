@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlindSpotCard from '../components/BlindSpotCard.svelte';
   import { stats, today, streak } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
   import { mistakes, themeStats, drill, kindTotals, kindLog } from '../lib/training.svelte';
@@ -128,6 +129,8 @@
       {/each}
     </ol>
   </div>
+
+  <BlindSpotCard />
 
   {#if daily}
     <a class="card daily" href="#/ulohy/dnes">

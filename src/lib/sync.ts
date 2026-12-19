@@ -140,6 +140,7 @@ export function mergeValue(key: string, local: string, remote: string): string {
     case 'sachmat.drill':
     case 'sachmat.endgames':
     case 'sachmat.kinds':
+    case 'sachmat.kindDays':
     case 'sachmat.puzzles':
       return JSON.stringify(deepMerge(a, b));
     default:

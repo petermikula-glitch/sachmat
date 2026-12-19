@@ -1,0 +1,179 @@
+<script lang="ts">
+  import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
+  import KeyMoments from './KeyMoments.svelte';
+
+  let {
+    reviews,
+    onwalk,
+    progress = null,
+  }: {
+    reviews: (MoveReview | null)[];
+    /** spustí průchod partií s trenérem */
+    onwalk?: () => void;
+    /** [hotovo, celkem] během rozboru */
+    progress?: [number, number] | null;
+  } = $props();
+
+  let showMoments = $state(false);
+  const moments = $derived(keyMoments(reviews));
+  const mine = $derived(reviews.filter((r): r is MoveReview => !!r));
+  const acc = $derived(mine.length ? Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length) : 0);
+
+  const ROWS: { key: MoveClass | 'only'; label: string; icon: string }[] = [
+    { key: 'only', label: 'Skvělé tahy', icon: '!' },
+    { key: 'best', label: 'Nejlepší', icon: CLASS_ICON.best },
+    { key: 'good', label: 'Výborné', icon: CLASS_ICON.good },
+    { key: 'ok', label: 'Dobré', icon: CLASS_ICON.ok },
+    { key: 'inaccuracy', label: 'Nepřesnosti', icon: CLASS_ICON.inaccuracy },
+    { key: 'mistake', label: 'Chyby', icon: CLASS_ICON.mistake },
+    { key: 'blunder', label: 'Hrubé chyby', icon: CLASS_ICON.blunder },
+  ];
+  const counts = $derived(
+    Object.fromEntries(
+      ROWS.map((r) => [
+        r.key,
+        r.key === 'only' ? mine.filter((m) => m.only).length : mine.filter((m) => m.cls === r.key && !(r.key === 'best' && m.only)).length,
+      ]),
+    ) as Record<string, number>,
+  );
+  const max = $derived(Math.max(1, ...Object.values(counts)));
+  const verdict = $derived(
+    acc >= 90
+      ? 'Výborně odehraná partie.'
+      : acc >= 80
+        ? 'Dobrá partie, pár míst šlo zahrát lépe.'
+        : acc >= 65
+          ? 'Solidní základ, ale chyby tě stály body.'
+          : 'Těžká partie – projdi si ji s trenérem, ať se chyby neopakují.',
+  );
+</script>
+
+<section class="card report" aria-label="Hodnocení partie">
+  {#if progress}
+    <h2>Trenér hodnotí partii…</h2>
+    <p class="muted">Rozebírám každý tvůj tah ({progress[0]}/{progress[1]}). Můžeš zatím procházet zápis.</p>
+    <progress max={progress[1]} value={progress[0]}></progress>
+  {:else if mine.length}
+    <div class="head">
+      <h2>Hodnocení partie</h2>
+      <div class="acc" aria-label="Přesnost {acc} procent"><strong>{acc}&nbsp;%</strong><span>přesnost</span></div>
+    </div>
+    <p class="muted">{verdict} Tvých tahů: {mine.length}.</p>
+    <ul class="rows">
+      {#each ROWS as r}
+        {#if r.key !== 'only' || counts.only}
+          <li class="row {r.key}">
+            <span class="ic" aria-hidden="true">{r.icon}</span>
+            <span class="lb">{r.label}</span>
+            <span class="track" aria-hidden="true"><span class="fill" style:width="{(counts[r.key] / max) * 100}%"></span></span>
+            <strong class="n">{counts[r.key]}</strong>
+          </li>
+        {/if}
+      {/each}
+    </ul>
+    {#if moments.length}
+      <button class="primary walk" onclick={() => (showMoments = true)}>
+        🧩 Najdi lepší tah – {moments.length === 1 ? '1 klíčový moment' : `${moments.length} klíčové momenty`}
+      </button>
+      <p class="muted small">Vrátím tě do pozic, kde jsi nejvíc ztratil. Zkus v klidu najít, co šlo zahrát lépe.</p>
+    {/if}
+    {#if onwalk}
+      <button class="walk" class:primary={!moments.length} onclick={onwalk}>▶ Projít partii s trenérem</button>
+      <p class="muted small">Tah po tahu ti vysvětlím, co se v partii dělo, a u slabších tahů ukážu lepší.</p>
+    {/if}
+  {/if}
+</section>
+
+{#if showMoments}
+  <KeyMoments moments={moments} onclose={() => (showMoments = false)} />
+{/if}
+
+<style>
+  .report h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+  .acc {
+    display: grid;
+    justify-items: center;
+    line-height: 1.1;
+  }
+  .acc strong {
+    font-size: 1.6rem;
+  }
+  .acc span {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .rows {
+    list-style: none;
+    padding: 0;
+    margin: 0.6rem 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1.8rem 7.5rem 1fr 2rem;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .ic {
+    font-weight: 800;
+    text-align: center;
+  }
+  .n {
+    text-align: right;
+  }
+  .track {
+    height: 0.55rem;
+    background: color-mix(in srgb, var(--muted) 20%, transparent);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--c);
+  }
+  .row.only {
+    --c: #1c7ed6;
+  }
+  .row.best,
+  .row.good {
+    --c: #2f9e44;
+  }
+  .row.ok {
+    --c: #74b816;
+  }
+  .row.inaccuracy {
+    --c: #f08c00;
+  }
+  .row.mistake {
+    --c: #e8590c;
+  }
+  .row.blunder {
+    --c: #e03131;
+  }
+  .row .ic {
+    color: var(--c);
+  }
+  .walk {
+    width: 100%;
+    margin-top: 0.25rem;
+  }
+  progress {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+</style>

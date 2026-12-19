@@ -126,12 +126,36 @@ export function removeMistake(id: string) {
 /** měsíc (YYYY-MM) → typ → počet */
 export const kindLog = $state<Record<string, Partial<Record<MistakeKind, number>>>>(load('sachmat.kinds', {}));
 
+/** den (YYYY-MM-DD) → typ → počet; drží se posledních ~60 dní kvůli týdennímu přehledu */
+export const kindDays = $state<Record<string, Partial<Record<MistakeKind, number>>>>(load('sachmat.kindDays', {}));
+
 export function logKind(kind: MistakeKind, date = today()) {
   const month = date.slice(0, 7);
   kindLog[month] ??= {};
   const m = kindLog[month];
   m[kind] = (m[kind] ?? 0) + 1;
   persist('sachmat.kinds', kindLog);
+  kindDays[date] ??= {};
+  const d = kindDays[date];
+  d[kind] = (d[kind] ?? 0) + 1;
+  const old = addDays(date, -60);
+  for (const k of Object.keys(kindDays)) if (k < old) delete kindDays[k];
+  persist('sachmat.kindDays', kindDays);
+}
+
+/** Co ti tento týden (posledních 7 dní) nejčastěji utíkalo. Null, když se nic neopakovalo aspoň 2×. */
+export function weeklyBlindSpot(now = today()): { kind: MistakeKind; n: number; total: number } | null {
+  const from = addDays(now, -6);
+  const sum: Partial<Record<MistakeKind, number>> = {};
+  for (const [day, kinds] of Object.entries(kindDays)) {
+    if (day < from || day > now) continue;
+    for (const [k, n] of Object.entries(kinds)) sum[k as MistakeKind] = (sum[k as MistakeKind] ?? 0) + (n ?? 0);
+  }
+  const list = Object.entries(sum)
+    .map(([kind, n]) => ({ kind: kind as MistakeKind, n: n ?? 0 }))
+    .sort((a, b) => b.n - a.n);
+  const total = list.reduce((a, x) => a + x.n, 0);
+  return list[0] && list[0].n >= 2 ? { ...list[0], total } : null;
 }
 
 /** Součty typů za posledních `months` měsíců (včetně aktuálního), seřazené od nejčastějšího. */

@@ -149,7 +149,13 @@
       </a>
     {/if}
     {#each LEVELS as lv}
-      <h2 class="sec">Úroveň {lv.level}: {lv.title} <span class="muted small">({lv.rating[0]}–{lv.rating[1]})</span></h2>
+      {@const inLevel = LESSONS.filter((l) => l.level === lv.level)}
+      {@const passedIn = inLevel.filter((l) => course.lessons[l.id]?.status === 'passed').length}
+      <details class="level" open={lv.level === (cur?.level ?? 1)}>
+      <summary>
+        <h2 class="sec">Úroveň {lv.level}: {lv.title} <span class="muted small">({lv.rating[0]}–{lv.rating[1]})</span></h2>
+        <span class="muted small">{passedIn} / {inLevel.length} splněno</span>
+      </summary>
       <p class="muted small">{lv.desc}</p>
       <ol class="lessons">
         {#each LESSONS.filter((l) => l.level === lv.level) as l}
@@ -171,6 +177,7 @@
           </li>
         {/each}
       </ol>
+      </details>
     {/each}
   </section>
 {:else if !isUnlocked(LESSONS, lesson.id, course)}
@@ -256,8 +263,32 @@
 
 <style>
   .sec {
-    margin: 1rem 0 0;
+    margin: 0;
     font-size: 1.1rem;
+  }
+  .level {
+    margin-top: 1rem;
+  }
+  .level > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  }
+  .level > summary::-webkit-details-marker {
+    display: none;
+  }
+  .level > summary::after {
+    content: '▾';
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .level[open] > summary::after {
+    transform: rotate(180deg);
   }
   .lessons {
     list-style: none;

@@ -24,8 +24,8 @@ export type MoveClass = 'best' | 'good' | 'ok' | 'inaccuracy' | 'mistake' | 'blu
 
 export const CLASS_LABEL: Record<MoveClass, string> = {
   best: 'Nejlepší tah',
-  good: 'Dobrý tah',
-  ok: 'Hratelný tah',
+  good: 'Výborný tah',
+  ok: 'Dobrý tah',
   inaccuracy: 'Nepřesnost',
   mistake: 'Chyba',
   blunder: 'Hrubá chyba',
@@ -65,6 +65,8 @@ export interface MoveReview {
   arrows: Arrow[];
   /** typ přehlédnutí u chyb a hrubých chyb */
   kind?: MistakeKind;
+  /** skvělý tah: nejlepší tah v pozici, kde všechno ostatní bylo výrazně horší */
+  only?: boolean;
 }
 
 /** Proč jsem to přehlédl? Typy chyb pro přehled v Pokroku. */
@@ -177,12 +179,16 @@ export function mistakeKind(
   return 'pozicni';
 }
 
-function classify(drop: number, isBest: boolean): MoveClass {
+/**
+ * Zařazení tahu podle ztráty šance na výhru (0–100 %). Hranice nepřesnost / chyba /
+ * hrubá chyba odpovídají Lichess (0,1 / 0,2 / 0,3 na škále −1…1, tj. 5 / 10 / 15 %).
+ */
+export function classify(drop: number, isBest: boolean): MoveClass {
   if (isBest || drop < 1) return 'best';
-  if (drop < 4) return 'good';
-  if (drop < 10) return 'ok';
-  if (drop < 20) return 'inaccuracy';
-  if (drop < 30) return 'mistake';
+  if (drop < 2.5) return 'good';
+  if (drop < 5) return 'ok';
+  if (drop < 10) return 'inaccuracy';
+  if (drop < 15) return 'mistake';
   return 'blunder';
 }
 
@@ -328,6 +334,10 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
     }
   }
 
+  // jediný dobrý tah (druhý nejlepší ztrácí aspoň 15 %) a hráč ho našel
+  const l2 = before.lines[1]?.score;
+  const only = cls === 'best' && !!sBefore && !!l2 && wBefore - winPct(l2, me) >= 15 && wBefore < 97;
+  if (only && !played.chess.isCheckmate()) lines[0] = 'Skvělý tah! Tady byl jen jeden dobrý tah a ty jsi ho našel.';
   const kind = cls === 'mistake' || cls === 'blunder' ? mistakeKind(fenBefore, uci, bestUci, after, sBefore, sAfter) : undefined;
   if (kind && kind !== 'pozicni') lines.push(`💡 ${KIND_INFO[kind].tip}`);
 
@@ -348,6 +358,7 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
     lines,
     arrows,
     kind,
+    only,
   };
 }
 
@@ -463,3 +474,26 @@ function kingInCenter(chess: Chess, me: Color): boolean {
 }
 
 export { ACC };
+
+/** Klíčové momenty partie: nejhorší chyby (podle propadu šancí), nejvýš `max`, v pořadí partie. */
+export function keyMoments(reviews: (MoveReview | null)[], max = 3): MoveReview[] {
+  const bad = reviews.filter(
+    (r): r is MoveReview => !!r && !!r.bestUci && (r.cls === 'blunder' || r.cls === 'mistake' || r.cls === 'inaccuracy'),
+  );
+  return bad
+    .sort((a, b) => b.drop - a.drop)
+    .slice(0, max)
+    .sort((a, b) => a.ply - b.ply);
+}
+
+/** Týdenní slepé místo: věta „Tento týden ti nejčastěji utíkaly …“ a téma úloh, které ho procvičí. */
+export const KIND_WEEK: Record<MistakeKind, { phrase: string; filter: string | null; theme: string }> = {
+  visici: { phrase: 'figury, které jsi nechal bez ochrany', filter: 'pozornost', theme: 'pozornost' },
+  vidlicka: { phrase: 'soupeřovy vidličky', filter: 'vidlicka', theme: 'vidličky' },
+  sach: { phrase: 'soupeřovy šachy', filter: 'mezitah', theme: 'mezitahy a šachy' },
+  mat: { phrase: 'matové útoky na tvého krále', filter: 'mat2', theme: 'mat dvěma tahy' },
+  'zakladni-rada': { phrase: 'maty na základní řadě', filter: 'mat1', theme: 'mat jedním tahem' },
+  'prehlednuty-mat': { phrase: 'tvoje vlastní maty', filter: 'mat2', theme: 'mat dvěma tahy' },
+  prilezitost: { phrase: 'tvoje vlastní taktické šance', filter: 'kombinace', theme: 'kombinace' },
+  pozicni: { phrase: 'strategická rozhodnutí', filter: null, theme: 'plány' },
+};
