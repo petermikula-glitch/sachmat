@@ -268,6 +268,62 @@ describe('synchronizace proti serveru', () => {
   });
 });
 
+describe('synchronizace jedním požadavkem (v0.14)', () => {
+  it('úplná synchronizace je jedna cesta na server: stažení i odeslání naráz', async () => {
+    const [, me] = await api('player', undefined, { name: 'Jednou' });
+    const server = realServer();
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', ((url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? 'GET'} ${url}`);
+      return server(url, init);
+    }) as unknown as typeof fetch);
+    const a = device(me);
+    const b = device(me);
+    use(a);
+    set('sachmat.settings', { level: 2 });
+    set('sachmat.stats', { games: 3 });
+    expect(await sync.syncNow()).toBe(false);
+    expect(calls).toEqual(['POST /api/sync']);
+
+    // druhé zařízení: jedním požadavkem odešle svoje a dostane cizí
+    calls.length = 0;
+    use(b);
+    set('sachmat.journal', [{ d: '2026-12-19', t: 'x' }]);
+    expect(await sync.syncNow()).toBe(true);
+    expect(calls).toEqual(['POST /api/sync']);
+    expect(json('sachmat.settings')).toEqual({ level: 2 });
+    expect(JSON.parse((await serverValue(me.token, 'sachmat.journal'))!)).toHaveLength(1);
+
+    // nic nového na žádné straně: pořád jen jeden požadavek a žádná změna
+    calls.length = 0;
+    use(a);
+    expect(await sync.syncNow()).toBe(true); // deník z b
+    calls.length = 0;
+    expect(await sync.syncNow()).toBe(false);
+    expect(calls).toEqual(['POST /api/sync']);
+  });
+
+  it('klíč změněný na obou zařízeních se sloučí, žádná strana nepřepíše druhou', async () => {
+    const [, me] = await api('player', undefined, { name: 'Oba' });
+    vi.stubGlobal('fetch', realServer());
+    const a = device(me);
+    const b = device(me);
+    use(a);
+    set('sachmat.stats', { games: 1, puzzlesSolved: 5 });
+    await sync.syncNow();
+    use(b);
+    await sync.syncNow();
+    set('sachmat.stats', { games: 4, puzzlesSolved: 5 });
+    await sync.syncNow();
+    use(a);
+    set('sachmat.stats', { games: 1, puzzlesSolved: 9 });
+    expect(await sync.syncNow()).toBe(true); // konflikt → sloučeno místně
+    expect(json('sachmat.stats')).toMatchObject({ games: 4, puzzlesSolved: 9 });
+    await sync.syncNow(); // sloučená verze odejde
+    expect(JSON.parse((await serverValue(me.token, 'sachmat.stats'))!)).toMatchObject({ games: 4, puzzlesSolved: 9 });
+  });
+});
+
 describe('synchronizace proti serveru v0.11 (bez časů zápisu)', () => {
   it('místní novější data se nevrátí ke starší odeslané verzi', async () => {
     const old = oldServer();

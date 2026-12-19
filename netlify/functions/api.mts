@@ -948,13 +948,18 @@ const SYNC_MAX_KEYS = 60;
 const SYNC_MAX_TOTAL = 80;
 
 async function syncPull(me: Player, since: string | null) {
-  const [{ now }] = await db.sql<{ now: Date }>`SELECT NOW() AS now`;
   const sinceDate = since && !Number.isNaN(Date.parse(since)) ? new Date(since) : new Date(0);
-  const rows = await db.sql<{ key: string; value: string; updated_at: Date }>`
-    SELECT key, value, updated_at FROM player_data WHERE player_id = ${me.id} AND updated_at > ${sinceDate}`;
+  // Jeden dotaz vrátí čas serveru i změněné klíče. NOW() je začátek dotazu, takže co se zapíše až během něj,
+  // má pozdější čas a příště se stáhne znovu (dvojí doručení nevadí, vynechání ano).
+  const rows = await db.sql<{ now: Date; key: string | null; value: string | null; updated_at: Date | null }>`
+    SELECT NOW() AS now, pd.key, pd.value, pd.updated_at
+    FROM (SELECT 1) AS one
+    LEFT JOIN player_data pd ON pd.player_id = ${me.id} AND pd.updated_at > ${sinceDate}`;
   return {
-    serverTime: new Date(now).toISOString(),
-    items: rows.map((r) => ({ key: r.key, value: r.value, updatedAt: new Date(r.updated_at).toISOString() })),
+    serverTime: new Date(rows[0].now).toISOString(),
+    items: rows
+      .filter((r) => r.key !== null)
+      .map((r) => ({ key: r.key!, value: r.value!, updatedAt: new Date(r.updated_at!).toISOString() })),
   };
 }
 
@@ -965,6 +970,17 @@ async function syncPull(me: Player, since: string | null) {
  * (čas posledního stažení). Časy se porovnávají na milisekundy – přesněji je klient nezná.
  * Příliš velká položka se přeskočí (vrátí se v `rejected`) a ostatní se uloží.
  */
+/**
+ * Stažení i odeslání jedním požadavkem (novější klient): polovina cest na server.
+ * Nejdřív se přečte, co se změnilo jinde od `since`, teprve pak se zapíšou změny tohoto zařízení –
+ * vlastní zápisy se tak nevracejí zpět a u konfliktu klient dostane hodnotu, se kterou má slučovat.
+ */
+async function syncBoth(me: Player, items: unknown, since: unknown) {
+  const pulled = await syncPull(me, typeof since === 'string' ? since : null);
+  const pushed = Array.isArray(items) && items.length ? await syncPush(me, items, null) : { saved: [], conflicts: [], times: {}, rejected: [] };
+  return { ...pushed, serverTime: pulled.serverTime, pulled: pulled.items };
+}
+
 async function syncPush(me: Player, items: unknown, base: unknown) {
   if (!Array.isArray(items) || items.length > SYNC_MAX_KEYS) throw new HttpError(400, 'Neplatná data.');
   const parseDate = (v: unknown): Date | null => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v) : null);
@@ -987,18 +1003,24 @@ async function syncPush(me: Player, items: unknown, base: unknown) {
   const saved: string[] = [];
   const conflicts: string[] = [];
   const times: Record<string, string> = {};
-  for (const it of list) {
-    const rows = await db.sql<{ key: string; updated_at: Date }>`
+  // každý klíč je samostatný zápis (různé řádky) → mohou běžet souběžně, ne jeden po druhém
+  const results = await Promise.all(
+    list.map(
+      (it) => db.sql<{ key: string; updated_at: Date }>`
       INSERT INTO player_data (player_id, key, value, updated_at)
       VALUES (${me.id}, ${it.key}, ${it.value}, clock_timestamp())
       ON CONFLICT (player_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp()
       WHERE date_trunc('milliseconds', player_data.updated_at) <= ${it.base ?? baseDate}
-      RETURNING key, updated_at`;
+      RETURNING key, updated_at`,
+    ),
+  );
+  list.forEach((it, i) => {
+    const rows = results[i];
     if (rows.length) {
       saved.push(it.key);
       times[it.key] = new Date(rows[0].updated_at).toISOString();
     } else conflicts.push(it.key);
-  }
+  });
   return { saved, conflicts, times, rejected };
 }
 
@@ -1111,6 +1133,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // GET /api/sync?since=… | POST /api/sync {items}
   if (parts[0] === 'sync') {
     if (method === 'GET') return Response.json(await syncPull(me, new URL(req.url).searchParams.get('since')));
+    // novější klient posílá `since` → dostane i změny z ostatních zařízení (jeden požadavek místo dvou)
+    if (method === 'POST' && 'since' in body) return Response.json(await syncBoth(me, body.items, body.since));
     if (method === 'POST') return Response.json(await syncPush(me, body.items, body.base));
   }
 

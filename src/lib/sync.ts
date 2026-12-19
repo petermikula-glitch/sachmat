@@ -462,15 +462,38 @@ interface PulledItem {
   updatedAt?: string;
 }
 
+type PushResult = { saved: string[]; conflicts: string[]; times?: Record<string, string>; rejected?: string[] };
+
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
   if (!m.enabled || !identity()) return false;
   let changedLocal = false;
 
-  // 1) stáhnout změny z ostatních zařízení
-  if (pull) {
-    const pulled = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(m.lastPull ?? '')}`);
-    for (const it of pulled.items) {
+  // co se tady od poslední synchronizace změnilo
+  const items: { key: string; value: string; base?: string }[] = [];
+  const skipped: string[] = [];
+  for (const k of syncKeys()) {
+    const v = kv.getItem(k);
+    if (v === null || hash(v) === m.hashes[k]) continue;
+    if (v.length > MAX_VALUE) skipped.push(k);
+    else items.push({ key: k, value: v, base: m.bases[k] });
+  }
+  const applySaved = (batch: typeof items, r: PushResult) => {
+    // konflikty (změněné mezitím jinde) se sloučí při úplné synchronizaci
+    for (const it of batch) {
+      if (!r.saved.includes(it.key)) continue;
+      m.hashes[it.key] = hash(it.value);
+      // čas zápisu ze serveru = základ pro příští zápis
+      if (r.times?.[it.key]) m.bases[it.key] = r.times[it.key];
+    }
+    for (const k of r.rejected ?? []) skipped.push(k);
+  };
+
+  // Úplná synchronizace: první dávka vlastních změn a stažení cizích jedním požadavkem.
+  // Server nejdřív přečte změny z ostatních zařízení a teprve pak zapíše naše; klíč změněný na obou
+  // stranách odmítne (konflikt) a pošle svou hodnotu – tady se sloučí a odešle příště.
+  const applyPulled = (list: PulledItem[]) => {
+    for (const it of list) {
       if (EXCLUDED.has(it.key)) continue;
       const remoteHash = hash(it.value);
       // tuhle verzi ze serveru teď známe – další zápis klíče staví na ní
@@ -495,39 +518,50 @@ async function doSync(pull: boolean): Promise<boolean> {
       }
       m.hashes[it.key] = remoteHash;
     }
-    m.lastPull = pulled.serverTime;
+  };
+
+  let rest = items;
+  if (pull) {
+    const first = items.slice(0, BATCH);
+    rest = items.slice(BATCH);
+    const since = m.lastPull ?? '';
+    const r = await call<PushResult & { serverTime?: string; pulled?: PulledItem[] }>('sync', {
+      method: 'POST',
+      // `since` = společný požadavek (stažení + odeslání); `base` pro starší server, který ho nezná
+      body: JSON.stringify({ items: first, since, base: m.lastPull }),
+    });
+    let serverTime: string;
+    if (typeof r.serverTime === 'string') {
+      // Stažené hodnoty server četl před naším zápisem → posuzují se proti stavu před odesláním
+      // (jinak by vlastní starší odeslaná verze vypadala jako cizí změna a přepsala novější místní data).
+      applyPulled(r.pulled ?? []);
+      applySaved(first, r);
+      serverTime = r.serverTime;
+    } else {
+      // starší server společný požadavek nezná (jen uloží, co nekoliduje) → stáhneme zvlášť a zbytek odešleme znovu
+      applySaved(first, r);
+      const p = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(since)}`);
+      applyPulled(p.items);
+      serverTime = p.serverTime;
+      rest = [...first.filter((it) => !r.saved.includes(it.key)), ...rest];
+    }
+    m.lastPull = serverTime;
     // Stažená data se zapsala do úložiště, ale běžící aplikace má v paměti starý stav a prvním uložením
-    // by je přepsala. Proto hned skončíme: volající stránku obnoví a vlastní změny se odešlou potom.
+    // by je přepsala. Proto hned skončíme: volající stránku obnoví a zbylé změny se odešlou potom.
     if (changedLocal) {
       saveMeta(m);
       return true;
     }
   }
 
-  // 2) odeslat, co se tady změnilo
-  const items: { key: string; value: string; base?: string }[] = [];
-  const skipped: string[] = [];
-  for (const k of syncKeys()) {
-    const v = kv.getItem(k);
-    if (v === null || hash(v) === m.hashes[k]) continue;
-    if (v.length > MAX_VALUE) skipped.push(k);
-    else items.push({ key: k, value: v, base: m.bases[k] });
-  }
-  for (let i = 0; i < items.length; i += BATCH) {
-    const batch = items.slice(i, i + BATCH);
-    const r = await call<{ saved: string[]; conflicts: string[]; times?: Record<string, string>; rejected?: string[] }>('sync', {
+  for (let i = 0; i < rest.length; i += BATCH) {
+    const batch = rest.slice(i, i + BATCH);
+    const r = await call<PushResult>('sync', {
       method: 'POST',
       // `base` u položky: verze klíče, kterou zařízení zná; `base` celkově: pro starší server
       body: JSON.stringify({ items: batch, base: m.lastPull }),
     });
-    // konflikty (změněné mezitím jinde) se sloučí při příští úplné synchronizaci
-    for (const it of batch) {
-      if (!r.saved.includes(it.key)) continue;
-      m.hashes[it.key] = hash(it.value);
-      // čas zápisu ze serveru = základ pro příští zápis (starší server ho nevrací → příště rozhodne stažení)
-      if (r.times?.[it.key]) m.bases[it.key] = r.times[it.key];
-    }
-    for (const k of r.rejected ?? []) skipped.push(k);
+    applySaved(batch, r);
   }
   m.skipped = skipped;
   m.lastOk = new Date().toISOString();
