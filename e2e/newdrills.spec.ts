@@ -105,7 +105,8 @@ test('„Je tu vůbec něco?“: celé kolo skončí souhrnem a uloží výslede
     await expect(card).toContainText(`Pozice ${i + 1}/${ROUNDS}`);
     await boardReady(page);
     // rozhodování nesmí nic prozradit: žádná šipka ani zvýrazněný poslední tah
-    expect(await arrows(page)).toEqual([]);
+    // (šipky z rozboru předchozí pozice mizí až s dalším snímkem prohlížeče – proto s čekáním)
+    await expect.poll(() => arrows(page), { timeout: 3000 }).toEqual([]);
     await expect(page.locator(LAST_MOVE)).toHaveCount(0);
 
     if (i % 3 === 1) {
@@ -251,7 +252,7 @@ test('„Varianta naráz“: celé kolo skončí souhrnem a uloží výsledek', 
       if (/Hned první tah je jinak/.test(await card.innerText())) {
         // v místě chyby je vidět zadaný tah (červeně) i správný (zeleně)
         await expect.poll(async () => (await arrows(page, 'red')).length).toBe(1);
-        expect(await arrows(page, 'green')).toHaveLength(1);
+        await expect.poll(() => arrows(page, 'green'), { timeout: 3000 }).toHaveLength(1);
         await expect(card).toContainText(`Shoda s řešením: 0 / ${sol.length}`);
       }
     }

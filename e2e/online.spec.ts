@@ -69,8 +69,8 @@ test('partie na hodiny: pozvání kódem, tahy naživo, odmítnutá remíza, vzd
   await expect(status(anna)).toContainText('Jsi na tahu');
   await expect(anna.locator('.player.top .pname')).toContainText('Bára');
   await expect(status(bara)).toContainText('Táhne Anna');
-  expect(await flipped(anna)).toBe(false);
-  expect(await flipped(bara)).toBe(true);
+  await expect.poll(() => flipped(anna)).toBe(false);
+  await expect.poll(() => flipped(bara)).toBe(true);
   await expect(status(anna)).toContainText('10 + 5 · hodiny se spustí po prvním tahu obou hráčů');
   await expect(anna.getByRole('timer')).toHaveText(['10:00', '10:00']);
 
@@ -165,10 +165,11 @@ test('odveta: po partii ji jeden nabídne, druhý přijme a barvy se prohodí', 
   await expect.poll(() => hash(anna)).not.toBe(`/online/${first}`);
   const second = (await hash(anna)).split('/')[2];
   await expect(status(anna)).toContainText('Táhne Bára');
-  expect(await flipped(anna)).toBe(true);
+  // šachovnice nové partie se otáčí až po načtení jejího stavu – proto s čekáním
+  await expect.poll(() => flipped(anna)).toBe(true);
   await bara.getByRole('button', { name: 'Odveta je připravená →' }).click();
   await expect.poll(() => hash(bara)).toBe(`/online/${second}`);
-  expect(await flipped(bara)).toBe(false);
+  await expect.poll(() => flipped(bara)).toBe(false);
   await expect(status(bara)).toContainText('Vzájemné skóre: Ty 1 : 0 Anna (1 partie)');
 
   // odveta: Bára bílá, Anna dá „bláznovský mat“

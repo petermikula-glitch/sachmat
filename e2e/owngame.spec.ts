@@ -189,7 +189,7 @@ test('odpověď na soupeřův tah: editor se otevře s tahy, trenér navrhne odp
   const accept = page.getByRole('button', { name: 'Přijmout návrh' });
   await expect(accept).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('.hint')).toContainText(/Trenér navrhuje 3\./);
-  expect(await arrows(page, 'green')).toHaveLength(1);
+  await expect.poll(() => arrows(page, 'green'), { timeout: 3000 }).toHaveLength(1);
   await accept.click();
   await expect(page.getByLabel('Tahy varianty').locator('.mv')).toHaveCount(5);
   await page.getByLabel('Název varianty').fill('Proti lotyšskému gambitu');
