@@ -11,6 +11,11 @@
   import Icon, { type IconName } from './components/Icon.svelte';
   import { settings, stats } from './lib/store.svelte';
   import { initTheme } from './lib/theme';
+  import { onStorageProblem, type StorageProblem } from './lib/kv';
+
+  /** potíž s ukládáním (plné úložiště) – hráč ji musí vidět, jinak o postup přijde potichu */
+  let storageProblem = $state<StorageProblem | null>(null);
+  $effect(() => onStorageProblem((k) => (storageProblem = k)));
 
   initTheme();
 
@@ -64,6 +69,17 @@
       <div class="toast" role="status">
         {updateState.justUpdated}
         <button class="link" onclick={() => (updateState.justUpdated = '')}>OK</button>
+      </div>
+    {/if}
+    {#if storageProblem}
+      <div class="toast warn" role="alert">
+        <span>
+          {storageProblem === 'full'
+            ? 'Úložiště prohlížeče je plné – poslední změny se neuložily.'
+            : 'Ukládání do zařízení se nepovedlo.'}
+          <a href="#/nastaveni">Stáhni si zálohu</a> a uvolni místo (třeba smazáním starých partií v Mých partiích).
+        </span>
+        <button class="link" onclick={() => (storageProblem = null)}>Rozumím</button>
       </div>
     {/if}
     <SessionBar />

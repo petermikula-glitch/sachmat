@@ -58,11 +58,33 @@ export async function seed(page: Page, data: Record<string, unknown> = ONBOARDED
   }, data);
 }
 
-/** Hodnota z localStorage (JSON), nebo null. */
+/**
+ * Uložená hodnota aplikace (JSON), nebo null. Velké seznamy (archiv, historie, moje chyby, deník zahájení)
+ * aplikace při startu stěhuje z localStorage do IndexedDB – čte se proto z obou míst.
+ */
 export function ls<T = any>(page: Page, key: string): Promise<T | null> {
-  return page.evaluate((key) => {
+  return page.evaluate(async (key) => {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null');
+      const raw = localStorage.getItem(key);
+      if (raw !== null) return JSON.parse(raw);
+      const dbs = (await indexedDB.databases?.()) ?? [];
+      if (!dbs.some((d) => d.name === 'sachmat')) return null;
+      const db = await new Promise<IDBDatabase>((res, rej) => {
+        const r = indexedDB.open('sachmat');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      try {
+        if (!db.objectStoreNames.contains('kv')) return null;
+        const v = await new Promise<unknown>((res, rej) => {
+          const r = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+        return typeof v === 'string' ? JSON.parse(v) : null;
+      } finally {
+        db.close();
+      }
     } catch {
       return null;
     }

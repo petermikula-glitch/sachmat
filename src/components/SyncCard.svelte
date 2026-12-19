@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kvFlush } from '../lib/kv';
   import { onDestroy } from 'svelte';
   import { syncEnabled, lastSync, syncNow, enableSync, disableSync, createLinkCode, claimLinkCode } from '../lib/sync';
   import { identity } from '../lib/online';
@@ -52,7 +53,7 @@
         return;
       await claimLinkCode(codeInput);
       msg = 'Propojeno! Načítám data z druhého zařízení…';
-      setTimeout(() => location.reload(), 900);
+      setTimeout(() => void kvFlush().then(() => location.reload()), 900);
     });
 
   const syncNowClick = () =>
@@ -60,7 +61,7 @@
       const changed = await syncNow();
       if (changed) {
         msg = 'Načtena data z jiného zařízení.';
-        setTimeout(() => location.reload(), 700);
+        setTimeout(() => void kvFlush().then(() => location.reload()), 700);
       } else msg = 'Vše je synchronizované.';
     });
 
@@ -69,7 +70,7 @@
       const changed = await enableSync();
       msg = 'Synchronizace zapnutá. Data jsou zálohovaná na serveru.';
       // na serveru byla novější data z dřívějška → načíst je do běžící aplikace
-      if (changed) setTimeout(() => location.reload(), 900);
+      if (changed) setTimeout(() => void kvFlush().then(() => location.reload()), 900);
     });
 
   function turnOff() {

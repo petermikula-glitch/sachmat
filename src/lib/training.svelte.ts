@@ -1,5 +1,6 @@
 // Tréninková data uložená v zařízení: moje chyby (opakování), historie partií,
 // úspěšnost témat úloh, výsledky cvičení Strážce a koncovek.
+import { kv } from './kv';
 import type { MoveReview, MistakeKind } from './coach';
 import { tempoStats } from './tempo';
 import { persist, today, bumpDay } from './store.svelte';
@@ -7,7 +8,7 @@ import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
 
 function load<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = kv.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;

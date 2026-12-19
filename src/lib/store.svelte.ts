@@ -1,8 +1,9 @@
 // Sdílený stav aplikace uložený v zařízení (localStorage).
+import { kv, reportStorageProblem } from './kv';
 
 function load<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = kv.getItem(key);
     return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
   } catch {
     return fallback;
@@ -11,9 +12,11 @@ function load<T>(key: string, fallback: T): T {
 
 export function persist(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* plné úložiště – ignorujeme */
+    kv.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    // plné úložiště: změna se neuložila – hráč to musí vědět, jinak o postup přijde potichu
+    console.error('Uložení se nepovedlo', key, e);
+    reportStorageProblem('full');
   }
 }
 

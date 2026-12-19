@@ -1,6 +1,7 @@
 // Synchronizace dat mezi zařízeními (např. iPhone a iPad) přes server.
 // Na iOS má každá aplikace na ploše vlastní úložiště, proto se data posílají na server pod identitou hráče
 // a druhé zařízení se připojí jednorázovým kódem. Když se data změní na obou zařízeních, sloučí se.
+import { kv } from './kv';
 import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
 
@@ -29,7 +30,7 @@ const EMPTY: SyncMeta = { enabled: false, lastPull: null, hashes: {}, bases: {},
 
 function meta(): SyncMeta {
   try {
-    const m = { ...EMPTY, ...JSON.parse(localStorage.getItem(META) ?? '{}') } as SyncMeta;
+    const m = { ...EMPTY, ...JSON.parse(kv.getItem(META) ?? '{}') } as SyncMeta;
     if (!isObj(m.hashes)) m.hashes = {};
     if (!isObj(m.bases)) m.bases = {};
     if (!Array.isArray(m.skipped)) m.skipped = [];
@@ -39,7 +40,7 @@ function meta(): SyncMeta {
   }
 }
 function saveMeta(m: SyncMeta) {
-  localStorage.setItem(META, JSON.stringify(m));
+  kv.setItem(META, JSON.stringify(m));
 }
 
 export function syncEnabled(): boolean {
@@ -64,7 +65,7 @@ export function hash(s: string): string {
 }
 
 function syncKeys(): string[] {
-  return Object.keys(localStorage).filter((k) => k.startsWith('sachmat.') && !EXCLUDED.has(k));
+  return kv.keys().filter((k) => k.startsWith('sachmat.') && !EXCLUDED.has(k));
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -477,18 +478,18 @@ async function doSync(pull: boolean): Promise<boolean> {
       // Ozvěna: server vrací hodnotu, kterou toto zařízení samo naposledy odeslalo (nebo už jednou převzalo).
       // Místní hodnota je stejná nebo novější – nesmí se přepsat starší verzí.
       if (remoteHash === m.hashes[it.key]) continue;
-      const local = localStorage.getItem(it.key);
+      const local = kv.getItem(it.key);
       if (local === null || hash(local) === m.hashes[it.key]) {
         // tady se od poslední synchronizace nic nezměnilo → převezmeme verzi z jiného zařízení
         if (local !== it.value) {
-          localStorage.setItem(it.key, it.value);
+          kv.setItem(it.key, it.value);
           changedLocal = true;
         }
       } else if (hash(local) !== remoteHash) {
         // změněno na obou stranách → sloučit; sloučená verze se níže odešle
         const merged = mergeValue(it.key, local, it.value);
         if (merged !== local) {
-          localStorage.setItem(it.key, merged);
+          kv.setItem(it.key, merged);
           changedLocal = true;
         }
       }
@@ -507,7 +508,7 @@ async function doSync(pull: boolean): Promise<boolean> {
   const items: { key: string; value: string; base?: string }[] = [];
   const skipped: string[] = [];
   for (const k of syncKeys()) {
-    const v = localStorage.getItem(k);
+    const v = kv.getItem(k);
     if (v === null || hash(v) === m.hashes[k]) continue;
     if (v.length > MAX_VALUE) skipped.push(k);
     else items.push({ key: k, value: v, base: m.bases[k] });
@@ -571,7 +572,7 @@ export async function claimLinkCode(code: string): Promise<void> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
-  localStorage.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
+  kv.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
   // prázdné otisky = všechna místní data se berou jako změněná a sloučí se s daty z druhého zařízení
   saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });
   await syncNow();

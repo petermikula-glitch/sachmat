@@ -1,4 +1,5 @@
 // Archiv dohraných partií (posledních 30): zápis, výsledek a rozbor tahů, aby se k partii dalo vrátit.
+import { kv } from './kv';
 import { Chess } from 'chess.js';
 import { persist, today } from './store.svelte';
 import { cz, parseUci } from './chessutil';
@@ -36,7 +37,7 @@ export const MAX_ARCHIVE = 30;
 
 function load(): ArchivedGame[] {
   try {
-    const v = JSON.parse(localStorage.getItem('sachmat.archive') ?? '[]');
+    const v = JSON.parse(kv.getItem('sachmat.archive') ?? '[]');
     return Array.isArray(v) ? v.filter((g) => g && typeof g.id === 'string' && Array.isArray(g.moves)) : [];
   } catch {
     return [];

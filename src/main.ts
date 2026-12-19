@@ -3,7 +3,8 @@ import '@fontsource-variable/fraunces/wght.css';
 import './app.css';
 import { initPwa } from './lib/pwa.svelte';
 import { initPush } from './lib/online';
-import { initialSync, startAutoSync } from './lib/sync';
+import { initialSync, startAutoSync, mergeValue } from './lib/sync';
+import { kvInit, kvFlush, autoSnapshot } from './lib/kv';
 
 initPwa();
 initPush();
@@ -11,8 +12,13 @@ initPush();
 navigator.storage?.persist?.().catch(() => {});
 
 // Data z jiného zařízení se musí stáhnout dřív, než se načte stav aplikace (store se čte při importu).
-const reload = () => location.reload();
+// Velké seznamy (archiv, historie, chyby) bydlí v IndexedDB – musí být v paměti dřív, než je kdokoli čte.
+await kvInit(mergeValue);
+// před obnovením stránky musí doběhnout zápisy na pozadí
+const reload = () => void kvFlush().then(() => location.reload());
 await initialSync(reload);
 const { default: App } = await import('./App.svelte');
 mount(App, { target: document.getElementById('app')! });
 startAutoSync(reload);
+// automatická záloha všech dat v zařízení (jednou týdně, poslední tři) – až po startu, ať nezdržuje
+setTimeout(() => void autoSnapshot(), 8000);

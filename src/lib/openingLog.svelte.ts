@@ -1,4 +1,5 @@
 // Záznam zahájení z vlastních partií (prvních 16 půltahů): podklad pro „repertoár z partií“.
+import { kv } from './kv';
 import { persist, today } from './store.svelte';
 import type { OpeningGame } from './repdev';
 
@@ -8,7 +9,7 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 function load(): OpeningGame[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const v = JSON.parse(kv.getItem(KEY) ?? '[]');
     return Array.isArray(v) ? v.filter((g) => g && Array.isArray(g.m) && (g.c === 'w' || g.c === 'b')) : [];
   } catch {
     return [];
