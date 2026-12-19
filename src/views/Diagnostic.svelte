@@ -5,6 +5,8 @@
   import { loadPositions, pickFresh, type EvalPosition } from '../content/positions';
   import { LEVELS } from '../content/curriculum';
   import { AREAS, course, saveCourse, diagnosticPuzzles, diagnose, weakestAreas, type Area, type Diagnosis } from '../lib/course.svelte';
+  import { addDiagnosis, diagHistoryOf, compareDiagnoses, daysSinceDiagnosis, RETEST_DAYS } from '../lib/courseutil';
+  import MiniChart from '../components/MiniChart.svelte';
   import { seeded } from '../lib/drills.svelte';
   import { stats, saveStats, today } from '../lib/store.svelte';
   import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
@@ -91,7 +93,7 @@
     clearResume(RKEY);
     const d = diagnose(results, evalOk, evalN, today());
     result = d;
-    course.diagnosis = d;
+    addDiagnosis(course, d);
     course.active = d.date;
     saveCourse();
     // nováček bez historie úloh: rating úloh nastavíme podle diagnostiky
@@ -103,6 +105,12 @@
   }
 
   const areaLabel = (a: Area) => AREAS.find((x) => x.id === a)?.label ?? a;
+
+  /** všechny dokončené testy a porovnání posledních dvou */
+  const hist = $derived(diagHistoryOf(course));
+  const change = $derived(hist.length >= 2 ? compareDiagnoses(hist.at(-2)!, hist.at(-1)!, AREAS) : []);
+  const since = $derived(daysSinceDiagnosis(course, today()));
+  const fmtDay = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' });
 </script>
 
 {#if cur}
@@ -149,6 +157,32 @@
             </li>
           {/if}
         </ul>
+        {#if hist.length >= 2}
+          {@const prev = hist.at(-2)!}
+          <h3>Proti testu z {fmtDay(prev.date)}</h3>
+          <p>
+            Odhad síly {prev.rating} → <strong>{result.rating}</strong>
+            {result.rating > prev.rating ? `(+${result.rating - prev.rating})` : result.rating < prev.rating ? `(${result.rating - prev.rating})` : '(stejně)'}.
+          </p>
+          <ul class="cmp">
+            {#each change as c}
+              <li>
+                <span>{c.label}</span>
+                <span class="chg">
+                  <span class="muted">{c.before} %</span>
+                  <span aria-hidden="true">→</span>
+                  <strong>{c.now} %</strong>
+                  <span class="arrow" class:up={c.dir === 1} class:down={c.dir === -1}>{c.dir === 1 ? '▲' : c.dir === -1 ? '▼' : '●'}</span>
+                </span>
+              </li>
+            {/each}
+          </ul>
+          <p class="muted small">Každá oblast má jen tři úlohy, takže jeden test je hrubý obrázek. Vypovídá směr přes víc testů.</p>
+        {/if}
+        {#if hist.length >= 3}
+          <h3>Odhad síly v testech</h3>
+          <MiniChart values={hist.map((h) => h.rating)} labels={hist.map((h) => fmtDay(h.date))} title="Odhad síly ve vstupních testech" />
+        {/if}
         {#if weakestAreas(result).length}
           <p class="muted small">Nejvíc ti zatím chybí: {weakestAreas(result).map((a) => areaLabel(a).split(' (')[0].toLowerCase()).join(', ')}. Na tyhle oblasti se zaměří i denní plán.</p>
         {/if}
@@ -161,7 +195,17 @@
       </p>
       <p class="muted small">Nápovědy jsou vypnuté a každá úloha má jen jeden pokus – jde o poctivý obrázek, ne o body.</p>
       {#if course.diagnosis}
-        <p class="small">Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, úroveň {course.diagnosis.level}.</p>
+        <p class="small">
+          Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, úroveň {course.diagnosis.level}.
+          {#if since !== null && since >= RETEST_DAYS}
+            <strong>{Math.floor(since / 7) < 5 ? `Uplynuly ${Math.floor(since / 7)} týdny` : `Uplynulo ${Math.floor(since / 7)} týdnů`} – je čas na kontrolní test,</strong> ať vidíš, co se za tu dobu změnilo.
+          {:else if since !== null}
+            Kontrolní test má smysl po čtyřech týdnech (za {RETEST_DAYS - since} {RETEST_DAYS - since === 1 ? 'den' : RETEST_DAYS - since < 5 ? 'dny' : 'dní'}).
+          {/if}
+        </p>
+        {#if hist.length >= 2}
+          <MiniChart values={hist.map((h) => h.rating)} labels={hist.map((h) => fmtDay(h.date))} title="Odhad síly ve vstupních testech" />
+        {/if}
       {/if}
       {#if saved}
         <div class="card">
@@ -211,5 +255,29 @@
   .dots span.on {
     background: var(--good);
     border-color: var(--good);
+  }
+  .cmp {
+    list-style: none;
+    padding: 0;
+    margin: 0.4rem 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .cmp li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.8rem;
+  }
+  .chg {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+  .arrow.up {
+    color: var(--good);
+  }
+  .arrow.down {
+    color: var(--bad);
   }
 </style>

@@ -1,9 +1,27 @@
 // Klient pro online partie (volá Netlify Function /api/*).
+import { setBadgePart } from './badge';
 
 export interface OnlinePlayer {
   id: string;
   name: string;
   rating?: number | null;
+}
+
+/** souboj v úlohách: stejných deset úloh pro dva hráče */
+export interface Duel {
+  id: string;
+  puzzles: string[];
+  rating: number;
+  createdAt: string;
+  role: 'creator' | 'opponent' | 'guest';
+  opponent: { id: string; name: string } | null;
+  invited: boolean;
+  mine: { solved: number; ms: number; answers: boolean[] } | null;
+  /** soupeřův výsledek – server ho pošle až po odevzdání vlastního */
+  theirs: { solved: number; ms: number; answers: boolean[] } | null;
+  theirsDone: boolean;
+  finished: boolean;
+  winner: 1 | 0 | -1 | null;
 }
 
 export interface Friend {
@@ -219,7 +237,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(0, 'Nejsi připojený k internetu.');
   }
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch((e) => {
+    // Požadavek zrušený až při čtení odpovědi (hlavičky už dorazily) je pořád zrušený požadavek –
+    // ne prázdná odpověď. Čekání na tah soupeře se ruší po každém vlastním tahu.
+    if ((e as Error).name === 'AbortError') throw e;
+    return {};
+  });
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   return data as T;
 }
@@ -257,6 +280,13 @@ export const api = {
   rematch: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/rematch`, { method: 'POST' }),
   analysis: (id: string, ply: number, shapes: SharedAnalysis['shapes']) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/analysis`, { method: 'POST', body: JSON.stringify({ ply, shapes }) }),
+  duels: () => call<{ duels: Duel[] }>('duels').then((r) => r.duels),
+  duel: (id: string) => call<Duel>(`duels/${encodeURIComponent(id)}`),
+  createDuel: (puzzles: string[], rating: number, opponent?: string) =>
+    call<Duel>('duels', { method: 'POST', body: JSON.stringify({ puzzles, rating, opponent }) }),
+  joinDuel: (id: string) => call<Duel>(`duels/${encodeURIComponent(id)}/join`, { method: 'POST', body: '{}' }),
+  duelResult: (id: string, answers: boolean[], ms: number) =>
+    call<Duel>(`duels/${encodeURIComponent(id)}/result`, { method: 'POST', body: JSON.stringify({ answers, ms }) }),
   events: () => call<{ events: OnlineEvent[] }>('events').then((r) => r.events),
   event: (id: string) => call<OnlineEvent>(`events/${encodeURIComponent(id)}`),
   createEvent: (opts: {
@@ -306,14 +336,7 @@ export function inviteUrl(id: string): string {
 
 /** Ikona aplikace ukáže počet partií, kde jsem na tahu (kde to systém umí). */
 export function updateBadge(games: OnlineGame[]) {
-  const n = games.filter(myTurn).length;
-  const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-  try {
-    if (n && nav.setAppBadge) nav.setAppBadge(n).catch(() => {});
-    else if (nav.clearAppBadge) nav.clearAppBadge().catch(() => {});
-  } catch {
-    /* nepodporováno */
-  }
+  setBadgePart('online', games.filter(myTurn).length);
 }
 
 // ---------- Push notifikace ----------

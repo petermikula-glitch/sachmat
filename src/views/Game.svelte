@@ -21,7 +21,8 @@
   import { cz, nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
-  import { addMistake, addGameRecord } from '../lib/training.svelte';
+  import { addMistake, addGameRecord, history } from '../lib/training.svelte';
+  import { fatigueAdvice } from '../lib/fatigue';
   import AiCoach from '../components/AiCoach.svelte';
   import ShareGame from '../components/ShareGame.svelte';
   import { pgnResult } from '../lib/pgn';
@@ -53,6 +54,7 @@
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
+  import { MAX_MOVE_MS } from '../lib/tempo';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -68,7 +70,7 @@
     /** šance bílého (0–100) po každém tahu – graf partie */
     evals?: (number | null)[];
     /** styl soupeře: Stockfish s omezenou silou, nebo „lidský“ */
-    style?: 'engine' | 'human';
+    style?: 'engine' | 'human' | 'maia';
     /** s trenérem (rady, varování), nebo naostro (bez pomoci, rozbor až po partii) */
     mode?: 'coach' | 'real';
     outcome?: 'win' | 'loss' | 'draw';
@@ -80,6 +82,8 @@
     at?: number;
     /** naostro na čas: zbývající čas (ms) a přídavek za tah */
     clock?: { me: number; opp: number; inc: number; label: string };
+    /** čas nad vlastními tahy (ms, podle půltahu; soupeřovy tahy null) */
+    times?: (number | null)[];
   }
 
   interface Msg {
@@ -131,11 +135,13 @@
   let marked = $state<string[]>([]);
   let viewPly = $state<number | null>(null);
   let showNew = $state(false);
+  /** rada k přestávce (série proher, klesající přesnost) – počítá se při otevření okna nové partie */
+  const tired = $derived(showNew ? fatigueAdvice(history, Date.now(), new Date().getHours()) : null);
   let flipped = $state(false);
   let liveScore = $state<Analysis | null>(null);
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
-  let newStyle = $state<'engine' | 'human'>(settings.opponentStyle ?? 'human');
+  let newStyle = $state<'engine' | 'human' | 'maia'>(settings.opponentStyle ?? 'human');
   let newMode = $state<'coach' | 'real'>(settings.gameMode ?? 'coach');
   /** partie naostro: během hry žádné rady, nápovědy ani hodnocení */
   const real = $derived(game.mode === 'real');
@@ -284,6 +290,38 @@
   const liveFen = $derived(positions.fens[positions.fens.length - 1]);
   const turn = $derived(liveFen.split(' ')[1] as 'w' | 'b');
   const myTurn = $derived(turn === game.myColor && !game.result && busy === 'none' && !guard);
+
+  // ---- čas na tah: kolik chyb vzniká ze spěchu ----
+  /** kdy jsem přišel na tah (ms); 0 = neměří se */
+  let turnStartAt = 0;
+  let hiddenAt = 0;
+  $effect(() => {
+    // nový půltah (nebo vrácení tahu) a jsem na tahu → začíná se měřit znovu
+    void game.moves.length;
+    turnStartAt = turn === game.myColor && !game.result ? Date.now() : 0;
+  });
+  $effect(() => {
+    // čas, kdy aplikace není vidět, se do přemýšlení nepočítá
+    const onVis = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt) {
+        if (turnStartAt) turnStartAt += Date.now() - hiddenAt;
+        hiddenAt = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  });
+  function stampMoveTime() {
+    const i = game.moves.length - 1;
+    // pozor: přiřazení vrací obyčejné pole, ne reaktivní – zapisovat se musí přes game.times
+    game.times ??= [];
+    const t = game.times;
+    if (t.length > i) t.splice(i);
+    while (t.length < i) t.push(null);
+    t[i] = turnStartAt ? Math.min(Date.now() - turnStartAt, MAX_MOVE_MS) : null;
+    turnStartAt = 0;
+  }
   const orientation = $derived<'white' | 'black'>(
     (game.myColor === 'w') !== flipped ? 'white' : 'black',
   );
@@ -387,6 +425,7 @@
     resetHelpers();
     viewPly = null;
     game.moves.push(uci);
+    stampMoveTime();
     if (r.move.captured) sound.capture();
     else sound.move();
     if (game.mode === 'real') {
@@ -474,9 +513,26 @@
     await engineMove(fenAfter);
   }
 
+  // Zkušební soupeř Maia (neuronová síť, lib/maia.ts) – kód se načte, až když je potřeba.
+  const maia = () => import('../lib/maia');
+  /** číslo partie, ve které už zazněla poznámka „Maia teď nehraje“ (ukazuje se jednou za partii) */
+  let maiaNoted = -1;
+  // rozehraná partie proti Maie: model se načítá (z mezipaměti) hned, ne až při prvním tahu soupeře
+  $effect(() => {
+    if (game.style === 'maia' && !game.result) void maia().then((m) => m.loadMaia()).catch(() => {});
+  });
+
   /** Tah soupeře podle zvoleného stylu. */
   async function opponentMove(fenNow: string): Promise<{ bestmove: string | null }> {
-    if (game.style !== 'human') return engine.play(fenNow, LEVELS[game.level].strength);
+    if (game.style === 'maia') {
+      // když Maia hrát nemůže (stahuje se, chyba), zahraje tento tah „lidský“ soupeř níže
+      const m = await maia()
+        .then((x) => x.maiaGameMove(game.startFen, $state.snapshot(game.moves), LEVELS[game.level].rating))
+        .catch(() => ({ uci: null, note: 'Maia teď není k dispozici – hraje běžný „lidský“ soupeř.' }));
+      if (m.uci) return { bestmove: m.uci };
+      if (maiaNoted !== gameNo) say('info', [m.note], 'Maia');
+      maiaNoted = gameNo;
+    } else if (game.style !== 'human') return engine.play(fenNow, LEVELS[game.level].strength);
     const rating = LEVELS[game.level].rating;
     // 1) zahájení podle partií lidí té síly (Lichess)
     if (game.moves.length < 16) {
@@ -733,7 +789,11 @@
         stats.blundersPlayed += mine.filter((r) => r.cls === 'blunder').length;
         addMistakes(game.reviews, 'hra', 'partie naostro');
       }
-      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' });
+      addGameRecord(
+        game.reviews,
+        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' },
+        game.times ? $state.snapshot(game.times) : undefined,
+      );
       saveToArchive();
       saveStats();
       save();
@@ -754,10 +814,11 @@
       myColor: game.myColor,
       result: game.result,
       outcome: game.outcome ?? 'draw',
-      opponent: `${game.style === 'engine' ? 'Počítač' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
+      opponent: `${game.style === 'engine' ? 'Počítač' : game.style === 'maia' ? 'Maia' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
       opening: opening?.name,
       reviews: $state.snapshot(game.reviews) as (MoveReview | null)[],
       evals: game.evals ? $state.snapshot(game.evals) : undefined,
+      times: game.times ? $state.snapshot(game.times) : undefined,
     });
   }
 
@@ -1005,7 +1066,7 @@
     busy = 'none';
     save();
     showNew = false;
-    const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : ''}.`;
+    const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : newStyle === 'maia' ? ', hraje Maia (zkušební)' : ''}.`;
     say(
       'coach',
       mode === 'real'
@@ -1329,7 +1390,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport reviews={game.reviews} times={game.times} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1401,8 +1462,8 @@
         game={() => ({
           startFen: game.startFen,
           moves: game.moves,
-          white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
-          black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
+          white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : game.style === 'maia' ? 'Maia' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
+          black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : game.style === 'maia' ? 'Maia' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
           result: pgnResult(game.result, game.myColor),
           event: game.mode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
         })}
@@ -1538,6 +1599,13 @@
   <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
     <div class="dialog">
       <h2 id="new-title">Nová partie</h2>
+      {#if tired}
+        <div class="tired" role="note">
+          <strong>☕ Chvilku počkej</strong>
+          <p>{tired.text}</p>
+          <a class="button" href="#/trenink/chyby">Projít své chyby</a>
+        </div>
+      {/if}
       <fieldset>
         <legend>Jak chceš hrát?</legend>
         <div class="modes">
@@ -1570,11 +1638,12 @@
         <div class="seg">
           <label><input type="radio" bind:group={newStyle} value="human" /> Jako člověk</label>
           <label><input type="radio" bind:group={newStyle} value="engine" /> Počítač</label>
+          <label><input type="radio" bind:group={newStyle} value="maia" /> Maia (zkušební)</label>
         </div>
         <p class="muted small hint">
-          {newStyle === 'human'
+          {#if newStyle === 'maia'}{#await import('../components/MaiaHint.svelte') then m}<m.default />{/await}{:else}{newStyle === 'human'
             ? 'Zahájení hraje podle statistik partií hráčů té síly na Lichess a chybuje jako člověk – bere zpět, přehlédne tichý tah.'
-            : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}
+            : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}{/if}
         </p>
       </fieldset>
       {#if newMode === 'real'}
@@ -2084,5 +2153,16 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .tired {
+    margin: 0 0 0.8rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--warn, #c98a1b);
+    background: color-mix(in srgb, var(--warn, #c98a1b) 12%, transparent);
+  }
+  .tired p {
+    margin: 0.3rem 0 0.6rem;
+    line-height: 1.4;
   }
 </style>

@@ -4,14 +4,46 @@
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { REPERTOIRES, type RepLine } from '../content/repertoire';
-  import { persist, today, bumpDay } from '../lib/store.svelte';
+  import { persist, today, bumpDay, route } from '../lib/store.svelte';
   import { cz } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { openingLog } from '../lib/openingLog.svelte';
   import { archive } from '../lib/archive.svelte';
   import { repertoireDeviations, type OpeningGame } from '../lib/repdev';
+  import RepEditor from '../components/RepEditor.svelte';
+  import { CUSTOM_REP_ID, activeRepertoires, customRepertoire, dropCards, editorLink } from '../lib/repcustom';
+  import { customRep, renameCustomLine, removeCustomLine, repFlash } from '../lib/repcustom.svelte';
 
   let { id }: { id?: string } = $props();
+
+  // ---------- moje varianty (pátý repertoár, úložiště sachmat.repCustom) ----------
+  const custom = $derived(customRepertoire(customRep.lines));
+  const variant = (n: number) => `${n} ${n === 1 ? 'varianta' : n >= 2 && n <= 4 ? 'varianty' : 'variant'}`;
+  const lineText = (moves: string[]) => moves.map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}.` : '') + cz(m)).join(' ');
+  const shortDate = (d: string) => {
+    const [, m, day] = d.split('-').map(Number);
+    return `${day}. ${m}.`;
+  };
+  let editing = $state<string | null>(null);
+  let editName = $state('');
+  function startRename(lineId: string, name: string) {
+    editing = lineId;
+    editName = name;
+  }
+  function saveRename() {
+    if (editing && editName.trim()) renameCustomLine(editing, editName);
+    editing = null;
+  }
+  function removeCustom(lineId: string, name: string) {
+    if (!confirm(`Smazat variantu „${name}“? Smaže se i její postup v opakování.`)) return;
+    removeCustomLine(lineId);
+    const { [lineId]: _gone, ...rest } = cards;
+    cards = rest;
+    persist('sachmat.rep', cards);
+  }
+  // hláška po uložení varianty se ukáže jednou
+  const flash = repFlash.text;
+  repFlash.text = '';
 
   // ---------- repertoár z vlastních partií ----------
   const ownGames = $derived.by(() => {
@@ -24,14 +56,12 @@
     return [...seen.values()];
   });
   // porovnáváme jen s repertoáry, které se hráč opravdu učí (jinak se všemi)
-  const activeReps = $derived.by(() => {
-    const used = REPERTOIRES.filter((r) => r.lines.some((l) => cards[l.id]));
-    return used.length ? used : REPERTOIRES;
-  });
+  // … a vždy s vlastními variantami: partie podle nich není odchylka
+  const activeReps = $derived.by(() => activeRepertoires(REPERTOIRES, custom, cards));
   const devs = $derived(repertoireDeviations(ownGames, activeReps));
   const mine = $derived(devs.filter((d) => d.who === 'me').slice(0, 5));
   const theirs = $derived(devs.filter((d) => d.who === 'opp' && d.count >= 2).slice(0, 3));
-  const rep = $derived(REPERTOIRES.find((r) => r.id === id));
+  const rep = $derived(id === CUSTOM_REP_ID ? custom : REPERTOIRES.find((r) => r.id === id));
 
   // ---------- opakování s rozestupy (Leitnerovy krabičky) ----------
   interface Card {
@@ -42,7 +72,11 @@
   let cards = $state<Record<string, Card>>(
     (() => {
       try {
-        return JSON.parse(localStorage.getItem('sachmat.rep') ?? '{}');
+        const all: Record<string, Card> = JSON.parse(localStorage.getItem('sachmat.rep') ?? '{}');
+        // postup smazané vlastní varianty se mohl vrátit z jiného zařízení – uklidíme ho
+        const kept = dropCards(all, customRep.removed);
+        if (kept !== all) persist('sachmat.rep', kept);
+        return kept;
       } catch {
         return {};
       }
@@ -76,7 +110,8 @@
   let sessionDone = $state(0);
   let isNew = $state(false);
 
-  const myColor = $derived(rep?.side ?? 'w');
+  // vlastní varianty můžou být za obě barvy, proto rozhoduje barva varianty
+  const myColor = $derived(line?.side ?? rep?.side ?? 'w');
   const myTurnPly = (p: number) => (p % 2 === 0 ? 'w' : 'b') === myColor;
   const hint = $derived.by(() => {
     if (!line || finished || ply >= line.moves.length || !myTurnPly(ply)) return [];
@@ -182,7 +217,10 @@
   });
 </script>
 
-{#if !rep}
+{#if id === 'nova'}
+  <!-- jiné předvyplnění v adrese = nový editor -->
+  {#key route.path}<RepEditor />{/key}
+{:else if !rep}
   <section class="list">
     <a class="back" href="#/trenink">← Trénink</a>
     <h1>Trenažér zahájení</h1>
@@ -199,6 +237,60 @@
         </span>
       </a>
     {/each}
+
+    <h2 class="own">Moje varianty</h2>
+    {#if flash}<p class="card good-text" role="status">{flash}</p>{/if}
+    {#if custom.lines.length}
+      <a class="card item" href="#/trenink/repertoar/{CUSTOM_REP_ID}">
+        <strong>{custom.name}</strong>
+        <span class="muted small">{custom.description}</span>
+        <span class="meta">
+          {variant(custom.lines.length)} · naučeno {learned(custom.lines)} · na řadě {dueCount(custom.lines)}
+        </span>
+      </a>
+    {:else}
+      <p class="muted small">
+        Hraješ něco, co v repertoárech výše není? Přidej si vlastní variantu – zahraješ ji na šachovnici a trenažér ti ji bude opakovat stejně jako ostatní.
+      </p>
+    {/if}
+    <a class="button add" href="#/trenink/repertoar/nova">+ Přidat vlastní variantu</a>
+    {#if customRep.lines.length}
+      <details class="manage" open={customRep.lines.length <= 4}>
+        <summary>Spravovat moje varianty ({customRep.lines.length})</summary>
+        <ul class="devs">
+          {#each customRep.lines as l (l.id)}
+            <li class="card plain custom">
+              {#if editing === l.id}
+                <form
+                  class="rename"
+                  onsubmit={(e) => {
+                    e.preventDefault();
+                    saveRename();
+                  }}
+                >
+                  <input bind:value={editName} maxlength="80" aria-label="Název varianty" />
+                  <button class="primary" disabled={!editName.trim()}>Uložit</button>
+                  <button type="button" onclick={() => (editing = null)}>Zrušit</button>
+                </form>
+              {:else}
+                <strong>{l.name}</strong>
+              {/if}
+              <span class="small">{l.side === 'w' ? 'bílými' : 'černými'} · {lineText(l.moves)}</span>
+              {#if l.note}<span class="muted small">{l.note}</span>{/if}
+              <span class="muted small">
+                {!cards[l.id] ? 'nová – ještě jsi ji netrénoval' : cards[l.id].due <= today() ? 'opakování je na řadě' : `další opakování ${shortDate(cards[l.id].due)}`}
+              </span>
+              {#if editing !== l.id}
+                <span class="acts">
+                  <button class="link" onclick={() => startRename(l.id, l.name)}>Přejmenovat</button>
+                  <button class="link danger" onclick={() => removeCustom(l.id, l.name)}>Smazat</button>
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {/if}
 
     <h2 class="own">Z tvých partií</h2>
     {#if !ownGames.length}
@@ -227,6 +319,7 @@
             <li class="card plain">
               <strong>{d.count}× · {d.opening}</strong>
               <span>Po {d.path} přišlo <strong>{d.moveNo}{d.played}</strong> – tenhle tah v repertoáru nemáš (čekal jsi {d.expected.join(' nebo ')}).</span>
+              <a class="button answer" href={editorLink({ uci: d.uci, side: d.side, from: 'odchylka' })}>Přidat odpověď do repertoáru</a>
             </li>
           {/each}
         </ul>
@@ -248,7 +341,13 @@
     <div class="side">
       <a class="back" href="#/trenink/repertoar">← Repertoáry</a>
       <h1>{rep.name}</h1>
-      {#if !line}
+      {#if !rep.lines.length}
+        <div class="card">
+          <h2>Zatím tu nic není</h2>
+          <p>Vlastní variantu si přidáš na šachovnici – a trenažér ti ji pak bude opakovat.</p>
+          <a class="button primary" href="#/trenink/repertoar/nova">+ Přidat vlastní variantu</a>
+        </div>
+      {:else if !line}
         <div class="card">
           <h2>Na dnes hotovo ✓</h2>
           <p>Všechny varianty, které byly na řadě, máš zopakované. Další přijdou podle plánu opakování.</p>
@@ -301,6 +400,37 @@
   .devs .meta {
     color: var(--accent);
     font-weight: 600;
+  }
+  .devs .answer,
+  .add {
+    justify-self: start;
+  }
+  .devs .answer {
+    margin-top: 0.3rem;
+  }
+  .manage summary {
+    cursor: pointer;
+    padding: 0.7rem 0;
+    color: var(--accent);
+  }
+  .custom .small {
+    overflow-wrap: anywhere;
+  }
+  .acts {
+    display: flex;
+    gap: 1.2rem;
+  }
+  .acts .danger {
+    color: var(--bad);
+  }
+  .rename {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .rename input {
+    flex: 1;
+    min-width: 8rem;
   }
   .list {
     max-width: 46rem;

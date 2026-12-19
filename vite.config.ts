@@ -5,6 +5,8 @@ import netlify from '@netlify/vite-plugin';
 import pkg from './package.json' with { type: 'json' };
 
 const buildTime = new Date().toISOString();
+/** adresa testovacího serveru API (nastavuje playwright.config.ts) */
+const e2eApi = process.env.E2E_API;
 
 export default defineConfig({
   define: {
@@ -47,7 +49,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,webmanifest,woff2}'],
         // rozšířená sada úloh (~5 MB) a „lidská“ kniha zahájení se nestahují předem – jen co hráč použije
-        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*'],
+        // zkušební soupeř Maia (model 10,7 MB + běhové prostředí ONNX 14,8 MB) si soubory stáhne a uloží sám,
+        // až když si ho hráč vybere (src/lib/maia.worker.ts) – do instalace aplikace nepatří
+        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*', 'maia/**', '**/ort-wasm*'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/puzzles/'),
@@ -81,5 +85,7 @@ export default defineConfig({
   },
   preview: {
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+    // jen pro prohlížečové testy: /api/* obslouží testovací server (e2e/api), běžný náhled nic nepřeposílá
+    proxy: e2eApi ? { '/api': e2eApi, '/__e2e': e2eApi } : undefined,
   },
 });

@@ -10,6 +10,9 @@
   import { CLASS_ICON, CLASS_LABEL } from '../lib/coach';
   import { pending, go } from '../lib/store.svelte';
   import { isTyping } from '../lib/device';
+  import { editorLink, openingCut } from '../lib/repcustom';
+
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
   let { id }: { id?: string } = $props();
 
@@ -79,7 +82,7 @@
     const [y, m, day] = d.split('-').map(Number);
     return `${day}. ${m}. ${y}`;
   };
-  const kind = (g: ArchivedGame) => (g.source === 'online' ? 'online' : g.mode === 'real' ? 'naostro' : 's trenérem');
+  const kind = (g: ArchivedGame) => (g.source === 'vlastni' ? 'vlastní partie' : g.source === 'online' ? 'online' : g.mode === 'real' ? 'naostro' : 's trenérem');
   const outcomeLabel = { win: 'Výhra', loss: 'Prohra', draw: 'Remíza' } as const;
   const pgnResult = (g: ArchivedGame) => (g.outcome === 'draw' ? '1/2-1/2' : (g.outcome === 'win') === (g.myColor === 'w') ? '1-0' : '0-1');
 </script>
@@ -95,9 +98,10 @@
       Posledních {MAX_ARCHIVE} dohraných partií – proti počítači i online. Ke každé se můžeš vrátit, projít si ji s trenérem a
       zkusit znovu místa, kde jsi chyboval.
     </p>
+    <p><a href="#/trenink/import/vlastni">+ Zadat vlastní partii</a> <span class="muted small">(turnaj, partie u šachovnice, jiný web)</span></p>
     {#if !archive.length}
       <div class="card">
-        <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů).</p>
+        <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů) – nebo sem zadej partii hranou jinde.</p>
         <a class="button primary" href="#/hra">Zahrát partii</a>
       </div>
     {:else}
@@ -176,7 +180,7 @@
             {#each review.lines as l}<CoachText text={l} />{/each}
           </article>
         {/if}
-        <GameReport reviews={h.reviews} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
+        <GameReport reviews={h.reviews} times={game?.times} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
       {/if}
       {#if game.evals?.length}
         <EvalGraph values={game.evals} current={ply} {marks} onselect={setPly} />
@@ -193,6 +197,11 @@
             event: `Šachmat – ${kind(game)}`,
           })}
         />
+        {#if game.startFen === START && game.moves.length >= 4}
+          <a class="button" href={editorLink({ uci: game.moves.slice(0, 24), side: game.myColor, len: openingCut(game.myColor, game.moves.length), from: 'partie' })}>
+            📖 Uložit zahájení do repertoáru
+          </a>
+        {/if}
         <button class="link danger" onclick={remove}>Odstranit z archivu</button>
       </div>
     </div>

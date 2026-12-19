@@ -16,6 +16,8 @@
     try {
       const g = JSON.parse(localStorage.getItem('sachmat.weekGoal') ?? 'null') as WeekGoal | null;
       if (g && g.week === range.from && typeof g.days === 'number') return g;
+      // cíl minulého týdne si necháme – týdenní zpráva trenéra řekne, jestli se splnil
+      if (g && g.week === before.from) persist('sachmat.weekGoalPrev', g);
     } catch {
       /* navrhneme nový */
     }

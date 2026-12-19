@@ -1,6 +1,7 @@
 // Synchronizace dat mezi zařízeními (např. iPhone a iPad) přes server.
 // Na iOS má každá aplikace na ploše vlastní úložiště, proto se data posílají na server pod identitou hráče
 // a druhé zařízení se připojí jednorázovým kódem. Když se data změní na obou zařízeních, sloučí se.
+import { kv } from './kv';
 import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
 
@@ -29,7 +30,7 @@ const EMPTY: SyncMeta = { enabled: false, lastPull: null, hashes: {}, bases: {},
 
 function meta(): SyncMeta {
   try {
-    const m = { ...EMPTY, ...JSON.parse(localStorage.getItem(META) ?? '{}') } as SyncMeta;
+    const m = { ...EMPTY, ...JSON.parse(kv.getItem(META) ?? '{}') } as SyncMeta;
     if (!isObj(m.hashes)) m.hashes = {};
     if (!isObj(m.bases)) m.bases = {};
     if (!Array.isArray(m.skipped)) m.skipped = [];
@@ -39,7 +40,7 @@ function meta(): SyncMeta {
   }
 }
 function saveMeta(m: SyncMeta) {
-  localStorage.setItem(META, JSON.stringify(m));
+  kv.setItem(META, JSON.stringify(m));
 }
 
 export function syncEnabled(): boolean {
@@ -64,7 +65,7 @@ export function hash(s: string): string {
 }
 
 function syncKeys(): string[] {
-  return Object.keys(localStorage).filter((k) => k.startsWith('sachmat.') && !EXCLUDED.has(k));
+  return kv.keys().filter((k) => k.startsWith('sachmat.') && !EXCLUDED.has(k));
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -184,6 +185,11 @@ function mergeCourse(a: Json, b: Json): Json {
   const db = isObj(b.diagnosis) ? b.diagnosis : null;
   const diagnosis = da && db ? (str(db.date) > str(da.date) ? db : da) : (da ?? db);
   if (diagnosis) out.diagnosis = diagnosis;
+  // historie testů: sjednocení podle data (jeden test na den), nejvýš 12 posledních
+  const hist = new Map<string, Json>();
+  for (const src of [b, a])
+    for (const d of [...(Array.isArray(src.diagHistory) ? src.diagHistory : []), src.diagnosis]) if (isObj(d) && str(d.date)) hist.set(str(d.date), d);
+  if (hist.size) out.diagHistory = [...hist.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, d]) => d).slice(-12);
   const active = [str(a.active), str(b.active)].sort()[1];
   if (active) out.active = active;
   return out;
@@ -197,6 +203,22 @@ function mergeRep(a: Json, b: Json): Json {
     if (num(y.box) !== num(x.box)) return num(y.box) > num(x.box) ? y : x;
     return str(y.due) > str(x.due) ? y : x;
   });
+}
+
+/** Vlastní varianty zahájení: sjednocení podle id (platí později upravená); smazané se nevracejí. */
+function mergeRepCustom(a: Json, b: Json): Json {
+  if (!isObj(a) || !isObj(b)) return undefined;
+  // id smazané varianty → den smazání; u stejného id pozdější den
+  const removed = mergeByKey(isObj(a.removed) ? a.removed : {}, isObj(b.removed) ? b.removed : {}, (x, y) => (str(y) > str(x) ? y : x)) as Obj;
+  const byId = new Map<string, Obj>();
+  for (const l of [...(Array.isArray(a.lines) ? a.lines : []), ...(Array.isArray(b.lines) ? b.lines : [])] as Json[]) {
+    if (!isObj(l) || typeof l.id !== 'string' || l.id in removed) continue;
+    const prev = byId.get(l.id);
+    if (!prev || num(l.at) > num(prev.at)) byId.set(l.id, l);
+  }
+  // pořadí podle přidání – na všech zařízeních stejné
+  const key = (l: Obj) => `${str(l.created)}|${str(l.id)}`;
+  return { lines: [...byId.values()].sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0)), removed };
 }
 
 /** Hádej tah: lepší výsledek partie (podíl bodů); při shodě novější. */
@@ -336,6 +358,11 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
       return mergeCourse(a, b);
     case 'sachmat.rep':
       return mergeRep(a, b);
+    case 'sachmat.repCustom':
+      return mergeRepCustom(a, b);
+    case 'sachmat.ownGameDraft':
+      // rozpracovaná vlastní partie: platí později upravený koncept (hotový je prázdný)
+      return isObj(a) && isObj(b) ? (num(b.at) > num(a.at) ? b : a) : undefined;
     case 'sachmat.plans':
       // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
       return mergeByKey(a, b, (x, y) => x === true || y === true);
@@ -419,6 +446,8 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
     case 'sachmat.thinking':
     case 'sachmat.bookPos':
     case 'sachmat.changed':
+    case 'sachmat.jetu':
+    case 'sachmat.fullline':
       return isObj(a) && isObj(b) ? deepMerge(a, b) : undefined;
     default:
       // nastavení apod.: platí novější změna z jiného zařízení
@@ -461,15 +490,38 @@ interface PulledItem {
   updatedAt?: string;
 }
 
+type PushResult = { saved: string[]; conflicts: string[]; times?: Record<string, string>; rejected?: string[] };
+
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
   if (!m.enabled || !identity()) return false;
   let changedLocal = false;
 
-  // 1) stáhnout změny z ostatních zařízení
-  if (pull) {
-    const pulled = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(m.lastPull ?? '')}`);
-    for (const it of pulled.items) {
+  // co se tady od poslední synchronizace změnilo
+  const items: { key: string; value: string; base?: string }[] = [];
+  const skipped: string[] = [];
+  for (const k of syncKeys()) {
+    const v = kv.getItem(k);
+    if (v === null || hash(v) === m.hashes[k]) continue;
+    if (v.length > MAX_VALUE) skipped.push(k);
+    else items.push({ key: k, value: v, base: m.bases[k] });
+  }
+  const applySaved = (batch: typeof items, r: PushResult) => {
+    // konflikty (změněné mezitím jinde) se sloučí při úplné synchronizaci
+    for (const it of batch) {
+      if (!r.saved.includes(it.key)) continue;
+      m.hashes[it.key] = hash(it.value);
+      // čas zápisu ze serveru = základ pro příští zápis
+      if (r.times?.[it.key]) m.bases[it.key] = r.times[it.key];
+    }
+    for (const k of r.rejected ?? []) skipped.push(k);
+  };
+
+  // Úplná synchronizace: první dávka vlastních změn a stažení cizích jedním požadavkem.
+  // Server nejdřív přečte změny z ostatních zařízení a teprve pak zapíše naše; klíč změněný na obou
+  // stranách odmítne (konflikt) a pošle svou hodnotu – tady se sloučí a odešle příště.
+  const applyPulled = (list: PulledItem[]) => {
+    for (const it of list) {
       if (EXCLUDED.has(it.key)) continue;
       const remoteHash = hash(it.value);
       // tuhle verzi ze serveru teď známe – další zápis klíče staví na ní
@@ -477,56 +529,67 @@ async function doSync(pull: boolean): Promise<boolean> {
       // Ozvěna: server vrací hodnotu, kterou toto zařízení samo naposledy odeslalo (nebo už jednou převzalo).
       // Místní hodnota je stejná nebo novější – nesmí se přepsat starší verzí.
       if (remoteHash === m.hashes[it.key]) continue;
-      const local = localStorage.getItem(it.key);
+      const local = kv.getItem(it.key);
       if (local === null || hash(local) === m.hashes[it.key]) {
         // tady se od poslední synchronizace nic nezměnilo → převezmeme verzi z jiného zařízení
         if (local !== it.value) {
-          localStorage.setItem(it.key, it.value);
+          kv.setItem(it.key, it.value);
           changedLocal = true;
         }
       } else if (hash(local) !== remoteHash) {
         // změněno na obou stranách → sloučit; sloučená verze se níže odešle
         const merged = mergeValue(it.key, local, it.value);
         if (merged !== local) {
-          localStorage.setItem(it.key, merged);
+          kv.setItem(it.key, merged);
           changedLocal = true;
         }
       }
       m.hashes[it.key] = remoteHash;
     }
-    m.lastPull = pulled.serverTime;
+  };
+
+  let rest = items;
+  if (pull) {
+    const first = items.slice(0, BATCH);
+    rest = items.slice(BATCH);
+    const since = m.lastPull ?? '';
+    const r = await call<PushResult & { serverTime?: string; pulled?: PulledItem[] }>('sync', {
+      method: 'POST',
+      // `since` = společný požadavek (stažení + odeslání); `base` pro starší server, který ho nezná
+      body: JSON.stringify({ items: first, since, base: m.lastPull }),
+    });
+    let serverTime: string;
+    if (typeof r.serverTime === 'string') {
+      // Stažené hodnoty server četl před naším zápisem → posuzují se proti stavu před odesláním
+      // (jinak by vlastní starší odeslaná verze vypadala jako cizí změna a přepsala novější místní data).
+      applyPulled(r.pulled ?? []);
+      applySaved(first, r);
+      serverTime = r.serverTime;
+    } else {
+      // starší server společný požadavek nezná (jen uloží, co nekoliduje) → stáhneme zvlášť a zbytek odešleme znovu
+      applySaved(first, r);
+      const p = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(since)}`);
+      applyPulled(p.items);
+      serverTime = p.serverTime;
+      rest = [...first.filter((it) => !r.saved.includes(it.key)), ...rest];
+    }
+    m.lastPull = serverTime;
     // Stažená data se zapsala do úložiště, ale běžící aplikace má v paměti starý stav a prvním uložením
-    // by je přepsala. Proto hned skončíme: volající stránku obnoví a vlastní změny se odešlou potom.
+    // by je přepsala. Proto hned skončíme: volající stránku obnoví a zbylé změny se odešlou potom.
     if (changedLocal) {
       saveMeta(m);
       return true;
     }
   }
 
-  // 2) odeslat, co se tady změnilo
-  const items: { key: string; value: string; base?: string }[] = [];
-  const skipped: string[] = [];
-  for (const k of syncKeys()) {
-    const v = localStorage.getItem(k);
-    if (v === null || hash(v) === m.hashes[k]) continue;
-    if (v.length > MAX_VALUE) skipped.push(k);
-    else items.push({ key: k, value: v, base: m.bases[k] });
-  }
-  for (let i = 0; i < items.length; i += BATCH) {
-    const batch = items.slice(i, i + BATCH);
-    const r = await call<{ saved: string[]; conflicts: string[]; times?: Record<string, string>; rejected?: string[] }>('sync', {
+  for (let i = 0; i < rest.length; i += BATCH) {
+    const batch = rest.slice(i, i + BATCH);
+    const r = await call<PushResult>('sync', {
       method: 'POST',
       // `base` u položky: verze klíče, kterou zařízení zná; `base` celkově: pro starší server
       body: JSON.stringify({ items: batch, base: m.lastPull }),
     });
-    // konflikty (změněné mezitím jinde) se sloučí při příští úplné synchronizaci
-    for (const it of batch) {
-      if (!r.saved.includes(it.key)) continue;
-      m.hashes[it.key] = hash(it.value);
-      // čas zápisu ze serveru = základ pro příští zápis (starší server ho nevrací → příště rozhodne stažení)
-      if (r.times?.[it.key]) m.bases[it.key] = r.times[it.key];
-    }
-    for (const k of r.rejected ?? []) skipped.push(k);
+    applySaved(batch, r);
   }
   m.skipped = skipped;
   m.lastOk = new Date().toISOString();
@@ -571,7 +634,7 @@ export async function claimLinkCode(code: string): Promise<void> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
-  localStorage.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
+  kv.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
   // prázdné otisky = všechna místní data se berou jako změněná a sloučí se s daty z druhého zařízení
   saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });
   await syncNow();

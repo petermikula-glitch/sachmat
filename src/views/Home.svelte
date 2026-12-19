@@ -1,7 +1,10 @@
 <script lang="ts">
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
   import WeekCard from '../components/WeekCard.svelte';
+  import WeekReport from '../components/WeekReport.svelte';
   import { importState, checkNewGames } from '../lib/importCheck.svelte';
+  import { course } from '../lib/course.svelte';
+  import { retestDue } from '../lib/courseutil';
   import { stats, today, streak } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
   import { planProgress } from '../lib/plan';
@@ -152,7 +155,20 @@
     </a>
   {/if}
 
+  {#if retestDue(course, today())}
+    <a class="card resume" href="#/kurz/test">
+      <span class="ico"><Icon name="target" size={24} /></span>
+      <span class="grow">
+        <strong>Čas na kontrolní test</strong>
+        <span class="muted small">Od posledního testu uplynuly čtyři týdny. Dvacet minut ukáže, co se zlepšilo a co ne.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {/if}
+
   <WeekCard compact />
+
+  <WeekReport auto />
 
   <a class="card summary" href="#/profil">
     <dl>

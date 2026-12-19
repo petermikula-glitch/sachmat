@@ -10,6 +10,8 @@
   import { tryMove, cz, NAME } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { haptic } from '../lib/device';
+  import { fullLineStats } from '../lib/linedrills.svelte';
+  import { FULLLINE_ROUNDS } from '../lib/fullline';
   import {
     BALANCE_LABEL,
     BALANCE_ROUNDS,
@@ -389,7 +391,8 @@
     cands = [];
     shapes = [];
     // na pozadí si engine pozici rozebere, ať je vyhodnocení rychlé
-    void engine.analyse(f, { depth: 12, movetime: 1200, multipv: 5 });
+    // (výsledek tu nikdo nečeká – zrušený výpočet při odchodu z obrazovky není chyba)
+    engine.analyse(f, { depth: 12, movetime: 1200, multipv: 5 }).catch(() => {});
   }
   async function candMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
     if (type !== 'kandidati' || phase !== 'ask') return;
@@ -534,6 +537,14 @@
         </span>
       </a>
     {/each}
+    <a class="card link-card" href="#/trenink/propocet/varianta">
+      <span class="ic"><Icon name="check" size={28} /></span>
+      <span>
+        <strong>Varianta naráz</strong>
+        <span class="muted small">Zadej celou variantu – své tahy i odpovědi soupeře – a teprve pak ji nech zkontrolovat. Bez potvrzování po každém tahu, jako v partii.</span>
+        {#if fullLineStats.best}<span class="chip">rekord {fullLineStats.best} / {FULLLINE_ROUNDS}</span>{/if}
+      </span>
+    </a>
   </section>
 {:else}
   <section class="drill">

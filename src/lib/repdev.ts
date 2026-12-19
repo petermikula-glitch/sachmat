@@ -20,6 +20,7 @@ export interface RepLineLike {
 export interface RepertoireLike {
   id: string;
   name: string;
+  /** barva repertoáru; rozhoduje barva každé varianty (vlastní varianty jsou za obě barvy v jednom repertoáru) */
   side: 'w' | 'b';
   lines: RepLineLike[];
 }
@@ -38,8 +39,8 @@ const czSan = (s: string) => s.replace(/[NBRQK]/g, (x) => CZ[x]);
 function buildTree(reps: RepertoireLike[], side: 'w' | 'b'): Node {
   const root: Node = { kids: new Map(), san: '', rep: '', opening: '' };
   for (const r of reps) {
-    if (r.side !== side) continue;
     for (const l of r.lines) {
+      if (l.side !== side) continue;
       const c = new Chess();
       let n = root;
       for (const san of l.moves) {
@@ -76,6 +77,10 @@ export interface Deviation {
   /** tahy před odchylkou, česky („1.e4 e5 2.Jf3 Jc6“) */
   path: string;
   last: string;
+  /** moje barva v těch partiích */
+  side: 'w' | 'b';
+  /** tahy partie až po odchylku včetně (UCI) – podklad pro „Přidat odpověď do repertoáru“ */
+  uci: string[];
 }
 
 /** Odchylky od repertoáru seřazené podle četnosti (nejdřív moje, pak soupeřovy). */
@@ -118,6 +123,8 @@ export function repertoireDeviations(games: OpeningGame[], reps: RepertoireLike[
         rep: first.rep,
         path: path.join(' '),
         last: g.d,
+        side: g.c,
+        uci: g.m.slice(0, i + 1),
       };
       dev.count++;
       if (g.d > dev.last) dev.last = g.d;

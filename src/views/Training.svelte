@@ -4,6 +4,9 @@
   import { ENDGAMES } from '../content/endgames';
   import Icon, { type IconName } from '../components/Icon.svelte';
   import { woodpecker } from '../lib/drills.svelte';
+  import { jetuStats, fullLineStats } from '../lib/linedrills.svelte';
+  import { JETU_ROUNDS } from '../lib/tacticornot';
+  import { FULLLINE_ROUNDS } from '../lib/fullline';
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
   import { LESSONS } from '../content/curriculum';
   import { weakestTheme } from '../lib/plan';
@@ -55,9 +58,11 @@
         { href: '#/trenink/chyby', icon: 'target', title: 'Moje chyby', sub: due ? `${due} na řadě` : 'z tvých partií' },
         { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
         { href: '#/trenink/zmena', icon: 'eye', title: 'Co se změnilo?', sub: 'po tahu soupeře' },
+        { href: '#/trenink/jetu', icon: 'bolt', title: 'Je tu vůbec něco?', sub: jetuStats.best ? `rekord ${jetuStats.best}/${JETU_ROUNDS}` : 'kombinace, nebo klid?' },
         { href: '#/ulohy', icon: 'puzzle', title: 'Taktické úlohy', sub: `${PUZZLE_TOTAL_TEXT} · ${stats.puzzleRating}` },
         { href: '#/trenink/bourka', icon: 'clock', title: 'Bouřka úloh', sub: stats.stormBest ? `rekord ${stats.stormBest}` : '3 minuty naplno' },
         { href: '#/trenink/propocet', icon: 'brain', title: 'Propočet', sub: 'naslepo, kandidáti' },
+        { href: '#/trenink/propocet/varianta', icon: 'check', title: 'Varianta naráz', sub: fullLineStats.best ? `rekord ${fullLineStats.best}/${FULLLINE_ROUNDS}` : 'celý propočet bez nápovědy' },
         { href: '#/trenink/datel', icon: 'repeat', title: 'Woodpecker', sub: woodpecker.set ? `cyklus ${woodpecker.set.cycles.length || 1}` : 'sada dokola' },
       ],
     },
@@ -81,6 +86,7 @@
         { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
         { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy, slabiny' },
         { href: '#/trenink/import', icon: 'upload', title: 'Partie z Lichess', sub: 'i Chess.com' },
+        { href: '#/trenink/import/vlastni', icon: 'list', title: 'Vlastní partie', sub: 'zápis z turnaje' },
         { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'analýza enginem' },
       ],
     },

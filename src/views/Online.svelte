@@ -373,6 +373,14 @@
       </button>
     </div>
 
+    <a class="card duel-link" href="#/online/s">
+      <span class="grow">
+        <strong>🧩 Souboj v úlohách</strong>
+        <span class="muted small">Stejných deset úloh pro tebe i kamaráda. Kdo jich vyřeší víc?</span>
+      </span>
+      <span aria-hidden="true">→</span>
+    </a>
+
     <div class="card">
       <h2>Mám kód od kamaráda</h2>
       <form
@@ -625,5 +633,15 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .duel-link {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  .duel-link .grow {
+    flex: 1;
+    display: grid;
+    gap: 0.15rem;
   }
 </style>

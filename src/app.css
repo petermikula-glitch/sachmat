@@ -305,6 +305,13 @@ nav.bottom a.active .i {
 .toast .link {
   color: #1c1a17;
 }
+.toast.warn {
+  background: #ffa94d;
+}
+.toast a {
+  color: #1c1a17;
+  font-weight: 600;
+}
 /* šachovnice: barvy polí jako Lichess „brown“ */
 cg-wrap,
 .cg-wrap {

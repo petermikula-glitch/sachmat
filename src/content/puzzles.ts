@@ -2,6 +2,7 @@
 // Formát: fen = pozice, kde je řešitel na tahu; moves = řešení v UCI
 // (tahy řešitele a odpovědi soupeře se střídají).
 // Velká sada úloh pochází z otevřené databáze Lichess (CC0): https://database.lichess.org/#puzzles
+import { FILTERS } from './themes';
 
 export interface Puzzle {
   id: string;
@@ -236,6 +237,9 @@ export function loadBasePuzzles(): Promise<Puzzle[]> {
 export async function loadPuzzles(filter?: string): Promise<Puzzle[]> {
   const out = [...(await loadBasePuzzles())];
   if (filter && CHUNKED.includes(filter)) await loadChunk(filter);
+  // témata bez vlastní sady berou úlohy ze sad, kde je jich nejvíc
+  const extra = filter ? FILTERS.find((f) => f.id === filter)?.sets : undefined;
+  if (extra) await Promise.all(extra.filter((c) => CHUNKED.includes(c)).map((c) => loadChunk(c)));
   for (const list of chunks.values()) out.push(...list);
   return out;
 }

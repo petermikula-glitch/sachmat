@@ -1,8 +1,9 @@
 // Sdílený stav aplikace uložený v zařízení (localStorage).
+import { kv, reportStorageProblem } from './kv';
 
 function load<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = kv.getItem(key);
     return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
   } catch {
     return fallback;
@@ -11,9 +12,11 @@ function load<T>(key: string, fallback: T): T {
 
 export function persist(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* plné úložiště – ignorujeme */
+    kv.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    // plné úložiště: změna se neuložila – hráč to musí vědět, jinak o postup přijde potichu
+    console.error('Uložení se nepovedlo', key, e);
+    reportStorageProblem('full');
   }
 }
 
@@ -36,6 +39,8 @@ export interface Settings {
   squareNames: boolean;
   /** rady trenéra ve vyskakovacím okně na telefonu a iPadu na výšku */
   coachPopup: boolean;
+  /** číslo na ikoně aplikace: chyby čekající na zopakování */
+  badgeDue: boolean;
   /** barvy šachovnice */
   boardTheme: BoardTheme;
   /** sada figur */
@@ -48,8 +53,8 @@ export interface Settings {
   premove: boolean;
   /** úvodní průvodce už proběhl */
   onboarded: boolean;
-  /** styl soupeře v partii s trenérem */
-  opponentStyle: 'engine' | 'human';
+  /** styl soupeře v partii s trenérem ('maia' = zkušební neuronová síť, viz lib/maia.ts) */
+  opponentStyle: 'engine' | 'human' | 'maia';
   /** nápověda otázkami (hráč odpovídá ťuknutím na pole) */
   socraticHints: boolean;
   /** v kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“ */
@@ -68,6 +73,8 @@ export interface Settings {
   playerName?: string;
   /** přístupový kód k AI trenérovi (bez něj se AI trenér v aplikaci vůbec neukazuje) */
   aiCode?: string;
+  /** AI trenér píše týdenní zprávu sám (jednou za týden) */
+  weekReportAuto?: boolean;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -131,6 +138,7 @@ export const settings = $state<Settings>(
     remindHour: null,
     squareNames: false,
     coachPopup: true,
+    badgeDue: true,
     boardTheme: 'brown',
     pieceSet: 'cburnett',
     appTheme: 'auto',

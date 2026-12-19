@@ -1,33 +1,13 @@
 // Online API nad databází v paměti (PGlite) se stejnými migracemi jako na Netlify.
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { installNetlifyEnv } from './support/netlify-env';
+import { pg } from './support/netlify-database';
 
-const { pg } = vi.hoisted(() => ({ pg: { db: null as unknown as import('@electric-sql/pglite').PGlite } }));
+// stejné náhrady (PGlite, web-push bez odesílání) používá i server pro prohlížečové testy (e2e/api)
+vi.mock('@netlify/database', () => import('./support/netlify-database'));
+vi.mock('web-push', () => import('./support/web-push'));
 
-vi.mock('@netlify/database', async () => {
-  const { PGlite } = await import('@electric-sql/pglite');
-  pg.db = new PGlite();
-  const dir = 'netlify/database/migrations';
-  const ready = (async () => {
-    for (const d of readdirSync(dir).sort()) await pg.db.exec(readFileSync(`${dir}/${d}/migration.sql`, 'utf8'));
-  })();
-  return {
-    getDatabase: () => ({
-      sql: async (strings: TemplateStringsArray, ...vals: unknown[]) => {
-        await ready;
-        let text = strings[0];
-        vals.forEach((_, i) => (text += '$' + (i + 1) + strings[i + 1]));
-        return (await pg.db.query(text, vals)).rows;
-      },
-    }),
-  };
-});
-vi.mock('web-push', () => {
-  const m = { generateVAPIDKeys: () => ({ publicKey: 'x', privateKey: 'y' }), sendNotification: async () => ({}) };
-  return { ...m, default: m };
-});
-
-(globalThis as unknown as { Netlify: unknown }).Netlify = { env: { get: () => undefined } };
+const env = installNetlifyEnv();
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let handler: (req: Request, ctx: unknown) => Promise<Response>;
@@ -251,5 +231,123 @@ describe('rozpis turnaje', () => {
         expect(Math.abs(whites - (games - whites))).toBeLessThanOrEqual(2);
       }
     }
+  });
+});
+
+describe('hlášení problémů a úklid', () => {
+  it('uloží hlášení a správci ho vypíše jen se správným klíčem', async () => {
+    const [s1, r1] = await call('report', undefined, { message: 'V úloze se nedalo táhnout', route: 'ulohy', version: '0.14.0', detail: { screen: '402×874', errors: [] } });
+    expect(s1).toBe(201);
+    expect(r1.ok).toBe(true);
+    expect((await call('report', undefined, { message: ' a ' }))[0]).toBe(400);
+
+    // bez nastaveného klíče výpis neexistuje
+    const list = async (key?: string) => {
+      const req = new Request('http://localhost/api/reports?limit=5', { headers: key ? { 'x-admin-key': key } : {} });
+      const res = await handler(req, { params: { '0': 'reports' }, waitUntil: () => {} });
+      return [res.status, await res.json()] as [number, Json];
+    };
+    expect((await list('cokoli-dost-dlouhe-1234'))[0]).toBe(404);
+    env.ADMIN_KEY = 'tajny-klic-spravce-0001';
+    expect((await list())[0]).toBe(404);
+    expect((await list('tajny-klic-spravce-0002'))[0]).toBe(404);
+    const [s2, out] = await list('tajny-klic-spravce-0001');
+    expect(s2).toBe(200);
+    expect(out.reports[0]).toMatchObject({ message: 'V úloze se nedalo táhnout', route: 'ulohy', version: '0.14.0' });
+    expect(out.reports[0].detail.screen).toBe('402×874');
+    delete env.ADMIN_KEY;
+  });
+
+  it('denní limit hlášení z jedné adresy', async () => {
+    let last = 0;
+    for (let i = 0; i < 10; i++) last = (await call('report', undefined, { message: `hlášení ${i}` }))[0];
+    expect(last).toBe(429);
+  });
+
+  it('příliš velká příloha se zkrátí, hlášení se neztratí', async () => {
+    await pg.query('DELETE FROM reports');
+    const [s] = await call('report', undefined, { message: 'velké', detail: { blob: 'x'.repeat(60_000) } });
+    expect(s).toBe(201);
+    const { rows } = await pg.query<{ detail: string }>('SELECT detail FROM reports');
+    expect(rows[0].detail.length).toBeLessThanOrEqual(30_000);
+    expect(JSON.parse(rows[0].detail).zkraceno).toBe(true);
+  });
+
+  it('úklid smaže staré pozvánky a prošlé kódy, dohrané partie nechá', async () => {
+    const { cleanup } = await import('../netlify/functions/remind.mts');
+    const p = await player('Uklízeč');
+    const [, fresh] = await call('games', p.token, { color: 'w' });
+    const [, stale] = await call('games', p.token, { color: 'w' });
+    await pg.query(`UPDATE games SET created_at = NOW() - INTERVAL '9 days' WHERE id = $1`, [stale.id]);
+    const { rows: before } = await pg.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM games WHERE status <> 'waiting'`);
+    await pg.query(`UPDATE games SET created_at = NOW() - INTERVAL '400 days' WHERE status <> 'waiting'`);
+    await pg.query(`INSERT INTO reports (ip_hash, message, created_at) VALUES ('x', 'staré', NOW() - INTERVAL '200 days')`);
+    const out = await cleanup();
+    expect(out.waitingGames).toBe(1);
+    expect(out.reports).toBe(1);
+    expect(Object.values(out).every((n) => n >= 0)).toBe(true);
+    const ids = (await pg.query<{ id: string }>(`SELECT id FROM games WHERE status = 'waiting'`)).rows.map((r) => r.id);
+    expect(ids).toContain(fresh.id);
+    expect(ids).not.toContain(stale.id);
+    const { rows: after } = await pg.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM games WHERE status <> 'waiting'`);
+    expect(after[0].n).toBe(before[0].n);
+    expect(before[0].n).toBeGreaterThan(0);
+  });
+});
+
+describe('souboj v úlohách', () => {
+  const IDS = Array.from({ length: 10 }, (_, i) => `pz${i}Abc`);
+  const res = (n: number, ms: number) => ({ answers: IDS.map((_, i) => i < n), ms });
+
+  it('založení, připojení, výsledky a vítěz', async () => {
+    const a = await player('Anna');
+    const b = await player('Bob');
+    const c = await player('Cyril');
+    expect((await call('duels', a.token, { puzzles: IDS.slice(0, 9), rating: 1200 }))[0]).toBe(400);
+    expect((await call('duels', a.token, { puzzles: [...IDS.slice(0, 9), IDS[0]], rating: 1200 }))[0]).toBe(400);
+    const [s, d] = await call('duels', a.token, { puzzles: IDS, rating: 1200 });
+    expect(s).toBe(201);
+    expect(d).toMatchObject({ role: 'creator', opponent: null, mine: null, finished: false });
+    expect(d.puzzles).toEqual(IDS);
+
+    // host vidí úlohy, ale výsledek odevzdat nemůže, dokud se nepřipojí
+    expect((await call(`duels/${d.id}`, b.token))[1].role).toBe('guest');
+    expect((await call(`duels/${d.id}/result`, b.token, res(5, 1000)))[0]).toBe(403);
+    const [sj, joined] = await call(`duels/${d.id}/join`, b.token, {});
+    expect(sj).toBe(200);
+    expect(joined).toMatchObject({ role: 'opponent', opponent: { name: 'Anna' } });
+    expect((await call(`duels/${d.id}/join`, c.token, {}))[0]).toBe(409);
+
+    // Bob odevzdá první: Annin výsledek nevidí (ještě není), Anna nevidí Bobův, dokud neodevzdá svůj
+    const [, rb] = await call(`duels/${d.id}/result`, b.token, res(6, 90_000));
+    expect(rb).toMatchObject({ mine: { solved: 6 }, theirs: null, theirsDone: false, finished: false });
+    const [, va] = await call(`duels/${d.id}`, a.token);
+    expect(va).toMatchObject({ mine: null, theirs: null, theirsDone: true });
+    expect((await call(`duels/${d.id}/result`, b.token, res(10, 1)))[0]).toBe(409);
+    const [, ra] = await call(`duels/${d.id}/result`, a.token, res(6, 80_000));
+    expect(ra).toMatchObject({ mine: { solved: 6, ms: 80_000 }, theirs: { solved: 6 }, finished: true, winner: 1 });
+    expect((await call(`duels/${d.id}`, b.token))[1]).toMatchObject({ winner: -1, finished: true });
+    const [, list] = await call('duels', a.token);
+    expect(list.duels.map((x: Json) => x.id)).toContain(d.id);
+  });
+
+  it('výzva konkrétnímu hráči: jiný se připojit nemůže, vyzvaný ji vidí v seznamu', async () => {
+    const a = await player('Dana');
+    const b = await player('Emil');
+    const c = await player('Filip');
+    const [, d] = await call('duels', a.token, { puzzles: IDS, rating: 1500, opponent: b.id });
+    expect(d.invited).toBe(true);
+    expect((await call(`duels/${d.id}/join`, c.token, {}))[0]).toBe(403);
+    expect((await call('duels', b.token))[1].duels.map((x: Json) => x.id)).toContain(d.id);
+    expect((await call(`duels/${d.id}/join`, b.token, {}))[0]).toBe(200);
+    expect((await call('duels', a.token, { puzzles: IDS, rating: 1500, opponent: a.id }))[0]).toBe(400);
+  });
+
+  it('vítěz: víc vyřešených, při shodě rychlejší', async () => {
+    const { duelWinner } = await import('../netlify/functions/api.mts');
+    const r = (solved: number, ms: number) => ({ solved, ms, answers: [] });
+    expect(duelWinner(r(7, 99_000), r(6, 1000))).toBe(1);
+    expect(duelWinner(r(6, 50_000), r(6, 40_000))).toBe(-1);
+    expect(duelWinner(r(6, 40_000), r(6, 40_000))).toBe(0);
   });
 });

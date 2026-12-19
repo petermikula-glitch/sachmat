@@ -889,8 +889,8 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
     model: COACH_MODEL,
     max_tokens: 4000,
     system: [{ type: 'text', text: COACH_SYSTEM, cache_control: { type: 'ephemeral' } }],
-    // rozbor celé partie si zaslouží víc přemýšlení, rychlé otázky stačí s nízkým úsilím
-    output_config: { effort: body.kind === 'game' ? 'medium' : 'low' },
+    // rozbor celé partie a týdenní zpráva si zaslouží víc přemýšlení, rychlé otázky stačí s nízkým úsilím
+    output_config: { effort: body.kind === 'game' || body.kind === 'week' ? 'medium' : 'low' },
     messages,
   });
 
@@ -948,13 +948,18 @@ const SYNC_MAX_KEYS = 60;
 const SYNC_MAX_TOTAL = 80;
 
 async function syncPull(me: Player, since: string | null) {
-  const [{ now }] = await db.sql<{ now: Date }>`SELECT NOW() AS now`;
   const sinceDate = since && !Number.isNaN(Date.parse(since)) ? new Date(since) : new Date(0);
-  const rows = await db.sql<{ key: string; value: string; updated_at: Date }>`
-    SELECT key, value, updated_at FROM player_data WHERE player_id = ${me.id} AND updated_at > ${sinceDate}`;
+  // Jeden dotaz vrátí čas serveru i změněné klíče. NOW() je začátek dotazu, takže co se zapíše až během něj,
+  // má pozdější čas a příště se stáhne znovu (dvojí doručení nevadí, vynechání ano).
+  const rows = await db.sql<{ now: Date; key: string | null; value: string | null; updated_at: Date | null }>`
+    SELECT NOW() AS now, pd.key, pd.value, pd.updated_at
+    FROM (SELECT 1) AS one
+    LEFT JOIN player_data pd ON pd.player_id = ${me.id} AND pd.updated_at > ${sinceDate}`;
   return {
-    serverTime: new Date(now).toISOString(),
-    items: rows.map((r) => ({ key: r.key, value: r.value, updatedAt: new Date(r.updated_at).toISOString() })),
+    serverTime: new Date(rows[0].now).toISOString(),
+    items: rows
+      .filter((r) => r.key !== null)
+      .map((r) => ({ key: r.key!, value: r.value!, updatedAt: new Date(r.updated_at!).toISOString() })),
   };
 }
 
@@ -965,6 +970,17 @@ async function syncPull(me: Player, since: string | null) {
  * (čas posledního stažení). Časy se porovnávají na milisekundy – přesněji je klient nezná.
  * Příliš velká položka se přeskočí (vrátí se v `rejected`) a ostatní se uloží.
  */
+/**
+ * Stažení i odeslání jedním požadavkem (novější klient): polovina cest na server.
+ * Nejdřív se přečte, co se změnilo jinde od `since`, teprve pak se zapíšou změny tohoto zařízení –
+ * vlastní zápisy se tak nevracejí zpět a u konfliktu klient dostane hodnotu, se kterou má slučovat.
+ */
+async function syncBoth(me: Player, items: unknown, since: unknown) {
+  const pulled = await syncPull(me, typeof since === 'string' ? since : null);
+  const pushed = Array.isArray(items) && items.length ? await syncPush(me, items, null) : { saved: [], conflicts: [], times: {}, rejected: [] };
+  return { ...pushed, serverTime: pulled.serverTime, pulled: pulled.items };
+}
+
 async function syncPush(me: Player, items: unknown, base: unknown) {
   if (!Array.isArray(items) || items.length > SYNC_MAX_KEYS) throw new HttpError(400, 'Neplatná data.');
   const parseDate = (v: unknown): Date | null => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v) : null);
@@ -987,18 +1003,24 @@ async function syncPush(me: Player, items: unknown, base: unknown) {
   const saved: string[] = [];
   const conflicts: string[] = [];
   const times: Record<string, string> = {};
-  for (const it of list) {
-    const rows = await db.sql<{ key: string; updated_at: Date }>`
+  // každý klíč je samostatný zápis (různé řádky) → mohou běžet souběžně, ne jeden po druhém
+  const results = await Promise.all(
+    list.map(
+      (it) => db.sql<{ key: string; updated_at: Date }>`
       INSERT INTO player_data (player_id, key, value, updated_at)
       VALUES (${me.id}, ${it.key}, ${it.value}, clock_timestamp())
       ON CONFLICT (player_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp()
       WHERE date_trunc('milliseconds', player_data.updated_at) <= ${it.base ?? baseDate}
-      RETURNING key, updated_at`;
+      RETURNING key, updated_at`,
+    ),
+  );
+  list.forEach((it, i) => {
+    const rows = results[i];
     if (rows.length) {
       saved.push(it.key);
       times[it.key] = new Date(rows[0].updated_at).toISOString();
     } else conflicts.push(it.key);
-  }
+  });
   return { saved, conflicts, times, rejected };
 }
 
@@ -1074,9 +1096,231 @@ async function countSignup(ip: string | undefined) {
   if (count > SIGNUP_LIMIT) throw new HttpError(429, 'Z této sítě dnes vzniklo příliš mnoho hráčů. Zkus to zítra.');
 }
 
+// ---------- souboj v úlohách ----------
+
+interface DuelRow {
+  id: string;
+  creator_id: string;
+  opponent_id: string | null;
+  invited_id: string | null;
+  puzzles: string;
+  rating: number;
+  creator_result: string | null;
+  opponent_result: string | null;
+  created_at: Date;
+  finished_at: Date | null;
+}
+interface DuelResult {
+  solved: number;
+  ms: number;
+  answers: boolean[];
+}
+const DUEL_SIZE = 10;
+const DUEL_OPEN_LIMIT = 10;
+
+function parseDuelResult(v: string | null): DuelResult | null {
+  if (!v) return null;
+  try {
+    return JSON.parse(v) as DuelResult;
+  } catch {
+    return null;
+  }
+}
+
+/** Kdo vyhrál: víc vyřešených; při shodě kratší čas. 0 = nerozhodně. */
+export function duelWinner(a: DuelResult, b: DuelResult): 1 | 0 | -1 {
+  if (a.solved !== b.solved) return a.solved > b.solved ? 1 : -1;
+  if (a.ms !== b.ms) return a.ms < b.ms ? 1 : -1;
+  return 0;
+}
+
+async function duelView(d: DuelRow, me: Player) {
+  const iAmCreator = d.creator_id === me.id;
+  const otherId = iAmCreator ? d.opponent_id : d.creator_id;
+  const [other] = otherId ? await db.sql<Player>`SELECT id, name FROM players WHERE id = ${otherId}` : [];
+  const mine = parseDuelResult(iAmCreator ? d.creator_result : d.opponent_result);
+  const theirs = parseDuelResult(iAmCreator ? d.opponent_result : d.creator_result);
+  return {
+    id: d.id,
+    puzzles: JSON.parse(d.puzzles) as string[],
+    rating: d.rating,
+    createdAt: new Date(d.created_at).toISOString(),
+    role: iAmCreator ? 'creator' : d.opponent_id === me.id ? 'opponent' : 'guest',
+    opponent: other ? { id: other.id, name: other.name } : null,
+    invited: !!d.invited_id,
+    mine,
+    // soupeřův výsledek uvidím až po odevzdání svého – ať je to souboj, ne opisování
+    theirs: mine ? theirs : null,
+    theirsDone: !!theirs,
+    finished: !!d.finished_at,
+    winner: mine && theirs ? duelWinner(mine, theirs) : null,
+  };
+}
+
+async function loadDuel(id: string): Promise<DuelRow> {
+  const [d] = await db.sql<DuelRow>`SELECT * FROM duels WHERE id = ${id}`;
+  if (!d) throw new HttpError(404, 'Souboj nenalezen.');
+  return d;
+}
+
+async function duelRoutes(req: Request, parts: string[], body: Record<string, unknown>, me: Player, context: Context): Promise<Response> {
+  const method = req.method;
+  // GET /api/duels – moje souboje (posledních 20)
+  if (parts.length === 1 && method === 'GET') {
+    const rows = await db.sql<DuelRow>`
+      SELECT * FROM duels WHERE creator_id = ${me.id} OR opponent_id = ${me.id} OR (invited_id = ${me.id} AND opponent_id IS NULL)
+      ORDER BY created_at DESC LIMIT 20`;
+    return Response.json({ duels: await Promise.all(rows.map((d) => duelView(d, me))) });
+  }
+  // POST /api/duels {puzzles, rating, opponent?} – nový souboj
+  if (parts.length === 1 && method === 'POST') {
+    const ids = Array.isArray(body.puzzles) ? body.puzzles.map(String) : [];
+    if (ids.length !== DUEL_SIZE || new Set(ids).size !== DUEL_SIZE || !ids.every((x) => /^[A-Za-z0-9_-]{3,24}$/.test(x)))
+      throw new HttpError(400, 'Neplatný výběr úloh.');
+    const [{ n }] = await db.sql<{ n: number }>`
+      SELECT COUNT(*)::int AS n FROM duels WHERE creator_id = ${me.id} AND finished_at IS NULL AND created_at > NOW() - INTERVAL '7 days'`;
+    if (n >= DUEL_OPEN_LIMIT) throw new HttpError(429, 'Máš hodně rozehraných soubojů. Nejdřív některý dohraj.');
+    let invited: string | null = null;
+    if (typeof body.opponent === 'string' && body.opponent) {
+      const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${body.opponent}`.catch(() => []);
+      if (!p || p.id === me.id) throw new HttpError(400, 'Tohoto hráče vyzvat nejde.');
+      invited = p.id;
+    }
+    let id = '';
+    for (let i = 0; i < 5 && !id; i++) {
+      const c = randomCode(6);
+      const rows = await db.sql`SELECT 1 FROM duels WHERE id = ${c}`;
+      if (!rows.length) id = c;
+    }
+    if (!id) throw new HttpError(500, 'Nepodařilo se vytvořit kód souboje.');
+    const rating = Math.max(0, Math.min(3500, Math.round(Number(body.rating) || 0)));
+    const [d] = await db.sql<DuelRow>`
+      INSERT INTO duels (id, creator_id, invited_id, puzzles, rating) VALUES (${id}, ${me.id}, ${invited}, ${JSON.stringify(ids)}, ${rating}) RETURNING *`;
+    if (invited)
+      context.waitUntil(
+        notify(invited, { title: 'Výzva na souboj v úlohách', body: `${me.name} tě vyzývá: stejných ${DUEL_SIZE} úloh, kdo jich vyřeší víc?`, gameId: '', url: `/#/online/s/${id}` }).catch(() => {}),
+      );
+    return Response.json(await duelView(d, me), { status: 201 });
+  }
+  const id = String(parts[1] ?? '').toUpperCase();
+  let d = await loadDuel(id);
+  // GET /api/duels/:id
+  if (parts.length === 2 && method === 'GET') return Response.json(await duelView(d, me));
+  // POST /api/duels/:id/join – druhý hráč se přidá (jen jeden; u výzvy jen vyzvaný)
+  if (parts[2] === 'join' && method === 'POST') {
+    if (d.creator_id === me.id || d.opponent_id === me.id) return Response.json(await duelView(d, me));
+    if (d.invited_id && d.invited_id !== me.id) throw new HttpError(403, 'Tento souboj je výzva pro jiného hráče.');
+    const rows = await db.sql<DuelRow>`UPDATE duels SET opponent_id = ${me.id} WHERE id = ${id} AND opponent_id IS NULL RETURNING *`;
+    if (!rows.length) throw new HttpError(409, 'Souboj už má druhého hráče.');
+    return Response.json(await duelView(rows[0], me));
+  }
+  // POST /api/duels/:id/result {solved, ms, answers} – odevzdání výsledku (jednou)
+  if (parts[2] === 'result' && method === 'POST') {
+    const creator = d.creator_id === me.id;
+    if (!creator && d.opponent_id !== me.id) throw new HttpError(403, 'V tomto souboji nehraješ.');
+    const answers = Array.isArray(body.answers) ? body.answers.slice(0, DUEL_SIZE).map((x) => x === true) : [];
+    if (answers.length !== DUEL_SIZE) throw new HttpError(400, 'Neúplný výsledek.');
+    const result: DuelResult = {
+      solved: answers.filter(Boolean).length,
+      ms: Math.max(0, Math.min(3 * 3600_000, Math.round(Number(body.ms) || 0))),
+      answers,
+    };
+    const value = JSON.stringify(result);
+    const rows = creator
+      ? await db.sql<DuelRow>`UPDATE duels SET creator_result = ${value} WHERE id = ${id} AND creator_result IS NULL RETURNING *`
+      : await db.sql<DuelRow>`UPDATE duels SET opponent_result = ${value} WHERE id = ${id} AND opponent_result IS NULL RETURNING *`;
+    if (!rows.length) throw new HttpError(409, 'Výsledek už jsi odevzdal.');
+    d = rows[0];
+    const other = creator ? d.opponent_id : d.creator_id;
+    if (d.creator_result && d.opponent_result) {
+      const [f] = await db.sql<DuelRow>`UPDATE duels SET finished_at = NOW() WHERE id = ${id} AND finished_at IS NULL RETURNING *`;
+      if (f) d = f;
+      const theirs = parseDuelResult(creator ? d.opponent_result : d.creator_result)!;
+      const w = duelWinner(theirs, result);
+      if (other)
+        context.waitUntil(
+          notify(other, {
+            title: 'Souboj v úlohách dohrán',
+            body: `${me.name} má ${result.solved} z ${DUEL_SIZE}, ty ${theirs.solved}. ${w === 1 ? 'Vyhrál(a) jsi!' : w === -1 ? 'Tentokrát prohra.' : 'Nerozhodně.'}`,
+            gameId: '',
+            url: `/#/online/s/${id}`,
+          }).catch(() => {}),
+        );
+    } else if (other) {
+      context.waitUntil(
+        notify(other, { title: 'Souboj v úlohách', body: `${me.name} už má hotovo. Jsi na řadě!`, gameId: '', url: `/#/online/s/${id}` }).catch(() => {}),
+      );
+    }
+    return Response.json(await duelView(d, me));
+  }
+  throw new HttpError(404, 'Neznámá akce.');
+}
+
+// ---------- hlášení problémů ----------
+
+const REPORT_DAILY_LIMIT = 8;
+const REPORT_MAX_TEXT = 2000;
+const REPORT_MAX_DETAIL = 30_000;
+
+/** Uloží hlášení od hráče. Bez přihlášení; limit na adresu a den, ať tabulku nejde zaplavit. */
+async function saveReport(body: Record<string, unknown>, ip: string | undefined) {
+  const message = String(body.message ?? '').trim().slice(0, REPORT_MAX_TEXT);
+  if (message.length < 3) throw new HttpError(400, 'Napiš prosím, co se stalo.');
+  let detail = '{}';
+  try {
+    detail = JSON.stringify(body.detail ?? {});
+  } catch {
+    detail = '{}';
+  }
+  if (detail.length > REPORT_MAX_DETAIL) detail = JSON.stringify({ zkraceno: true, text: detail.slice(0, REPORT_MAX_DETAIL - 100) });
+  const ipHash = await sha256(`report:${ip ?? 'neznama'}`);
+  const [{ n }] = await db.sql<{ n: number }>`
+    SELECT COUNT(*)::int AS n FROM reports WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 day'`;
+  if (n >= REPORT_DAILY_LIMIT) throw new HttpError(429, 'Dnes už přišlo hodně hlášení. Zkus to prosím zítra.');
+  const [row] = await db.sql<{ id: string }>`
+    INSERT INTO reports (ip_hash, version, route, message, detail)
+    VALUES (${ipHash}, ${String(body.version ?? '').slice(0, 40)}, ${String(body.route ?? '').slice(0, 200)}, ${message}, ${detail})
+    RETURNING id`;
+  return { ok: true, id: String(row.id) };
+}
+
+/** Porovnání dvou textů v konstantním čase (klíč správce). */
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/** Výpis hlášení pro správce aplikace. Klíč je v proměnné prostředí ADMIN_KEY; bez ní výpis neexistuje. */
+async function listReports(req: Request) {
+  const key = Netlify.env.get('ADMIN_KEY') ?? '';
+  const given = req.headers.get('x-admin-key') ?? '';
+  if (key.length < 16 || !sameSecret(key, given)) throw new HttpError(404, 'Nenalezeno.');
+  const limit = Math.min(200, Math.max(1, Number(new URL(req.url).searchParams.get('limit') ?? 50) || 50));
+  const rows = await db.sql<{ id: string; created_at: Date; version: string; route: string; message: string; detail: string }>`
+    SELECT id, created_at, version, route, message, detail FROM reports ORDER BY created_at DESC LIMIT ${limit}`;
+  return {
+    reports: rows.map((r) => {
+      let detail: unknown = r.detail;
+      try {
+        detail = JSON.parse(r.detail);
+      } catch {
+        /* necháme text */
+      }
+      return { id: String(r.id), at: new Date(r.created_at).toISOString(), version: r.version, route: r.route, message: r.message, detail };
+    }),
+  };
+}
+
 async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
   const method = req.method;
   const body = method === 'POST' ? await req.json().catch(() => ({})) : {};
+
+  // POST /api/report – hlášení problému z aplikace (bez přihlášení)
+  if (parts[0] === 'report' && method === 'POST') return Response.json(await saveReport(body, context.ip), { status: 201 });
+  // GET /api/reports – výpis hlášení pro správce (hlavička x-admin-key)
+  if (parts[0] === 'reports' && method === 'GET') return Response.json(await listReports(req));
 
   // POST /api/player – nový hráč (nebo změna jména)
   if (parts[0] === 'player' && method === 'POST') {
@@ -1111,6 +1355,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // GET /api/sync?since=… | POST /api/sync {items}
   if (parts[0] === 'sync') {
     if (method === 'GET') return Response.json(await syncPull(me, new URL(req.url).searchParams.get('since')));
+    // novější klient posílá `since` → dostane i změny z ostatních zařízení (jeden požadavek místo dvou)
+    if (method === 'POST' && 'since' in body) return Response.json(await syncBoth(me, body.items, body.since));
     if (method === 'POST') return Response.json(await syncPush(me, body.items, body.base));
   }
 
@@ -1173,6 +1419,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
 
   // zápasy a turnaje
   if (parts[0] === 'events') return eventRoutes(req, parts, body, me, context);
+  if (parts[0] === 'duels') return duelRoutes(req, parts, body, me, context);
 
   // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
   if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));

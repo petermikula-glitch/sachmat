@@ -60,7 +60,7 @@ export const THEME: Record<string, { name: string; tip?: string }> = {
 };
 
 /** Filtry, které si hráč může vybrat. */
-export const FILTERS: { id: string; label: string; themes: string[] }[] = [
+export const FILTERS: { id: string; label: string; themes: string[]; /** rozšířené sady, ve kterých je tématu nejvíc (když nemá vlastní) */ sets?: string[] }[] = [
   { id: 'vse', label: 'Mix podle mého ratingu', themes: [] },
   { id: 'pozornost', label: 'Pozornost: visící figury a obrana', themes: ['hangingPiece', 'defensiveMove', 'trappedPiece'] },
   { id: 'vidlicka', label: 'Vidličky a dvojí údery', themes: ['fork'] },
@@ -72,6 +72,12 @@ export const FILTERS: { id: string; label: string; themes: string[] }[] = [
   { id: 'mat2', label: 'Mat 2 tahy', themes: ['mateIn2'] },
   { id: 'mat3', label: 'Mat 3 tahy', themes: ['mateIn3'] },
   { id: 'koncovka', label: 'Koncovky', themes: ['endgame'] },
+  { id: 'zakladni-rada', label: 'Mat na základní řadě', themes: ['backRankMate'], sets: ['mat3', 'mat2'] },
+  { id: 'utok-na-krale', label: 'Útok na krále', themes: ['kingsideAttack', 'queensideAttack', 'exposedKing', 'attackingF2F7'], sets: ['mat3', 'odtazeni', 'mat2'] },
+  { id: 'promena', label: 'Proměna pěšce a volní pěšci', themes: ['promotion', 'advancedPawn'], sets: ['koncovka', 'kombinace'] },
+  { id: 'vezovky', label: 'Věžové koncovky', themes: ['rookEndgame'], sets: ['koncovka', 'vazba'] },
+  { id: 'pescovky', label: 'Pěšcové koncovky', themes: ['pawnEndgame'], sets: ['mezitah', 'koncovka'] },
+  { id: 'zugzwang', label: 'Nevýhoda tahu (zugzwang)', themes: ['zugzwang'], sets: ['mezitah', 'pozornost', 'koncovka'] },
 ];
 
 /** Hlavní (nejzajímavější) téma úlohy pro vysvětlení. */

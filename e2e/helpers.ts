@@ -1,14 +1,15 @@
 // Společné pomůcky prohlížečových testů.
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export { expect };
+export { AI_CODE } from './api/constants';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 /** Nastavení, se kterým se nezobrazí úvodní průvodce. */
 export const ONBOARDED = { 'sachmat.settings': { onboarded: true } };
 
-/** Chyby v konzoli, které s aplikací nesouvisí (vibrace bez gesta, ikona, serverové API – vite preview ho nemá). */
+/** Chyby v konzoli, které s aplikací nesouvisí (vibrace bez gesta, ikona, odmítnutý požadavek na /api/*). */
 const IGNORED_CONSOLE = /vibrate|favicon|\/api\/|Failed to load resource|net::ERR_/i;
 
 export interface Problems {
@@ -18,27 +19,81 @@ export interface Problems {
   console: string[];
 }
 
-export const test = base.extend<{ problems: Problems }>({
+/** Sbírá chyby stránky a potvrzuje její dialogy (confirm/alert). */
+function watch(page: Page, problems: Problems) {
+  page.on('pageerror', (e) => problems.page.push(e.message));
+  page.on('console', (m) => {
+    const t = m.text();
+    if ((m.type() === 'error' || /\[svelte\]/.test(t)) && !IGNORED_CONSOLE.test(t) && !IGNORED_CONSOLE.test(m.location().url)) {
+      problems.console.push(t.slice(0, 300));
+    }
+  });
+  page.on('dialog', (d) => void d.accept().catch(() => {}));
+}
+
+/** Bez serveru: volání /api/* hned selže jako „bez připojení“ – aplikace to umí a do chyb se to nepočítá. */
+const blockApi = (context: BrowserContext) => context.route('**/api/**', (r) => r.abort('connectionrefused'));
+
+let apiChecked: Promise<void> | null = null;
+/** Ověří (jednou za proces), že za /api/* opravdu stojí testovací server – jinak by testy padaly nesrozumitelně. */
+function apiReady(baseURL: string | undefined): Promise<void> {
+  apiChecked ??= (async () => {
+    const res = await fetch(new URL('/__e2e/health', baseURL)).catch(() => null);
+    const health = res?.ok ? await res.json().catch(() => null) : null;
+    if (health?.ok !== true) {
+      throw new Error(
+        `Testovací API na ${baseURL} neodpovídá. Běží na tom portu náhled spuštěný bez proměnné E2E_API? ` +
+          'Vypni ho (Playwright si spustí vlastní), nebo ho spusť podle e2e/README.md.',
+      );
+    }
+  })();
+  return apiChecked;
+}
+
+interface Fixtures {
+  problems: Problems;
+  /**
+   * Má test k dispozici server (/api/*)? Výchozí „ne“: volání selžou jako bez připojení.
+   * Testy online partií a synchronizace si ho zapnou: `test.use({ api: true })`.
+   */
+  api: boolean;
+  /**
+   * Další zařízení (druhý hráč, tablet…): samostatný prohlížeč s vlastním úložištěm, naplněným jako `seed`.
+   * Vrací jeho stránku; po testu se zavře samo. První zařízení je obvyklá `page`.
+   */
+  newDevice: (data?: Record<string, unknown>) => Promise<Page>;
+}
+
+export const test = base.extend<Fixtures>({
+  api: [false, { option: true }],
+
   // Každý test sbírá chyby stránky a potvrzuje dialogy (confirm/alert). Neodchycená výjimka = test neprošel.
   problems: [
-    async ({ page, context }, use) => {
+    async ({ page, context, api, baseURL }, use) => {
       const problems: Problems = { page: [], console: [] };
-      // Serverové funkce (/api/*: online partie, synchronizace, AI trenér) při testech neběží.
-      // Volání hned selže jako „bez připojení“ – aplikace to umí a do chyb se to nepočítá.
-      await context.route('**/api/**', (r) => r.abort('connectionrefused'));
-      page.on('pageerror', (e) => problems.page.push(e.message));
-      page.on('console', (m) => {
-        const t = m.text();
-        if ((m.type() === 'error' || /\[svelte\]/.test(t)) && !IGNORED_CONSOLE.test(t) && !IGNORED_CONSOLE.test(m.location().url)) {
-          problems.console.push(t.slice(0, 300));
-        }
-      });
-      page.on('dialog', (d) => void d.accept().catch(() => {}));
+      if (api) await apiReady(baseURL);
+      else await blockApi(context);
+      watch(page, problems);
       await use(problems);
       expect(problems.page, 'neodchycené chyby na stránce').toEqual([]);
     },
     { auto: true },
   ],
+
+  newDevice: async ({ browser, problems, api }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (data = ONBOARDED) => {
+      // nastavení projektu (rozměr telefonu, dotyk, čeština, blokovaný service worker) platí i pro tento kontext
+      const context = await browser.newContext();
+      contexts.push(context);
+      if (!api) await blockApi(context);
+      const page = await context.newPage();
+      watch(page, problems);
+      await seed(page, data);
+      return page;
+    });
+    await Promise.all(contexts.map((c) => c.close()));
+  },
 });
 
 /**
@@ -58,16 +113,61 @@ export async function seed(page: Page, data: Record<string, unknown> = ONBOARDED
   }, data);
 }
 
-/** Hodnota z localStorage (JSON), nebo null. */
+/**
+ * Uložená hodnota aplikace (JSON), nebo null. Velké seznamy (archiv, historie, moje chyby, deník zahájení)
+ * aplikace při startu stěhuje z localStorage do IndexedDB – čte se proto z obou míst.
+ */
 export function ls<T = any>(page: Page, key: string): Promise<T | null> {
-  return page.evaluate((key) => {
+  return page.evaluate(async (key) => {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null');
+      const raw = localStorage.getItem(key);
+      if (raw !== null) return JSON.parse(raw);
+      const dbs = (await indexedDB.databases?.()) ?? [];
+      if (!dbs.some((d) => d.name === 'sachmat')) return null;
+      const db = await new Promise<IDBDatabase>((res, rej) => {
+        const r = indexedDB.open('sachmat');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      try {
+        if (!db.objectStoreNames.contains('kv')) return null;
+        const v = await new Promise<unknown>((res, rej) => {
+          const r = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+        return typeof v === 'string' ? JSON.parse(v) : null;
+      } finally {
+        db.close();
+      }
     } catch {
       return null;
     }
   }, key);
 }
+
+/**
+ * Uložený stav aplikace – jedna funkce na položku. Testy se neptají úložiště přímo: až se položka
+ * přestěhuje jinam (např. z localStorage do IndexedDB), upraví se jen tady.
+ */
+export const state = {
+  settings: (page: Page): Promise<any> => ls(page, 'sachmat.settings'),
+  stats: (page: Page): Promise<any> => ls(page, 'sachmat.stats'),
+  /** Moje chyby (od nejnovějších) */
+  mistakes: async (page: Page): Promise<any[]> => (await ls(page, 'sachmat.mistakes')) ?? [],
+  /** pozice odstraněné z Mých chyb: pozice → den */
+  mistakesRemoved: async (page: Page): Promise<Record<string, string>> => (await ls(page, 'sachmat.mistakesRemoved')) ?? {},
+  /** odehrané partie (historie pro profil a pokrok) */
+  history: async (page: Page): Promise<any[]> => (await ls(page, 'sachmat.history')) ?? [],
+  /** archiv partií s rozborem */
+  archive: async (page: Page): Promise<any[]> => (await ls(page, 'sachmat.archive')) ?? [],
+  /** deník „Co jsem se dnes naučil?“ */
+  journal: async (page: Page): Promise<any[]> => (await ls(page, 'sachmat.journal')) ?? [],
+  /** online identita zařízení: { id, name, token } */
+  identity: (page: Page): Promise<{ id: string; name: string; token: string } | null> => ls(page, 'sachmat.online'),
+  /** stav synchronizace na tomto zařízení (zapnuto, čas poslední synchronizace…) */
+  sync: (page: Page): Promise<any> => ls(page, 'sachmat.sync'),
+};
 
 /** Přejde na obrazovku aplikace (hash routing), např. open(page, 'trenink/strazce'). */
 export async function open(page: Page, route = '') {
@@ -89,6 +189,15 @@ export async function text(page: Page, selector = 'main'): Promise<string> {
 /** Počká, až je na stránce vykreslená šachovnice (chessground) i s figurami. */
 export async function boardReady(page: Page, timeout = 20_000) {
   await page.locator('cg-board piece').first().waitFor({ state: 'attached', timeout });
+}
+
+/**
+ * Posune stránku tak, aby byla šachovnice celá vidět (po kliknutí na tlačítko pod ní bývá odrolovaná) –
+ * `clickMove` kliká na souřadnice v okně. Počká, až se o posunu dozví i šachovnice (polohu si pamatuje).
+ */
+export async function boardInView(page: Page) {
+  await page.locator('cg-board').scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
 /** Střed pole (např. 'e4') v souřadnicích okna; počítá s otočenou šachovnicí. */
@@ -244,4 +353,44 @@ export async function solveByReveal(page: Page, opts: { reveal: Locator; done: L
     await page.waitForTimeout(REPLY_DELAY);
   }
   return visible(done);
+}
+
+// ---------- server (/api/*) – jen v testech s `test.use({ api: true })` ----------
+
+/**
+ * Zavolá API jménem hráče přihlášeného na stránce (stejně jako aplikace, jen bez jejího rozhraní).
+ * Na věci, které rozhraní nedovolí: tah mimo pořadí, nepovolený tah…
+ */
+export function apiCall(page: Page, path: string, body?: unknown): Promise<{ status: number; data: any }> {
+  return page.evaluate(
+    async ([path, body]) => {
+      const me = JSON.parse(localStorage.getItem('sachmat.online') ?? 'null');
+      const res = await fetch(`/api/${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'content-type': 'application/json', ...(me ? { authorization: `Bearer ${me.token}` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: res.status, data: await res.json().catch(() => null) };
+    },
+    [path, body] as const,
+  );
+}
+
+/** Dotaz přímo do databáze testovacího serveru (parametry $1, $2…). Vrací řádky. */
+export async function serverSql<T = any>(page: Page, text: string, params: unknown[] = []): Promise<T[]> {
+  const res = await page.request.post('/__e2e/sql', { data: { text, params } });
+  const data = await res.json();
+  if (!res.ok()) throw new Error(`SQL: ${data.error}`);
+  return data.rows;
+}
+
+export interface SentPush {
+  endpoint: string;
+  payload: { title: string; body: string; gameId: string; url: string; badge: number };
+}
+
+/** Upozornění, která by server odeslal na daný odběr (testovací server nic neodesílá, jen zapisuje). */
+export async function sentPushes(page: Page, endpoint: string): Promise<SentPush[]> {
+  const res = await page.request.get('/__e2e/push', { params: { endpoint } });
+  return (await res.json()).sent;
 }

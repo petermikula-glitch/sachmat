@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dumpAll, replaceAll, autoSnapshot, listSnapshots, restoreSnapshot, storageEstimate, type Snapshot } from '../lib/kv';
   import { checkAiCode } from '../lib/aicoach';
   import SyncCard from '../components/SyncCard.svelte';
   import PushCard from '../components/PushCard.svelte';
@@ -60,8 +61,7 @@
   }
 
   function exportData() {
-    const data: Record<string, string> = {};
-    for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) data[k] = localStorage.getItem(k)!;
+    const data: Record<string, string> = dumpAll();
     // přístupový kód k AI trenérovi do souboru zálohy nepatří (soubor se dá poslat dál)
     try {
       const st = JSON.parse(data['sachmat.settings'] ?? '{}');
@@ -95,18 +95,34 @@
       const keys = Object.keys(parsed.data).filter((k) => k.startsWith('sachmat.') && typeof parsed.data[k] === 'string');
       if (!keys.length) throw new Error();
       if (!confirm(`Nahrát zálohu z ${new Date(parsed.exported).toLocaleString('cs-CZ')}? Současná data v tomto zařízení se nahradí.`)) return;
-      for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) localStorage.removeItem(k);
-      for (const k of keys) localStorage.setItem(k, parsed.data[k]);
+      // pojistka: stav před nahráním zálohy si uložíme, kdyby soubor nebyl ten pravý
+      await autoSnapshot(Date.now(), true);
+      await replaceAll(Object.fromEntries(keys.map((k) => [k, parsed.data[k]])));
       location.reload();
     } catch {
       backupMsg = 'Tohle není platná záloha Šachmatu.';
     }
   }
 
+  let snaps = $state<Snapshot[]>([]);
+  let est = $state<{ usage: number; quota: number; persisted: boolean } | null>(null);
+  $effect(() => {
+    void listSnapshots().then((v) => (snaps = v));
+    void storageEstimate().then((v) => (est = v));
+  });
+  const mb = (b: number) => (b >= 1024 * 1024 * 1024 ? `${(b / 1024 / 1024 / 1024).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1024 / 1024))} MB`);
+  async function restore(sn: Snapshot) {
+    if (!confirm(`Vrátit data do stavu z ${new Date(sn.at).toLocaleDateString('cs-CZ')}? Co jsi odehrál potom, se v tomto zařízení ztratí.`)) return;
+    if (await restoreSnapshot(sn.day)) location.reload();
+    else backupMsg = 'Zálohu se nepodařilo načíst.';
+  }
+
   function resetAll() {
     if (!confirm('Smazat všechna data (postup, statistiky, rozehranou partii)?')) return;
-    for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) localStorage.removeItem(k);
-    location.reload();
+    // před smazáním ještě jedna automatická záloha – dá se z ní vrátit (Nastavení → Záloha)
+    void autoSnapshot(Date.now(), true)
+      .then(() => replaceAll({}))
+      .then(() => location.reload());
   }
 </script>
 
@@ -273,7 +289,13 @@
 
   <div class="card">
     <h2>Aplikace</h2>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.badgeDue} onchange={saveSettings} />
+      Číslo na ikoně: kolik chyb čeká na zopakování
+    </label>
+    <p class="muted small">Funguje u aplikace přidané na plochu (iPhone, iPad) a v prohlížečích, které to umějí. Online partie, kde jsi na tahu, se počítají vždy.</p>
     <p>Verze {__APP_VERSION__} · sestaveno {built}</p>
+    <p><a href="#/problem">Něco nefunguje? Nahlásit problém →</a></p>
     <p class="muted small">
       Aplikace se aktualizuje sama: po každém otevření zkontroluje, jestli je k dispozici nová verze, a nainstaluje ji.
     </p>
@@ -320,6 +342,26 @@
           </label>
         </div>
         {#if backupMsg}<p class="small" role="status">{backupMsg}</p>{/if}
+        <h3>Automatické zálohy v tomto zařízení</h3>
+        {#if snaps.length}
+          <p class="muted small">Jednou týdně si aplikace sama uloží kopii všech dat (drží poslední tři). Hodí se, když si data omylem smažeš nebo nahraješ špatný soubor. Neochrání před ztrátou telefonu – na to je propojení zařízení nebo soubor.</p>
+          <ul class="snaps">
+            {#each snaps as sn}
+              <li>
+                <span>{new Date(sn.at).toLocaleDateString('cs-CZ')} <span class="muted small">· {Math.max(1, Math.round(sn.size / 1024))} kB</span></span>
+                <button onclick={() => restore(sn)}>Obnovit</button>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="muted small">Zatím žádná. První se vytvoří sama, jakmile v aplikaci něco odehraješ.</p>
+        {/if}
+        {#if est}
+          <p class="muted small">
+            Aplikace zabírá {mb(est.usage)} z {mb(est.quota)}, které jí prohlížeč dovolí.
+            {est.persisted ? 'Úložiště je trvalé – prohlížeč ho sám nesmaže.' : 'Prohlížeč může data smazat, když aplikaci dlouho neotevřeš; přidej si ji na plochu a propoj zařízení.'}
+          </p>
+        {/if}
       </div>
 
       <div class="card danger">
@@ -461,4 +503,17 @@
   .swatch[data-b='green'] { --l: #ffffdd; --d: #86a666; }
   .swatch[data-b='gray'] { --l: #e3e3e3; --d: #a4a4a4; }
   .swatch[data-b='purple'] { --l: #e9e0f5; --d: #9b84bd; }
+  .snaps {
+    list-style: none;
+    padding: 0;
+    margin: 0.4rem 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .snaps li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+  }
 </style>

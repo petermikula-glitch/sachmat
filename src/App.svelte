@@ -11,6 +11,21 @@
   import Icon, { type IconName } from './components/Icon.svelte';
   import { settings, stats } from './lib/store.svelte';
   import { initTheme } from './lib/theme';
+  import { onStorageProblem, type StorageProblem } from './lib/kv';
+  import { setBadgePart } from './lib/badge';
+  import { dueMistakes } from './lib/training.svelte';
+
+  // číslo na ikoně: kolik chyb čeká na zopakování (přepočítá se při startu a při odchodu z aplikace)
+  $effect(() => {
+    const upd = () => setBadgePart('due', settings.badgeDue === false ? 0 : dueMistakes().length);
+    upd();
+    document.addEventListener('visibilitychange', upd);
+    return () => document.removeEventListener('visibilitychange', upd);
+  });
+
+  /** potíž s ukládáním (plné úložiště) – hráč ji musí vidět, jinak o postup přijde potichu */
+  let storageProblem = $state<StorageProblem | null>(null);
+  $effect(() => onStorageProblem((k) => (storageProblem = k)));
 
   initTheme();
 
@@ -18,6 +33,8 @@
   const V = {
     Book: () => import('./views/Book.svelte'),
     Settings: () => import('./views/Settings.svelte'),
+    Report: () => import('./views/Report.svelte'),
+    Duel: () => import('./views/Duel.svelte'),
     Online: () => import('./views/Online.svelte'),
     Mistakes: () => import('./views/Mistakes.svelte'),
     GuardDrill: () => import('./views/GuardDrill.svelte'),
@@ -42,11 +59,13 @@
     Profile: () => import('./views/Profile.svelte'),
     Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
+    TacticOrNot: () => import('./views/TacticOrNot.svelte'),
+    FullLine: () => import('./views/FullLine.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
+  const navKey = $derived(section === 'problem' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -66,6 +85,17 @@
         <button class="link" onclick={() => (updateState.justUpdated = '')}>OK</button>
       </div>
     {/if}
+    {#if storageProblem}
+      <div class="toast warn" role="alert">
+        <span>
+          {storageProblem === 'full'
+            ? 'Úložiště prohlížeče je plné – poslední změny se neuložily.'
+            : 'Ukládání do zařízení se nepovedlo.'}
+          <a href="#/nastaveni">Stáhni si zálohu</a> a uvolni místo (třeba smazáním starých partií v Mých partiích).
+        </span>
+        <button class="link" onclick={() => (storageProblem = null)}>Rozumím</button>
+      </div>
+    {/if}
     <SessionBar />
     {#key section}
       {#if section === 'hra'}
@@ -80,7 +110,11 @@
         {:else if parts[1] === 'koncovky'}
           <Lazy load={V.Endgames} props={{ id: parts[2] }} />
         {:else if parts[1] === 'import'}
-          <Lazy load={V.ImportGames} />
+          <Lazy load={V.ImportGames} props={{ tab: parts[2] }} />
+        {:else if parts[1] === 'jetu'}
+          <Lazy load={V.TacticOrNot} />
+        {:else if parts[1] === 'propocet' && parts[2] === 'varianta'}
+          <Lazy load={V.FullLine} />
         {:else if parts[1] === 'propocet'}
           {#key parts[2]}<Lazy load={V.Drills} props={{ type: parts[2] }} />{/key}
         {:else if parts[1] === 'bourka'}
@@ -129,11 +163,15 @@
       {:else if section === 'online'}
         {#if parts[1] === 'z' && parts[2]}
           {#key parts[2]}<Lazy load={V.OnlineEvent} props={{ id: parts[2].toUpperCase() }} />{/key}
+        {:else if parts[1] === 's'}
+          {#key parts[2]}<Lazy load={V.Duel} props={{ id: parts[2]?.toUpperCase() }} />{/key}
         {:else}
           {#key parts[1]}<Lazy load={V.Online} props={{ id: parts[1] }} />{/key}
         {/if}
       {:else if section === 'nastaveni'}
         <Lazy load={V.Settings} />
+      {:else if section === 'problem'}
+        <Lazy load={V.Report} />
       {:else}
         <Home />
       {/if}

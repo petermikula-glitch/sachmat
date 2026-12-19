@@ -1,19 +1,23 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { importState, rememberAccount, saveImportState } from '../lib/importCheck.svelte';
-  import { logOpening } from '../lib/openingLog.svelte';
   import { today } from '../lib/store.svelte';
   import { Chess } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { engine } from '../lib/engine';
-  import { reviewGame } from '../lib/review';
+  import { reviewOutsideGame } from '../lib/importReview';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
-  import { addMistakes, addGameRecord, history } from '../lib/training.svelte';
+  import { history } from '../lib/training.svelte';
   import AiCoach from '../components/AiCoach.svelte';
+  import OwnGame from '../components/OwnGame.svelte';
   import { gameContext, positionContext } from '../lib/aicoach';
 
-  // Import vlastních partií z Lichess nebo Chess.com (veřejná API, volá se přímo z prohlížeče).
+  // Import vlastních partií z Lichess nebo Chess.com (veřejná API, volá se přímo z prohlížeče)
+  // a druhá záložka: partie hraná jinde, zadaná zápisem nebo tahy na šachovnici (components/OwnGame.svelte).
+
+  let { tab }: { tab?: string } = $props();
+  const own = $derived(tab === 'vlastni');
 
   type Platform = 'lichess' | 'chesscom';
 
@@ -169,16 +173,22 @@
     savedCount = 0;
     progress = [0, 1];
     try {
-      reviews = await reviewGame(g.startFen, g.moves, g.myColor, (d, t) => (progress = [d, t]));
       const opp = g.myColor === 'w' ? g.black : g.white;
-      savedCount = addMistakes(reviews, 'import', `${g.platform === 'lichess' ? 'Lichess' : 'Chess.com'} proti ${opp}`);
-      addGameRecord(reviews, {
-        source: 'import',
-        outcome: g.result === 'výhra' ? 'win' : g.result === 'prohra' ? 'loss' : 'draw',
-        label: `proti ${opp}`,
-        key: g.key,
-      });
-      logOpening(g.startFen, g.moves, g.myColor, new Date(g.ts || Date.now()).toISOString().slice(0, 10));
+      const res = await reviewOutsideGame(
+        {
+          key: g.key,
+          startFen: g.startFen,
+          moves: g.moves,
+          myColor: g.myColor,
+          outcome: g.result === 'výhra' ? 'win' : g.result === 'prohra' ? 'loss' : 'draw',
+          label: `proti ${opp}`,
+          from: `${g.platform === 'lichess' ? 'Lichess' : 'Chess.com'} proti ${opp}`,
+          date: new Date(g.ts || Date.now()).toISOString().slice(0, 10),
+        },
+        (d, t) => (progress = [d, t]),
+      );
+      reviews = res.reviews;
+      savedCount = res.saved;
       saveImportState({ fresh: Math.max(0, (importState.fresh ?? 0) - 1) });
       const first = reviews.find((r) => r && (r.cls === 'blunder' || r.cls === 'mistake'));
       focus = first ?? null;
@@ -221,9 +231,14 @@
     }
   }
 
-  // účet je zapamatovaný → seznam se načte sám
-  onMount(() => {
-    if (user.trim()) void load();
+  // účet je zapamatovaný → seznam se načte sám (až na záložce s partiemi z internetu)
+  let autoLoaded = false;
+  $effect(() => {
+    if (own || autoLoaded) return;
+    autoLoaded = true;
+    untrack(() => {
+      if (user.trim()) void load();
+    });
   });
 
   const bad = $derived((reviews ?? []).filter((r): r is MoveReview => !!r && ['blunder', 'mistake', 'inaccuracy'].includes(r.cls)));
@@ -244,6 +259,13 @@
 
 {#if !selected}
   <a class="back" href="#/trenink">← Trénink</a>
+  <nav class="tabs" aria-label="Odkud partie je">
+    <a href="#/trenink/import" class:active={!own} aria-current={own ? undefined : 'page'}>Z Lichess / Chess.com</a>
+    <a href="#/trenink/import/vlastni" class:active={own} aria-current={own ? 'page' : undefined}>Vlastní partie</a>
+  </nav>
+  {#if own}
+    <OwnGame />
+  {:else}
   <section class="narrow">
     <h1>Moje partie z internetu</h1>
     <p>
@@ -293,6 +315,7 @@
       </ul>
     {/if}
   </section>
+  {/if}
 {:else}
   <button class="link back" onclick={back}>← Seznam partií</button>
   {#if batch}<p class="muted small" role="status">Rozebírám nové partie: {batch[0]} z {batch[1]}. Klepnutím na „Seznam partií“ rozbor zastavíš.</p>{/if}
@@ -368,6 +391,30 @@
 {/if}
 
 <style>
+  .tabs {
+    display: flex;
+    gap: 0.4rem;
+    max-width: 40rem;
+    margin: 0 auto 0.75rem;
+  }
+  .tabs a {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    min-block-size: 44px;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    background: var(--panel-2);
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .tabs a.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
   .newgames {
     display: grid;
     gap: 0.4rem;

@@ -9,6 +9,7 @@
   import { sound } from '../lib/sound';
   import { ENDGAMES, type Endgame } from '../content/endgames';
   import { endgameProgress, recordEndgame } from '../lib/training.svelte';
+  import { tbProbe, forPlayer, type TbVerdict } from '../lib/tablebase';
 
   let { id }: { id?: string } = $props();
 
@@ -22,6 +23,11 @@
   let shapes = $state<{ orig: string; dest: string; brush: string }[]>([]);
   let hints = $state(0);
   let recorded = false;
+  /** poslední tah posoudila databáze koncovek (přesně), ne jen motor */
+  let exact = $state(false);
+  /** limit tahů se jednou prodlužuje, když je pozice podle databáze pořád vyhraná */
+  let extended = $state(false);
+  const limit = $derived(eg ? eg.moves + (extended ? Math.ceil(eg.moves / 2) : 0) : 0);
 
   const fen = $derived(fens[fens.length - 1] ?? eg?.fen ?? '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
   const lastMove = $derived(lastMoves[lastMoves.length - 1] ?? null);
@@ -41,6 +47,8 @@
     shapes = [];
     hints = 0;
     recorded = false;
+    exact = false;
+    extended = false;
   }
 
   $effect(() => {
@@ -60,7 +68,7 @@
   }
 
   /** Vrací true, když je úloha rozhodnutá. */
-  function judge(c: Chess, promotedNow: boolean, scoreForMe: number | null): boolean {
+  function judge(c: Chess, promotedNow: boolean, scoreForMe: number | null, tb: TbVerdict | null = null): boolean {
     if (!eg) return true;
     if (c.isCheckmate()) {
       const iWon = c.turn() !== myColor;
@@ -74,21 +82,30 @@
       else end(false, `Remíza (${why}). ${c.isStalemate() ? 'Pozor na pat – soupeřův král musí mít kam táhnout.' : ''}`);
       return true;
     }
-    if (eg.goal === 'promote' && promotedNow && scoreForMe !== null && scoreForMe >= 90) {
+    // databáze koncovek má přednost před odhadem motoru
+    const promoWon = tb ? tb === 'win' : scoreForMe !== null && scoreForMe >= 90;
+    if (eg.goal === 'promote' && promotedNow && promoWon) {
       end(true, 'Pěšec se proměnil a výhra je jistá. Výborně!');
       return true;
     }
     if (eg.goal === 'draw') {
-      if (scoreForMe !== null && scoreForMe <= 8) {
-        end(false, 'Pozice je teď prohraná. Podívej se na myšlenku úlohy a zkus to znovu.');
+      if (tb ? tb === 'loss' : scoreForMe !== null && scoreForMe <= 8) {
+        end(false, `Pozice je teď ${tb ? 'podle databáze koncovek ' : ''}prohraná. Podívej se na myšlenku úlohy a zkus to znovu.`);
         return true;
       }
       if (myMoves >= eg.moves) {
         end(true, `Vydržel jsi ${eg.moves} tahů a pozice je pořád remízová. Ubráněno!`);
         return true;
       }
-    } else if (myMoves >= eg.moves && c.turn() !== myColor) {
-      end(false, `Limit ${eg.moves} tahů vypršel. Zkus to rychleji – podívej se na myšlenku úlohy.`);
+    } else if (myMoves >= limit && c.turn() !== myColor) {
+      // Výhra je pořád na šachovnici (ví to databáze) – třeba proto, že soupeř zvolil delší obranu.
+      // Jednou limit prodloužíme, ať cvičení neskončí neúspěchem ve vyhrané pozici.
+      if (tb === 'win' && !extended) {
+        extended = true;
+        warning = `Limit ${eg.moves} tahů vypršel, ale pozice je pořád vyhraná – máš ještě ${Math.ceil(eg.moves / 2)} tahů na dotažení.`;
+        return false;
+      }
+      end(false, `Limit ${limit} tahů vypršel. Zkus to rychleji – podívej se na myšlenku úlohy.`);
       return true;
     }
     return false;
@@ -103,19 +120,28 @@
     fens = [...fens, r.chess.fen()];
     lastMoves = [...lastMoves, [from, to]];
     r.move.captured ? sound.capture() : sound.move();
-    if (judge(r.chess, false, null)) return;
+    // konec partie (mat, pat) se pozná hned; limit tahů až s verdiktem databáze
+    if (r.chess.isGameOver() && judge(r.chess, false, null)) return;
     status = 'thinking';
     const base = fens.length;
     try {
-      const a = await engine.analyse(r.chess.fen(), { depth: 16, movetime: 900 });
+      // motor (tah soupeře) a databáze koncovek (přesný výsledek) souběžně
+      const [a, tbSide] = await Promise.all([engine.analyse(r.chess.fen(), { depth: 16, movetime: 900 }), tbProbe(r.chess.fen())]);
       if (fens.length !== base) return;
+      const tb = tbSide ? forPlayer(tbSide, r.chess.turn(), myColor) : null;
+      exact = !!tb;
       const line = a.lines[0];
       const score = line ? winPct(line.score, myColor) : 50;
       const promotedNow = !!r.move.promotion;
-      if (judge(r.chess, promotedNow, score)) return;
-      if (eg.goal !== 'draw' && score < 75) warning = 'Pozor, výhra utekla – vrať tah a zkus jinou cestu.';
-      else if (eg.goal === 'draw' && score < 25) warning = 'Pozor, pozice se kazí – zvaž vrácení tahu.';
-      else warning = '';
+      warning = '';
+      if (judge(r.chess, promotedNow, score, tb)) return;
+      if (warning) {
+        /* judge prodloužil limit a nechal vlastní hlášku */
+      } else if (eg.goal !== 'draw' && (tb ? tb !== 'win' : score < 75))
+        warning = tb
+          ? `Pozor, výhra utekla – podle databáze koncovek je to teď ${tb === 'draw' ? 'remíza' : 'prohra'}. Vrať tah a zkus jinou cestu.`
+          : 'Pozor, výhra utekla – vrať tah a zkus jinou cestu.';
+      else if (eg.goal === 'draw' && !tb && score < 25) warning = 'Pozor, pozice se kazí – zvaž vrácení tahu.';
       if (!a.bestmove) return;
       const e = tryMove(r.chess.fen(), a.bestmove)!;
       fens = [...fens, e.chess.fen()];
@@ -209,8 +235,9 @@
         <h2>{eg.title}</h2>
         <CoachText text={eg.intro} />
         <p class="muted small">
-          {eg.goal === 'draw' ? `Vydrž ${eg.moves} tahů` : `Limit ${eg.moves} tahů`} · tvoje tahy: {myMoves}
+          {eg.goal === 'draw' ? `Vydrž ${eg.moves} tahů` : `Limit ${limit} tahů`} · tvoje tahy: {myMoves}
           {#if hints} · nápověd: {hints}{/if}
+          {#if exact} · <span title="Výsledek pozice se ověřuje v databázi koncovek Lichess">ověřeno databází koncovek</span>{/if}
         </p>
         {#if status === 'thinking'}<p class="muted">Soupeř přemýšlí…</p>{/if}
         {#if warning}<p class="warn">{warning}</p>{/if}

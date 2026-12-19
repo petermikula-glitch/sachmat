@@ -1,12 +1,15 @@
 // Tréninková data uložená v zařízení: moje chyby (opakování), historie partií,
 // úspěšnost témat úloh, výsledky cvičení Strážce a koncovek.
+import { kv } from './kv';
 import type { MoveReview, MistakeKind } from './coach';
+import { tempoStats } from './tempo';
+import { INTERVALS, schedule, srsReady, type SrsState } from './srs';
 import { persist, today, bumpDay } from './store.svelte';
 import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
 
 function load<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = kv.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -39,10 +42,14 @@ export interface Mistake {
   fail: number;
   /** typ přehlédnutí (Proč jsem to přehlédl?) */
   kind?: MistakeKind;
+  /** stav plánovače opakování (FSRS); starší chyby ho nemají a dopočítá se z krabičky */
+  srs?: SrsState;
 }
 
-/** za kolik dní se úloha vrátí podle krabičky */
-export const INTERVALS = [1, 3, 7, 14, 30, 60];
+/** rozestupy přihrádek (pro zobrazení); skutečný termín počítá plánovač v ./srs */
+export { INTERVALS };
+// plánovač opakování se načte na pozadí hned při startu
+void srsReady();
 const MAX_MISTAKES = 400;
 
 /** pozice, které hráč z Mých chyb odstranil (aby se při synchronizaci nevracely z jiného zařízení) */
@@ -112,14 +119,9 @@ export function dueMistakes(): Mistake[] {
 export function gradeMistake(id: string, success: boolean) {
   const m = mistakes.find((x) => x.id === id);
   if (!m) return;
-  if (success) {
-    m.ok++;
-    m.box = Math.min(m.box + 1, INTERVALS.length - 1);
-  } else {
-    m.fail++;
-    m.box = 0;
-  }
-  m.due = addDays(today(), INTERVALS[m.box]);
+  if (success) m.ok++;
+  else m.fail++;
+  schedule(m, success, today());
   saveMistakes();
   bumpDay('mistakes');
 }
@@ -203,16 +205,30 @@ export interface GameRecord {
   key?: string;
   /** partie proti počítači: s trenérem, nebo naostro (online a import jsou vždy bez pomoci) */
   mode?: 'coach' | 'real';
+  /** čas dohrání (ms) – hlídání únavy */
+  at?: number;
+  /** chyby a hrubé chyby se změřeným časem na tah a kolik z nich bylo zahraných ve spěchu */
+  timedErr?: number;
+  fastErr?: number;
+  /** průměrný čas na tah (ms) */
+  avgMs?: number;
 }
 
 export const history = $state<GameRecord[]>(load('sachmat.history', []));
 
-export function addGameRecord(reviews: (MoveReview | null)[], rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'>) {
+export function addGameRecord(
+  reviews: (MoveReview | null)[],
+  rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'>,
+  times?: (number | null)[],
+) {
   const mine = reviews.filter((r): r is MoveReview => !!r);
   if (mine.length < 5) return;
   if (rec.key && history.some((h) => h.key === rec.key)) return;
+  const tempo = tempoStats(reviews, times);
   history.push({
     date: today(),
+    at: Date.now(),
+    ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs } : {}),
     accuracy: Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length),
     blunders: mine.filter((r) => r.cls === 'blunder').length,
     mistakes: mine.filter((r) => r.cls === 'mistake').length,

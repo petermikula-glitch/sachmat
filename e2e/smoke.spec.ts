@@ -4,11 +4,13 @@ import { test, expect, seed, open } from './helpers';
 const ROUTES = [
   '', 'hra', 'ulohy', 'ulohy/dnes', 'trenink', 'trenink/propocet', 'trenink/propocet/jezdec', 'trenink/propocet/naslepo',
   'trenink/propocet/sachy', 'trenink/bourka', 'trenink/plany', 'trenink/typicke', 'trenink/repertoar', 'trenink/repertoar/italska',
+  'trenink/import/vlastni', 'trenink/repertoar/nova', 'trenink/repertoar/moje',
   'trenink/editor', 'trenink/strazce', 'trenink/chyby', 'knizka', 'knizka/italska', 'knizka/utok-na-krale', 'knizka/vezove-koncovky',
   'knizka/partie', 'knizka/partie/morphy-opera', 'knizka/slovnicek', 'knizka/slovnicek/arabsky-mat', 'nastaveni', 'pokrok', 'online',
   'trenink/propocet/zakryte', 'trenink/propocet/kandidati', 'knizka/prehled-zahajeni', 'ulohy?filtr=vidlicka', 'online/z/NEEXIST',
   'kurz', 'kurz/test', 'trenink/hodnoceni', 'trenink/technika', 'trenink/hadej', 'trenink/hadej/morphy-opera', 'trenink/datel',
-  'profil', 'trenink/zmena', 'partie', 'trenink/koncovky', 'trenink/import',
+  'profil', 'trenink/zmena', 'partie', 'trenink/koncovky', 'trenink/import', 'trenink/jetu', 'trenink/propocet/varianta',
+  'problem', 'online/s', 'online/s/NEEXIST', 'ulohy?filtr=zakladni-rada', 'trenink/koncovky/opozice-vyhra',
 ];
 
 // Známé vodorovné přetečení na šířce 402 px (formulář „Lichess / Chess.com / Načíst“ je o 7 px širší než okno).

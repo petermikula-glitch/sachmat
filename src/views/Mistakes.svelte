@@ -167,8 +167,8 @@
   <section class="narrow">
     <h1>Moje chyby</h1>
     <p>
-      Každá chyba z tvých partií se sem uloží jako úloha. Vrací se ti po 1, 3, 7, 14, 30 a 60 dnech – co
-      vyřešíš, vrací se méně často, co zkazíš, začíná znovu. Tak se slepá místa mění v jistotu.
+      Každá chyba z tvých partií se sem uloží jako úloha. Vrací se v rostoucích rozestupech – napoprvé za pár dní,
+      pak za týdny až měsíce. Co ti jde, vrací se méně často; co zkazíš, přijde hned zítra a pak častěji. Tak se slepá místa mění v jistotu.
     </p>
     {#if sessionOk + sessionFail}
       <div class="card">

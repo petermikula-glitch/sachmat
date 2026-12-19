@@ -1,4 +1,5 @@
 // Archiv dohraných partií (posledních 30): zápis, výsledek a rozbor tahů, aby se k partii dalo vrátit.
+import { kv } from './kv';
 import { Chess } from 'chess.js';
 import { persist, today } from './store.svelte';
 import { cz, parseUci } from './chessutil';
@@ -12,7 +13,8 @@ export interface ArchivedGame {
   date: string;
   /** čas uložení (ms) – řazení a slučování mezi zařízeními */
   at: number;
-  source: 'hra' | 'online';
+  /** 'vlastni' = partie hraná jinde, kterou hráč zadal sám (zápis nebo tahy na šachovnici) */
+  source: 'hra' | 'online' | 'vlastni';
   mode?: 'coach' | 'real';
   startFen: string;
   moves: string[];
@@ -28,13 +30,15 @@ export interface ArchivedGame {
   reviews: (StoredReview | null)[];
   /** šance bílého (0–100) po každém tahu – graf partie */
   evals?: (number | null)[];
+  /** čas nad vlastními tahy (ms, podle půltahu; soupeřovy tahy null) */
+  times?: (number | null)[];
 }
 
 export const MAX_ARCHIVE = 30;
 
 function load(): ArchivedGame[] {
   try {
-    const v = JSON.parse(localStorage.getItem('sachmat.archive') ?? '[]');
+    const v = JSON.parse(kv.getItem('sachmat.archive') ?? '[]');
     return Array.isArray(v) ? v.filter((g) => g && typeof g.id === 'string' && Array.isArray(g.moves)) : [];
   } catch {
     return [];
@@ -53,7 +57,9 @@ export function gameId(startFen: string, moves: string[]): string {
 
 export interface ArchiveInput {
   id?: string;
-  source: 'hra' | 'online';
+  source: 'hra' | 'online' | 'vlastni';
+  /** den partie (výchozí dnes) – u partie zadané dodatečně */
+  date?: string;
   mode?: 'coach' | 'real';
   startFen: string;
   moves: string[];
@@ -64,6 +70,7 @@ export interface ArchiveInput {
   opening?: string;
   reviews: (MoveReview | null)[];
   evals?: (number | null)[];
+  times?: (number | null)[];
 }
 
 /** Uloží dohranou partii (aspoň 10 půltahů). Existující záznam téže partie aktualizuje (např. doplněný rozbor). */
@@ -73,7 +80,7 @@ export function archiveGame(g: ArchiveInput) {
   const mine = g.reviews.filter((r): r is MoveReview => !!r);
   const entry: ArchivedGame = {
     id,
-    date: today(),
+    date: g.date ?? today(),
     at: Date.now(),
     source: g.source,
     mode: g.mode,
@@ -93,11 +100,12 @@ export function archiveGame(g: ArchiveInput) {
       return rest;
     }),
     evals: g.evals,
+    times: g.times,
   };
   const i = archive.findIndex((x) => x.id === id);
   if (i >= 0) {
-    // datum a pořadí původního uložení zůstává
-    entry.date = archive[i].date;
+    // datum a pořadí původního uložení zůstává (hráčem zadané datum platí)
+    if (!g.date) entry.date = archive[i].date;
     entry.at = archive[i].at;
     archive[i] = entry;
   } else archive.unshift(entry);

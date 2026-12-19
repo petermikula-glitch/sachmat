@@ -1,6 +1,6 @@
 // Nastavení (vzhled, záloha tam a zpět) a taktika dne.
 import { readFileSync } from 'node:fs';
-import { test, expect, seed, open, ls, text, boardReady, solveByReveal } from './helpers';
+import { test, expect, seed, open, ls, state, text, boardReady, solveByReveal } from './helpers';
 
 const HISTORY = [
   { date: '2026-01-05', source: 'hra', accuracy: 81, blunders: 1, mistakes: 2, inaccuracies: 3, moves: 24, outcome: 'loss', label: 'Začátečník', mode: 'real' },
@@ -43,7 +43,7 @@ test('nastavení: přepnutí vzhledu a záloha do souboru tam a zpět', async ({
   });
   await Promise.all([page.waitForEvent('load'), page.locator('input[type=file]').setInputFiles(path)]);
   await expect.poll(async () => (await ls(page, 'sachmat.settings'))?.playerName).toBe('Tester');
-  expect(await ls(page, 'sachmat.history')).toEqual(HISTORY);
+  expect(await state.history(page)).toEqual(HISTORY);
   expect(await ls(page, 'sachmat.stats')).toMatchObject(STATS);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await open(page);
