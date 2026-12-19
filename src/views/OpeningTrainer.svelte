@@ -23,7 +23,12 @@
     for (const g of all) seen.set(`${g.c}|${g.m.join(' ')}|${g.d}`, g);
     return [...seen.values()];
   });
-  const devs = $derived(repertoireDeviations(ownGames, REPERTOIRES));
+  // porovnáváme jen s repertoáry, které se hráč opravdu učí (jinak se všemi)
+  const activeReps = $derived.by(() => {
+    const used = REPERTOIRES.filter((r) => r.lines.some((l) => cards[l.id]));
+    return used.length ? used : REPERTOIRES;
+  });
+  const devs = $derived(repertoireDeviations(ownGames, activeReps));
   const mine = $derived(devs.filter((d) => d.who === 'me').slice(0, 5));
   const theirs = $derived(devs.filter((d) => d.who === 'opp' && d.count >= 2).slice(0, 3));
   const rep = $derived(REPERTOIRES.find((r) => r.id === id));
