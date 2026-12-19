@@ -28,7 +28,7 @@ export type MaiaRequest = LoadRequest | RunRequest;
 
 export type MaiaReply =
   | { type: 'progress'; loaded: number; total: number }
-  | { type: 'ready'; ms: number; cached: boolean }
+  | { type: 'ready'; ms: number; filesMs: number; cached: boolean }
   | { type: 'failed'; reason: 'unsupported' | 'download' | 'runtime'; message: string }
   | { type: 'result'; id: number; logits: Float32Array; ms: number }
   | { type: 'error'; id: number; message: string };
@@ -149,6 +149,7 @@ async function load(req: LoadRequest) {
   let model: ArrayBuffer;
   let runtime: ArrayBuffer;
   let cached: boolean;
+  let filesMs: number;
   try {
     const [m, r] = await Promise.all([
       cachedFile(
@@ -166,6 +167,7 @@ async function load(req: LoadRequest) {
     model = m.buf;
     runtime = r.buf;
     cached = m.cached && r.cached;
+    filesMs = Math.round(performance.now() - started);
   } catch (e) {
     reply({ type: 'failed', reason: 'download', message: String((e as Error)?.message ?? e) });
     return;
@@ -188,7 +190,7 @@ async function load(req: LoadRequest) {
     reply({ type: 'failed', reason: 'runtime', message: String((e as Error)?.message ?? e) });
     return;
   }
-  reply({ type: 'ready', ms: Math.round(performance.now() - started), cached });
+  reply({ type: 'ready', ms: Math.round(performance.now() - started), filesMs, cached });
   void prune([req.modelUrl, wasmUrl]);
 }
 

@@ -70,7 +70,7 @@
     /** šance bílého (0–100) po každém tahu – graf partie */
     evals?: (number | null)[];
     /** styl soupeře: Stockfish s omezenou silou, nebo „lidský“ */
-    style?: 'engine' | 'human';
+    style?: 'engine' | 'human' | 'maia';
     /** s trenérem (rady, varování), nebo naostro (bez pomoci, rozbor až po partii) */
     mode?: 'coach' | 'real';
     outcome?: 'win' | 'loss' | 'draw';
@@ -141,7 +141,7 @@
   let liveScore = $state<Analysis | null>(null);
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
-  let newStyle = $state<'engine' | 'human'>(settings.opponentStyle ?? 'human');
+  let newStyle = $state<'engine' | 'human' | 'maia'>(settings.opponentStyle ?? 'human');
   let newMode = $state<'coach' | 'real'>(settings.gameMode ?? 'coach');
   /** partie naostro: během hry žádné rady, nápovědy ani hodnocení */
   const real = $derived(game.mode === 'real');
@@ -513,9 +513,26 @@
     await engineMove(fenAfter);
   }
 
+  // Zkušební soupeř Maia (neuronová síť, lib/maia.ts) – kód se načte, až když je potřeba.
+  const maia = () => import('../lib/maia');
+  /** číslo partie, ve které už zazněla poznámka „Maia teď nehraje“ (ukazuje se jednou za partii) */
+  let maiaNoted = -1;
+  // rozehraná partie proti Maie: model se načítá (z mezipaměti) hned, ne až při prvním tahu soupeře
+  $effect(() => {
+    if (game.style === 'maia' && !game.result) void maia().then((m) => m.loadMaia()).catch(() => {});
+  });
+
   /** Tah soupeře podle zvoleného stylu. */
   async function opponentMove(fenNow: string): Promise<{ bestmove: string | null }> {
-    if (game.style !== 'human') return engine.play(fenNow, LEVELS[game.level].strength);
+    if (game.style === 'maia') {
+      // když Maia hrát nemůže (stahuje se, chyba), zahraje tento tah „lidský“ soupeř níže
+      const m = await maia()
+        .then((x) => x.maiaGameMove(game.startFen, $state.snapshot(game.moves), LEVELS[game.level].rating))
+        .catch(() => ({ uci: null, note: 'Maia teď není k dispozici – hraje běžný „lidský“ soupeř.' }));
+      if (m.uci) return { bestmove: m.uci };
+      if (maiaNoted !== gameNo) say('info', [m.note], 'Maia');
+      maiaNoted = gameNo;
+    } else if (game.style !== 'human') return engine.play(fenNow, LEVELS[game.level].strength);
     const rating = LEVELS[game.level].rating;
     // 1) zahájení podle partií lidí té síly (Lichess)
     if (game.moves.length < 16) {
@@ -797,7 +814,7 @@
       myColor: game.myColor,
       result: game.result,
       outcome: game.outcome ?? 'draw',
-      opponent: `${game.style === 'engine' ? 'Počítač' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
+      opponent: `${game.style === 'engine' ? 'Počítač' : game.style === 'maia' ? 'Maia' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
       opening: opening?.name,
       reviews: $state.snapshot(game.reviews) as (MoveReview | null)[],
       evals: game.evals ? $state.snapshot(game.evals) : undefined,
@@ -1049,7 +1066,7 @@
     busy = 'none';
     save();
     showNew = false;
-    const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : ''}.`;
+    const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : newStyle === 'maia' ? ', hraje Maia (zkušební)' : ''}.`;
     say(
       'coach',
       mode === 'real'
@@ -1445,8 +1462,8 @@
         game={() => ({
           startFen: game.startFen,
           moves: game.moves,
-          white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
-          black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
+          white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : game.style === 'maia' ? 'Maia' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
+          black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : game.style === 'maia' ? 'Maia' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
           result: pgnResult(game.result, game.myColor),
           event: game.mode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
         })}
@@ -1621,11 +1638,12 @@
         <div class="seg">
           <label><input type="radio" bind:group={newStyle} value="human" /> Jako člověk</label>
           <label><input type="radio" bind:group={newStyle} value="engine" /> Počítač</label>
+          <label><input type="radio" bind:group={newStyle} value="maia" /> Maia (zkušební)</label>
         </div>
         <p class="muted small hint">
-          {newStyle === 'human'
+          {#if newStyle === 'maia'}{#await import('../components/MaiaHint.svelte') then m}<m.default />{/await}{:else}{newStyle === 'human'
             ? 'Zahájení hraje podle statistik partií hráčů té síly na Lichess a chybuje jako člověk – bere zpět, přehlédne tichý tah.'
-            : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}
+            : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}{/if}
         </p>
       </fieldset>
       {#if newMode === 'real'}

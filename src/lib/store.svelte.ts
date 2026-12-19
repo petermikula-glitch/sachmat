@@ -53,8 +53,8 @@ export interface Settings {
   premove: boolean;
   /** úvodní průvodce už proběhl */
   onboarded: boolean;
-  /** styl soupeře v partii s trenérem */
-  opponentStyle: 'engine' | 'human';
+  /** styl soupeře v partii s trenérem ('maia' = zkušební neuronová síť, viz lib/maia.ts) */
+  opponentStyle: 'engine' | 'human' | 'maia';
   /** nápověda otázkami (hráč odpovídá ťuknutím na pole) */
   socraticHints: boolean;
   /** v kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“ */

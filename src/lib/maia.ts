@@ -29,7 +29,7 @@ export const MAIA_DOWNLOAD_MB = 14;
 export const MAIA_SAMPLING: Sampling = { temperature: 0.8, topP: 0.95 };
 
 /** nejdéle tak dlouho čeká jeden tah na načtení (z mezipaměti trvá 1–2 s); pak hraje náhradní soupeř */
-const LOAD_WAIT_MS = 5000;
+const LOAD_WAIT_MS = 8000;
 /** nejdéle tak dlouho smí trvat výpočet jednoho tahu (běžně desítky ms) */
 const INFER_TIMEOUT_MS = 4000;
 /** po kolika zaseknutých výpočtech za sebou se Maia vzdá (a zkusí to až po RETRY_AFTER_MS) */
@@ -78,7 +78,13 @@ const state: MaiaState = { status: 'idle', progress: 0, cached: false, error: nu
 const listeners = new Set<(s: MaiaState) => void>();
 
 /** Ladicí stopa (i pro prohlížečové testy): window.__sachmatMaia */
-export const maiaDebug: { state: MaiaState; picks: MaiaPick[]; failures: string[] } = { state, picks: [], failures: [] };
+export const maiaDebug: {
+  state: MaiaState;
+  picks: MaiaPick[];
+  failures: string[];
+  /** poslední načtení: celkem ms, z toho soubory (síť nebo mezipaměť); zbytek je příprava sítě */
+  load: { ms: number; filesMs: number; cached: boolean } | null;
+} = { state, picks: [], failures: [], load: null };
 (globalThis as { __sachmatMaia?: typeof maiaDebug }).__sachmatMaia = maiaDebug;
 
 function set(patch: Partial<MaiaState>) {
@@ -160,6 +166,7 @@ export function loadMaia(): Promise<void> {
         set({ progress: m.total ? Math.min(1, m.loaded / m.total) : 0 });
       } else if (m.type === 'ready') {
         clearTimeout(stall);
+        maiaDebug.load = { ms: m.ms, filesMs: m.filesMs, cached: m.cached };
         set({ status: 'ready', progress: 1, cached: m.cached, error: null });
         resolve();
       } else if (m.type === 'failed') {
