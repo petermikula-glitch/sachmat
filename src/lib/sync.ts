@@ -446,6 +446,8 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
     case 'sachmat.thinking':
     case 'sachmat.bookPos':
     case 'sachmat.changed':
+    case 'sachmat.jetu':
+    case 'sachmat.fullline':
       return isObj(a) && isObj(b) ? deepMerge(a, b) : undefined;
     default:
       // nastavení apod.: platí novější změna z jiného zařízení
