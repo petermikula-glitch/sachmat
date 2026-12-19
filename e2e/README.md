@@ -19,23 +19,53 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `mistakes.spec.ts` | odstraněná pozice z Mých chyb se nevrací; převod starých anglických názvů zahájení |
 | `newdrills.spec.ts` | celé kolo „Je tu vůbec něco?“ (rozhodnutí, tah, zpětná vazba) a „Varianta naráz“ (zadání celé varianty, kontrola, přehrání řešení); souhrn a uložení výsledku |
 | `offline.spec.ts` | po uložení do mezipaměti (service worker) fungují bez sítě i neotevřené obrazovky a engine táhne |
+| `online.spec.ts` | **se serverem:** online partie dvou hráčů – pozvání kódem i odkazem, tahy naživo u soupeře, hodiny, odmítnutá remíza, vzdání, mat, výsledek v seznamu partií, u přátel, v žebříčku, v historii a archivu; odveta s prohozenými barvami; tah mimo pořadí a nepovolený tah; divák |
+| `sync.spec.ts` | **se serverem:** propojení zařízení kódem (jednorázový), data z prvního zařízení na druhém a změna zpět; odstraněná chyba se nevrací; změny téže položky na obou zařízeních se sloučí |
+| `coach.spec.ts` | **se serverem:** přístupový kód k AI trenérovi (špatný / správný) a otázka k pozici s průběžně vypisovanou odpovědí |
 
-Netestuje se nic, co potřebuje server (`/api/*`: online partie, synchronizace, AI trenér) – `vite preview`
-funkce nespouští. Volání `/api/*` testy záměrně nechávají selhat jako „bez připojení“.
+Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
+
+Ze serverových funkcí zatím testy nepokrývají zápasy a turnaje, společný rozbor po partii, výzvu příteli,
+limit na tah (vypršení času) a skutečný odběr upozornění v prohlížeči (zkouší se jen to, co by server odeslal).
+
+## Testovací server (`/api/*`)
+
+`vite preview` funkce Netlify nespouští. Při testech proto běží vedle náhledu malý server `e2e/api/server.mjs`
+(port 4174) a náhled na něj `/api/*` přeposílá (`preview.proxy` ve `vite.config.ts`, jen když je nastavená
+proměnná `E2E_API` – běžný náhled ani produkce se nemění). Oba servery spouští Playwright sám.
+
+- Server volá **skutečnou funkci** `netlify/functions/api.mts` – stejný kód jako na Netlify, včetně čekání na tah
+  soupeře (dlouhý dotaz až 20 s; zrušení požadavku se k funkci dostane). Nové adresy API fungují bez úprav.
+- Databáze je Postgres v paměti (PGlite) se všemi migracemi z `netlify/database/migrations`. Je jedna pro všechny
+  testy a po skončení zmizí. Testy se navzájem neruší, protože každý začíná s čistým úložištěm a založí si
+  **vlastní hráče** – všechno v API patří hráči. Nepočítej proto s prázdnou databází ani s tím, že kód partie
+  nebo přezdívka jsou jediné; ptej se na „moje“ data.
+- Nic neodchází ven a nejsou potřeba žádné klíče: upozornění (web-push) se jen zapisují, AI trenér odpovídá
+  pevným textem. Náhrady jsou v `tests/support/` a sdílí je i `tests/api.test.ts`.
+- Pomocné adresy jen pro testy: `/__e2e/health`, `/__e2e/sql` (dotaz do databáze), `/__e2e/push` (co by se
+  odeslalo jako upozornění), `/__e2e/ai` (dotazy pro AI trenéra). Z testů se volají pomůckami níže.
 
 ## Spuštění
 
 ```bash
 npx playwright install chromium   # jen poprvé
-npm run e2e                       # sestaví aplikaci, spustí ji na portu 4173 a pustí testy
+npm run e2e                       # sestaví aplikaci, spustí ji na portu 4173 (a testovací API na 4174) a pustí testy
 npm run e2e -- guard              # jen jeden soubor
 npm run e2e -- -g "taktika dne"   # jen testy podle názvu
 npm run e2e -- --headed           # s viditelným prohlížečem
 ```
 
-Když už na portu 4173 něco běží (`npx vite preview --port 4173`), testy použijí to – po změně aplikace
-proto nejdřív znovu spusť `npm run build`. Proměnná `PW_CHROMIUM_PATH=/cesta/k/chrome` vnutí konkrétní prohlížeč.
-Po selhání jsou snímky obrazovky ve složce `test-results/`.
+Když už na portu 4173 něco běží, testy použijí to – po změně aplikace proto nejdřív znovu spusť `npm run build`.
+Vlastní náhled musí vědět o testovacím serveru, jinak testy se serverem hned skončí chybou „Testovací API neodpovídá“:
+
+```bash
+node e2e/api/server.mjs &                                         # po změně funkce ho spusť znovu
+E2E_API=http://127.0.0.1:4174 npx vite preview --port 4173
+```
+
+Proměnná `PW_CHROMIUM_PATH=/cesta/k/chrome` vnutí konkrétní prohlížeč, `E2E_PORT` jiný port náhledu
+(testovací server pak běží na portu o jedna vyšším, případně `E2E_API_PORT`). Po selhání jsou snímky obrazovky
+ve složce `test-results/`; chyby funkce (`console.error`) vypisuje Playwright s označením `[WebServer]`.
 
 ## Jak přidat test
 
@@ -44,11 +74,23 @@ Po selhání jsou snímky obrazovky ve složce `test-results/`.
 2. Stav aplikace připrav přes `seed(page, { 'sachmat.settings': { onboarded: true }, … })` – naplní localStorage
    před prvním načtením. Každý test má čisté úložiště, testy na sobě nesmí záviset.
 3. Na obrazovku přejdi `open(page, 'trenink/strazce')`. Tahy na šachovnici: `clickMove(page, 'e2', 'e4')`
-   (počítá s otočenou deskou), odpověď enginu: `playAndWaitReply` / `waitForMoves`, šipky: `arrows(page, 'blue')`,
-   figura na poli: `pieceAt`, úložiště: `ls(page, 'sachmat.stats')`.
+   (počítá s otočenou deskou; po kliknutí pod šachovnici nejdřív `boardInView(page)`), odpověď enginu:
+   `playAndWaitReply` / `waitForMoves`, šipky: `arrows(page, 'blue')`, figura na poli: `pieceAt`.
+   Uložený stav čti přes `state` – jedna funkce na položku (`state.mistakes(page)`, `state.history(page)`,
+   `state.stats(page)`…), partii s počítačem přes `game(page)`. Až se položka přestěhuje jinam (IndexedDB),
+   upraví se jen tahle funkce. Na ostatní klíče zbývá `ls(page, 'sachmat.…')`.
 4. Nečekej pevný čas – čekej na stav (`await expect(…).toBeVisible()`, `expect.poll(…)`). Engine je na pomalém
    stroji pomalý: dlouhé scénáře označ `test.slow()`.
 5. Známou, zatím neopravenou chybu aplikace zapiš jako `test.fixme(…)` s komentářem.
+6. Test, který potřebuje server, si ho zapne: `test.use({ api: true })` na začátku souboru. Druhý hráč nebo
+   druhé zařízení je `await newDevice()` (samostatný prohlížeč s vlastním úložištěm; vrací stránku, parametr je
+   stejný jako u `seed`). Přezdívku a hráče si zakládej přes aplikaci, ať je každý test sám za sebe.
+   - `apiCall(page, 'games/ABC123/move', { … })` zavolá API jménem hráče na stránce (na to, co rozhraní nedovolí),
+   - `serverSql(page, 'SELECT … WHERE id = $1', [id])` se zeptá databáze (nebo připraví stav, který by přes
+     aplikaci trval dlouho – třeba vypršelý čas),
+   - `sentPushes(page, endpoint)` vrátí upozornění, která by server poslal na daný odběr.
+   Na změnu u soupeře čekej přes `expect(…)` – tah dorazí do 0,5–1,5 s bez obnovení stránky. Synchronizaci
+   spouštěj tlačítkem „Synchronizovat teď“ (viz `sync()` v `sync.spec.ts`), ne čekáním na časovač.
 
 ```ts
 import { test, expect, seed, open } from './helpers';
