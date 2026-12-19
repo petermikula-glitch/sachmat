@@ -4,7 +4,6 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
-  import SocraticPanel from '../components/SocraticPanel.svelte';
   import { OWN_PUZZLES, loadPuzzles, dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route } from '../lib/store.svelte';
@@ -76,8 +75,7 @@
   const orientation = $derived<'white' | 'black'>(solverColor === 'w' ? 'white' : 'black');
 
   function load(p: Puzzle) {
-    socratic = false;
-    picked = [];
+    hinted = false;
     puzzle = p;
     step = 0;
     status = 'intro';
@@ -151,6 +149,7 @@
 
     marked = [];
     shapes = [];
+    hinted = false;
     if (!correct) {
       sound.warn();
       status = 'wrong';
@@ -206,21 +205,11 @@
     }
   }
 
-  // nápověda otázkami (sokratovská): hráč ťuká na pole
-  let socratic = $state(false);
-  let picked = $state<string[]>([]);
-  let sShapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
-
+  // nápověda: zvýrazní figuru, kterou se táhne (další krok je „Ukaž řešení“)
+  let hinted = $state(false);
   function showHint() {
-    marked = [];
-    picked = [];
-    sShapes = [];
-    socratic = true;
-  }
-
-  function tapSquare(sq: string) {
-    if (!socratic) return;
-    picked = picked.includes(sq) ? picked.filter((x) => x !== sq) : [...picked, sq];
+    marked = [parseUci(puzzle.moves[step]).from];
+    hinted = true;
   }
 
   function showSolution() {
@@ -293,12 +282,11 @@
     <Board
       {fen}
       {orientation}
-      movable={done || status === 'intro' || socratic ? 'none' : orientation}
+      movable={done || status === 'intro' ? 'none' : orientation}
       {lastMove}
-      marked={socratic ? picked : marked}
-      shapes={socratic ? sShapes : shapes}
+      {marked}
+      {shapes}
       onmove={onMove}
-      onselect={tapSquare}
     />
   </div>
   <div class="side">
@@ -343,21 +331,9 @@
           </p>
         {/if}
       {/if}
-      {#if socratic && !done}
-        <SocraticPanel
-          fen={fen}
-          best={puzzle.moves[step]}
-          bind:picked
-          bind:shapes={sShapes}
-          onclose={() => (socratic = false)}
-          onreveal={() => {
-            showSolution();
-          }}
-        />
-      {/if}
       <div class="row">
-        {#if !done && !socratic}
-          <button onclick={showHint} disabled={status === 'intro'}>🤔 Naveď mě</button>
+        {#if !done}
+          {#if !hinted}<button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
           <button onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
         {/if}
         <button class:primary={done} onclick={next}>Další úloha →</button>
@@ -374,6 +350,8 @@
 <style>
   .puzzles {
     display: grid;
+    /* jeden sloupec přesně na šířku obrazovky – obsah (dlouhý text) ho nesmí roztáhnout (Safari) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
   @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {

@@ -6,7 +6,7 @@
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
   import Board from '../components/Board.svelte';
-  import { applyTheme } from '../lib/theme';
+  import { applyTheme, applyFont, FONT_SCALES } from '../lib/theme';
 
   const BOARDS = [
     ['brown', 'Hnědá'],
@@ -82,6 +82,20 @@
         <option value="dark">Tmavé</option>
       </select>
     </label>
+    <div class="field">
+      <span id="font-label">Velikost písma</span>
+      <div class="chips" role="radiogroup" aria-labelledby="font-label">
+        {#each FONT_SCALES as [f, label]}
+          <button
+            role="radio"
+            aria-checked={settings.fontScale === f}
+            class:on={settings.fontScale === f}
+            onclick={() => ((settings.fontScale = f), saveSettings(), applyFont())}
+            ><span class="aa" style:font-size="{f}em" aria-hidden="true">Aa</span>{label}</button
+          >
+        {/each}
+      </div>
+    </div>
     <div class="look">
       <div class="preview"><Board fen={PREVIEW} coordinates={false} /></div>
       <div class="pickers">
@@ -116,15 +130,10 @@
   <div class="card">
     <h2>Trenér</h2>
     <label class="switch">
-      <input type="checkbox" bind:checked={settings.slowThink} onchange={saveSettings} />
-      Pomalé myšlení: před každým tahem kontrolní otázky
+      <input type="checkbox" bind:checked={settings.socraticHints} onchange={saveSettings} />
+      Nápověda v partii otázkami (navádění)
     </label>
-    <span class="muted small">Šachy? Braní? Hrozby? Tah se odešle až po potvrzení. Nejlepší lék na přehlédnutí.</span>
-    <label class="switch">
-      <input type="checkbox" bind:checked={settings.socratic} onchange={saveSettings} />
-      Nápověda otázkami (navádění)
-    </label>
-    <span class="muted small">Místo hotového tahu se trenér ptá: co hrozí, které figury nejsou kryté, kterou figurou… Odpovídáš ťuknutím na šachovnici.</span>
+    <span class="muted small">Vypnuto: Nápověda ukáže myšlenku a figuru, druhým ťuknutím tah. Zapnuto: trenér se nejdřív ptá a ty odpovídáš ťuknutím na šachovnici.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.askWhy} onchange={saveSettings} />
       V kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“
@@ -307,6 +316,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+  }
+  .aa {
+    font-weight: 700;
+    line-height: 1;
   }
   .chips button.on {
     outline: 2px solid var(--accent);

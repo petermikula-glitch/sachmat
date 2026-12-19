@@ -42,8 +42,6 @@ export interface Settings {
   pieceSet: PieceSet;
   /** vzhled aplikace: podle systému / světlý / tmavý */
   appTheme: 'auto' | 'light' | 'dark';
-  /** „Pomalé myšlení“ – před odesláním tahu kontrolní otázky */
-  slowThink: boolean;
   /** trenér přizpůsobuje sílu podle výsledků */
   adaptive: boolean;
   /** předtahy v online partiích na hodiny */
@@ -53,13 +51,15 @@ export interface Settings {
   /** styl soupeře v partii s trenérem */
   opponentStyle: 'engine' | 'human';
   /** nápověda otázkami (hráč odpovídá ťuknutím na pole) */
-  socratic: boolean;
+  socraticHints: boolean;
   /** v kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“ */
   askWhy: boolean;
   /** po partii nejdřív vlastní rozbor, pak engine */
   reflect: boolean;
   /** AI trenér dostává krátký profil (slabiny, deník, kurz) */
   aiProfile: boolean;
+  /** velikost písma v celé aplikaci (1 = normální) */
+  fontScale: number;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -122,15 +122,15 @@ export const settings = $state<Settings>(
     boardTheme: 'brown',
     pieceSet: 'cburnett',
     appTheme: 'auto',
-    slowThink: false,
     adaptive: false,
     premove: true,
     onboarded: false,
     opponentStyle: 'human',
-    socratic: true,
+    socraticHints: false,
     askWhy: true,
     reflect: true,
     aiProfile: true,
+    fontScale: 1,
   }),
 );
 

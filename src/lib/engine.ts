@@ -24,6 +24,8 @@ export interface Analysis {
 
 interface Job {
   run: () => void;
+  /** výpočet už jednou opakován po restartu enginu */
+  retried?: boolean;
   resolve: (a: Analysis) => void;
   reject: (e: Error) => void;
 }
@@ -145,11 +147,34 @@ class Engine {
               }
               const whiteToMove = fen.split(' ')[1] !== 'b';
               const lines: Line[] = [];
-              this.listener = (line) => {
+              // Hlídač: iOS umí uspat nebo ukončit worker (zamčený displej, přepnutí aplikace)
+              // a odpověď by nikdy nepřišla – hra by se zasekla. Engine pak restartujeme a výpočet zopakujeme.
+              const ms = Number(/movetime (\d+)/.exec(go)?.[1] ?? 2000);
+              const watchdog = setTimeout(() => {
+                if (this.listener !== listener) return;
+                this.listener = null;
+                this.busy = false;
+                this.worker?.terminate();
+                this.worker = null;
+                this.ready = null;
+                if (job.retried || gen !== this.generation) {
+                  reject(new Error(gen !== this.generation ? 'zrušeno' : 'engine'));
+                  this.start().then(() => this.pump(), () => {});
+                  return;
+                }
+                job.retried = true;
+                this.queue.unshift(job);
+                this.start().then(
+                  () => this.pump(),
+                  () => reject(new Error('engine')),
+                );
+              }, ms + 10000);
+              const listener = (line: string) => {
                 if (line.startsWith('info ') && line.includes(' pv ')) {
                   const parsed = parseInfo(line, whiteToMove);
                   if (parsed) lines[parsed.idx] = parsed.line;
                 } else if (line.startsWith('bestmove')) {
+                  clearTimeout(watchdog);
                   this.listener = null;
                   this.busy = false;
                   const bm = line.split(' ')[1];
@@ -163,6 +188,7 @@ class Engine {
                   this.pump();
                 }
               };
+              this.listener = listener;
               for (const c of setup) this.send(c);
               this.send(`setoption name MultiPV value ${multipv}`);
               this.send(`position fen ${fen}`);

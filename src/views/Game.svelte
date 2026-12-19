@@ -123,7 +123,7 @@
   type Task =
     | { kind: 'socratic'; fen: string; best: string }
     | { kind: 'threat'; fen: string; quiz: ThreatQuiz; arrow: Arrow; result?: { ok: boolean; text: string } }
-    | { kind: 'why'; review: MoveReview; facts: MoveFacts; answer?: { ok: boolean; text: string }; resolve: () => void };
+    | { kind: 'why'; review: MoveReview; facts: MoveFacts; answer?: { ok: boolean; text: string } };
   let task = $state<Task | null>(null);
   let picked = $state<string[]>([]);
   let taskShapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
@@ -170,9 +170,7 @@
 
   function finishWhy() {
     if (!task || task.kind !== 'why') return;
-    const t = task;
     closeTask();
-    t.resolve();
   }
 
   function revealSocratic(uci: string) {
@@ -285,16 +283,24 @@
   function analyseBefore() {
     if (game.result) return;
     if (turn !== game.myColor) return;
-    beforeFen = liveFen;
-    beforePromise = engine.analyse(liveFen, { depth: 14, movetime: 1500, multipv: 2 });
-    beforePromise.then((a) => (liveScore = a)).catch(() => {});
+    getBefore(liveFen)
+      .then((a) => (liveScore = a))
+      .catch(() => {});
   }
 
   function getBefore(fenNow: string): Promise<Analysis> {
     if (beforePromise && beforeFen === fenNow) return beforePromise;
     beforeFen = fenNow;
-    beforePromise = engine.analyse(fenNow, { depth: 14, movetime: 1500, multipv: 2 });
-    return beforePromise;
+    const p = engine.analyse(fenNow, { depth: 14, movetime: 1500, multipv: 2 });
+    beforePromise = p;
+    // zrušený nebo selhaný výpočet si nepamatujeme – příště se spočítá znovu
+    p.catch(() => {
+      if (beforePromise === p) {
+        beforePromise = null;
+        beforeFen = '';
+      }
+    });
+    return p;
   }
 
   function resetHelpers() {
@@ -339,7 +345,8 @@
         const facts = moveFacts(fenBefore, uci);
         if (facts) {
           clearPopups();
-          await new Promise<void>((resolve) => (task = { kind: 'why', review, facts, resolve }));
+          // otázka zůstane otevřená, ale soupeř mezitím normálně táhne
+          task = { kind: 'why', review, facts };
         }
       }
       critical = false;
@@ -347,6 +354,11 @@
     } catch (e) {
       busy = 'none';
       if ((e as Error).message !== 'zrušeno') console.error(e);
+      // rozbor se nepovedl (zrušen, engine spadl) – partie ale musí pokračovat
+      if (!destroyed && !game.result && !guard && game.moves.at(-1) === uci && liveFen === r.chess.fen()) {
+        save();
+        if (!checkEnd()) void engineMove(liveFen);
+      }
     }
   }
 
@@ -405,7 +417,7 @@
     busy = 'engine';
     try {
       const [a] = await Promise.all([opponentMove(fenNow), new Promise((r) => setTimeout(r, 350))]);
-      if (!a.bestmove || liveFen !== fenNow) {
+      if (destroyed || !a.bestmove || liveFen !== fenNow) {
         busy = 'none';
         return;
       }
@@ -514,18 +526,27 @@
     busy = 'coach';
     try {
       const a = await getBefore(liveFen);
-      if (settings.socratic && a.bestmove && !task) {
+      if (settings.socraticHints && a.bestmove && !task && hintLevel === 0) {
         picked = [];
         taskShapes = [];
         task = { kind: 'socratic', fen: liveFen, best: a.bestmove };
         busy = 'none';
         return;
       }
-      hintLevel = Math.min(3, hintLevel + 1);
-      const h = hint(liveFen, a, hintLevel);
-      extraArrows = h.arrows;
-      marked = h.squares;
-      say('coach', [h.text], `Nápověda ${hintLevel}/3`, undefined, true);
+      // 1. ťuknutí: myšlenka + figura, kterou táhnout; 2. ťuknutí: tah šipkou
+      hintLevel = hintLevel >= 1 ? 3 : 1;
+      if (hintLevel === 1) {
+        const idea = hint(liveFen, a, 1);
+        const piece = hint(liveFen, a, 2);
+        extraArrows = [];
+        marked = piece.squares;
+        say('coach', [`${idea.text} ${piece.text}`.trim()], 'Nápověda', undefined, true);
+      } else {
+        const h = hint(liveFen, a, 3);
+        extraArrows = h.arrows;
+        marked = [];
+        say('coach', [h.text], 'Nejlepší tah', undefined, true);
+      }
     } catch {
       /* zrušeno */
     }
@@ -703,34 +724,6 @@
     if (text) say('tip', [text], 'Trenér si pamatuje', undefined, true);
   });
 
-  // ---------- pomalé myšlení: kontrola před odesláním tahu ----------
-  let tentative = $state<{ from: Square; to: Square; promotion?: 'q' | 'r' | 'b' | 'n'; fen: string; san: string } | null>(null);
-  let checklist = $state([false, false, false]);
-  let showReplies = $state(false);
-  const replies = $derived.by(() => {
-    if (!tentative) return null;
-    const ms = new Chess(tentative.fen).moves({ verbose: true });
-    return {
-      checks: ms.filter((m) => /[+#]/.test(m.san)).map((m) => cz(m.san)),
-      captures: ms.filter((m) => m.captured).map((m) => cz(m.san)),
-    };
-  });
-  function onBoardMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
-    if (!settings.slowThink) return onUserMove(from, to, promotion);
-    if (!myTurn) return;
-    const r = tryMove(liveFen, from + to + (promotion ?? ''));
-    if (!r) return;
-    tentative = { from, to, promotion, fen: r.chess.fen(), san: cz(r.move.san) };
-    checklist = [false, false, false];
-    showReplies = false;
-  }
-  function confirmTentative() {
-    if (!tentative) return;
-    const t = tentative;
-    tentative = null;
-    void onUserMove(t.from, t.to, t.promotion);
-  }
-
   function accuracy(list: MoveReview[]): number {
     if (!list.length) return 0;
     return Math.round(list.reduce((s, r) => s + r.accuracy, 0) / list.length);
@@ -803,7 +796,6 @@
     flipped = false;
     liveScore = null;
     threatReady = null;
-    tentative = null;
     opening = null;
     closeTask();
     reflect = null;
@@ -875,7 +867,21 @@
     }
   });
 
-  onDestroy(() => engine.cancelAll());
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+    engine.cancelAll();
+  });
+
+  // Pojistka proti zaseknutí: je na tahu soupeř a nic se nepočítá → po chvilce táhne.
+  $effect(() => {
+    if (busy !== 'none' || guard || showNew || game.result || turn === game.myColor) return;
+    const f = liveFen;
+    const t = setTimeout(() => {
+      if (!destroyed && busy === 'none' && !guard && !game.result && liveFen === f && turn !== game.myColor) void engineMove(f);
+    }, 1200);
+    return () => clearTimeout(t);
+  });
 
   const movePairs = $derived.by(() => {
     const out: { no: number; w?: number; b?: number }[] = [];
@@ -981,15 +987,15 @@
       {/if}
       <div class="board-box">
         <Board
-          fen={tentative ? tentative.fen : fen}
+          {fen}
           {orientation}
-          movable={viewPly === null && myTurn && !tentative && !(task && task.kind !== 'threat') && !(task?.kind === 'threat' && !task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
-          lastMove={tentative ? [tentative.from, tentative.to] : positions.lasts[ply]}
+          movable={viewPly === null && myTurn && !(task && task.kind !== 'threat') && !(task?.kind === 'threat' && !task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
+          lastMove={positions.lasts[ply]}
           shapes={task ? taskShapes : shapes}
           marked={task ? picked : marked}
-          onmove={onBoardMove}
+          onmove={onUserMove}
           onselect={tapSquare}
-          onswipe={(d) => !tentative && step(d)}
+          onswipe={(d) => step(d)}
         />
       </div>
     </div>
@@ -1005,7 +1011,7 @@
       {:else if busy === 'engine'}
         <span class="dot"></span> Soupeř přemýšlí…
       {:else if myTurn}
-        Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).
+        <span class="turn">Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).</span>
         {#if lastVerdict && lastVerdict.cls !== 'ok'}
           <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
             {lastVerdict.san}<sup>{CLASS_ICON[lastVerdict.cls]}</sup>
@@ -1018,7 +1024,7 @@
       {#if opening}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
     </div>
     <div class="toolbar">
-      <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">Nápověda</span></button>
+      <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">{hintLevel >= 1 ? 'Ukaž tah' : 'Nápověda'}</span></button>
       <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
       <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
       <button onclick={() => (flipped = !flipped)} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>
@@ -1211,39 +1217,6 @@
   </div>
 {/if}
 
-{#if tentative}
-  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="slow-h">
-    <div class="card slow">
-      <h2 id="slow-h">Pomalé myšlení: {tentative.san}</h2>
-      <p class="muted">Než tah pošleš, projdi si kontrolu. Odpověz si poctivě v hlavě.</p>
-      <label class="switch"
-        ><input type="checkbox" bind:checked={checklist[0]} /> <span><strong>Šachy:</strong> jaké šachy bude mít soupeř po mém tahu?</span></label
-      >
-      <label class="switch"
-        ><input type="checkbox" bind:checked={checklist[1]} /> <span><strong>Braní:</strong> co mi může sebrat? Nezůstane něco nekryté?</span></label
-      >
-      <label class="switch"
-        ><input type="checkbox" bind:checked={checklist[2]} /> <span><strong>Hrozby:</strong> co soupeř chystá a řeší to můj tah?</span></label
-      >
-      {#if replies}
-        <button class="link" onclick={() => (showReplies = !showReplies)}>
-          {showReplies ? 'Skrýt' : 'Ukázat'} šachy a braní soupeře po tomto tahu
-        </button>
-        {#if showReplies}
-          <p class="small">
-            Šachy: {replies.checks.length ? replies.checks.join(', ') : 'žádné'}<br />
-            Braní: {replies.captures.length ? replies.captures.join(', ') : 'žádné'}
-          </p>
-        {/if}
-      {/if}
-      <div class="row">
-        <button class="primary" disabled={!checklist.every(Boolean)} onclick={confirmTentative}>Zahrát {tentative.san}</button>
-        <button onclick={() => (tentative = null)}>Vymyslím jiný tah</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
 {#if guard}
   <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="guard-title">
     <div class="dialog guard">
@@ -1310,6 +1283,8 @@
 <style>
   .game {
     display: grid;
+    /* jeden sloupec přesně na šířku obrazovky – obsah (dlouhý text) ho nesmí roztáhnout (Safari) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     container: game / inline-size;
   }
@@ -1331,7 +1306,11 @@
     flex: 1;
     min-width: 0;
   }
+  .board-col {
+    min-width: 0;
+  }
   .status {
+    min-width: 0;
     min-height: 2rem;
     display: flex;
     align-items: center;
@@ -1490,7 +1469,11 @@
     gap: 0.35rem;
     margin-bottom: 0.9rem;
   }
+  .turn {
+    white-space: nowrap;
+  }
   .verdict {
+    white-space: nowrap;
     background: none;
     border: 0;
     padding: 0 0.3rem;
@@ -1569,6 +1552,16 @@
       max-width: max(16rem, calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px) - 13rem));
       margin-inline: auto;
       width: 100%;
+      /* hodnocení je vodorovně nad šachovnicí */
+      flex-direction: column;
+      gap: 4px;
+      /* čísla řad vlevo by šachovnici posunula doprava – o polovinu jejich šířky ji vrátíme,
+         takže pole stojí přesně uprostřed displeje */
+      position: relative;
+      left: calc(var(--cpad) / -2);
+    }
+    .board-row > :global(.bar) {
+      margin: 0 0 0 var(--cpad);
     }
   }
   /* Strážce na telefonu: okno dole, šachovnice zůstane vidět */
@@ -1615,23 +1608,13 @@
     font-size: 0.78rem;
     color: var(--muted);
     margin-left: auto;
+    /* dlouhý název zahájení se zkrátí „…“ a nikdy nerozšíří řádek */
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 55%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .slow {
-    max-width: 30rem;
-    display: grid;
-    gap: 0.5rem;
-  }
-  .slow .switch {
-    align-items: flex-start;
-  }
-  .slow .row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
   .reasons {
     display: grid;
