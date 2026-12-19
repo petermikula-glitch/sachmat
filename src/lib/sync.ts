@@ -205,6 +205,22 @@ function mergeRep(a: Json, b: Json): Json {
   });
 }
 
+/** Vlastní varianty zahájení: sjednocení podle id (platí později upravená); smazané se nevracejí. */
+function mergeRepCustom(a: Json, b: Json): Json {
+  if (!isObj(a) || !isObj(b)) return undefined;
+  // id smazané varianty → den smazání; u stejného id pozdější den
+  const removed = mergeByKey(isObj(a.removed) ? a.removed : {}, isObj(b.removed) ? b.removed : {}, (x, y) => (str(y) > str(x) ? y : x)) as Obj;
+  const byId = new Map<string, Obj>();
+  for (const l of [...(Array.isArray(a.lines) ? a.lines : []), ...(Array.isArray(b.lines) ? b.lines : [])] as Json[]) {
+    if (!isObj(l) || typeof l.id !== 'string' || l.id in removed) continue;
+    const prev = byId.get(l.id);
+    if (!prev || num(l.at) > num(prev.at)) byId.set(l.id, l);
+  }
+  // pořadí podle přidání – na všech zařízeních stejné
+  const key = (l: Obj) => `${str(l.created)}|${str(l.id)}`;
+  return { lines: [...byId.values()].sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0)), removed };
+}
+
 /** Hádej tah: lepší výsledek partie (podíl bodů); při shodě novější. */
 function mergeGuess(a: Json, b: Json): Json {
   const ratio = (r: Obj) => num(r.points) / Math.max(1, num(r.max));
@@ -342,6 +358,8 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
       return mergeCourse(a, b);
     case 'sachmat.rep':
       return mergeRep(a, b);
+    case 'sachmat.repCustom':
+      return mergeRepCustom(a, b);
     case 'sachmat.plans':
       // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
       return mergeByKey(a, b, (x, y) => x === true || y === true);

@@ -7,6 +7,7 @@ import { course, courseProgress } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
 import { ENDGAMES } from '../content/endgames';
 import { REPERTOIRES } from '../content/repertoire';
+import { readStore } from './repcustom';
 import { estimateRating, skillScores, weekKey, type LevelInput, type Snapshot, type SkillId } from './level';
 
 function readJson<T>(key: string, fallback: T): T {
@@ -29,7 +30,8 @@ export function levelInput(now = today()): LevelInput {
   }
   const plans = readJson<Record<string, boolean>>('sachmat.plans', {});
   const cards = Object.values(readJson<Record<string, { box: number }>>('sachmat.rep', {}));
-  const total = REPERTOIRES.reduce((a, r) => a + r.lines.length, 0);
+  // vestavěné varianty + vlastní („Moje varianty“)
+  const total = REPERTOIRES.reduce((a, r) => a + r.lines.length, 0) + readStore(readJson<unknown>('sachmat.repCustom', null)).lines.length;
   return {
     today: now,
     puzzleRating: stats.puzzleRating,
