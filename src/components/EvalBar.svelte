@@ -24,6 +24,8 @@
     width: 12px;
     border-radius: 4px;
     background: #403d39;
+    /* obrys: bílá část proužku jinak na světlém pozadí splývá */
+    border: 1px solid #7d776d;
     overflow: hidden;
     display: flex;
     flex-direction: column-reverse;

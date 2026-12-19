@@ -22,7 +22,9 @@
   } from '../lib/online';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
-  import { reviewGame } from '../lib/review';
+  import { reviewGameFull } from '../lib/review';
+  import GameReport from '../components/GameReport.svelte';
+  import WalkPanel from '../components/WalkPanel.svelte';
   import { go, settings } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { haptic, keepAwake, isTyping } from '../lib/device';
@@ -41,6 +43,9 @@
   let reviews = $state<(MoveReview | null)[] | null>(null);
   let savedMistakes = $state(0);
   let reviewProgress = $state<[number, number] | null>(null);
+  let evals = $state<(number | null)[] | null>(null);
+  /** průchod dohranou partií s trenérem */
+  let walk = $state(false);
   let alive = true;
   let ctrl: AbortController | null = null;
   // ---- zápas / turnaj, do kterého partie patří ----
@@ -167,6 +172,14 @@
   }
   const opponent = $derived(game ? (game.myColor === 'w' ? game.black : game.white) : null);
   const viewReview = $derived(reviews && viewPly ? reviews[viewPly - 1] : null);
+  // po skončení partie ji trenér rozebere sám (hodnocení tahů a průchod partií)
+  let autoReviewed = '';
+  $effect(() => {
+    if (!game || game.status !== 'finished' || !game.myColor || game.moves.length < 2) return;
+    if (reviews || reviewProgress || autoReviewed === game.id) return;
+    autoReviewed = game.id;
+    void runReview();
+  });
 
   // ---------- hodiny ----------
   const serverNow = $derived(now + clockOffset);
@@ -381,7 +394,9 @@
     if (!game?.myColor) return;
     reviewProgress = [0, 1];
     try {
-      reviews = await reviewGame(game.startFen, game.moves, game.myColor, (d, t) => (reviewProgress = [d, t]));
+      const full = await reviewGameFull(game.startFen, game.moves, game.myColor, (d, t) => (reviewProgress = [d, t]));
+      reviews = full.reviews;
+      evals = full.evals;
       const opp = (game.myColor === 'w' ? game.black : game.white)?.name ?? 'soupeř';
       savedMistakes = addMistakes(reviews, 'online', `online proti ${opp}`);
       const res = game.result;
@@ -711,7 +726,18 @@
         <button onclick={() => (viewPly = ply + 1 >= game!.moves.length ? null : ply + 1)} aria-label="Další tah">▶</button>
       </div>
 
-      {#if viewReview}
+      {#if walk && reviews && game.myColor}
+        <WalkPanel
+          {reviews}
+          sans={positions.sans}
+          {ply}
+          myColor={game.myColor}
+          startFen={game.startFen}
+          {evals}
+          onply={(p) => (viewPly = Math.max(0, Math.min(game!.moves.length, p)))}
+          onclose={() => ((walk = false), (viewPly = null))}
+        />
+      {:else if viewReview}
         <article class="card review {viewReview.cls}">
           <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
           {#each viewReview.lines as l}<CoachText text={l} />{/each}
@@ -729,11 +755,8 @@
 
       {#if game.status === 'finished'}
         <div class="card">
-          {#if summary}
-            <p>
-              Tvoje přesnost: <strong>{summary.acc} %</strong>. Nepřesnosti {summary.inacc}, chyby {summary.mist}, hrubé
-              chyby {summary.blund}. Klepni na tahy označené ?, ?! a ?? a přečti si vysvětlení.
-            </p>
+          {#if summary && reviews}
+            {#if !walk}<GameReport {reviews} onwalk={() => ((walk = true), (viewPly = 0))} />{/if}
             {#if savedMistakes}
               <p class="muted">
                 {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do
@@ -741,8 +764,7 @@
               </p>
             {/if}
           {:else if reviewProgress}
-            <p>Trenér rozebírá partii… {reviewProgress[0]}/{reviewProgress[1]}</p>
-            <progress max={reviewProgress[1]} value={reviewProgress[0]}></progress>
+            <GameReport reviews={[]} progress={reviewProgress} />
           {:else if game.myColor && game.moves.length >= 2}
             <button class="primary" onclick={runReview}>🔍 Rozebrat partii s trenérem</button>
           {/if}
@@ -1113,10 +1135,6 @@
   }
   .review :global(p) {
     margin: 0.2rem 0;
-  }
-  progress {
-    width: 100%;
-    accent-color: var(--accent);
   }
   .err {
     color: #ff8787;

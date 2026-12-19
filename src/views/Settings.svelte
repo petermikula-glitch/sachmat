@@ -128,7 +128,44 @@
   </div>
 
   <div class="card">
-    <h2>Trenér</h2>
+    <h2>Hra</h2>
+    <div class="field">
+      <span id="mode-label">Jak hrát novou partii</span>
+      <div class="chips" role="radiogroup" aria-labelledby="mode-label">
+        <button role="radio" aria-checked={settings.gameMode !== 'real'} class:on={settings.gameMode !== 'real'} onclick={() => ((settings.gameMode = 'coach'), saveSettings())}>🎓 S trenérem</button>
+        <button role="radio" aria-checked={settings.gameMode === 'real'} class:on={settings.gameMode === 'real'} onclick={() => ((settings.gameMode = 'real'), saveSettings())}>⚔️ Naostro</button>
+      </div>
+      <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Vybrat jde i u každé nové partie.</span>
+    </div>
+    <label class="field">
+      Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>
+      <span class="muted">({LEVELS[settings.level].elo})</span>
+      <input type="range" min="0" max={LEVELS.length - 1} bind:value={settings.level} onchange={saveSettings} />
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.sound} onchange={saveSettings} />
+      Zvuky
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.haptics} onchange={saveSettings} />
+      Vibrace při tazích a chybách
+    </label>
+    {#if isIOS}
+      <span class="muted small">Na iPhonu jen jemné ťuknutí (iOS 18 a novější) a hlavně při tvých vlastních tazích.</span>
+    {/if}
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.keepAwake} onchange={saveSettings} />
+      Nezhasínat displej během hry a tréninku
+    </label>
+    <label class="switch">
+      <input type="checkbox" bind:checked={settings.premove} onchange={saveSettings} />
+      Předtahy v online partiích na hodiny
+    </label>
+  </div>
+
+  <details class="card more">
+    <summary><h2>Trenér v partii s trenérem</h2><span class="muted small">nápovědy, Strážce, otázky, AI</span></summary>
+    <p class="muted small">Platí jen pro hru s trenérem. Naostro trenér mlčí až do konce partie.</p>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.socraticHints} onchange={saveSettings} />
       Nápověda v partii otázkami (navádění)
@@ -154,10 +191,6 @@
       Přizpůsobovat sílu trenéra mým výsledkům
     </label>
     <span class="muted small">Po výhře trenér trochu přidá, po prohře ubere. Odhad tvého ratingu najdeš v Pokroku.</span>
-    <label class="switch">
-      <input type="checkbox" bind:checked={settings.premove} onchange={saveSettings} />
-      Předtahy v online partiích na hodiny
-    </label>
     <label class="field">
       Strážce pozornosti
       <select bind:value={settings.guard} onchange={saveSettings}>
@@ -180,27 +213,7 @@
       Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
     </label>
     <span class="muted small">Okno se ukáže pod šachovnicí, takže nemusíš skrolovat. Všechny rady najdeš i pod šachovnicí.</span>
-    <label class="switch">
-      <input type="checkbox" bind:checked={settings.sound} onchange={saveSettings} />
-      Zvuky
-    </label>
-    <label class="switch">
-      <input type="checkbox" bind:checked={settings.haptics} onchange={saveSettings} />
-      Vibrace při tazích a chybách
-    </label>
-    {#if isIOS}
-      <span class="muted small">Na iPhonu jen jemné ťuknutí (iOS 18 a novější) a hlavně při tvých vlastních tazích.</span>
-    {/if}
-    <label class="switch">
-      <input type="checkbox" bind:checked={settings.keepAwake} onchange={saveSettings} />
-      Nezhasínat displej během hry a tréninku
-    </label>
-    <label class="field">
-      Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>
-      <span class="muted">({LEVELS[settings.level].elo})</span>
-      <input type="range" min="0" max={LEVELS.length - 1} bind:value={settings.level} onchange={saveSettings} />
-    </label>
-  </div>
+  </details>
 
   <div class="card">
     <h2>Aplikace</h2>
@@ -214,47 +227,52 @@
     {#if updateState.message}<p class="muted small">{updateState.message}</p>{/if}
   </div>
 
-  <div class="card">
-    <h2>O aplikaci a zdroje</h2>
+  <details class="card more">
+    <summary><h2>Zdroje a licence</h2></summary>
     <ul class="small">
       <li>Engine: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
       <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett, GPL-2.0+), „merida“ (Armando H. Marroquin, GPL-2.0+), „chessnut“ (Alexis Luengas, Apache-2.0), „fantasy“ (Maurizio Monge, MIT) a „mpchess“ (Maxime Chupin, GPL-3.0+) – převzaté ze sady Lichess.</li>
       <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
       <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>
       <li>Texty v knížce jsou původní. Vycházejí z klasické šachové literatury, která je volným dílem (Capablanca, Lasker, Nimcovič, Steinitz).</li>
-      <li>Úlohy: vlastní úvodní sada ověřená enginem Stockfish 19 a přes 5 000 úloh z otevřené databáze Lichess (licence CC0, verze z 1. 12. 2026).</li>
+      <li>Úlohy: vlastní úvodní sada ověřená enginem Stockfish 19 a přes 40 000 úloh z otevřené databáze Lichess (licence CC0, verze z 1. 12. 2026).</li>
     </ul>
     <p class="small">
       Aplikace je open source (GPL-3.0):
       <a href="https://github.com/petermikula-glitch/sachmat" target="_blank" rel="noopener">github.com/petermikula-glitch/sachmat</a>
     </p>
-  </div>
+  </details>
 
-  <SyncCard />
+  <details class="group">
+    <summary class="card"><h2>Data a zařízení</h2><span class="muted small">synchronizace, upozornění, záloha</span></summary>
+    <div class="group-body">
+      <SyncCard />
 
-  <PushCard reminders />
+      <PushCard reminders />
 
-  <div class="card">
-    <h2>Záloha do souboru</h2>
-    <p class="muted small">
-      Postup, statistiky, Moje chyby i online přezdívka jsou uložené v tomto zařízení. Záloha je soubor, který
-      můžeš nahrát v jiném telefonu nebo tabletu (pohodlnější je propojení zařízení výše). Obsahuje i klíč k tvé online přezdívce – nesdílej ho s ostatními.
-    </p>
-    <div class="row">
-      <button onclick={exportData}>⬇ Stáhnout zálohu</button>
-      <label class="button">
-        ⬆ Nahrát zálohu
-        <input type="file" accept="application/json,.json" onchange={importData} hidden />
-      </label>
+      <div class="card">
+        <h2>Záloha do souboru</h2>
+        <p class="muted small">
+          Postup, statistiky, Moje chyby i online přezdívka jsou uložené v tomto zařízení. Záloha je soubor, který
+          můžeš nahrát v jiném telefonu nebo tabletu (pohodlnější je propojení zařízení výše). Obsahuje i klíč k tvé online přezdívce – nesdílej ho s ostatními.
+        </p>
+        <div class="row">
+          <button onclick={exportData}>⬇ Stáhnout zálohu</button>
+          <label class="button">
+            ⬆ Nahrát zálohu
+            <input type="file" accept="application/json,.json" onchange={importData} hidden />
+          </label>
+        </div>
+        {#if backupMsg}<p class="small" role="status">{backupMsg}</p>{/if}
+      </div>
+
+      <div class="card danger">
+        <h2>Data</h2>
+        <p class="muted small">Data se ukládají v tomto zařízení (a při zapnuté synchronizaci i na serveru).</p>
+        <button onclick={resetAll}>Smazat všechna data</button>
+      </div>
     </div>
-    {#if backupMsg}<p class="small" role="status">{backupMsg}</p>{/if}
-  </div>
-
-  <div class="card danger">
-    <h2>Data</h2>
-    <p class="muted small">Data se ukládají v tomto zařízení (a při zapnuté synchronizaci i na serveru).</p>
-    <button onclick={resetAll}>Smazat všechna data</button>
-  </div>
+  </details>
 </section>
 
 <style>
@@ -286,6 +304,37 @@
   }
   .small {
     font-size: 0.88rem;
+  }
+  details > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  details > summary h2 {
+    margin: 0;
+  }
+  details > summary::after {
+    content: '▾';
+    margin-left: auto;
+    color: var(--muted);
+    transition: transform 0.2s;
+  }
+  details[open] > summary::after {
+    transform: rotate(180deg);
+  }
+  details.more[open] > summary {
+    margin-bottom: 0.6rem;
+  }
+  .group-body {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
   }
   .look {
     display: grid;

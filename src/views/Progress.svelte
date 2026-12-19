@@ -75,6 +75,23 @@
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
 
+  /** další čísla – jen ta, která už něco říkají */
+  const extraTiles = $derived(
+    [
+      stats.puzzlesSolved + stats.puzzlesFailed > 0 && { label: 'Rating úloh', value: String(stats.puzzleRating), sub: `${stats.puzzlesSolved} vyřešeno` },
+      streak() > 0 && { label: 'Série', value: `${streak()} 🔥`, sub: 'dní v řadě' },
+      (stats.blundersSaved > 0 || stats.blundersPlayed > 0) && {
+        label: 'Zachráněné hrubé chyby',
+        value: String(stats.blundersSaved),
+        sub: `zahrané celkem: ${stats.blundersPlayed}`,
+      },
+      week.pct !== null && { label: 'Strážce (7 dní)', value: `${week.pct} %`, sub: week.sec !== null ? `${week.sec.toFixed(1)} s na pozici` : '' },
+      mistakes.length > 0 && { label: 'Opravené chyby', value: `${mastered}/${mistakes.length}`, sub: 'vyřešené aspoň 2×' },
+      stats.stormBest > 0 && { label: 'Bouřka úloh', value: String(stats.stormBest), sub: 'nejlepší výsledek' },
+      egSolved > 0 && { label: 'Koncovky', value: `${egSolved}/${ENDGAMES.length}`, sub: 'zvládnuté' },
+    ].filter((t): t is { label: string; value: string; sub: string } => !!t),
+  );
+
   const advice = $derived.by(() => {
     const out: { text: string; href: string }[] = [];
     if (due) out.push({ text: `Zopakuj ${due} ${due === 1 ? 'pozici' : due < 5 ? 'pozice' : 'pozic'} z Mých chyb – jsou na řadě.`, href: '#/trenink/chyby' });
@@ -127,63 +144,42 @@
   </div>
   <p class="print-only muted">Šachmat – můj trenér · přehled ze dne {today()}</p>
 
-  <div class="tiles">
-    <div class="card tile">
-      <span class="muted small">Přesnost (posl. 10 partií)</span>
-      <strong>{acc !== null ? `${Math.round(acc)} %` : '–'}</strong>
-      <span class="small">{trend(acc, accPrev, true)}</span>
+  {#if history.length}
+    <div class="tiles main">
+      <div class="card tile">
+        <span class="muted small">Přesnost (posl. 10 partií)</span>
+        <strong>{acc !== null ? `${Math.round(acc)} %` : '–'}</strong>
+        <span class="small">{trend(acc, accPrev, true)}</span>
+      </div>
+      <div class="card tile">
+        <span class="muted small">Hrubé chyby na partii</span>
+        <strong>{blund !== null ? blund.toFixed(1) : '–'}</strong>
+        <span class="small">{trend(blund, blundPrev, false)}</span>
+      </div>
+      <div class="card tile">
+        <span class="muted small">Odhad ratingu (partie)</span>
+        <strong>{stats.gameRating}</strong>
+        <span class="small muted">{stats.wins} / {stats.draws} / {stats.losses} (V / R / P)</span>
+      </div>
     </div>
-    <div class="card tile">
-      <span class="muted small">Hrubé chyby na partii</span>
-      <strong>{blund !== null ? blund.toFixed(1) : '–'}</strong>
-      <span class="small">{trend(blund, blundPrev, false)}</span>
+  {:else}
+    <div class="card empty">
+      <p>Zatím tu není žádná rozebraná partie. Zahraj si partii – naostro nebo s trenérem – a tady uvidíš svou přesnost, hrubé chyby a odhad ratingu.</p>
+      <a class="button primary" href="#/hra">Zahrát partii</a>
     </div>
-    <div class="card tile">
-      <span class="muted small">Rating úloh</span>
-      <strong>{stats.puzzleRating}</strong>
-      <span class="small muted">{stats.puzzlesSolved} vyřešeno</span>
+  {/if}
+
+  {#if extraTiles.length}
+    <div class="tiles">
+      {#each extraTiles as t}
+        <div class="card tile">
+          <span class="muted small">{t.label}</span>
+          <strong>{t.value}</strong>
+          <span class="small muted">{t.sub}</span>
+        </div>
+      {/each}
     </div>
-    <div class="card tile">
-      <span class="muted small">Odhad ratingu (partie)</span>
-      <strong>{stats.gameRating}</strong>
-      <span class="small muted">ze hry s trenérem</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Partie</span>
-      <strong>{stats.games}</strong>
-      <span class="small muted">výhry / remízy / prohry: {stats.wins} / {stats.draws} / {stats.losses}</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Zachráněné hrubé chyby</span>
-      <strong>{stats.blundersSaved}</strong>
-      <span class="small muted">zahrané hrubé chyby celkem: {stats.blundersPlayed}</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Bouřka úloh</span>
-      <strong>{stats.stormBest || '–'}</strong>
-      <span class="small muted">nejlepší výsledek</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Série</span>
-      <strong>{streak()} 🔥</strong>
-      <span class="small muted">dní v řadě</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Strážce (7 dní)</span>
-      <strong>{week.pct !== null ? `${week.pct} %` : '–'}</strong>
-      <span class="small muted">{week.sec !== null ? `${week.sec.toFixed(1)} s na pozici` : 'zatím nic'}</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Opravené chyby</span>
-      <strong>{mastered}/{mistakes.length}</strong>
-      <span class="small muted">vyřešené aspoň 2×</span>
-    </div>
-    <div class="card tile">
-      <span class="muted small">Koncovky</span>
-      <strong>{egSolved}/{ENDGAMES.length}</strong>
-      <span class="small muted">zvládnuté</span>
-    </div>
-  </div>
+  {/if}
 
   {#if advice.length}
     <div class="card">
@@ -329,6 +325,17 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
     gap: 0.5rem;
+  }
+  .tiles.main {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .empty {
+    display: grid;
+    gap: 0.6rem;
+    justify-items: start;
+  }
+  .empty p {
+    margin: 0;
   }
   .tile {
     display: grid;

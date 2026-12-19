@@ -60,6 +60,8 @@ export interface Settings {
   aiProfile: boolean;
   /** velikost písma v celé aplikaci (1 = normální) */
   fontScale: number;
+  /** jak hrát partii: s trenérem (rady, varování) nebo naostro (rozbor až po partii) */
+  gameMode: 'coach' | 'real';
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -131,6 +133,7 @@ export const settings = $state<Settings>(
     reflect: true,
     aiProfile: true,
     fontScale: 1,
+    gameMode: 'coach',
   }),
 );
 
