@@ -13,7 +13,7 @@ const ROUTES = [
 
 // Známé vodorovné přetečení na šířce 402 px (formulář „Lichess / Chess.com / Načíst“ je o 7 px širší než okno).
 // Až se opraví v aplikaci, výjimku smaž.
-const KNOWN_OVERFLOW = new Set(['trenink/import']);
+const KNOWN_OVERFLOW = new Set<string>();
 
 // tři dávky vedle sebe, ať test netrvá dlouho
 const BATCHES = 3;

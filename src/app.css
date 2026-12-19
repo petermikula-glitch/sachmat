@@ -497,5 +497,7 @@ button.sq {
   max-width: 40rem;
   margin: 0 auto;
   display: grid;
+  /* sloupec se smí zúžit pod šířku obsahu – jinak široké textové pole roztáhne stránku přes okraj */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }

@@ -1117,16 +1117,16 @@
         finish('Prohrál jsi na čas.', 'loss');
         return;
       }
-      if (sinceSave > 5000 && game.clock) {
+      // stav hodin držíme v partii průběžně; na disk se ukládá jednou za 5 s a při každém tahu
+      if (game.clock) game.clock.me = myMs;
+      if (sinceSave > 5000) {
         sinceSave = 0;
-        game.clock.me = myMs;
         save();
       }
     }, 250);
-    return () => {
-      clearInterval(t);
-      if (game.clock && !game.result) game.clock.me = myMs;
-    };
+    // Úklid jen zastaví tikání. Čas se tu nezapisuje: úklidová funkce vidí hodnoty z doby před změnou,
+    // takže by po pádu praporku (nebo po tahu s přídavkem) vrátila do partie starý čas.
+    return () => clearInterval(t);
   });
 
   // Pojistka proti zaseknutí: je na tahu soupeř a nic se nepočítá → po chvilce táhne.
