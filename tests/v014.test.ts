@@ -49,3 +49,47 @@ describe('nová témata úloh', () => {
     expect(new Set(FILTERS.map((f) => f.label)).size).toBe(FILTERS.length);
   });
 });
+
+import { addDiagnosis, diagHistoryOf, compareDiagnoses, retestDue, daysSinceDiagnosis, AREAS, type CourseState, type Diagnosis } from '../src/lib/courseutil';
+import { mergeValue } from '../src/lib/sync';
+
+describe('opakovaný test', () => {
+  const diag = (date: string, rating: number, ok: number): Diagnosis => ({
+    date,
+    rating,
+    level: 1,
+    areas: { pozornost: { ok, n: 3 }, dvojity: { ok: 1, n: 3 } },
+    eval: { ok: 3, n: 6 },
+  });
+  it('ukládá všechny testy, jeden na den, a starší data doplní', () => {
+    const c: CourseState = { lessons: {}, diagnosis: diag('2026-10-01', 1000, 1) };
+    expect(diagHistoryOf(c).map((d) => d.date)).toEqual(['2026-10-01']);
+    addDiagnosis(c, diag('2026-11-01', 1100, 2));
+    addDiagnosis(c, diag('2026-11-01', 1150, 3));
+    expect(c.diagHistory!.map((d) => d.rating)).toEqual([1000, 1150]);
+    expect(c.diagnosis!.rating).toBe(1150);
+    for (let i = 0; i < 20; i++) addDiagnosis(c, diag(`2027-01-${String(i + 1).padStart(2, '0')}`, 1200 + i, 2));
+    expect(c.diagHistory).toHaveLength(12);
+    expect(c.diagHistory!.at(-1)!.date).toBe('2027-01-20');
+  });
+  it('porovná oblasti dvou testů', () => {
+    const ch = compareDiagnoses(diag('2026-10-01', 1000, 1), diag('2026-11-01', 1100, 3), AREAS);
+    expect(ch.find((x) => x.id === 'pozornost')).toMatchObject({ before: 33, now: 100, dir: 1 });
+    expect(ch.find((x) => x.id === 'dvojity')).toMatchObject({ dir: 0 });
+    expect(ch.find((x) => x.id === 'eval')).toMatchObject({ before: 50, now: 50 });
+  });
+  it('kontrolní test je na řadě po čtyřech týdnech', () => {
+    const c = { diagnosis: diag('2026-11-20', 1000, 1) };
+    expect(daysSinceDiagnosis(c, '2026-12-19')).toBe(29);
+    expect(retestDue(c, '2026-12-19')).toBe(true);
+    expect(retestDue(c, '2026-12-10')).toBe(false);
+    expect(retestDue({}, '2026-12-10')).toBe(false);
+  });
+  it('synchronizace historii testů sjednotí', () => {
+    const a = { lessons: {}, diagnosis: diag('2026-11-01', 1100, 2), diagHistory: [diag('2026-10-01', 1000, 1), diag('2026-11-01', 1100, 2)] };
+    const b = { lessons: {}, diagnosis: diag('2026-12-01', 1200, 3) };
+    const out = JSON.parse(mergeValue('sachmat.course', JSON.stringify(a), JSON.stringify(b)));
+    expect(out.diagHistory.map((d: Diagnosis) => d.date)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+    expect(out.diagnosis.date).toBe('2026-12-01');
+  });
+});

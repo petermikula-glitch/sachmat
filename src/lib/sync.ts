@@ -185,6 +185,11 @@ function mergeCourse(a: Json, b: Json): Json {
   const db = isObj(b.diagnosis) ? b.diagnosis : null;
   const diagnosis = da && db ? (str(db.date) > str(da.date) ? db : da) : (da ?? db);
   if (diagnosis) out.diagnosis = diagnosis;
+  // historie testů: sjednocení podle data (jeden test na den), nejvýš 12 posledních
+  const hist = new Map<string, Json>();
+  for (const src of [b, a])
+    for (const d of [...(Array.isArray(src.diagHistory) ? src.diagHistory : []), src.diagnosis]) if (isObj(d) && str(d.date)) hist.set(str(d.date), d);
+  if (hist.size) out.diagHistory = [...hist.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, d]) => d).slice(-12);
   const active = [str(a.active), str(b.active)].sort()[1];
   if (active) out.active = active;
   return out;

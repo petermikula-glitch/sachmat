@@ -26,6 +26,65 @@ export interface CourseState {
   /** den poslední aktivity v kurzu (procvičování, test, diagnostika) */
   active?: string;
   diagnosis?: Diagnosis;
+  /** všechny dokončené testy (nejstarší první, nejvýš 12) – ať je vidět vývoj */
+  diagHistory?: Diagnosis[];
+}
+
+/** po kolika dnech má smysl test zopakovat */
+export const RETEST_DAYS = 28;
+const MAX_DIAG = 12;
+
+/** Všechny testy podle data; starší data (jen poslední test) se doplní. */
+export function diagHistoryOf(c: Pick<CourseState, 'diagnosis' | 'diagHistory'>): Diagnosis[] {
+  const byDate = new Map<string, Diagnosis>();
+  for (const d of c.diagHistory ?? []) if (d?.date) byDate.set(d.date, d);
+  if (c.diagnosis?.date) byDate.set(c.diagnosis.date, c.diagnosis);
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Přidá výsledek testu do historie (jeden test na den, nejvýš 12 posledních). */
+export function addDiagnosis(c: CourseState, d: Diagnosis): void {
+  const list = diagHistoryOf(c).filter((x) => x.date !== d.date);
+  list.push(d);
+  c.diagHistory = list.sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX_DIAG);
+  c.diagnosis = d;
+}
+
+/** Kolik dní uplynulo od posledního testu; null, když žádný není. */
+export function daysSinceDiagnosis(c: Pick<CourseState, 'diagnosis'>, today: string): number | null {
+  if (!c.diagnosis?.date) return null;
+  const ms = new Date(today + 'T12:00:00').getTime() - new Date(c.diagnosis.date + 'T12:00:00').getTime();
+  return Math.max(0, Math.round(ms / 86_400_000));
+}
+
+export function retestDue(c: Pick<CourseState, 'diagnosis'>, today: string): boolean {
+  const d = daysSinceDiagnosis(c, today);
+  return d !== null && d >= RETEST_DAYS;
+}
+
+export interface DiagChange {
+  id: string;
+  label: string;
+  /** úspěšnost v procentech minule a teď */
+  before: number;
+  now: number;
+  dir: 1 | 0 | -1;
+}
+
+/** Porovnání dvou testů po oblastech (jen oblasti, které jsou v obou). */
+export function compareDiagnoses(prev: Diagnosis, cur: Diagnosis, labels: { id: Area; label: string }[]): DiagChange[] {
+  const pct = (r: { ok: number; n: number } | undefined) => (r && r.n ? Math.round((r.ok / r.n) * 100) : null);
+  const out: DiagChange[] = [];
+  for (const a of labels) {
+    const b = pct(prev.areas[a.id]);
+    const n = pct(cur.areas[a.id]);
+    if (b === null || n === null) continue;
+    out.push({ id: a.id, label: a.label.split(' (')[0], before: b, now: n, dir: n > b ? 1 : n < b ? -1 : 0 });
+  }
+  const eb = pct(prev.eval);
+  const en = pct(cur.eval);
+  if (eb !== null && en !== null) out.push({ id: 'eval', label: 'Hodnocení pozice', before: eb, now: en, dir: en > eb ? 1 : en < eb ? -1 : 0 });
+  return out;
 }
 
 export interface LessonLike {
