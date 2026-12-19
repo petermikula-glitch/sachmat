@@ -4,6 +4,7 @@ import { test, expect, seed, open } from './helpers';
 const ROUTES = [
   '', 'hra', 'ulohy', 'ulohy/dnes', 'trenink', 'trenink/propocet', 'trenink/propocet/jezdec', 'trenink/propocet/naslepo',
   'trenink/propocet/sachy', 'trenink/bourka', 'trenink/plany', 'trenink/typicke', 'trenink/repertoar', 'trenink/repertoar/italska',
+  'trenink/import/vlastni', 'trenink/repertoar/nova', 'trenink/repertoar/moje',
   'trenink/editor', 'trenink/strazce', 'trenink/chyby', 'knizka', 'knizka/italska', 'knizka/utok-na-krale', 'knizka/vezove-koncovky',
   'knizka/partie', 'knizka/partie/morphy-opera', 'knizka/slovnicek', 'knizka/slovnicek/arabsky-mat', 'nastaveni', 'pokrok', 'online',
   'trenink/propocet/zakryte', 'trenink/propocet/kandidati', 'knizka/prehled-zahajeni', 'ulohy?filtr=vidlicka', 'online/z/NEEXIST',

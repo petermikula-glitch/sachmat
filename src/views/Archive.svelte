@@ -101,7 +101,7 @@
     <p><a href="#/trenink/import/vlastni">+ Zadat vlastní partii</a> <span class="muted small">(turnaj, partie u šachovnice, jiný web)</span></p>
     {#if !archive.length}
       <div class="card">
-        <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů).</p>
+        <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů) – nebo sem zadej partii hranou jinde.</p>
         <a class="button primary" href="#/hra">Zahrát partii</a>
       </div>
     {:else}

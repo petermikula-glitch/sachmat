@@ -75,10 +75,11 @@ test('tahy zahrané na šachovnici: zpět o tah, koncept a přenos ze zápisu', 
   await open(page, 'trenink/import/vlastni');
   await page.getByLabel('Zahrát na šachovnici').check();
   await boardReady(page);
-  await clickMove(page, 'e2', 'e4');
-  await clickMove(page, 'e7', 'e5');
-  await clickMove(page, 'g1', 'f3');
-  await expect(page.getByLabel('Zadané tahy')).toHaveText('1.e4 e5 2.Jf3');
+  // po každém tahu počkáme, až ho obrazovka zapíše (šachovnice mezitím přepne stranu na tahu)
+  for (const [from, to, written] of [['e2', 'e4', '1.e4'], ['e7', 'e5', '1.e4 e5'], ['g1', 'f3', '1.e4 e5 2.Jf3']]) {
+    await clickMove(page, from, to);
+    await expect(page.getByLabel('Zadané tahy')).toHaveText(written);
+  }
   await page.getByRole('button', { name: /Zpět o tah/ }).click();
   await expect(page.getByLabel('Zadané tahy')).toHaveText('1.e4 e5');
   expect((await ls(page, 'sachmat.ownGameDraft'))?.moves).toEqual(['e2e4', 'e7e5']);
@@ -143,10 +144,11 @@ test('vlastní varianta: přidání na šachovnici, je v seznamu, trénuje se, j
   await clickMove(page, 'e2', 'e4');
   await expect(page.locator('.side .moves')).toHaveText('1.e4 e5');
   await clickMove(page, 'd2', 'd4');
+  // chybný tah je půl vteřiny vidět, pak se deska vrátí (do té doby šachovnice tahy nebere)
+  await expect.poll(() => pieceAt(page, 'd4'), { intervals: [50] }).toContain('pawn');
   await expect(page.locator('.side .note')).toContainText('V repertoáru tu hraješ Jf3');
+  await expect.poll(() => pieceAt(page, 'd4'), { intervals: [50] }).toBe('');
   await expect(page.locator('.side .moves')).toHaveText('1.e4 e5');
-  // chybný tah je chvilku vidět, pak se deska vrátí
-  await expect.poll(() => pieceAt(page, 'd2')).toContain('pawn');
   await clickMove(page, 'g1', 'f3');
   await expect(page.locator('.side .moves')).toHaveText('1.e4 e5 2.Jf3 f5');
   await clickMove(page, 'f3', 'e5');

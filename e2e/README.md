@@ -15,6 +15,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `guard.spec.ts` | Strážce: modrá šipka je v každé pozici „Je to bezpečné?“, i po otočení šachovnice |
 | `book.spec.ts` | kvíz kapitoly (obnovení odpovědí, uložení výsledku, „znovu“); Hádej tah – pokračování |
 | `settings.spec.ts` | přepnutí vzhledu; záloha do souboru tam a zpět; taktika dne se počítá jen jednou |
+| `owngame.spec.ts` | vlastní partie: zápis s chybou, rozbor a uložení do Mých partií, tahy na šachovnici a koncept; vlastní varianta v Trenažéru zahájení (editor, trénink, přejmenování, smazání, odpověď na soupeřův tah) |
 | `mistakes.spec.ts` | odstraněná pozice z Mých chyb se nevrací; převod starých anglických názvů zahájení |
 | `offline.spec.ts` | po uložení do mezipaměti (service worker) fungují bez sítě i neotevřené obrazovky a engine táhne |
 
