@@ -23,13 +23,17 @@
       return readDraft(null);
     }
   }
-  let draft = $state<OwnDraft>(loadDraft());
-  // koncept se ukládá při každé změně; prázdný v úložišti nezůstává
+  const initial = loadDraft();
+  let draft = $state<OwnDraft>(initial);
+  // Koncept se ukládá při každé změně (jen když se opravdu změnil). Hotový se přepíše prázdným, ne smaže,
+  // aby se po synchronizaci nevrátil z jiného zařízení; `at` říká, která verze je novější.
+  let lastSaved = JSON.stringify(initial);
   $effect(() => {
-    const snap = $state.snapshot(draft);
+    const json = JSON.stringify($state.snapshot(draft));
+    if (json === lastSaved) return;
+    lastSaved = json;
     try {
-      if (isEmptyDraft(snap) && !snap.color && !snap.outcome && !snap.opponent && !snap.date) localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, JSON.stringify(snap));
+      localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(json), at: Date.now() }));
     } catch {
       /* plné úložiště – koncept se jen neuloží */
     }

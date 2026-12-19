@@ -1,6 +1,7 @@
 // Vlastní partie: čtení zápisu (PGN i prostý seznam tahů, česká i anglická písmena) a koncept.
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
+import { mergeValue } from '../src/lib/sync';
 import { parseGameText, normalizeMove, outcomeOf, finalOutcome, numbered, replay, readDraft, isEmptyDraft, START_FEN } from '../src/lib/owngame';
 
 describe('parseGameText – prostý seznam tahů', () => {
@@ -203,5 +204,21 @@ describe('pomocné funkce', () => {
     expect(d).toEqual({ mode: 'board', text: '', moves: ['e2e4', 'e7e5'], color: 'b', outcome: 'win', opponent: 'Petr', date: '2026-11-07' });
     expect(isEmptyDraft(d)).toBe(false);
     expect(readDraft({ color: 'x', outcome: 'vyhra', date: '7. 11.' })).toMatchObject({ color: null, outcome: null, date: null });
+  });
+});
+
+describe('synchronizace konceptu vlastní partie', () => {
+  const merge = (a: unknown, b: unknown) => JSON.parse(mergeValue('sachmat.ownGameDraft', JSON.stringify(a), JSON.stringify(b)));
+  it('platí později upravený koncept; hotový (prázdný) přepíše starší rozpracovaný', () => {
+    const older = { mode: 'text', text: '1.e4 e5', moves: [], at: 100 };
+    const newer = { mode: 'board', text: '', moves: ['e2e4'], at: 200 };
+    expect(merge(older, newer)).toEqual(newer);
+    expect(merge(newer, older)).toEqual(newer);
+    const done = { mode: 'text', text: '', moves: [], at: 300 };
+    expect(merge(newer, done)).toEqual(done);
+    expect(isEmptyDraft(readDraft(merge(done, newer)))).toBe(true);
+    // koncept bez času (starší verze) prohrává; při shodě zůstává místní
+    expect(merge({ text: 'a' }, { text: 'b', at: 1 })).toEqual({ text: 'b', at: 1 });
+    expect(merge({ text: 'a', at: 5 }, { text: 'b', at: 5 })).toEqual({ text: 'a', at: 5 });
   });
 });

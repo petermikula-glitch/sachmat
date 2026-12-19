@@ -360,6 +360,9 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
       return mergeRep(a, b);
     case 'sachmat.repCustom':
       return mergeRepCustom(a, b);
+    case 'sachmat.ownGameDraft':
+      // rozpracovaná vlastní partie: platí později upravený koncept (hotový je prázdný)
+      return isObj(a) && isObj(b) ? (num(b.at) > num(a.at) ? b : a) : undefined;
     case 'sachmat.plans':
       // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
       return mergeByKey(a, b, (x, y) => x === true || y === true);
