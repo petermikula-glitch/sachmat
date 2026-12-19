@@ -237,7 +237,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(0, 'Nejsi připojený k internetu.');
   }
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch((e) => {
+    // Požadavek zrušený až při čtení odpovědi (hlavičky už dorazily) je pořád zrušený požadavek –
+    // ne prázdná odpověď. Čekání na tah soupeře se ruší po každém vlastním tahu.
+    if ((e as Error).name === 'AbortError') throw e;
+    return {};
+  });
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   return data as T;
 }
