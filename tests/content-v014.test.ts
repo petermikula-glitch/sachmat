@@ -241,3 +241,9 @@ describe('v0.14: nové strategické úlohy', () => {
     expect(material(after('vymena-dam-aktivni-dama', ['Bf2', 'Qxc3']))).toBe(0);
   });
 });
+
+describe('v0.14: úvod partie se v seznamu ukazuje jako prostý text', () => {
+  it('úvody partií neobsahují značky zvýraznění', () => {
+    for (const g of FAMOUS_GAMES) expect(g.lead, g.id).not.toContain('**');
+  });
+});

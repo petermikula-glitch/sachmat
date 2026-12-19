@@ -702,7 +702,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '1-0',
     theme: 'iqp',
     lead:
-      'Vzorová partie na **izolovaného dámského pěšce**. Bílý pěšec d4 nemá sousedy na sloupcích c a e – v koncovce by to byla slabina, ve střední hře ale dává prostor, pole e5 pro jezdce a otevřené linie pro figury. Sleduj, kam Botvinnik staví figury (Je5, Sb3, Dd3–h3, Vad1) a jak do útoku zapojí pěšce f.',
+      'Vzorová partie na izolovaného dámského pěšce. Bílý pěšec d4 nemá sousedy na sloupcích c a e – v koncovce by to byla slabina, ve střední hře ale dává prostor, pole e5 pro jezdce a otevřené linie pro figury. Sleduj, kam Botvinnik staví figury (Je5, Sb3, Dd3–h3, Vad1) a jak do útoku zapojí pěšce f.',
     lesson:
       'S izolovaným pěšcem hraj na útok: jezdec na e5, střelec na diagonále a2–g8, dáma a věže směrem ke králi a nakonec pěšec f (f4–f5), který otevře sloupec f a diagonálu na f7. Černý udělal dvě typické chyby: opustil blokádu pole d5 a nevyměnil figury, když mohl (16...Jfxd5). Bez výměn je izolovaný pěšec síla, po výměnách slabina.',
     orientation: 'white',
@@ -773,7 +773,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '1-0',
     theme: 'iqp',
     lead:
-      'Stejný hráč, opačná strana: tady Botvinnik hraje **proti** izolovanému pěšci. Sleduj tři kroky: výměna lehkých figur, těžké figury proti pěšci d5 a nakonec druhá fronta na královském křídle – protože jedna slabina k výhře nestačí.',
+      'Stejný hráč, opačná strana: tady Botvinnik hraje proti izolovanému pěšci. Sleduj tři kroky: výměna lehkých figur, těžké figury proti pěšci d5 a nakonec druhá fronta na královském křídle – protože jedna slabina k výhře nestačí.',
     lesson:
       'Proti izolovanému pěšci: 1) ovládni pole před ním, 2) měň lehké figury, 3) napadni pěšce těžkými figurami, aby se soupeřovy figury musely postavit do obrany, 4) otevři druhou frontu jinde. Jedna slabina se obvykle ubrání, dvě už ne – obránce nestihne být na obou místech. Tomu se říká princip dvou slabin.',
     orientation: 'white',
@@ -853,7 +853,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '1-0',
     theme: 'minority',
     lead:
-      '**Karlovarská struktura** a její hlavní plán – minoritní útok. Bílý pošle dva pěšce (a, b) proti třem černým, aby černému vytvořil slabého pěšce. Sleduj jednotlivé kroky: Vab1, b4, b5, výměna na c6, věž na otevřený sloupec b a na sedmou řadu.',
+      'Karlovarská struktura a její hlavní plán – minoritní útok. Bílý pošle dva pěšce (a, b) proti třem černým, aby černému vytvořil slabého pěšce. Sleduj jednotlivé kroky: Vab1, b4, b5, výměna na c6, věž na otevřený sloupec b a na sedmou řadu.',
     lesson:
       'Minoritní útok v kostce: Vab1, b4, b5 a výměna na c6. Výsledkem je slabý pěšec (c6 nebo d5) a otevřený sloupec b, po kterém věž vnikne na sedmou řadu. Keres se bránil aktivně (…h5–h4, později …c5), ale každý jeho pěšcový tah nechal další slabinu – a pěšci a5 a h4 nakonec padli. Cílem minoritního útoku není mat, ale slabina, která vydrží až do koncovky.',
     orientation: 'white',
@@ -938,7 +938,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '1-0',
     theme: 'outpost',
     lead:
-      'Jak se dobývá **slabé pole**. Černý tahem …e5 oslabí pole d5 a Smyslov postupně odstraní všechny jeho obránce. Jezdec, který se na d5 usadí, je pak silnější než černý střelec zavřený za vlastními pěšci – dobrý jezdec proti špatnému střelci.',
+      'Jak se dobývá slabé pole. Černý tahem …e5 oslabí pole d5 a Smyslov postupně odstraní všechny jeho obránce. Jezdec, který se na d5 usadí, je pak silnější než černý střelec zavřený za vlastními pěšci – dobrý jezdec proti špatnému střelci.',
     lesson:
       'Slabé pole se dobývá výměnou jeho obránců: Smyslov vyhnal střelce (f5), nechal vyměnit bělopolné střelce a jezdce f6 odstranil tahem Sg5 a Sxf6. Jezdec na d5 pak byl silnější než střelec zavřený za pěšci d6 a e5 a útok na krále se s ním hrál skoro sám. Dej si pozor na tah …e5 vedle vlastního pěšce d6: pole d5 už potom žádný pěšec neochrání.',
     orientation: 'white',
@@ -1008,7 +1008,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '1-0',
     theme: 'open-file',
     lead:
-      'Ukázka, jak se jedna výhoda mění v druhou. Fischer nejdřív hraje proti slabým pěšcům, potom obsadí silné pole c5, překvapivou výměnou získá **otevřený sloupec c** a po něm pronikne věží na **sedmou řadu**. Nakonec tam stojí obě věže.',
+      'Ukázka, jak se jedna výhoda mění v druhou. Fischer nejdřív hraje proti slabým pěšcům, potom obsadí silné pole c5, překvapivou výměnou získá otevřený sloupec c a po něm pronikne věží na sedmou řadu. Nakonec tam stojí obě věže.',
     lesson:
       'Fischer proměňoval jednu výhodu v druhou: slabí pěšci → silné pole c5 → otevřený sloupec c → věž na sedmé řadě → dvě věže na sedmé řadě. Neboj se vyměnit dobrou figuru, když za ni dostaneš něco většího. A zapamatuj si obraz ze závěru: dvě věže na sedmé řadě proti králi na osmé skoro vždy vyhrávají.',
     orientation: 'white',
@@ -1087,7 +1087,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '0-1',
     theme: 'pawn-chain',
     lead:
-      'Hrajeme za černého. Královská indická obrana se zavřeným středem: dva **pěšcové řetězy** proti sobě a každá strana útočí tam, kam její řetěz míří. Bílý na dámském křídle (c5), černý na královském (…f5, …f4, …g5, …g4). Sleduj, jak Najdorf nejdřív zabezpečí pole c7 a teprve potom zaútočí.',
+      'Hrajeme za černého. Královská indická obrana se zavřeným středem: dva pěšcové řetězy proti sobě a každá strana útočí tam, kam její řetěz míří. Bílý na dámském křídle (c5), černý na královském (…f5, …f4, …g5, …g4). Sleduj, jak Najdorf nejdřív zabezpečí pole c7 a teprve potom zaútočí.',
     lesson:
       'V pozicích se zavřeným středem útoč tam, kam míří tvůj pěšcový řetěz: černý šel …f5, …f4, …g5, …g4 proti králi, bílý c5 a po sloupci c. Kdo je rychlejší, vyhrává – a útok na krále má vyšší cenu než pěšec na druhém křídle. Najdorf přitom nezapomněl na obranu: tahy …Vf7 a …Sf8 zavřely bílému vstup na c7 a teprve potom přišly oběti.',
     orientation: 'black',
@@ -1172,7 +1172,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '1-0',
     theme: 'hanging-pawns',
     lead:
-      'Slavná partie zápasu století a učebnicová hra proti **visícím pěšcům** – dvojici c5 a d5, kterou nekryje žádný sousední pěšec. Fischer na ně nejdřív zaútočí, vymění jejich obránce a úderem e4 donutí jednoho k postupu. Potom hraje na polích, která pěšci opustili.',
+      'Slavná partie zápasu století a učebnicová hra proti visícím pěšcům – dvojici c5 a d5, kterou nekryje žádný sousední pěšec. Fischer na ně nejdřív zaútočí, vymění jejich obránce a úderem e4 donutí jednoho k postupu. Potom hraje na polích, která pěšci opustili.',
     lesson:
       'Visící pěšci jsou silní, dokud stojí vedle sebe a mají oporu figur. Fischer je napadl (Da3, Vc1, Sb5), vyměnil jejich obránce (Jxe6) a úderem e4 donutil jednoho k postupu. Pak už hrál na polích, která pěšci opustili: střelec na c4, pěšci e5 a f5, věže na sloupci f. Spasskij prý po partii soupeři zatleskal.',
     orientation: 'white',
@@ -1257,7 +1257,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     result: '0-1',
     theme: 'bishop-pair',
     lead:
-      'Hrajeme za černého. Steinitz jako první ukázal, jak se vyhrává s **dvojicí střelců**: vyměnit dámy, pěšci sebrat soupeřovu jezdci všechna dobrá pole, získat prostor a ve správnou chvíli jednoho střelce vyměnit. Žádný útok na krále – jen postupné škrcení.',
+      'Hrajeme za černého. Steinitz jako první ukázal, jak se vyhrává s dvojicí střelců: vyměnit dámy, pěšci sebrat soupeřovu jezdci všechna dobrá pole, získat prostor a ve správnou chvíli jednoho střelce vyměnit. Žádný útok na krále – jen postupné škrcení.',
     lesson:
       'Dvojice střelců je trvalá výhoda v otevřené pozici. Steinitzův recept: 1) vyměň dámy, 2) pěšci seber jezdci opěrná pole (…b6, …c5, …a5–a4), 3) získej prostor a přiveď krále, 4) ve správnou chvíli jednoho střelce vyměň a vnikni do soupeřova tábora. Výhodu není nutné držet až do konce – stačí ji proměnit v jinou.',
     orientation: 'black',
