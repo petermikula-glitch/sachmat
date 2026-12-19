@@ -191,7 +191,7 @@
         {/if}
       </div>
       <div class="card">
-        <h2>Uloženo {mistakes.length} pozic</h2>
+        <h2>{mistakes.length === 1 ? 'Uložena 1 pozice' : mistakes.length < 5 ? `Uloženy ${mistakes.length} pozice` : `Uloženo ${mistakes.length} pozic`}</h2>
         <ul class="boxes">
           {#each byBox as n, i}
             <li>

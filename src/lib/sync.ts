@@ -371,6 +371,13 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
       return typeof a === 'number' && typeof b === 'number' ? Math.max(a, b) : undefined;
     case 'sachmat.typicalDone':
       return Array.isArray(a) && Array.isArray(b) ? deepMerge(a, b) : undefined;
+    case 'sachmat.mistakesRemoved': {
+      // odstraněné pozice z Mých chyb: sjednocení, u stejné pozice pozdější den
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const out: Obj = { ...a };
+      for (const [k, v] of Object.entries(b)) if (typeof v === 'string' && !(typeof out[k] === 'string' && (out[k] as string) >= v)) out[k] = v;
+      return out;
+    }
     case 'sachmat.themeStats':
     case 'sachmat.drill':
     case 'sachmat.endgames':
@@ -528,6 +535,12 @@ let hiddenAt = 0;
  * Automatická synchronizace: změny se průběžně odesílají. Stahují se při návratu do aplikace –
  * když přijdou data z jiného zařízení, aplikace se znovu načte (onRemoteChange).
  */
+/** Přehledové obrazovky, kde hráč nemá nic rozdělaného – tam se smí stránka kvůli novým datům obnovit. */
+const SAFE_ROUTES = new Set(['', '/trenink', '/knizka', '/nastaveni', '/pokrok', '/profil', '/kurz', '/online']);
+export function safeRoute(hash: string): boolean {
+  return SAFE_ROUTES.has(hash.replace(/^#/, '').split('?')[0].replace(/\/$/, ''));
+}
+
 export function startAutoSync(onRemoteChange: () => void) {
   if (started || !syncEnabled()) return;
   started = true;
@@ -536,11 +549,25 @@ export function startAutoSync(onRemoteChange: () => void) {
       .then((changed) => changed && onRemoteChange())
       .catch(() => {});
   const push = () => pushOnly().catch(() => {});
+  // Stažení dat z jiného zařízení končí obnovením stránky. Uprostřed partie, úlohy nebo cvičení by hráč
+  // přišel o rozdělanou práci, proto se tam jen odešlou vlastní změny a stažení počká na přechod jinam.
+  let pullPending = false;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();
       push();
-    } else if (Date.now() - hiddenAt > 15_000) full();
+    } else if (Date.now() - hiddenAt > 15_000) {
+      if (safeRoute(location.hash)) full();
+      else {
+        pullPending = true;
+        push();
+      }
+    }
+  });
+  window.addEventListener('hashchange', () => {
+    if (!pullPending) return;
+    pullPending = false;
+    full();
   });
   setInterval(() => document.visibilityState === 'visible' && push(), 2 * 60_000);
 }

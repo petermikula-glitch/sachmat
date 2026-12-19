@@ -1,6 +1,7 @@
 // „Trenér si pamatuje“: deník, statistiky myšlenkového postupu (Co hrozí? / Proč tento tah? / sebereflexe)
 // a chyby podle zahájení. Data jsou jen v zařízení (a synchronizují se jako ostatní klíče sachmat.*).
 import { persist, today } from './store.svelte';
+import { czechOpeningName } from './openings';
 import type { MistakeKind } from './coach';
 
 function load<T>(key: string, fallback: T): T {
@@ -107,7 +108,24 @@ export interface OpeningMistake {
 }
 
 /** zahájení (název) → poslední chyby v něm */
-export const openingMemory = $state<Record<string, OpeningMistake[]>>(load('sachmat.openingMemory', {}));
+export const openingMemory = $state<Record<string, OpeningMistake[]>>(migrateOpenings(load('sachmat.openingMemory', {})));
+
+/**
+ * Starší verze ukládaly chyby pod anglickým názvem zahájení („King's Knight Opening“). Názvy jsou teď
+ * česky, takže staré záznamy převedeme, jinak by se připomínky se stejným zahájením už nespárovaly.
+ */
+function migrateOpenings(raw: Record<string, OpeningMistake[]>): Record<string, OpeningMistake[]> {
+  const out: Record<string, OpeningMistake[]> = {};
+  let changed = false;
+  for (const [k, list] of Object.entries(raw ?? {})) {
+    if (!Array.isArray(list)) continue;
+    const nk = czechOpeningName(k);
+    if (nk !== k) changed = true;
+    out[nk] = [...(out[nk] ?? []), ...list].sort((x, y) => (x.date < y.date ? -1 : 1)).slice(-6);
+  }
+  if (changed) persist('sachmat.openingMemory', out);
+  return out;
+}
 
 export function rememberOpeningMistake(opening: string, m: Omit<OpeningMistake, 'date'>, date = today()) {
   if (!opening) return;
