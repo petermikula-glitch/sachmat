@@ -2,7 +2,7 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
-  import { FAMOUS_GAMES, type GameStop } from '../content/games';
+  import { FAMOUS_GAMES, GAME_THEMES, type GameStop } from '../content/games';
   import { cz } from '../lib/chessutil';
   import { stats, saveStats, bumpDay } from '../lib/store.svelte';
   import { isTyping } from '../lib/device';
@@ -101,8 +101,13 @@
       Partie mistrů minulosti, tah po tahu. Na klíčových místech se tě zeptám, co bys zahrál – zkus to vymyslet, než
       půjdeš dál.
     </p>
-    {#each FAMOUS_GAMES as g}
+    {#each FAMOUS_GAMES as g, i}
+      {#if g.theme && !FAMOUS_GAMES[i - 1]?.theme}
+        <h2 class="group">Vzorové partie podle strategického tématu</h2>
+        <p class="muted">Každá partie učí jeden plán nebo jednu pěšcovou strukturu. Sleduj hlavně, proč mistr volí právě tento plán.</p>
+      {/if}
       <a class="card item" href="#/knizka/partie/{g.id}">
+        {#if g.theme}<span class="theme">{GAME_THEMES[g.theme]}</span>{/if}
         <strong>{g.title}</strong>
         <span>{g.white} – {g.black}, {g.event} {g.year} <span class="muted">({g.result.replace('1/2', '½')})</span></span>
         <span class="muted small">{g.lead}</span>
@@ -136,6 +141,7 @@
       <a class="back" href="#/knizka/partie">← Slavné partie</a>
       <h1>{game.title}</h1>
       <p class="muted">{game.white} – {game.black} · {game.event} {game.year} · <a href="#/trenink/hadej/{game.id}">🎯 Hádej tah</a></p>
+      {#if game.theme}<p class="theme">Téma: {GAME_THEMES[game.theme]}</p>{/if}
       {#if ply === 0}
         <div class="card"><CoachText text={game.lead} /></div>
       {/if}
@@ -192,6 +198,20 @@
   .done {
     color: var(--good);
     margin-left: 0.5rem;
+  }
+  .group {
+    margin: 0.8rem 0 0;
+    font-size: 1.15rem;
+  }
+  .theme {
+    justify-self: start;
+    margin: 0;
+    padding: 0.05rem 0.5rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
   }
   .small {
     font-size: 0.88rem;
