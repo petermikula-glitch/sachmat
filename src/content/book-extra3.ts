@@ -20,7 +20,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
       items: [
         '**1.e4 e5 – otevřené hry.** Rychlý vývin, otevřené linie a hodně taktiky.',
         '**1.e4 a jiná odpověď – polootevřené hry.** Černý se vyhne symetrii a od prvního tahu hraje o nerovnováhu.',
-        '**1.d4 d5 – uzavřené hry.** Pomalejší boj o střed a víc manévrování.',
+        '**1.d4 d5 – zavřené hry.** Pomalejší boj o střed a víc manévrování.',
         '**1.d4 Jf6 – indické obrany.** Černý zatím nestaví pěšce do středu a ovládá ho figurami.',
         '**1.c4 a 1.Jf3 – křídelní zahájení.** Bílý střed hned nezabírá, napadá ho z boku.',
       ],
@@ -45,7 +45,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
         ['c5', 'd4', 'blue'],
         ['a5', 'c6', 'blue'],
       ],
-      caption: 'Uzavřená španělská po 12.Jbd2. Bílý pošle jezdce přes f1 na g3 a chystá útok na královském křídle. Černý tlačí na d4 (…cxd4, …Jc6) a otevírá si sloupec c. Partie bývají dlouhé a vyhrává ten, kdo lépe rozumí plánům.',
+      caption: 'Zavřená španělská po 12.Jbd2. Bílý pošle jezdce přes f1 na g3 a chystá útok na královském křídle. Černý tlačí na d4 (…cxd4, …Jc6) a otevírá si sloupec c. Partie bývají dlouhé a vyhrává ten, kdo lépe rozumí plánům.',
       play: true,
     },
     {
@@ -54,7 +54,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
     },
     {
       t: 'p',
-      text: '**Italská hra** (3.Sc4) je přímočařejší: střelec míří na f7 a plány c3–d4 nebo pomalé d3 jsou snadno pochopitelné. Má vlastní kapitolu. **Skotská hra** (3.d4 exd4 4.Jxd4) otevře střed už ve třetím tahu. Bílý dostane prostor a volnou hru figur, černý odpoví útokem na jezdce d4 (4…Sc5 nebo 4…Jf6). Hodí se pro hráče, kteří mají rádi otevřenou hru a nechtějí se učit moc teorie.',
+      text: '**Italská hra** (3.Sc4) je přímočařejší: střelec míří na f7 a plány c3–d4 nebo pomalé d3 jsou snadno pochopitelné. Má vlastní kapitolu. **Skotská hra** (3.d4 exd4 4.Jxd4) otevře střed už ve třetím tahu. Bílý dostane prostor a volnou hru figur, černý odpoví útokem na pěšce e4 (4…Jf6) nebo na jezdce d4 (4…Sc5). Hodí se pro hráče, kteří mají rádi otevřenou hru a nechtějí se učit moc teorie.',
     },
     {
       t: 'p',
@@ -103,16 +103,16 @@ export const PREHLED_ZAHAJENI: Chapter = {
         ['f2', 'f4', 'red'],
         ['g2', 'g4', 'red'],
       ],
-      caption: 'Najdorfova varianta po 5…a6. Malý tah s velkým významem: hlídá pole b5 a chystá …e5 nebo …b5. Bílý často udělá velkou rošádu a vyrazí pěšci na královském křídle, černý útočí na dámském křídle a sloupcem c. Vyhrává, kdo je rychlejší.',
+      caption: 'Najdorfova varianta po 5…a6. Malý tah s velkým významem: hlídá pole b5 a chystá …e5 nebo …b5. Bílý často udělá dlouhou rošádu a vyrazí pěšci na královském křídle, černý útočí na dámském křídle a sloupcem c. Vyhrává, kdo je rychlejší.',
       play: true,
     },
     {
       t: 'p',
-      text: 'V **dračí variantě** (5…g6) staví černý střelce na g7, odkud míří po dlouhé diagonále. Bílý odpovídá jugoslávským útokem s velkou rošádou a pěšcovou bouří h4–h5 (viz kapitola Útok na krále). V otevřené sicilské se často hraje s **opačnými rošádami** a o každé tempo.',
+      text: 'V **dračí variantě** (5…g6) staví černý střelce na g7, odkud míří po dlouhé diagonále. Bílý odpovídá jugoslávským útokem s dlouhou rošádou a pěšcovou bouří h4–h5 (viz kapitola Útok na krále). V otevřené sicilské se často hraje s **opačnými rošádami** a o každé tempo.',
     },
     {
       t: 'p',
-      text: 'Pro koho: pro bojovné hráče, kteří chtějí hrát na výhru i černými a baví je propočet. Hlavní varianty jsou ale teoreticky velmi náročné. Bílý, který se sicilské teorii chce vyhnout, může hrát **2.c3** (Alapinova varianta) a postavit pěšce na d4 bez výměny jezdce, nebo 2.Jc3 a g3 (uzavřená sicilská).',
+      text: 'Pro koho: pro bojovné hráče, kteří chtějí hrát na výhru i černými a baví je propočet. Hlavní varianty jsou ale teoreticky velmi náročné. Bílý, který se sicilské teorii chce vyhnout, může hrát **2.c3** (Alapinova varianta), aby po d4 a …cxd4 bral zpět pěšcem a udržel si dva pěšce ve středu, nebo 2.Jc3 a g3 (zavřená sicilská).',
     },
     {
       t: 'p',
@@ -186,8 +186,8 @@ export const PREHLED_ZAHAJENI: Chapter = {
       text: 'Proti neznámému zahájení se ptej pořád stejně: **Kdo má víc prostoru? Kde je pěšcová struktura nesouměrná? Na které křídlo míří pěšcové řetězy?** Odpovědi ti řeknou, kde hrát, i když teorii neznáš.',
     },
 
-    // ---------------- Uzavřené hry ----------------
-    { t: 'h', text: 'Uzavřené hry: 1.d4 d5' },
+    // ---------------- Zavřené hry ----------------
+    { t: 'h', text: 'Zavřené hry: 1.d4 d5' },
     {
       t: 'p',
       text: '**Dámský gambit** (1.d4 d5 2.c4) není skutečná oběť. Bílý nabízí pěšce c4 za černého pěšce d5, aby získal střed. Když černý vezme (**přijatý dámský gambit**, 2…dxc4), bílý hraje e3 nebo e4 a pěšce si skoro vždy vezme zpět střelcem. Černý pak napadá bílý střed tahy …c5 nebo …e5 a nesnaží se pěšce c4 udržet.',
@@ -301,7 +301,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
     { t: 'h', text: 'Křídelní zahájení: 1.c4 a 1.Jf3' },
     {
       t: 'p',
-      text: '**Anglická hra** (1.c4) je vlastně sicilská obrana s obrácenými barvami a tempem navíc. Bílý ovládá pole d5 z boku a střelce často staví na g2 (fianchetto). Po 1…e5 2.Jc3 Jc6 3.g3 g6 4.Sg2 Sg7 vzniká typická uzavřená pozice: bílý hraje na dámském křídle (Vb1, b4–b5) a po dlouhé diagonále, černý na královském (…f5, …Jf6, …O-O).',
+      text: '**Anglická hra** (1.c4) je vlastně sicilská obrana s obrácenými barvami a tempem navíc. Bílý ovládá pole d5 z boku a střelce často staví na g2 (fianchetto). Po 1…e5 2.Jc3 Jc6 3.g3 g6 4.Sg2 Sg7 vzniká typická zavřená pozice: bílý hraje na dámském křídle (Vb1, b4–b5) a po dlouhé diagonále, černý na královském (…f5, …Jf6, …O-O).',
     },
     {
       t: 'board',
@@ -311,7 +311,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
         ['b2', 'b4', 'green'],
         ['f7', 'f5', 'blue'],
       ],
-      caption: 'Uzavřená anglická po 4…Sg7. Bílý hraje na dámském křídle a po diagonále h1–a8, černý chystá …f5 a hru na královském křídle. Kdo zná uzavřenou sicilskou, pozná stejné plány s obrácenými barvami.',
+      caption: 'Zavřená anglická po 4…Sg7. Bílý hraje na dámském křídle a po diagonále h1–a8, černý chystá …f5 a hru na královském křídle. Kdo zná zavřenou sicilskou, pozná stejné plány s obrácenými barvami.',
     },
     {
       t: 'p',
@@ -382,7 +382,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
     },
     {
       t: 'tip',
-      text: 'Hráčům do 1600 zahájení rozhoduje partie méně, než se zdá. Když se po dvanácti tazích dostaneš do normální pozice s vyvinutými figurami a bezpečným králem, splnilo zahájení svůj účel. Zbytek rozhodnou pozornost a taktika.',
+      text: 'U hráčů do 1600 rozhoduje zahájení o výsledku partie méně, než se zdá. Když se po dvanácti tazích dostaneš do normální pozice s vyvinutými figurami a bezpečným králem, splnilo zahájení svůj účel. Zbytek rozhodnou pozornost a taktika.',
     },
     { t: 'go', label: 'Trénovat repertoár', to: '/trenink/repertoar' },
   ],

@@ -241,7 +241,7 @@
 
   const avgTime = $derived.by(() => {
     void n;
-    return times.length ? (times.reduce((a, b) => a + b, 0) / times.length / 1000).toFixed(1) : '–';
+    return times.length ? (times.reduce((a, b) => a + b, 0) / times.length / 1000).toFixed(1).replace('.', ',') : '–';
   });
 
   onMount(async () => {

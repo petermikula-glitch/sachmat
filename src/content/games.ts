@@ -59,7 +59,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
       5: 'Vazba jezdce na dámu. Vypadá to aktivně, ale černý se brzy bude muset střelce vzdát za jezdce a bílý tím získá dvojici střelců i náskok ve vývinu.',
       7: 'Černý musí měnit: po 4...dxe5? 5.Dxd8+ Kxd8 6.Jxe5 by ztratil pěšce. Bílá dáma se ale teď s tempem dostane do hry.',
       10: 'Bílý vyvíjí figuru a zároveň hrozí **Dxf7#**. Tah, který vyvíjí a hrozí současně, je v zahájení ideální.',
-      11: 'Černý kryje f7 a vyvíjí jezdce. Bílá dáma ale přeskočí na b3 a napadne najednou f7 i b7 – dvojí útok.',
+      11: 'Černý kryje f7 a vyvíjí jezdce. Bílá dáma ale přeskočí na b3 a napadne najednou f7 i b7 – dvojí úder.',
       13: 'Dáma brání f7, ale zavírá vlastního střelce f8. Morphy mohl brát pěšce 8.Dxb7, ale raději vyvíjí další figuru – útok je pro něj cennější než pěšec.',
       16: 'Vazba jezdce f6. Spočítej figury v boji: bílý má aktivní dámu, oba střelce a jezdce, černý jen dámu a jezdce.',
       17: '**Chyba.** Černý chce zahnat střelce, ale otevírá hru, zatímco jeho král stojí uprostřed a figury na královském křídle spí. Lepší bylo klidné 9...Dc7.',
@@ -173,9 +173,9 @@ export const FAMOUS_GAMES: FamousGame[] = [
     event: 'Berlín (volná partie)',
     result: '1-0',
     lead:
-      'Evansův gambit a jedna z nejkrásnějších kombinací 19. století. Sleduj, jak bílý otevírá linie proti černému králi, který zůstal ve středu, a jak závěrečná kombinace využije dvojitý šach.',
+      'Evansův gambit a jedna z nejkrásnějších kombinací 19. století. Sleduj, jak bílý otevírá linie proti černému králi, který zůstal ve středu, a jak závěrečná kombinace využije dvojšach.',
     lesson:
-      'Když soupeř hrozí mat, nejdřív zkontroluj vlastní šachy – vynucené tahy mají přednost. Dufresne myslel jen na svůj útok (Dxf3 s hrozbou Dxg2#) a přehlédl, že bílý bude šachovat až do matu. Zapamatuj si také dvojitý šach: na něj neexistuje jiná obrana než tah králem.',
+      'Když soupeř hrozí mat, nejdřív zkontroluj vlastní šachy – vynucené tahy mají přednost. Dufresne myslel jen na svůj útok (Dxf3 s hrozbou Dxg2#) a přehlédl, že bílý bude šachovat až do matu. Zapamatuj si také dvojšach: na něj neexistuje jiná obrana než tah králem.',
     orientation: 'white',
     level: 2,
     moves: m(
@@ -184,14 +184,14 @@ export const FAMOUS_GAMES: FamousGame[] = [
     notes: {
       6: 'Evansův gambit: bílý obětuje pěšce, aby získal tempo (c3) a silný střed (d4).',
       10: 'Střed se otevírá. Černý král ještě nerošoval – v otevřené pozici je to vždy nebezpečné.',
-      13: 'Černý vrací pěšce, aby bílý nemohl brát cxd4 a postavit ideální střed. Pěšec d3 bude bílý později sbírat.',
+      13: 'Černý vrací pěšce, aby bílý nemohl brát cxd4 a postavit ideální střed. Pěšce d3 bílý později sebere.',
       14: 'Dáma míří na f7 – nejslabší bod v černém táboře.',
       16: 'Pěšec bere černým figurám pole f6 a d6 a omezuje je.',
       20: 'Střelec se postaví na diagonálu a3–f8 proti jezdci e7. Kdyby jezdec odtáhl, černý by nemohl rošovat.',
       21: 'Černý vrací další pěšce, aby odlákal bílou dámu a získal čas.',
       27: 'Černý pořád nerošoval. Bezpečnější bylo 14...O-O – král ve středu je terčem.',
-      29: 'Nepřesnost: dáma míří na pěšce d3, ale bílý ho prostě sebere a ještě získá tempo. Lepší bylo 15...d2.',
-      30: 'Bílý sebral pěšce, dostal do hry dalšího střelce a napadá dámu.',
+      29: 'Nepřesnost: dáma napadá jezdce e4, ale bílý ho tahem Sxd3 pokryje, sebere pěšce a ještě získá tempo. Lepší bylo 15...d2.',
+      30: 'Bílý sebral pěšce a pokryl jezdce. Střelec d3 teď míří přes jezdce e4 na dámu f5 – hrozí odtažený útok, a tak dáma musí uhnout.',
       32: 'Oběť jezdce, která otevře sloupec e. Počítač dnes ukazuje, že klidné 17.Vad1 bylo ještě silnější, Anderssen ale zvolil přímý útok.',
       34: 'Pěšec na f6 napadá jezdce e7, který je svázaný ke králi. Černý ale za jezdce získal sloupec g proti bílému králi.',
       35: 'Černý hrozí Dxf3 a Vxg2+. Obě strany útočí – rozhodne, kdo bude rychlejší.',
@@ -200,7 +200,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
       38: 'Oběť věže se šachem. Bílý nemusí bránit mat na g2 – bude šachovat až do konce.',
       39: 'Po 20...Kd8 by se černý ještě bránil. Takto přichází mat ve čtyřech tazích.',
       40: '**Oběť dámy!** Otevírá sloupec d pro věž. Král musí brát.',
-      42: '**Dvojitý šach:** šachuje střelec f5 i věž d1, kterou střelec odkryl. Na dvojitý šach se nedá bránit braním ani zakrytím – jen tahem králem.',
+      42: '**Dvojšach:** šachuje střelec f5 i věž d1, kterou střelec odkryl. Na dvojšach se nedá bránit braním ani zakrytím – jen tahem králem.',
       44: 'Další šach. Kdyby král šel na d8, mat by byl stejný.',
       46: 'Mat. Střelec a3 bere jezdce e7; pole e8 kryje střelec d7 a pole g7 pěšec f6.',
     },
@@ -222,7 +222,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
         ply: 42,
         question: 'Král stojí na d7. Jak dát šach, proti kterému není jiná obrana než útěk králem?',
         answer: ['Bf5+'],
-        hint: 'Dvojitý šach – střelec odtáhne a odkryje věž d1.',
+        hint: 'Dvojšach – střelec odtáhne a odkryje věž d1.',
       },
     ],
   },
@@ -239,7 +239,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     lead:
       'Velmi krátká partie s jasným poučením: král, který zůstal ve středu, a otevřený sloupec d. Sleduj, proč bílý nechá jezdce viset a co z toho vznikne.',
     lesson:
-      'Když ti soupeř nabízí figuru, zeptej se proč. Réti nechal jezdce e4 viset, protože viděl oběť dámy a dvojitý šach Sg5+. A obráceně: dokud tvůj král stojí ve středu a soupeřova věž je na otevřeném sloupci, nesbírej materiál – nejdřív bezpečí krále.',
+      'Když ti soupeř nabízí figuru, zeptej se proč. Réti nechal jezdce e4 viset, protože viděl oběť dámy a dvojšach Sg5+. A obráceně: dokud tvůj král stojí ve středu a soupeřova věž je na otevřeném sloupci, nesbírej materiál – nejdřív bezpečí krále.',
     orientation: 'white',
     level: 1,
     moves: m('1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Qd3 e5 6.dxe5 Qa5+ 7.Bd2 Qxe5 8.O-O-O Nxe4 9.Qd8+ Kxd8 10.Bg5+ Kc7 11.Bd8#'),
@@ -253,7 +253,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
       14: 'Bílý jezdce nebrání a rošuje. Věž d1 se postavila za dámu na sloupec d – to je klíč ke kombinaci.',
       15: '**Chyba.** Černý bere jezdce a přehlédl mat. Měl hrát např. 8...Se7 a připravit rošádu; bílý by měl lepší hru, ale nic by neprohrál hned.',
       16: '**Oběť dámy!** Po braní stojí černý král na d8 – přímo na sloupci d proti bílé věži.',
-      18: '**Dvojitý šach:** šachuje střelec g5 i věž d1. Král musí uhnout.',
+      18: '**Dvojšach:** šachuje střelec g5 i věž d1. Král musí uhnout.',
       19: 'Na 10...Ke8 by přišlo 11.Vd8#.',
       20: 'Mat! Střelec d8 je chráněný věží d1. Pole b6 kryje střelec, pole d6 a d7 věž, ostatní pole zabírají černé figury.',
     },
@@ -300,7 +300,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
       48: 'Výměna dam a pak i věží. Bílý jde do koncovky, protože ví, že v ní bude mít aktivnější věž i krále.',
       52: 'Pěšec h postupuje dál, aby se otevřel sloupec h.',
       56: 'Věž obsazuje jediný otevřený sloupec. Pravidlo: **věže patří na otevřené sloupce**.',
-      58: 'Věž na sedmé řadě! Napadá pěšce c7 a drží černého krále na zadní řadě.',
+      58: 'Věž na sedmé řadě! Napadá pěšce c7 a drží černého krále na základní řadě.',
       59: 'Černá věž se musí stáhnout do pasivní obrany pěšce c7.',
       62: 'Bílý získává prostor. Pěšec na g5 pomáhá věži h7 a později se může stát volným pěšcem.',
       65: '**Nepřesnost.** Černý nabízí výměnu jezdce za střelce. Pak vznikne čistá věžovka, ve které bílý král a věž budou mnohem aktivnější než černé figury.',
@@ -367,7 +367,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
       '1.d4 d5 2.Nf3 e6 3.e3 c5 4.c4 Nc6 5.Nc3 Nf6 6.dxc5 Bxc5 7.a3 a6 8.b4 Bd6 9.Bb2 O-O 10.Qd2 Qe7 11.Bd3 dxc4 12.Bxc4 b5 13.Bd3 Rd8 14.Qe2 Bb7 15.O-O Ne5 16.Nxe5 Bxe5 17.f4 Bc7 18.e4 Rac8 19.e5 Bb6+ 20.Kh1 Ng4 21.Be4 Qh4 22.g3 Rxc3 23.gxh4 Rd2 24.Qxd2 Bxe4+ 25.Qg2 Rh3',
     ),
     notes: {
-      11: 'Bílý vyměnil pěšce v centru a černý vyvinul střelce s tempem.',
+      11: 'Bílý vyměnil pěšce ve středu a černý vyvinul střelce s tempem.',
       14: 'Bílý hraje pěšci na dámském křídle. Získává prostor, ale ztrácí čas na vývin.',
       24: 'Bílý střelec táhl už potřetí (Sd3, Sxc4, Sd3). Černý mezitím vyvíjí jednu figuru za druhou.',
       25: 'Věž se staví na sloupec d proti bílé dámě.',
@@ -429,7 +429,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     lead:
       'Hrajeme za černého. Třináctiletý Bobby Fischer porazil silného mistra obětí dámy. Partie ukazuje, jak potrestat soupeře, který zanedbá vývin, a jak hrát s figurami proti dámě.',
     lesson:
-      'Bílý porušil pravidla zahájení: dáma táhla mnohokrát a král zůstal ve středu. Fischer to potrestal otevřením hry. Oběť dámy fungovala díky odtažným šachům („mlýnek“), které vrátily spoustu materiálu. A konec ukazuje, že spolupracující věž, střelci a jezdec dají mat i bez dámy.',
+      'Bílý porušil pravidla zahájení: dáma táhla mnohokrát a král zůstal ve středu. Fischer to potrestal otevřením hry. Oběť dámy fungovala díky odtaženým šachům („mlýnek“), které vrátily spoustu materiálu. A konec ukazuje, že spolupracující věž, střelci a jezdec dají mat i bez dámy.',
     orientation: 'black',
     level: 3,
     moves: m(
@@ -448,10 +448,10 @@ export const FAMOUS_GAMES: FamousGame[] = [
       29: 'Jezdec bere pěšce c3 a napadá věž d1. Pěšce d4 už nekryje žádný bílý pěšec a míří na něj střelec g7 i dáma b6.',
       30: 'Bílý napadá dámu a věž zároveň.',
       31: 'Šach! Zakrývání by stálo materiál, a tak bílý král jde na f1 – rošovat už nikdy nebude.',
-      33: '**Slavná oběť dámy.** Místo ústupu dámou Fischer napadá střelce c4. Když bílý vezme dámu, přijde řada odtažných šachů.',
+      33: '**Slavná oběť dámy.** Místo ústupu dámou Fischer napadá střelce c4. Když bílý vezme dámu, přijde řada odtažených šachů.',
       34: 'Bílý bere dámu. Po 18.Dxc3 by přišlo 18...Dxc5! 19.dxc5 Sxc3 a černý má figuru navíc.',
       35: 'Začíná „mlýnek“: střelec a jezdec střídavě šachují a jezdec přitom sbírá materiál.',
-      39: 'Odtažný šach: jezdec bere pěšce d4 a šach dává střelec c4.',
+      39: 'Odtažený šach: jezdec bere pěšce d4 a šach dává střelec c4.',
       43: 'Jezdec se vrací na c3 a znovu odkrývá šach. Teď si černý vezme zpět i střelce b6.',
       47: 'Věž napadá dámu s tempem a přidává se do hry.',
       49: 'Bilance: za dámu má černý věž, dva střelce a pěšce navíc. Bílá věž h1 je navíc zavřená v rohu.',
@@ -476,13 +476,13 @@ export const FAMOUS_GAMES: FamousGame[] = [
         ply: 33,
         question: 'Bílý napadl tvou dámu. Ustoupit? Nebo je tu něco lepšího?',
         answer: ['Be6'],
-        hint: 'Vyviň střelce s útokem na c4 a připrav odtažné šachy.',
+        hint: 'Vyviň střelce s útokem na c4 a připrav odtažené šachy.',
       },
       {
         ply: 35,
         question: 'Bílý vzal dámu. Jak začneš sbírat materiál?',
         answer: ['Bxc4+'],
-        hint: 'Šach střelcem – a pak odtažné šachy jezdcem.',
+        hint: 'Šach střelcem – a pak odtažené šachy jezdcem.',
       },
     ],
   },
@@ -499,7 +499,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     lead:
       'Italská hra s otevřeným středem. Steinitz využije, že černý král nemůže bezpečně rošovat, obětuje pěšce pro silné pole e6 a nakonec jeho věž šachuje na sedmé řadě, aniž by ji černý mohl vzít.',
     lesson:
-      'Král, který nerošoval, je slabina na celou partii. Steinitz obsadil otevřené sloupce (c a e), obětí pěšce získal pole e6 pro jezdce a pak využil, že černá dáma a věž byly napadené jen „na oko“: šachy měly přednost. Pozor na zadní řadu – i obránce by se tu snadno nechal matovat.',
+      'Král, který nerošoval, je slabina na celou partii. Steinitz obsadil otevřené sloupce (c a e), obětí pěšce získal pole e6 pro jezdce a pak využil, že černá dáma a věž byly napadené jen „na oko“: šachy měly přednost. Pozor na základní řadu – i obránce by se tu snadno nechal matovat.',
     orientation: 'white',
     level: 3,
     moves: m(
@@ -631,7 +631,7 @@ export const FAMOUS_GAMES: FamousGame[] = [
     ),
     notes: {
       4: 'Španělská hra – jedno z nejklasičtějších zahájení.',
-      16: 'Typický tah ve Španělské: bílý nedovolí vazbu Sg4 a připravuje d4.',
+      16: 'Typický tah ve španělské hře: bílý nedovolí vazbu Sg4 a připravuje d4.',
       24: 'Bílý uzavírá střed a získává prostor. V uzavřené pozici rozhodují plány na křídlech.',
       25: 'Jezdec ustupuje pasivně dozadu. Z d8 nemá dobré pole.',
       26: 'Bílý otevírá sloupec a: pěšec b5 je napadený a černý musí reagovat.',

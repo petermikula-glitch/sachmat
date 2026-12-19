@@ -76,7 +76,7 @@
   );
 </script>
 
-<section class="card walk" aria-label="Průchod partií s trenérem" aria-live="polite">
+<section class="card walk" aria-label="Průchod partií s trenérem">
   <div class="top">
     <strong>Průchod partií</strong>
     <span class="muted small">tah {ply} / {total}</span>

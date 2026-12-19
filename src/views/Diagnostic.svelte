@@ -7,6 +7,7 @@
   import { AREAS, course, saveCourse, diagnosticPuzzles, diagnose, weakestAreas, type Area, type Diagnosis } from '../lib/course.svelte';
   import { seeded } from '../lib/drills.svelte';
   import { stats, saveStats, today } from '../lib/store.svelte';
+  import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
   type Item = { kind: 'puzzle'; area: Area; puzzle: Puzzle } | { kind: 'eval'; pos: EvalPosition };
 
@@ -18,6 +19,34 @@
   let evalOk = 0;
   let evalN = 0;
   let result = $state<Diagnosis | null>(null);
+
+  // rozdělaný test se ukládá po každé otázce (trvá 15–20 minut)
+  interface Saved {
+    items: Item[];
+    i: number;
+    results: { area: Area; rating: number; ok: boolean }[];
+    evalOk: number;
+    evalN: number;
+  }
+  const RKEY = 'diagnostic';
+  const saved = $derived(getResume<Saved>(RKEY));
+  function saveProg(nextI: number) {
+    if (!items.length) return;
+    setResume(RKEY, { items: $state.snapshot(items), i: nextI, results, evalOk, evalN });
+  }
+  function resumeSaved() {
+    const sv = saved;
+    if (!sv?.items?.length) return;
+    results = [...sv.results];
+    evalOk = sv.evalOk;
+    evalN = sv.evalN;
+    result = null;
+    items = sv.items;
+    if (sv.i >= sv.items.length) {
+      i = sv.items.length - 1;
+      next();
+    } else i = sv.i;
+  }
 
   const cur = $derived(items[i]);
   const levelInfo = $derived(result ? LEVELS.find((l) => l.level === result!.level) : undefined);
@@ -38,17 +67,20 @@
     results = [];
     evalOk = evalN = 0;
     result = null;
+    saveProg(0);
   }
 
   function onPuzzle(ok: boolean) {
     const it = cur;
     if (it?.kind !== 'puzzle') return;
     results.push({ area: it.area, rating: it.puzzle.rating, ok });
+    saveProg(i + 1);
   }
 
   function onEval(r: { ok: boolean }) {
     evalN++;
     if (r.ok) evalOk++;
+    saveProg(i + 1);
   }
 
   function next() {
@@ -56,6 +88,7 @@
       i++;
       return;
     }
+    clearResume(RKEY);
     const d = diagnose(results, evalOk, evalN, today());
     result = d;
     course.diagnosis = d;
@@ -130,9 +163,20 @@
       {#if course.diagnosis}
         <p class="small">Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, úroveň {course.diagnosis.level}.</p>
       {/if}
-      <div class="row">
-        <button class="primary" disabled={loading} onclick={start}>{loading ? 'Načítám…' : course.diagnosis ? 'Udělat test znovu' : 'Začít test'}</button>
-      </div>
+      {#if saved}
+        <div class="card">
+          <strong>Máš rozdělaný test</strong>
+          <p class="muted small">Otázka {Math.min(saved.i + 1, saved.items.length)} z {saved.items.length} · {agoText(saved.t)}. Odpovědi, které už máš, zůstaly uložené.</p>
+          <div class="row">
+            <button class="primary" onclick={resumeSaved}>Pokračovat v testu</button>
+            <button disabled={loading} onclick={start}>Začít znovu</button>
+          </div>
+        </div>
+      {:else}
+        <div class="row">
+          <button class="primary" disabled={loading} onclick={start}>{loading ? 'Načítám…' : course.diagnosis ? 'Udělat test znovu' : 'Začít test'}</button>
+        </div>
+      {/if}
       {#if error}<p class="bad-text">{error}</p>{/if}
     {/if}
   </section>

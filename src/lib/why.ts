@@ -1,11 +1,14 @@
 // Myšlenkový postup v partii: „Co hrozí?“, „Proč tento tah?“ a sebereflexe po partii.
 // Trenér nehodnotí jen tah, ale i důvod, proč ho hráč zahrál.
 import { Chess, type Color, type Square } from 'chess.js';
-import { hangingPieces, forkTargets, tryMove, parseUci, opposite, NAME, ACC } from './chessutil';
+import { hangingPieces, forkTargets, tryMove, parseUci, opposite, cz, ACC } from './chessutil';
 import { CLASS_LABEL, type MoveReview, type MistakeKind } from './coach';
 import { mateThreats } from './socratic';
 
 // ---------- Co hrozí? ----------
+
+/** 2. pád: „tahem jezdce“, „tahem dámy“ */
+const GEN: Record<string, string> = { p: 'pěšce', n: 'jezdce', b: 'střelce', r: 'věže', q: 'dámy', k: 'krále' };
 
 export interface ThreatQuiz {
   /** pole, na která hráč může ťuknout (ohrožená figura, pole hrozby) */
@@ -30,19 +33,19 @@ export function threatQuiz(fen: string, threatUci: string): ThreatQuiz | null {
   if (r.chess.isCheckmate()) {
     const k = c.findPiece({ type: 'k', color: me })[0];
     if (k) answer.add(k);
-    parts.push(`mat tahem ${r.move.san} (z ${m.from} na ${m.to})`);
+    parts.push(`matem: ${cz(r.move.san)} (z ${m.from} na ${m.to})`);
   } else if (victim && victim.color === me) {
     parts.push(`sebrat ${ACC[victim.type]} na ${m.to}`);
   }
-  // po hrozícím tahu napadené figury (vidlička, dvojitý útok)
+  // po hrozícím tahu napadené figury (vidlička, dvojí úder)
   for (const t of forkTargets(r.chess, m.to)) if (t.type !== 'k') answer.add(t.sq);
   for (const h of hangingPieces(r.chess, me)) answer.add(h.sq);
   if (!parts.length) {
     const hit = [...answer].filter((s) => s !== m.to && c.get(s)?.color === me);
     parts.push(
       hit.length
-        ? `${NAME[r.move.piece]} na ${m.to} a napadnout ${hit.map((s) => `${ACC[c.get(s)!.type]} na ${s}`).join(' a ')}`
-        : `${NAME[r.move.piece]} z ${m.from} na ${m.to}`,
+        ? `tahem ${GEN[r.move.piece]} na ${m.to} napadnout ${hit.map((s) => `${ACC[c.get(s)!.type]} na ${s}`).join(' a ')}`
+        : `tahem ${GEN[r.move.piece]} z ${m.from} na ${m.to}`,
     );
   }
   return { answer: [...answer], text: `Soupeř hrozí ${parts.join(', ')}.` };
@@ -57,7 +60,7 @@ export function threatAnswerOk(quiz: ThreatQuiz, picked: string[]): boolean {
 export type Reason = 'defend' | 'capture' | 'attack' | 'improve' | 'plan';
 
 export const REASONS: { id: Reason; label: string }[] = [
-  { id: 'defend', label: 'Bráním se – kryju nebo uhýbám' },
+  { id: 'defend', label: 'Bráním se – kryji nebo uhýbám' },
   { id: 'capture', label: 'Beru materiál' },
   { id: 'attack', label: 'Útočím – šach nebo hrozba' },
   { id: 'improve', label: 'Zlepšuji figuru, vyvíjím' },
@@ -104,7 +107,7 @@ export function moveFacts(fenBefore: string, uci: string): MoveFacts | null {
     if (!theirBefore.has(h.sq) || h.attacker === move.to) threats.push(`${ACC[h.type]} na ${h.sq}`);
   }
   const forks = forkTargets(after, move.to);
-  if (forks.length >= 2) threats.push(`dvojitý útok na ${forks.map((f) => f.sq).join(' a ')}`);
+  if (forks.length >= 2) threats.push(`dvojí úder na ${forks.map((f) => f.sq).join(' a ')}`);
   // hrozba matu: kdybych byl hned znovu na tahu
   if (!after.inCheck() && !after.isGameOver() && mateThreats(after.fen()).length) threats.push('mat');
   if (threats.length) reasons.add('attack');
@@ -166,7 +169,7 @@ export function whyFeedback(review: MoveReview, reason: Reason, facts: MoveFacts
   if (reason === 'defend' && facts.stillHanging.length)
     return {
       ok: false,
-      text: `Chtěl ses bránit, ale ${facts.stillHanging.join(' a ')} dál visí. ${CLASS_LABEL[review.cls]}.${bad}`,
+      text: `Chtěl ses bránit, ale ${facts.stillHanging.length === 1 ? 'figura' : 'figury'} na ${facts.stillHanging.join(' a ')} dál visí. ${CLASS_LABEL[review.cls]}.${bad}`,
     };
   if (reason === 'capture' && !facts.reasons.has('capture'))
     return { ok: false, text: `Tah nic nebere. ${CLASS_LABEL[review.cls]}.${bad}` };
@@ -183,7 +186,7 @@ export function whyFeedback(review: MoveReview, reason: Reason, facts: MoveFacts
 export type Surprise = 'threat' | 'check' | 'capture' | 'plan' | 'nothing';
 
 export const SURPRISES: { id: Surprise; label: string }[] = [
-  { id: 'threat', label: 'Hrozba nebo dvojitý útok' },
+  { id: 'threat', label: 'Hrozba nebo dvojí úder' },
   { id: 'check', label: 'Šach nebo mat' },
   { id: 'capture', label: 'Braní, výměna' },
   { id: 'plan', label: 'Soupeřův plán' },

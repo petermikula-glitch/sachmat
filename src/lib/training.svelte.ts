@@ -188,6 +188,8 @@ export interface GameRecord {
   label?: string;
   /** aby se stejná partie nezapočítala dvakrát */
   key?: string;
+  /** partie proti počítači: s trenérem, nebo naostro (online a import jsou vždy bez pomoci) */
+  mode?: 'coach' | 'real';
 }
 
 export const history = $state<GameRecord[]>(load('sachmat.history', []));

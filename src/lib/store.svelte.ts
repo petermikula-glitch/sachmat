@@ -62,6 +62,12 @@ export interface Settings {
   fontScale: number;
   /** jak hrát partii: s trenérem (rady, varování) nebo naostro (rozbor až po partii) */
   gameMode: 'coach' | 'real';
+  /** hodiny pro partii naostro: 'none' | '5+3' | '10+5' | '15+10' | '30+0' */
+  realClock?: string;
+  /** jméno v profilu hráče */
+  playerName?: string;
+  /** přístupový kód k AI trenérovi (bez něj se AI trenér v aplikaci vůbec neukazuje) */
+  aiCode?: string;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -95,6 +101,8 @@ export interface Stats {
   quizzesDone: string[];
   /** přehrané slavné partie */
   gamesStudied: string[];
+  /** nejlepší výsledek kvízu kapitoly (počet správných napoprvé) */
+  quizBest?: Record<string, number>;
 }
 
 export interface DayStats {

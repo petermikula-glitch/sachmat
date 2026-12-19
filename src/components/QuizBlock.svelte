@@ -1,5 +1,6 @@
 <script lang="ts">
   // Kvíz v knížce: buď „zahraj řešení na šachovnici“ (quiz), nebo výběr odpovědi (choice).
+  import { untrack } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from './Board.svelte';
   import { md } from '../lib/md';
@@ -9,7 +10,19 @@
 
   type Quiz = Extract<Block, { t: 'quiz' }>;
   type Choice = Extract<Block, { t: 'choice' }>;
-  let { block, n, ondone }: { block: Quiz | Choice; n: number; ondone?: (ok: boolean) => void } = $props();
+  let {
+    block,
+    n,
+    ondone,
+    prior = null,
+  }: {
+    block: Quiz | Choice;
+    n: number;
+    /** ok = správně napoprvé; value = co si zapamatovat (u výběru číslo odpovědi) */
+    ondone?: (ok: boolean, value: number | boolean) => void;
+    /** dřívější odpověď (kvíz rozdělaný minule): u výběru číslo možnosti, u tahu true/false */
+    prior?: number | boolean | null;
+  } = $props();
 
   const start = $derived.by(() => {
     const c = new Chess(block.fen);
@@ -30,12 +43,30 @@
     step = 0;
     lastMove = null;
     phase = 'ask';
+    picked = null;
+    reported = false;
+    // otázka zodpovězená už dřív: ukážeme rovnou výsledek
+    const pr = untrack(() => prior);
+    if (pr === null || pr === undefined) return;
+    reported = true;
+    if (block.t === 'choice') picked = typeof pr === 'number' ? pr : block.correct;
+    else {
+      const c = new Chess(start);
+      let last: [string, string] | null = null;
+      for (const m of block.solution) {
+        const mv = c.move(m);
+        last = [mv.from, mv.to];
+      }
+      fen = c.fen();
+      lastMove = last;
+      phase = pr ? 'ok' : 'shown';
+    }
   });
 
-  function report(ok: boolean) {
+  function report(ok: boolean, value: number | boolean = ok) {
     if (reported) return;
     reported = true;
-    ondone?.(ok);
+    ondone?.(ok, value);
   }
 
   function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
@@ -104,7 +135,7 @@
     picked = i;
     const ok = i === block.correct;
     ok ? sound.good() : sound.warn();
-    report(ok);
+    report(ok, i);
   }
 
   const solutionText = $derived.by(() => {

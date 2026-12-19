@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -25,7 +25,7 @@
   import { reviewGameFull } from '../lib/review';
   import GameReport from '../components/GameReport.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
-  import { go, settings } from '../lib/store.svelte';
+  import { go, settings, bumpDay, persist } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord } from '../lib/training.svelte';
@@ -37,6 +37,13 @@
 
   let game = $state<OnlineGame | null>(null);
   let error = $state('');
+  /** tah se nepodařilo odeslat – hláška u šachovnice, dokud hráč nezahraje znovu nebo nepřijde nový stav */
+  let moveError = $state('');
+  let failedAtPly = 0;
+  /** místní stav se může lišit od serveru (neodeslaný tah) → příští načtený stav se použije vždy */
+  let stale = false;
+  /** kolikrát jsme převzali stav ze serveru (pozná se, že mezitím přišel novější) */
+  let applied = 0;
   let sending = $state(false);
   let viewPly = $state<number | null>(null);
   let copied = $state(false);
@@ -181,6 +188,27 @@
     void runReview();
   });
 
+  // dohraná online partie se počítá do dnešního plánu a série dní – každá jen jednou (i po znovunačtení)
+  const COUNTED = 'sachmat.onlineCounted';
+  function countFinished(g: OnlineGame) {
+    if (g.status !== 'finished' || !g.myColor || g.moves.length < 2) return;
+    let ids: string[] = [];
+    try {
+      const v = JSON.parse(localStorage.getItem(COUNTED) ?? '[]');
+      if (Array.isArray(v)) ids = v;
+    } catch {
+      /* poškozený záznam – začneme znovu */
+    }
+    if (ids.includes(g.id)) return;
+    persist(COUNTED, [...ids, g.id].slice(-300));
+    // jen partie, která skončila nedávno – ne stará partie otevřená ze seznamu
+    if (Date.now() + clockOffset - new Date(g.updatedAt).getTime() < 24 * 3600_000) bumpDay('games');
+  }
+  $effect(() => {
+    const g = game;
+    if (g?.status === 'finished') untrack(() => countFinished(g));
+  });
+
   // ---------- hodiny ----------
   const serverNow = $derived(now + clockOffset);
   function timeLeft(color: 'w' | 'b'): number | null {
@@ -248,6 +276,9 @@
     const prev = game;
     checkReactions(prev, g);
     game = g;
+    applied++;
+    // tah, který se „neodeslal“, na serveru nakonec je (ztratila se jen odpověď) nebo partie pokročila
+    if (moveError && (g.moves.length > failedAtPly || g.status !== 'active')) moveError = '';
     applyAnalysis(g);
     // zvuk a vibrace, když soupeř táhl
     if (prev && g.moves.length > prev.moves.length && myTurn(g)) {
@@ -267,9 +298,12 @@
       }
       ctrl = new AbortController();
       try {
-        const g = await api.get(gameId, game?.version ?? -1, ctrl.signal);
+        // po neodeslaném tahu se neptáme „od verze“ – chceme hned skutečný stav a použijeme ho vždy
+        const force = stale;
+        const g = await api.get(gameId, force ? -1 : (game?.version ?? -1), ctrl.signal);
         if (!alive) return;
-        if (!game || g.version !== game.version) apply(g);
+        if (!game || force || stale || g.version !== game.version) apply(g);
+        stale = false;
         error = '';
         if (g.status === 'finished' && g.rematchId === null && !together) {
           // po konci partie stačí kontrolovat zřídka (kvůli odvetě)
@@ -306,6 +340,7 @@
     if (!r) return;
     r.move.captured ? sound.capture() : sound.move();
     // okamžitě ukázat tah, server ho potvrdí
+    const before = game;
     const version = game.version;
     let clock = game.clock ?? null;
     if (clock && game.myColor) {
@@ -321,17 +356,35 @@
       };
     }
     game = { ...game, moves: [...game.moves, uci], fen: r.chess.fen(), drawOffer: null, clock };
+    const appliedAt = applied;
     sending = true;
+    moveError = '';
     try {
-      game = await api.move(gameId, uci, version, game.moves.length - 1);
+      game = await api.move(gameId, uci, version, before.moves.length);
       ctrl?.abort();
       error = '';
     } catch (e) {
       error = (e as Error).message;
+      let fresh: OnlineGame | null = null;
       try {
-        game = await api.get(gameId);
+        fresh = await api.get(gameId);
       } catch {
-        /* zkusí to smyčka */
+        /* server se neozval */
+      }
+      if (fresh) {
+        // server odpověděl: platí jeho stav (tah odmítl, nebo ho má a ztratila se jen odpověď)
+        apply(fresh);
+        stale = false;
+      } else {
+        // Tah neodešel a server se neozval: vrátíme pozici před tahem, jinak by tah na šachovnici
+        // zůstal „zahraný“, i když o něm server neví (a hráči by běžel čas).
+        if (applied === appliedAt) game = before;
+        stale = true;
+        ctrl?.abort();
+      }
+      if (game && game.status === 'active' && game.moves.length <= before.moves.length) {
+        failedAtPly = before.moves.length;
+        moveError = 'Tah se neodeslal – zkus to znovu.';
       }
     }
     sending = false;
@@ -390,11 +443,13 @@
     setTimeout(() => (copied = false), 2500);
   }
 
+  /** po odchodu z partie rozbor nepokračuje na pozadí (nezdržuje engine jiné obrazovce) */
+  const reviewSignal = { cancelled: false };
   async function runReview() {
     if (!game?.myColor) return;
     reviewProgress = [0, 1];
     try {
-      const full = await reviewGameFull(game.startFen, game.moves, game.myColor, (d, t) => (reviewProgress = [d, t]));
+      const full = await reviewGameFull(game.startFen, game.moves, game.myColor, (d, t) => (reviewProgress = [d, t]), reviewSignal);
       reviews = full.reviews;
       evals = full.evals;
       const opp = (game.myColor === 'w' ? game.black : game.white)?.name ?? 'soupeř';
@@ -403,7 +458,8 @@
       const outcome = res === '1/2-1/2' ? 'draw' : (res === '1-0') === (game.myColor === 'w') ? 'win' : 'loss';
       addGameRecord(reviews, { source: 'online', outcome, label: `proti ${opp}`, key: `online-${game.id}` });
     } catch (e) {
-      error = (e as Error).message;
+      // přerušený rozbor (odchod z partie) není chyba
+      if ((e as Error).message !== 'zrušeno') error = (e as Error).message;
     }
     reviewProgress = null;
   }
@@ -526,6 +582,7 @@
   });
   onDestroy(() => {
     alive = false;
+    reviewSignal.cancelled = true;
     clearTimeout(bubbleTimers.w);
     clearTimeout(bubbleTimers.b);
     ctrl?.abort();
@@ -599,6 +656,7 @@
       onselect={selectSquare}
     />
     {@render bar(orientation === 'white' ? 'w' : 'b', false)}
+    {#if moveError}<p class="err move-err" role="alert">{moveError}</p>{/if}
   </div>
 
   <div class="side">
@@ -1103,17 +1161,17 @@
     font-size: 0.7em;
   }
   .mv.blunder sup {
-    color: #ff6b6b;
+    color: var(--bad);
   }
   .mv.mistake sup {
-    color: #ffa94d;
+    color: var(--warn);
   }
   .mv.inaccuracy sup {
-    color: #ffd43b;
+    color: var(--c-yellow);
   }
   .mv.best sup,
   .mv.good sup {
-    color: #69db7c;
+    color: var(--good);
   }
   .nav {
     margin-top: 0;
@@ -1127,17 +1185,21 @@
   .review.blunder,
   .review.mistake,
   .review.inaccuracy {
-    border-color: #ff8787;
+    border-color: var(--bad);
   }
   .review.best,
   .review.good {
-    border-color: #69db7c;
+    border-color: var(--good);
   }
   .review :global(p) {
     margin: 0.2rem 0;
   }
   .err {
-    color: #ff8787;
+    color: var(--bad);
+  }
+  .move-err {
+    margin: 0.4rem 0 0;
+    font-weight: 650;
   }
   .small {
     font-size: 0.85rem;

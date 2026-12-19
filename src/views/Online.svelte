@@ -558,7 +558,7 @@
     font-weight: 600;
   }
   .err {
-    color: #ff8787;
+    color: var(--bad);
   }
   .row {
     display: flex;

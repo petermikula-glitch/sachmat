@@ -4,40 +4,48 @@
   import Home from './views/Home.svelte';
   import Game from './views/Game.svelte';
   import Puzzles from './views/Puzzles.svelte';
-  import Book from './views/Book.svelte';
-  import Settings from './views/Settings.svelte';
-  import Online from './views/Online.svelte';
   import Training from './views/Training.svelte';
-  import Mistakes from './views/Mistakes.svelte';
-  import GuardDrill from './views/GuardDrill.svelte';
-  import Endgames from './views/Endgames.svelte';
-  import Progress from './views/Progress.svelte';
-  import ImportGames from './views/ImportGames.svelte';
-  import Drills from './views/Drills.svelte';
-  import Storm from './views/Storm.svelte';
-  import PlanPuzzles from './views/PlanPuzzles.svelte';
-  import Typical from './views/Typical.svelte';
-  import OpeningTrainer from './views/OpeningTrainer.svelte';
-  import Editor from './views/Editor.svelte';
-  import FamousGames from './views/FamousGames.svelte';
-  import Glossary from './views/Glossary.svelte';
-  import Evaluation from './views/Evaluation.svelte';
-  import Technique from './views/Technique.svelte';
-  import GuessMove from './views/GuessMove.svelte';
-  import Woodpecker from './views/Woodpecker.svelte';
-  import Course from './views/Course.svelte';
-  import Diagnostic from './views/Diagnostic.svelte';
-  import OnlineEvent from './views/OnlineEvent.svelte';
   import Onboarding from './components/Onboarding.svelte';
+  import Lazy from './components/Lazy.svelte';
+  import SessionBar from './components/SessionBar.svelte';
   import Icon, { type IconName } from './components/Icon.svelte';
   import { settings, stats } from './lib/store.svelte';
   import { initTheme } from './lib/theme';
 
   initTheme();
 
+  // méně časté obrazovky se načítají až při otevření
+  const V = {
+    Book: () => import('./views/Book.svelte'),
+    Settings: () => import('./views/Settings.svelte'),
+    Online: () => import('./views/Online.svelte'),
+    Mistakes: () => import('./views/Mistakes.svelte'),
+    GuardDrill: () => import('./views/GuardDrill.svelte'),
+    Endgames: () => import('./views/Endgames.svelte'),
+    Progress: () => import('./views/Progress.svelte'),
+    ImportGames: () => import('./views/ImportGames.svelte'),
+    Drills: () => import('./views/Drills.svelte'),
+    Storm: () => import('./views/Storm.svelte'),
+    PlanPuzzles: () => import('./views/PlanPuzzles.svelte'),
+    Typical: () => import('./views/Typical.svelte'),
+    OpeningTrainer: () => import('./views/OpeningTrainer.svelte'),
+    Editor: () => import('./views/Editor.svelte'),
+    FamousGames: () => import('./views/FamousGames.svelte'),
+    Glossary: () => import('./views/Glossary.svelte'),
+    Evaluation: () => import('./views/Evaluation.svelte'),
+    Technique: () => import('./views/Technique.svelte'),
+    GuessMove: () => import('./views/GuessMove.svelte'),
+    Woodpecker: () => import('./views/Woodpecker.svelte'),
+    Course: () => import('./views/Course.svelte'),
+    Diagnostic: () => import('./views/Diagnostic.svelte'),
+    OnlineEvent: () => import('./views/OnlineEvent.svelte'),
+    Profile: () => import('./views/Profile.svelte'),
+    ChangedDrill: () => import('./views/ChangedDrill.svelte'),
+  };
+
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'ulohy' || section === 'pokrok' || section === 'kurz' ? 'trenink' : section);
+  const navKey = $derived(section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -57,6 +65,7 @@
         <button class="link" onclick={() => (updateState.justUpdated = '')}>OK</button>
       </div>
     {/if}
+    <SessionBar />
     {#key section}
       {#if section === 'hra'}
         <Game />
@@ -64,60 +73,64 @@
         {#key route.path}<Puzzles daily={parts[1] === 'dnes'} />{/key}
       {:else if section === 'trenink'}
         {#if parts[1] === 'chyby'}
-          <Mistakes />
+          <Lazy load={V.Mistakes} />
         {:else if parts[1] === 'strazce'}
-          <GuardDrill />
+          <Lazy load={V.GuardDrill} />
         {:else if parts[1] === 'koncovky'}
-          <Endgames id={parts[2]} />
+          <Lazy load={V.Endgames} props={{ id: parts[2] }} />
         {:else if parts[1] === 'import'}
-          <ImportGames />
+          <Lazy load={V.ImportGames} />
         {:else if parts[1] === 'propocet'}
-          {#key parts[2]}<Drills type={parts[2]} />{/key}
+          {#key parts[2]}<Lazy load={V.Drills} props={{ type: parts[2] }} />{/key}
         {:else if parts[1] === 'bourka'}
-          <Storm />
+          <Lazy load={V.Storm} />
         {:else if parts[1] === 'plany'}
-          <PlanPuzzles />
+          <Lazy load={V.PlanPuzzles} />
         {:else if parts[1] === 'typicke'}
-          <Typical />
+          <Lazy load={V.Typical} />
         {:else if parts[1] === 'repertoar'}
-          {#key parts[2]}<OpeningTrainer id={parts[2]} />{/key}
+          {#key parts[2]}<Lazy load={V.OpeningTrainer} props={{ id: parts[2] }} />{/key}
         {:else if parts[1] === 'editor'}
-          <Editor />
+          <Lazy load={V.Editor} />
         {:else if parts[1] === 'hodnoceni'}
-          <Evaluation />
+          <Lazy load={V.Evaluation} />
         {:else if parts[1] === 'technika'}
-          <Technique />
+          <Lazy load={V.Technique} />
         {:else if parts[1] === 'hadej'}
-          {#key parts[2]}<GuessMove id={parts[2]} />{/key}
+          {#key parts[2]}<Lazy load={V.GuessMove} props={{ id: parts[2] }} />{/key}
+        {:else if parts[1] === 'zmena'}
+          <Lazy load={V.ChangedDrill} />
         {:else if parts[1] === 'datel'}
-          <Woodpecker />
+          <Lazy load={V.Woodpecker} />
         {:else}
           <Training />
         {/if}
       {:else if section === 'kurz'}
         {#if parts[1] === 'test'}
-          <Diagnostic />
+          <Lazy load={V.Diagnostic} />
         {:else}
-          {#key parts[1]}<Course id={parts[1]} />{/key}
+          {#key parts[1]}<Lazy load={V.Course} props={{ id: parts[1] }} />{/key}
         {/if}
+      {:else if section === 'profil'}
+        <Lazy load={V.Profile} />
       {:else if section === 'pokrok'}
-        <Progress />
+        <Lazy load={V.Progress} />
       {:else if section === 'knizka'}
         {#if parts[1] === 'partie'}
-          {#key parts[2]}<FamousGames id={parts[2]} />{/key}
+          {#key parts[2]}<Lazy load={V.FamousGames} props={{ id: parts[2] }} />{/key}
         {:else if parts[1] === 'slovnicek'}
-          <Glossary term={parts[2]} />
+          <Lazy load={V.Glossary} props={{ term: parts[2] }} />
         {:else}
-          {#key parts[1]}<Book id={parts[1]} />{/key}
+          {#key parts[1]}<Lazy load={V.Book} props={{ id: parts[1] }} />{/key}
         {/if}
       {:else if section === 'online'}
         {#if parts[1] === 'z' && parts[2]}
-          {#key parts[2]}<OnlineEvent id={parts[2].toUpperCase()} />{/key}
+          {#key parts[2]}<Lazy load={V.OnlineEvent} props={{ id: parts[2].toUpperCase() }} />{/key}
         {:else}
-          {#key parts[1]}<Online id={parts[1]} />{/key}
+          {#key parts[1]}<Lazy load={V.Online} props={{ id: parts[1] }} />{/key}
         {/if}
       {:else if section === 'nastaveni'}
-        <Settings />
+        <Lazy load={V.Settings} />
       {:else}
         <Home />
       {/if}

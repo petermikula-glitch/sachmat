@@ -54,9 +54,10 @@
       tiles: () => [
         { href: '#/trenink/chyby', icon: 'target', title: 'Moje chyby', sub: due ? `${due} na řadě` : 'z tvých partií' },
         { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
+        { href: '#/trenink/zmena', icon: 'eye', title: 'Co se změnilo?', sub: 'po tahu soupeře' },
         { href: '#/ulohy', icon: 'puzzle', title: 'Taktické úlohy', sub: `${PUZZLE_TOTAL_TEXT} · ${stats.puzzleRating}` },
         { href: '#/trenink/bourka', icon: 'clock', title: 'Bouřka úloh', sub: stats.stormBest ? `rekord ${stats.stormBest}` : '3 minuty naplno' },
-        { href: '#/trenink/propocet', icon: 'eye', title: 'Propočet', sub: 'naslepo, kandidáti' },
+        { href: '#/trenink/propocet', icon: 'brain', title: 'Propočet', sub: 'naslepo, kandidáti' },
         { href: '#/trenink/datel', icon: 'repeat', title: 'Woodpecker', sub: woodpecker.set ? `cyklus ${woodpecker.set.cycles.length || 1}` : 'sada dokola' },
       ],
     },
@@ -65,8 +66,8 @@
       tiles: () => [
         { href: '#/kurz', icon: 'cap', title: 'Kurz', sub: `${coursePassed} / ${LESSONS.length} lekcí` },
         { href: '#/trenink/hodnoceni', icon: 'scale', title: 'Hodnocení pozice', sub: 'kdo stojí lépe?' },
-        { href: '#/trenink/plany', icon: 'compass', title: 'Nejlepší plán', sub: 'strategické úlohy' },
-        { href: '#/trenink/typicke', icon: 'brain', title: 'Typické pozice', sub: 'hraj s plánem' },
+        { href: '#/trenink/plany', icon: 'list', title: 'Nejlepší plán', sub: 'strategické úlohy' },
+        { href: '#/trenink/typicke', icon: 'compass', title: 'Typické pozice', sub: 'hraj s plánem' },
         { href: '#/trenink/hadej', icon: 'star', title: 'Hádej tah', sub: 'slavné partie' },
         { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
         { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: `zvládnuto ${egSolved}/${ENDGAMES.length}` },
@@ -76,7 +77,8 @@
     {
       title: 'Rozbor',
       tiles: () => [
-        { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'přesnost, slabiny' },
+        { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
+        { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy, slabiny' },
         { href: '#/trenink/import', icon: 'upload', title: 'Partie z Lichess', sub: 'i Chess.com' },
         { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'analýza enginem' },
       ],

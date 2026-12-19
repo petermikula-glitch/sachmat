@@ -2,7 +2,7 @@
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { TYPICAL, type TypicalPosition } from '../content/typical';
-  import { pending, go } from '../lib/store.svelte';
+  import { pending, go, persist } from '../lib/store.svelte';
 
   const THEMES: Record<TypicalPosition['theme'], string> = {
     iqp: 'Izolovaný dámský pěšec',
@@ -20,7 +20,23 @@
   );
   let sel = $state<TypicalPosition | null>(null);
 
+  /** pozice, které už sis zahrál s trenérem */
+  let done = $state<string[]>(
+    (() => {
+      try {
+        const v = JSON.parse(localStorage.getItem('sachmat.typicalDone') ?? '[]');
+        return Array.isArray(v) ? v : [];
+      } catch {
+        return [];
+      }
+    })(),
+  );
+
   function play(p: TypicalPosition) {
+    if (!done.includes(p.id)) {
+      done = [...done, p.id];
+      persist('sachmat.typicalDone', done);
+    }
     pending.fen = p.fen;
     pending.title = `Plán: ${p.title}`;
     pending.lines = [...p.plan.map((x, i) => `${i + 1}. ${x}`), `Pozor: ${p.tip}`];
@@ -34,6 +50,7 @@
   <p class="muted">
     Pozice, které se v partiích opakují. Přečti si plán, pak si pozici zahraj proti trenérovi a zkus plán provést.
     Trenér ti plán připomene v partii.
+    {#if done.length}Zahráno {done.filter((d) => TYPICAL.some((p) => p.id === d)).length} z {TYPICAL.length}.{/if}
   </p>
   {#if sel}
     <div class="detail">
@@ -61,7 +78,7 @@
         {#each g.items as p}
           <button class="card item" onclick={() => (sel = p)}>
             <span class="mini"><Board fen={p.fen} orientation={p.side === 'w' ? 'white' : 'black'} coordinates={false} /></span>
-            <span><strong>{p.title}</strong><span class="muted small">{'★'.repeat(p.level)} · za {p.side === 'w' ? 'bílého' : 'černého'}</span></span>
+            <span><strong>{p.title}</strong><span class="muted small">{'★'.repeat(p.level)} · za {p.side === 'w' ? 'bílého' : 'černého'}{#if done.includes(p.id)} · <span class="ok">✓ zahráno</span>{/if}</span></span>
           </button>
         {/each}
       </div>
@@ -70,6 +87,9 @@
 </section>
 
 <style>
+  .ok {
+    color: var(--good);
+  }
   .typical {
     max-width: 60rem;
     margin: 0 auto;
@@ -118,7 +138,7 @@
   }
   .tip {
     background: rgba(116, 192, 252, 0.12);
-    border-left: 4px solid #74c0fc;
+    border-left: 4px solid var(--c-blue);
     padding: 0.5rem 0.7rem;
     border-radius: var(--radius);
   }

@@ -64,9 +64,15 @@
     flex-wrap: wrap;
     gap: 0.25rem;
   }
+  input[type='search'] {
+    width: 100%;
+    margin-bottom: 0.5rem;
+  }
   .letters a {
-    min-width: 2rem;
-    text-align: center;
+    min-width: 2.6rem;
+    min-height: 2.6rem;
+    display: inline-grid;
+    place-items: center;
     padding: 0.2rem;
     text-decoration: none;
     font-weight: 700;

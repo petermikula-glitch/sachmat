@@ -56,7 +56,12 @@ export const LESSONS: Lesson[] = [
     title: 'Myšlenkový postup před tahem',
     goal: 'Po lekci budeš umět před každým tahem projít šachy, braní a hrozby – svoje i soupeřovy.',
     text:
-      'Většina prohraných partií na začátečnické a klubové úrovni nekončí krásnou kombinací, ale přehlédnutím. Proti tomu nepomáhá talent, ale **pevný postup**, který opakuješ u každého tahu. Nejdřív se zeptej: *Co chtěl soupeř svým posledním tahem? Co teď napadá, co odkryl, co přestal krýt?* Potom projdi **vynucující tahy** – všechny šachy, všechna braní a všechny hrozby, a to pro obě strany. Právě v nich se skrývá skoro všechna taktika. Teprve potom vybírej mezi dvěma až třemi kandidátními tahy. Než tah zahraješ, udělej poslední kontrolu: *Co mi soupeř může udělat po tomhle tahu?* Typická chyba je najít dobrý tah a zahrát ho okamžitě – bez téhle poslední kontroly.',
+      'Většina prohraných partií na začátečnické a klubové úrovni nekončí krásnou kombinací, ale přehlédnutím. Proti tomu nepomáhá talent, ale **pevný postup**, který opakuješ u každého tahu.\n\n' +
+      '1. **Co chtěl soupeř?** Co jeho poslední tah napadá, co odkryl a co přestal krýt?\n' +
+      '2. **Vynucující tahy.** Projdi všechny šachy, všechna braní a všechny hrozby – nejdřív soupeřovy, potom svoje. Skrývá se v nich skoro všechna taktika.\n' +
+      '3. **Kandidáti.** Vyber dva až tři tahy a porovnej je.\n' +
+      '4. **Kontrola před tahem.** Co mi soupeř může udělat po tomhle tahu? Co moje figura přestane krýt?\n\n' +
+      'Typická chyba je najít dobrý tah a zahrát ho okamžitě – bez poslední kontroly. Právě čtvrtý krok chrání před nepozorností nejvíc.',
     steps: [
       'Co chtěl soupeř posledním tahem? Co napadá, co odkryl?',
       'Projdi šachy, braní a hrozby – nejdřív soupeřovy, pak svoje.',
@@ -104,7 +109,7 @@ export const LESSONS: Lesson[] = [
     title: 'Mat jedním tahem',
     goal: 'Po lekci budeš umět rychle poznat, kdy má soupeřův král málo volných polí a dá se zamatovat.',
     text:
-      'Mat jedním tahem se hledá podle krále, ne podle vlastních figur. Podívej se, **která pole kolem soupeřova krále jsou volná** a které tvé figury na ně útočí. Král schovaný za vlastními pěšci (bez „luftu“) je zranitelný na základní řadě i z úhlopříčky. Častý vzor je dáma krytá jinou figurou těsně u krále – král ji nemůže sebrat a nemá kam utéct. U každého šachu zkontroluj tři únikové cesty: utéct, sebrat útočníka, nebo se zakrýt. Typická chyba: najdeš šach, který vypadá silně, ale přehlédneš, že ho soupeř může zakrýt nebo útočníka sebrat.',
+      'Mat jedním tahem se hledá podle krále, ne podle vlastních figur. Podívej se, **která pole kolem soupeřova krále jsou volná** a které tvé figury na ně útočí. Král schovaný za vlastními pěšci (bez „okénka“) je zranitelný na základní řadě i z úhlopříčky. Častý vzor je dáma krytá jinou figurou těsně u krále – král ji nemůže sebrat a nemá kam utéct. U každého šachu zkontroluj tři únikové cesty: utéct, sebrat útočníka, nebo se zakrýt. Typická chyba: najdeš šach, který vypadá silně, ale přehlédneš, že ho soupeř může zakrýt nebo útočníka sebrat.',
     steps: [
       'Spočítej volná pole kolem soupeřova krále.',
       'Najdi všechny šachy, i ty „nesmyslné“.',
@@ -128,7 +133,7 @@ export const LESSONS: Lesson[] = [
     title: 'Vidlička',
     goal: 'Po lekci budeš umět najít tah, který napadne dvě figury najednou.',
     text:
-      'Vidlička (dvojí útok) je nejčastější taktický motiv vůbec. Jedna figura napadne dvě soupeřovy figury a soupeř zachrání jen jednu. Nejsilnější je vidlička **se šachem**, protože soupeř musí řešit krále a na druhou figuru nemá čas. Hledej ji tak, že si všimneš dvou cenných a nekrytých cílů – krále, dámy, věží – a zeptáš se, jestli existuje pole, ze kterého na ně útočí jedna tvoje figura. Jezdec je mistr vidliček, protože jeho útok nejde zakrýt; dáma zase napadá na všechny strany. Typická chyba: vidlička na pole, které soupeř kryje – nejdřív zkontroluj, jestli tvá figura na cílovém poli přežije.',
+      'Vidlička je nejběžnější podoba dvojího úderu a nejčastější taktický motiv vůbec. Jedna figura napadne dvě soupeřovy figury a soupeř zachrání jen jednu. Nejsilnější je vidlička **se šachem**, protože soupeř musí řešit krále a na druhou figuru nemá čas. Hledej ji tak, že si všimneš dvou cenných a nekrytých cílů – krále, dámy, věží – a zeptáš se, jestli existuje pole, ze kterého na ně útočí jedna tvoje figura. Jezdec je mistr vidliček, protože jeho útok nejde zakrýt; dáma zase napadá na všechny strany. Typická chyba: vidlička na pole, které soupeř kryje – nejdřív zkontroluj, jestli tvá figura na cílovém poli přežije.',
     steps: [
       'Najdi soupeřovy cenné nebo nekryté figury.',
       'Hledej pole, odkud je napadne jedna tvá figura.',
@@ -174,14 +179,14 @@ export const LESSONS: Lesson[] = [
     id: 'mat-na-zakladni-rade',
     level: 1,
     title: 'Mat na základní řadě',
-    goal: 'Po lekci budeš umět využít krále bez luftu a včas udělat luft vlastnímu králi.',
+    goal: 'Po lekci budeš umět využít krále bez okénka a včas udělat okénko vlastnímu králi.',
     text:
-      'Král, který se schoval za trojici pěšců f, g, h a nemá žádné volné pole, je ohrožený na základní řadě. Stačí, aby se tam dostala věž nebo dáma a nikdo ji nemohl sebrat ani zakrýt – a je mat. Hledej, **kolik figur soupeřovu základní řadu hlídá**. Když jen jedna, často ji můžeš obětí odlákat nebo vyměnit. Typický vzorec: oběť na poli, které hlídá jediný obránce, a po jeho braní přijde mat druhou těžkou figurou. Opačná rada pro vlastní partii: jakmile se hra otevře, udělej si včas **luft** (h3 nebo g3) – jeden klidný tah tě ochrání před celou řadou nehod.',
+      'Král, který se schoval za trojici pěšců f, g, h a nemá žádné volné pole, je ohrožený na základní řadě. Stačí, aby se tam dostala věž nebo dáma a nikdo ji nemohl sebrat ani zakrýt – a je mat. Hledej, **kolik figur soupeřovu základní řadu hlídá**. Když jen jedna, často ji můžeš obětí odlákat nebo vyměnit. Typický vzorec: oběť na poli, které hlídá jediný obránce, a po jeho braní přijde mat druhou těžkou figurou. Opačná rada pro vlastní partii: jakmile se hra otevře, udělej si včas **okénko** (h3 nebo g3) – jeden klidný tah tě ochrání před celou řadou nehod.',
     steps: [
       'Má soupeřův král volné pole? Pokud ne, hlídej základní řadu.',
       'Kolik figur kryje jeho základní řadu? Jde jedna odlákat?',
       'Zdvojené věže nebo dáma s věží na otevřeném sloupci = nebezpečí.',
-      'Vlastnímu králi udělej luft, než bude pozdě.',
+      'Vlastnímu králi udělej okénko, než bude pozdě.',
     ],
     example: {
       fen: '6k1/ppqb1ppp/8/8/8/8/PP2QPPP/4R1K1 w - - 0 1',
@@ -269,7 +274,7 @@ export const LESSONS: Lesson[] = [
       caption:
         'Střelec e5 stojí na sloupci e mezi věží e1 a černým králem. Sxc7+ sebere dámu a zároveň odkryje šach věží – černý nemá čas dámu pomstít.',
     },
-    read: { chapter: 'kombinace', label: 'Kapitola: Kombinace' },
+    read: { chapter: 'taktika', label: 'Kapitola: Taktické motivy' },
     practice: { kind: 'puzzles', themes: ['discoveredAttack', 'doubleCheck', 'discoveredCheck'], count: 8 },
     test: { kind: 'puzzles', themes: ['discoveredAttack', 'doubleCheck', 'discoveredCheck'], count: 6, pass: 5 },
     rating: [1200, 1600],
@@ -291,7 +296,7 @@ export const LESSONS: Lesson[] = [
       fen: '8/5q2/4k3/8/8/8/5PPP/5BK1 w - - 0 1',
       moves: ['Bc4+', 'Kd6', 'Bxf7'],
       caption:
-        'Král e6 a dáma f7 stojí na stejné úhlopříčce. Sc4+ napadne krále, ten musí z úhlopříčky odejít a střelec sebere dámu za sebou.',
+        'Král e6 a dáma f7 stojí na stejné úhlopříčce. Sc4+ napadne krále, ten musí z úhlopříčky odejít a střelec sebere dámu, která stála za ním.',
     },
     read: { chapter: 'taktika', label: 'Kapitola: Taktické motivy' },
     practice: { kind: 'puzzles', themes: ['skewer', 'xRayAttack'], count: 8 },
@@ -317,7 +322,7 @@ export const LESSONS: Lesson[] = [
       caption:
         'Věž f8 kryje jen král. Je7+ krále odláká do rohu – na f7 nesmí, tam útočí věž f1 – a Vxf8 je mat na základní řadě.',
     },
-    read: { chapter: 'kombinace', label: 'Kapitola: Kombinace' },
+    read: { chapter: 'taktika', label: 'Kapitola: Taktické motivy' },
     practice: { kind: 'puzzles', themes: ['deflection', 'attraction'], count: 8 },
     test: { kind: 'puzzles', themes: ['deflection', 'attraction'], count: 6, pass: 5 },
     rating: [1250, 1650],
@@ -365,7 +370,7 @@ export const LESSONS: Lesson[] = [
         'Výměna dam Dxd5 Jxd5 by byla jen rovná. Černý nejdřív vloží Sxc3+ – odstraní jezdce, který dámu kryl, a to šachem. Po bxc3 dáma d5 visí.',
       orientation: 'black',
     },
-    read: { chapter: 'propocet', label: 'Kapitola: Propočet variant' },
+    read: { chapter: 'taktika', label: 'Kapitola: Taktické motivy' },
     practice: { kind: 'puzzles', themes: ['intermezzo'], count: 8 },
     test: { kind: 'puzzles', themes: ['intermezzo'], count: 6, pass: 5 },
     rating: [1300, 1700],
@@ -388,7 +393,7 @@ export const LESSONS: Lesson[] = [
       caption:
         'Df6 nic nebere ani nedává šach, ale hrozí Dg7 mat a černý se nemá jak bránit. Po šachu Ve1+ bílý bere a mat přijde stejně – černý by musel dát dámu.',
     },
-    read: { chapter: 'propocet', label: 'Kapitola: Propočet variant' },
+    read: { chapter: 'kombinace', label: 'Kapitola: Kombinace' },
     practice: { kind: 'puzzles', themes: ['quietMove'], count: 8 },
     test: { kind: 'puzzles', themes: ['quietMove'], count: 6, pass: 5 },
     rating: [1300, 1700],
@@ -401,7 +406,7 @@ export const LESSONS: Lesson[] = [
     text:
       'Kombinace je řada vynucujících tahů, kterou musíš spočítat **v hlavě, bez posouvání figur**. Postupuj systematicky: napiš si (v duchu) kandidáty, u každého projdi soupeřovy odpovědi a pokračuj, dokud nedojdeš do **klidné pozice**, kterou umíš ohodnotit – mat, výhra materiálu, nebo nic. Nejtěžší je udržet obraz šachovnice: kde teď stojí která figura, co se uvolnilo, co zmizelo. Pomáhá říkat si tahy nahlas a na konci varianty si pozici „vyfotit“ – které figury útočí na krále? Typická chyba: skončit s počítáním v půlce varianty, protože „to už nějak vyjde“. Druhá chyba: zapomenout, že figura, která táhla, už na původním poli nestojí.',
     steps: [
-      'Vyjmenuj kandidáty a začni nejvynucujícím.',
+      'Vyjmenuj kandidáty a začni tím, který soupeře nutí nejvíc (šach, braní).',
       'U každého tahu projdi všechny soupeřovy odpovědi.',
       'Počítej, dokud nedojdeš do klidné pozice.',
       'Na konci si pozici „vyfoť“ a ohodnoť.',
@@ -436,10 +441,10 @@ export const LESSONS: Lesson[] = [
       'Zhodnoť pěšcovou strukturu a urči, kdo má hrát aktivně.',
     ],
     example: {
-      fen: '2b3k1/p4ppp/4p3/3p4/3N4/1P2P3/P4PPP/6K1 w - - 0 1',
+      fen: '2b3k1/5ppp/p3p3/3pP3/3N1P2/1P6/P5PP/6K1 w - - 0 1',
       moves: ['Kf1', 'Kf8', 'Ke2', 'Ke7', 'Kd3'],
       caption:
-        'Materiál je vyrovnaný, ale bílý stojí o něco lépe: jezdec d4 je silný, kdežto černý střelec c8 je „špatný“, protože ho blokují vlastní pěšci na bílých polích. Bílý přivede krále do středu, kde bude v koncovce aktivní.',
+        'Materiál je vyrovnaný, ale bílý stojí jasně lépe: jezdce d4 už žádný černý pěšec nevyžene, kdežto černý střelec c8 je „špatný“ – blokují ho vlastní pěšci na bílých polích. Bílý přivede krále do středu, kde bude v koncovce aktivní.',
     },
     read: { chapter: 'strategie', label: 'Kapitola: Strategie' },
     practice: {
@@ -477,7 +482,7 @@ export const LESSONS: Lesson[] = [
       kind: 'drill',
       href: '#/trenink/typicke',
       label: 'Typické pozice',
-      note: 'Projdi typické struktury a jejich plány – izolovaný pěšec, díra na d5, menšinový útok.',
+      note: 'Projdi typické struktury a jejich plány – izolovaný pěšec, díra na d5, minoritní útok.',
     },
     test: { kind: 'eval', count: 6, pass: 4 },
     rating: [1500, 1900],
@@ -512,7 +517,7 @@ export const LESSONS: Lesson[] = [
     title: 'Plán ve střední hře',
     goal: 'Po lekci budeš umět z pěšcové struktury odvodit, na kterém křídle a jakým způsobem hrát.',
     text:
-      'Když není taktika, hraj podle plánu, ne náhodnými tahy. Plán se dá **vyčíst ze struktury pěšců**: hraj tam, kam ukazují tvoji pěšci, a útoč pěšci tam, kde máš převahu prostoru. Klasický příklad je **menšinový útok**: bílý s pěšci a a b útočí proti černým pěšcům a, b, c, aby v černém táboře vytvořil slabého pěšce. Dobrý plán má cíl (slabý pěšec, otevřený sloupec, slabé pole) a konkrétní kroky (přesunout věž, připravit postup pěšce). Nejdřív **zlepši nejhorší figuru**, pak teprve zahajuj akci. Typická chyba: měnit plán každý tah, nebo útočit na křídle, kde má soupeř převahu.',
+      'Když není taktika, hraj podle plánu, ne náhodnými tahy. Plán se dá **vyčíst ze struktury pěšců**: hraj tam, kam ukazují tvoji pěšci, a útoč pěšci tam, kde máš převahu prostoru. Klasický příklad je **minoritní útok**: bílý s pěšci a a b útočí proti černým pěšcům a, b, c, aby v černém táboře vytvořil slabého pěšce. Dobrý plán má cíl (slabý pěšec, otevřený sloupec, slabé pole) a konkrétní kroky (přesunout věž, připravit postup pěšce). Nejdřív **zlepši nejhorší figuru**, pak teprve zahajuj akci. Typická chyba: měnit plán každý tah, nebo útočit na křídle, kde má soupeř převahu.',
     steps: [
       'Podívej se na pěšce: kde mám prostor, kde má soupeř slabiny?',
       'Vyber cíl: slabý pěšec, sloupec, pole.',
@@ -523,7 +528,7 @@ export const LESSONS: Lesson[] = [
       fen: 'r1bqrnk1/pp2bppp/2p2n2/3p2B1/3P4/2NBPN2/PPQ2PPP/R4RK1 w - - 8 11',
       moves: ['Rab1', 'Ng6', 'b4'],
       caption:
-        'Typická struktura z dámského gambitu. Bílý zahájí menšinový útok: věž na b1 podpoří postup b4–b5, po výměně na c6 vznikne černému slabý pěšec.',
+        'Typická struktura z dámského gambitu. Bílý zahájí minoritní útok: věž na b1 podpoří postup b4–b5, po výměně na c6 vznikne černému slabý pěšec.',
     },
     read: { chapter: 'plany-stredni-hry', label: 'Kapitola: Plány ve střední hře' },
     practice: {
@@ -541,7 +546,7 @@ export const LESSONS: Lesson[] = [
     title: 'Realizace výhody',
     goal: 'Po lekci budeš umět převést vyhranou pozici do vítězství bez zbytečného rizika.',
     text:
-      'Vyhraná pozice ještě není vyhraná partie. Při realizaci výhody platí několik pravidel. **Vyměňuj figury, ne pěšce** – čím méně figur, tím méně protišancí má soupeř a tím víc váží tvůj materiál navíc. **Nespěchej**: nejdřív zabezpeč krále a slabé pěšce, pak teprve postupuj. Před každým tahem se ptej, **co soupeř chce** – v horší pozici bude hledat šachy, pasti a pat. Volného pěšce podporuj králem a věží zezadu. Typickou technikou je i „stavba mostu“ ve věžové koncovce (Lucenova pozice): věží odřízneš soupeřova krále a pak ji použiješ jako štít proti šachům. Typická chyba: polevit v pozornosti, protože „už je to vyhrané“.',
+      'Vyhraná pozice ještě není vyhraná partie. Při realizaci výhody platí několik pravidel. **Vyměňuj figury, ne pěšce** – čím méně figur, tím méně protišancí má soupeř a tím víc váží tvůj materiál navíc. **Nespěchej**: nejdřív zabezpeč krále a slabé pěšce, pak teprve postupuj. Před každým tahem se ptej, **co soupeř chce** – v horší pozici bude hledat šachy, pasti a pat. Volného pěšce podporuj králem a věží zezadu. Nejjednodušší technikou je **zjednodušení**: s figurou navíc nabídni nebo vynuť výměnu dam a věží – v koncovce se materiál navíc prosadí sám. Typická chyba: polevit v pozornosti, protože „už je to vyhrané“.',
     steps: [
       'Vyměňuj figury, pěšce si nech.',
       'Zabezpeč krále a slabiny, pak postupuj.',
@@ -549,12 +554,12 @@ export const LESSONS: Lesson[] = [
       'Volného pěšce podporuj králem a figurami.',
     ],
     example: {
-      fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1',
-      moves: ['Rd1+', 'Ke7', 'Rd4', 'Ra1', 'Kc7', 'Rc1+'],
+      fen: '3r2k1/pp3ppp/3q4/8/8/5N2/PP2QPPP/4R1K1 w - - 0 1',
+      moves: ['Qe8+', 'Rxe8', 'Rxe8+', 'Qf8', 'Rxf8+', 'Kxf8'],
       caption:
-        'Lucenova pozice: bílý šachem odřízne černého krále a věž postaví na 4. řadu. Až král vyleze z rohu a začnou šachy, věž se postaví na c4 nebo b4 jako „most“ a pěšec projde.',
+        'Bílý má jezdce navíc, ale na šachovnici jsou dámy a věže – a s nimi i protišance černého. De8+! vynutí výměnu všeho: Vxe8 Vxe8+ Df8 Vxf8+ Kxf8. Zbyla koncovka jezdce a pěšců proti samotným pěšcům, kterou bílý v klidu vyhraje.',
     },
-    read: { chapter: 'koncovky', label: 'Kapitola: Koncovky' },
+    read: { chapter: 'prakticka-hra', label: 'Kapitola: Praktická hra' },
     practice: {
       kind: 'drill',
       href: '#/trenink/technika',
@@ -600,7 +605,13 @@ export const LESSONS: Lesson[] = [
     title: 'Pěšcové koncovky',
     goal: 'Po lekci budeš umět použít opozici, klíčová pole a průlom pěšců.',
     text:
-      'V pěšcové koncovce rozhoduje každé tempo, a proto se v ní dá nejvíc počítat. Základem je **opozice**: králové stojí proti sobě s jedním polem mezi sebou a ten, kdo **není** na tahu, má výhodu – soupeř musí ustoupit. S tím souvisí **klíčová pole**: když král dojde na klíčové pole před vlastním pěšcem, pěšec se promění bez ohledu na to, kdo je na tahu. Dalšími zbraněmi jsou **vzdálený volný pěšec**, který odláká soupeřova krále, a **průlom** – oběť pěšce, po které jiný pěšec projde. Pozor na zugzwang: někdy je nejlepší tah „nic“ a vyhraje ten, kdo má víc čekacích tahů. Typická chyba: přijít králem k pěšci a pak zjistit, že soupeř má opozici.',
+      'V pěšcové koncovce rozhoduje každé tempo, a proto se v ní dá – a musí – počítat přesně.\n\n' +
+      '**Opozice.** Králové stojí proti sobě s jedním polem mezi sebou. Výhodu má ten, kdo **není** na tahu: soupeř musí ustoupit a pustit tvého krále dopředu.\n\n' +
+      '**Klíčová pole.** Každý pěšec má před sebou pole, na která když dojde tvůj král, pěšec se promění, ať je na tahu kdokoli. Proto jde král **před** pěšce, ne za něj.\n\n' +
+      '**Vzdálený volný pěšec.** Volný pěšec daleko od ostatních odláká soupeřova krále. Tvůj král mezitím sebere pěšce na druhém křídle.\n\n' +
+      '**Průlom.** Oběť jednoho nebo dvou pěšců, po které další pěšec projde do dámy – jako v ukázce.\n\n' +
+      '**Zugzwang.** Někdy by bylo nejlepší netáhnout vůbec: vyhraje ten, komu zbyl čekací tah, zatímco soupeř musí svou pozici zhoršit.\n\n' +
+      'Typická chyba: dojít králem k pěšci a teprve tam zjistit, že opozici má soupeř. Tempa si spočítej předem.',
     steps: [
       'Spočítej tempa obou stran: kdo dřív promění?',
       'Je král soupeře ve čtverci pěšce?',
@@ -624,7 +635,7 @@ export const LESSONS: Lesson[] = [
     title: 'Věžové koncovky',
     goal: 'Po lekci budeš umět základní věžové koncovky: aktivní věž, věž za volným pěšcem a typické triky.',
     text:
-      'Věžové koncovky jsou nejčastější koncovky vůbec, a proto se je vyplatí znát nejlépe. Hlavní pravidlo: **aktivní věž je víc než pěšec**. Věž patří **za volného pěšce** – za svého, aby ho podporovala, i za soupeřova, aby ho zezadu brzdila. Králem odřízni soupeřova krále od pěšce a věží mu bráníš v přístupu. Znej dvě klíčové pozice: Lucenovu (vyhrává se stavbou mostu) a Philidorovu (bránící strana drží remízu věží na třetí řadě). A pamatuj na trik s obrácenou vazbou: když stojí pěšec na 7. řadě a věž před ním, odtáhne věž stranou a po braní pěšce dá šach, který získá soupeřovu věž.',
+      'Věžové koncovky jsou nejčastější koncovky vůbec, a proto se je vyplatí znát nejlépe. Hlavní pravidlo: **aktivní věž je víc než pěšec**. Věž patří **za volného pěšce** – za svého, aby ho podporovala, i za soupeřova, aby ho zezadu brzdila. Věží odřízni soupeřova krále od pěšce a vlastním králem pěšce doprovázej. Znej dvě klíčové pozice: Lucenovu (vyhrává se stavbou mostu) a Philidorovu (bránící strana drží remízu věží na třetí řadě). A pamatuj na trik s obrácenou vazbou: když stojí pěšec na 7. řadě a věž před ním, odtáhne věž stranou a po braní pěšce dá šach, který získá soupeřovu věž.',
     steps: [
       'Aktivuj věž, i za cenu pěšce.',
       'Věž patří za volného pěšce.',
@@ -635,7 +646,7 @@ export const LESSONS: Lesson[] = [
       fen: 'R7/P4k2/8/8/8/7K/r5P1/8 w - - 0 1',
       moves: ['Rh8', 'Rxa7', 'Rh7+'],
       caption:
-        'Černý král stojí na 7. řadě, a to je chyba. Vh8! – když černý sebere pěšce, Vh7+ obrácenou vazbou získá věž a7. Když nebere, pěšec se promění.',
+        'Černý král stojí na f7 místo na g7 nebo h7, a to je chyba. Vh8! – když černý sebere pěšce, Vh7+ obrácenou vazbou získá věž a7. Když nebere, pěšec se promění.',
     },
     read: { chapter: 'vezove-koncovky', label: 'Kapitola: Věžové koncovky' },
     practice: { kind: 'puzzles', themes: ['rookEndgame'], count: 8 },
@@ -648,7 +659,7 @@ export const LESSONS: Lesson[] = [
     title: 'Oběť a útok: mat třemi tahy',
     goal: 'Po lekci budeš umět obětovat materiál pro vynucený mat a spočítat ho až do konce.',
     text:
-      'Na konci kurzu spojíš všechno dohromady: útok na krále, oběť a propočet. Oběť na krále má smysl, jen když **vede k matu nebo k rozhodující výhodě** a ty to umíš spočítat. Pomáhají známé matové obrazce: věž a jezdec (Anastázie), věž na sloupci h s podporou střelce, dáma a jezdec u krále. Postup: najdi obrazec, který by fungoval, a zeptej se, **která figura mu brání** – často je to pěšec ve štítu krále nebo obránce, kterého jde obětí odstranit. Pak počítej jen vynucující tahy a u každého projdi všechny soupeřovy odpovědi. Typická chyba: oběť „na efekt“, po které soupeřův král uteče, protože jsi přehlédl jediné volné pole.',
+      'Na konci kurzu spojíš všechno dohromady: útok na krále, oběť a propočet. Oběť na krále má smysl, jen když **vede k matu nebo k rozhodující výhodě** a ty to umíš spočítat. Pomáhají známé matové obrazce: věž a jezdec (Anastasiin mat), věž na sloupci h s podporou střelce, dáma a jezdec u krále. Postup: najdi obrazec, který by fungoval, a zeptej se, **která figura mu brání** – často je to pěšec ve štítu krále nebo obránce, kterého jde obětí odstranit. Pak počítej jen vynucující tahy a u každého projdi všechny soupeřovy odpovědi. Typická chyba: oběť „na efekt“, po které soupeřův král uteče, protože jsi přehlédl jediné volné pole.',
     steps: [
       'Najdi matový obrazec, který se nabízí.',
       'Která figura nebo pěšec mu brání? Jde ji obětovat?',

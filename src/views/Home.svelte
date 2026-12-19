@@ -2,16 +2,16 @@
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
   import { stats, today, streak } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
-  import { mistakes, themeStats, drill, kindTotals, kindLog } from '../lib/training.svelte';
-  import { buildPlan, planProgress } from '../lib/plan';
+  import { planProgress } from '../lib/plan';
+  import { todaySteps, startSession, session } from '../lib/todayPlan.svelte';
+  import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
+  import { estimateRating, tierOf } from '../lib/level';
   import InstallCard from '../components/InstallCard.svelte';
   import JournalCard from '../components/JournalCard.svelte';
   import Icon from '../components/Icon.svelte';
   import Board from '../components/Board.svelte';
   import { dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { tryMove } from '../lib/chessutil';
-  import { course, currentLesson } from '../lib/course.svelte';
-  import { LESSONS } from '../content/curriculum';
 
   const days = $derived(streak());
   const R = 34;
@@ -35,33 +35,17 @@
       return false;
     }
   })();
-  const due = $derived(mistakes.filter((m) => m.due <= today()).length);
-  const kinds = $derived((void kindLog, kindTotals(3)));
-  const planLesson = $derived.by(() => {
-    const doneToday = course.active === today();
-    if (!course.diagnosis) return { id: 'test', title: 'Vstupní test', doneToday, diagnostic: true };
-    const l = currentLesson(LESSONS, course);
-    return l ? { id: l.id, title: l.title, doneToday } : undefined;
-  });
-  const steps = $derived.by(() => {
-    const g = drill.days[today()];
-    return buildPlan({
-      dueMistakes: due,
-      themeStats,
-      kinds,
-      today: {
-        puzzles: day.puzzles,
-        games: day.games,
-        drills: day.drills ?? 0,
-        reading: day.reading ?? 0,
-        guard: g ? g.ok + g.fail : 0,
-        mistakesDone: day.mistakes ?? 0,
-      },
-      nextChapter,
-      puzzleRating: stats.puzzleRating,
-      lesson: planLesson,
-    });
-  });
+  const steps = $derived(todaySteps());
+
+  // profil: týdenní záznam vývoje + úroveň do záhlaví
+  snapshotProfile();
+  const tier = $derived(tierOf(estimateRating(levelInput()).rating));
+  const name = playerName();
+
+  function runSession() {
+    const href = startSession(steps);
+    if (href) location.hash = href.slice(1);
+  }
   const progress = $derived(planProgress(steps));
   const minutesLeft = $derived(steps.filter((s) => s.done < s.goal).reduce((a, s) => a + s.minutes, 0));
 
@@ -74,11 +58,12 @@
 <section class="home">
   <header class="hero">
     <div class="hero-text">
-      <h1>{greeting}</h1>
+      <h1>{greeting}{name ? `, ${name}` : ''}</h1>
       <span class="streak" class:off={!days}>
         <Icon name="flame" size={18} />
         {days ? `${days} ${days === 1 ? 'den' : days < 5 ? 'dny' : 'dní'} v řadě` : 'Začni dnes sérii tréninku'}
       </span>
+      <a class="lvl" href="#/profil">Úroveň: <strong>{tier.name}</strong> →</a>
     </div>
     <div class="ring" title="Dnešní plán">
       <svg viewBox="0 0 80 80" width="76" height="76" role="img" aria-label="Dnešní plán splněn na {Math.round(progress * 100)} %">
@@ -113,6 +98,10 @@
       {progress >= 1 ? 'Dnešní plán splněn! 🎉' : 'Tvůj plán na dnes'}
       {#if progress < 1}<span class="chip">≈ {minutesLeft} min</span>{/if}
     </h2>
+    {#if progress < 1}
+      <button class="primary run" onclick={runSession}>▶ {progress > 0 || session.on ? 'Pokračovat v tréninku' : 'Spustit dnešní trénink'}</button>
+      <p class="muted small runhint">Provedu tě kroky jeden po druhém. Můžeš si ale vybrat i sám.</p>
+    {/if}
     <ol class="steps">
       {#each steps as s (s.id)}
         <li class:done={s.done >= s.goal}>
@@ -130,7 +119,7 @@
     </ol>
   </div>
 
-  <BlindSpotCard />
+  <BlindSpotCard skipFilter={steps.find((s) => s.id === 'ulohy')?.href.split('filtr=')[1]} />
 
   {#if daily}
     <a class="card daily" href="#/ulohy/dnes">
@@ -147,22 +136,60 @@
 
   <JournalCard active={day.puzzles + day.games + (day.drills ?? 0) + (day.reading ?? 0) > 0} />
 
-  <a class="card summary" href="#/pokrok">
+  <a class="card summary" href="#/profil">
     <dl>
       <div><dt>Rating úloh</dt><dd>{stats.puzzleRating}</dd></div>
       <div><dt>Rating partií</dt><dd>{stats.gameRating}</dd></div>
       <div><dt>Přesnost</dt><dd>{avgAcc !== null ? avgAcc + ' %' : '–'}</dd></div>
     </dl>
-    <span class="more">Můj pokrok →</span>
+    <span class="more">Můj profil →</span>
   </a>
 </section>
 
 <style>
+  .lvl {
+    font-size: 0.9rem;
+    color: var(--text);
+    text-decoration: none;
+    min-block-size: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .lvl strong {
+    color: var(--accent);
+  }
+  .run {
+    width: 100%;
+    margin-top: 0.2rem;
+  }
+  .runhint {
+    margin: 0.3rem 0 0.2rem;
+  }
   .home {
     display: grid;
     gap: 1rem;
     max-width: 52rem;
     margin: 0 auto;
+  }
+  /* iPad na šířku a počítač: plán vlevo, ostatní karty vpravo */
+  @media (min-width: 1000px) {
+    .home {
+      max-width: 70rem;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      grid-auto-flow: dense;
+      align-items: start;
+    }
+    .home > :global(*) {
+      grid-column: 2;
+    }
+    .home > .hero {
+      grid-column: 1 / -1;
+    }
+    .home > .plan {
+      grid-column: 1;
+      grid-row: span 6;
+    }
   }
   .hero {
     position: relative;
@@ -310,8 +337,8 @@
     margin-top: 0.3rem;
     padding: 0.2rem 0.65rem 0.2rem 0.5rem;
     border-radius: 999px;
-    background: color-mix(in srgb, #ff922b 16%, transparent);
-    color: #ff922b;
+    background: color-mix(in srgb, var(--c-orange) 16%, transparent);
+    color: var(--c-orange);
     font-weight: 700;
     font-size: 0.9rem;
   }

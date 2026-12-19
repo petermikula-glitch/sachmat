@@ -6,7 +6,12 @@
     reviews,
     onwalk,
     progress = null,
+    failed = false,
+    onretry,
   }: {
+    /** rozbor se nepovedl (např. se nenačetl šachový motor) */
+    failed?: boolean;
+    onretry?: () => void;
     reviews: (MoveReview | null)[];
     /** spustí průchod partií s trenérem */
     onwalk?: () => void;
@@ -53,6 +58,10 @@
     <h2>Trenér hodnotí partii…</h2>
     <p class="muted">Rozebírám každý tvůj tah ({progress[0]}/{progress[1]}). Můžeš zatím procházet zápis.</p>
     <progress max={progress[1]} value={progress[0]}></progress>
+  {:else if failed}
+    <h2>Rozbor se nepovedl</h2>
+    <p class="muted">Šachový motor se nepodařilo spustit nebo se přerušil. Partie je uložená – zkus rozbor spustit znovu.</p>
+    {#if onretry}<button class="primary walk" onclick={onretry}>Zkusit rozbor znovu</button>{/if}
   {:else if mine.length}
     <div class="head">
       <h2>Hodnocení partie</h2>

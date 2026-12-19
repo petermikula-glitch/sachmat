@@ -793,7 +793,69 @@ async function countAiUse(playerId: string) {
   return AI_LIMIT_PLAYER - row.count;
 }
 
-async function coach(body: Record<string, unknown>, me: Player): Promise<Response> {
+/** Vrátí započítaný dotaz (když se spojení s AI nepovedlo). */
+async function refundAiUse(playerId: string) {
+  try {
+    await db.sql`UPDATE ai_usage SET count = GREATEST(count - 1, 0) WHERE player_id = ${playerId} AND day = CURRENT_DATE`;
+  } catch (e) {
+    console.error('coach refund', e);
+  }
+}
+
+// ---------- AI trenér jen pro pozvané ----------
+// Aplikace je veřejná, ale AI trenér stojí peníze. Proto funguje jen s přístupovým kódem, který majitel
+// nastaví v proměnné prostředí AI_ACCESS_CODES (víc kódů oddělených čárkou nebo novým řádkem; před kód
+// lze dát popisek „jmeno:kod“, aby bylo jasné, čí je – odebráním řádku se přístup zruší).
+// Bez nastavené proměnné je AI trenér vypnutý pro všechny.
+
+const AI_CODE_MIN = 8;
+const AI_CODE_TRIES = 10;
+
+function aiCodes(): string[] {
+  return (Netlify.env.get('AI_ACCESS_CODES') ?? '')
+    .split(/[,;\n]/)
+    .map((x) => x.trim())
+    .map((x) => (x.includes(':') ? x.slice(x.indexOf(':') + 1).trim() : x))
+    .filter((x) => x.length >= AI_CODE_MIN);
+}
+
+/** Ověří přístupový kód k AI trenérovi; chybné pokusy z jedné adresy jsou omezené (hádání kódu). */
+async function checkAiAccess(raw: unknown, ip: string | undefined) {
+  const codes = aiCodes();
+  if (!codes.length) throw new HttpError(403, 'AI trenér je vypnutý.');
+  const code = typeof raw === 'string' ? raw.trim() : '';
+  if (!code) throw new HttpError(403, 'AI trenér je jen pro pozvané. Přístupový kód zadej v Nastavení.');
+  const ipHash = ip ? await sha256(`aicode:${ip}`) : null;
+  let tries = 0;
+  if (ipHash) {
+    try {
+      await ensureSignupTable();
+      const [row] = await db.sql<{ count: number }>`SELECT count FROM signup_usage WHERE ip_hash = ${ipHash} AND day = CURRENT_DATE`;
+      tries = row?.count ?? 0;
+    } catch (e) {
+      console.error('ai code tries', e);
+    }
+  }
+  if (tries >= AI_CODE_TRIES) throw new HttpError(429, 'Příliš mnoho chybných pokusů o kód. Zkus to zítra.');
+  // porovnávají se otisky stejné délky, ne samotné kódy
+  const given = await sha256(`ai:${code}`);
+  let ok = false;
+  for (const c of codes) if ((await sha256(`ai:${c}`)) === given) ok = true;
+  if (ok) return;
+  if (ipHash) {
+    try {
+      await db.sql`
+        INSERT INTO signup_usage (ip_hash, day, count) VALUES (${ipHash}, CURRENT_DATE, 1)
+        ON CONFLICT (ip_hash, day) DO UPDATE SET count = signup_usage.count + 1`;
+    } catch (e) {
+      console.error('ai code tries', e);
+    }
+  }
+  throw new HttpError(403, 'Přístupový kód k AI trenérovi neplatí.');
+}
+
+async function coach(body: Record<string, unknown>, me: Player, ip: string | undefined): Promise<Response> {
+  await checkAiAccess(body.code, ip);
   if (!Netlify.env.get('ANTHROPIC_API_KEY'))
     throw new HttpError(503, 'AI trenér zatím není na serveru zapnutý.');
   const context = clip(body.context, 6000);
@@ -830,24 +892,37 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
   });
 
   const encoder = new TextEncoder();
+  let cancelled = false;
+  let sent = 0;
   const out = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
         for await (const event of stream) {
-          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta')
+          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+            sent += event.delta.text.length;
             controller.enqueue(encoder.encode(event.delta.text));
+          }
         }
         const final = await stream.finalMessage();
         if (final.stop_reason === 'refusal')
           controller.enqueue(encoder.encode('\n\nNa tohle ti bohužel neodpovím. Zeptej se mě na něco jiného ze šachu.'));
         else if (final.stop_reason === 'max_tokens') controller.enqueue(encoder.encode(' …'));
       } catch (e) {
+        // čtenář odešel (zavřel stránku, zrušil dotaz) – není co hlásit ani vracet
+        if (cancelled) return;
         console.error('coach', e);
-        controller.enqueue(encoder.encode('\n\n[Trenér se teď nemůže spojit s AI. Zkus to za chvíli.]'));
+        // dotaz, na který AI vůbec neodpověděla, se do denního limitu nepočítá
+        if (!sent) await refundAiUse(me.id);
+        controller.enqueue(
+          encoder.encode(
+            `\n\n[Trenér se teď nemůže spojit s AI. Zkus to za chvíli.${sent ? '' : ' Tento dotaz se ti do limitu nepočítá.'}]`,
+          ),
+        );
       }
       controller.close();
     },
     cancel() {
+      cancelled = true;
       stream.abort();
     },
   });
@@ -863,9 +938,11 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
 // ---------- Synchronizace mezi zařízeními ----------
 
 const SYNC_KEY = /^sachmat\.[A-Za-z]{1,30}$/;
-const SYNC_EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build']);
+const SYNC_EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.pushOff', 'sachmat.installHint']);
 const SYNC_MAX_VALUE = 1_500_000;
-const SYNC_MAX_KEYS = 30;
+/** nejvíc klíčů v jednom požadavku a nejvíc různých klíčů jednoho hráče celkem */
+const SYNC_MAX_KEYS = 60;
+const SYNC_MAX_TOTAL = 80;
 
 async function syncPull(me: Player, since: string | null) {
   const [{ now }] = await db.sql<{ now: Date }>`SELECT NOW() AS now`;
@@ -879,31 +956,47 @@ async function syncPull(me: Player, since: string | null) {
 }
 
 /**
- * Uloží změněné klíče. Klíč, který mezitím změnilo jiné zařízení (po čase `base`, kdy si toto zařízení
- * naposledy stáhlo data), se nepřepíše – vrátí se jako konflikt a zařízení ho nejdřív sloučí.
+ * Uloží změněné klíče. Klíč, který mezitím změnilo jiné zařízení, se nepřepíše – vrátí se jako konflikt
+ * a zařízení ho nejdřív sloučí. „Mezitím“ = po verzi, kterou zařízení zná: `base` u položky (čas zápisu,
+ * který zařízení dostalo při stažení nebo při svém posledním zápisu), u starších klientů společný `base`
+ * (čas posledního stažení). Časy se porovnávají na milisekundy – přesněji je klient nezná.
+ * Příliš velká položka se přeskočí (vrátí se v `rejected`) a ostatní se uloží.
  */
 async function syncPush(me: Player, items: unknown, base: unknown) {
   if (!Array.isArray(items) || items.length > SYNC_MAX_KEYS) throw new HttpError(400, 'Neplatná data.');
-  for (const it of items as { key?: unknown; value?: unknown }[]) {
+  const parseDate = (v: unknown): Date | null => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v) : null);
+  const list: { key: string; value: string; base: Date | null }[] = [];
+  const rejected: string[] = [];
+  for (const it of items as { key?: unknown; value?: unknown; base?: unknown }[]) {
     const key = String(it?.key ?? '');
     const value = it?.value;
     if (!SYNC_KEY.test(key) || SYNC_EXCLUDED.has(key)) throw new HttpError(400, `Klíč ${key} nelze synchronizovat.`);
-    if (typeof value !== 'string' || value.length > SYNC_MAX_VALUE) throw new HttpError(413, 'Data jsou příliš velká.');
+    if (typeof value !== 'string') throw new HttpError(400, 'Neplatná data.');
+    if (value.length > SYNC_MAX_VALUE) rejected.push(key);
+    else list.push({ key, value, base: parseDate(it.base) });
   }
-  const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM player_data WHERE player_id = ${me.id}`;
-  if (n + items.length > SYNC_MAX_KEYS * 2) throw new HttpError(400, 'Příliš mnoho dat.');
-  const baseDate = typeof base === 'string' && !Number.isNaN(Date.parse(base)) ? new Date(base) : new Date(0);
+  // dřív jedna velká položka odmítla celou dávku; když nezbývá nic jiného, chyba zůstává
+  if (rejected.length && !list.length) throw new HttpError(413, 'Data jsou příliš velká.');
+  const existing = await db.sql<{ key: string }>`SELECT key FROM player_data WHERE player_id = ${me.id}`;
+  const known = new Set(existing.map((r) => r.key));
+  if (known.size + list.filter((it) => !known.has(it.key)).length > SYNC_MAX_TOTAL) throw new HttpError(400, 'Příliš mnoho dat.');
+  const baseDate = parseDate(base) ?? new Date(0);
   const saved: string[] = [];
   const conflicts: string[] = [];
-  for (const it of items as { key: string; value: string }[]) {
-    const rows = await db.sql<{ key: string }>`
-      INSERT INTO player_data (player_id, key, value, updated_at) VALUES (${me.id}, ${it.key}, ${it.value}, clock_timestamp())
+  const times: Record<string, string> = {};
+  for (const it of list) {
+    const rows = await db.sql<{ key: string; updated_at: Date }>`
+      INSERT INTO player_data (player_id, key, value, updated_at)
+      VALUES (${me.id}, ${it.key}, ${it.value}, clock_timestamp())
       ON CONFLICT (player_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp()
-      WHERE player_data.updated_at <= ${baseDate}
-      RETURNING key`;
-    (rows.length ? saved : conflicts).push(it.key);
+      WHERE date_trunc('milliseconds', player_data.updated_at) <= ${it.base ?? baseDate}
+      RETURNING key, updated_at`;
+    if (rows.length) {
+      saved.push(it.key);
+      times[it.key] = new Date(rows[0].updated_at).toISOString();
+    } else conflicts.push(it.key);
   }
-  return { saved, conflicts };
+  return { saved, conflicts, times, rejected };
 }
 
 /** Kód pro propojení dalšího zařízení (platí 10 minut, jednorázový). */
@@ -933,6 +1026,51 @@ async function claimLinkCode(raw: unknown) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// ---------- Zakládání hráčů: limit na adresu a den ----------
+// Hráč vzniká bez přihlášení a každý nový má vlastní denní limit AI trenéra. Bez omezení by šlo
+// zakládáním hráčů vyčerpat společný denní limit AI všem. Ukládá se jen otisk adresy, ne adresa sama.
+
+const SIGNUP_LIMIT = Number(Netlify.env.get('SIGNUP_DAILY_LIMIT') ?? 20);
+let signupTable: Promise<unknown> | null = null;
+
+/** Tabulka se založí sama při prvním použití (nic existujícího nemění). */
+function ensureSignupTable() {
+  signupTable ??= (async () => {
+    await db.sql`
+      CREATE TABLE IF NOT EXISTS signup_usage (
+        ip_hash TEXT NOT NULL,
+        day DATE NOT NULL DEFAULT CURRENT_DATE,
+        count INT NOT NULL DEFAULT 0,
+        PRIMARY KEY (ip_hash, day)
+      )`;
+  })().catch((e: unknown) => {
+    signupTable = null;
+    throw e;
+  });
+  return signupTable;
+}
+
+/** Započítá založení hráče z dané adresy; nad limit vyhodí chybu 429. Když počítadlo nejde použít, nebrání. */
+async function countSignup(ip: string | undefined) {
+  if (!ip) return;
+  let count = 0;
+  try {
+    await ensureSignupTable();
+    const ipHash = await sha256(`signup:${ip}`);
+    const [row] = await db.sql<{ count: number }>`
+      INSERT INTO signup_usage (ip_hash, day, count) VALUES (${ipHash}, CURRENT_DATE, 1)
+      ON CONFLICT (ip_hash, day) DO UPDATE SET count = signup_usage.count + 1
+      RETURNING count`;
+    count = row?.count ?? 0;
+    // úklid starých dní (občas)
+    if (count === 1) await db.sql`DELETE FROM signup_usage WHERE day < CURRENT_DATE - 7`;
+  } catch (e) {
+    console.error('signup limit', e);
+    return;
+  }
+  if (count > SIGNUP_LIMIT) throw new HttpError(429, 'Z této sítě dnes vzniklo příliš mnoho hráčů. Zkus to zítra.');
+}
+
 async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
   const method = req.method;
   const body = method === 'POST' ? await req.json().catch(() => ({})) : {};
@@ -945,6 +1083,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       await db.sql`UPDATE players SET name = ${name} WHERE id = ${me.id}`;
       return Response.json({ id: me.id, name });
     }
+    await countSignup(context.ip);
     const token = randomToken();
     const [p] = await db.sql<Player>`
       INSERT INTO players (token_hash, name) VALUES (${await sha256(token)}, ${name}) RETURNING id, name`;
@@ -992,7 +1131,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   }
 
   // POST /api/coach – otázka pro AI trenéra (odpověď se streamuje jako text)
-  if (parts[0] === 'coach' && method === 'POST') return coach(body, me);
+  // POST /api/coach/check – jen ověří přístupový kód (Nastavení)
+  if (parts[0] === 'coach' && parts[1] === 'check' && method === 'POST') {
+    await checkAiAccess(body.code, context.ip);
+    return Response.json({ ok: true });
+  }
+  if (parts[0] === 'coach' && method === 'POST') return coach(body, me, context.ip);
 
   // POST /api/push/subscribe | unsubscribe | test
   if (parts[0] === 'push' && method === 'POST') {

@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { askCoach, type ChatMsg } from '../lib/aicoach';
   import { md } from '../lib/md';
+  import { settings } from '../lib/store.svelte';
   import { linkSquares, onSquareClick } from '../lib/boardFocus.svelte';
 
   interface Props {
@@ -74,6 +75,8 @@
   onDestroy(() => ctrl?.abort());
 </script>
 
+<!-- AI trenér je jen pro pozvané: bez přístupového kódu (Nastavení) se v aplikaci vůbec neukazuje -->
+{#if settings.aiCode?.trim()}
 <details class="card ai" bind:open={expanded}>
   <summary>🤖 {title}</summary>
   <div class="body">
@@ -118,6 +121,7 @@
     {#if left !== null}<p class="muted small">Dnes ještě {left} otázek.</p>{/if}
   </div>
 </details>
+{/if}
 
 <style>
   summary {

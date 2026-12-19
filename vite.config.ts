@@ -17,8 +17,9 @@ export default defineConfig({
     // projekt nemá edge funkce – jejich emulace (Deno) lokálně jen zdržuje start
     netlify({ edgeFunctions: { enabled: false } }),
     VitePWA({
-      // Nová verze se po nasazení stáhne a aktivuje sama, bez ptaní.
-      registerType: 'autoUpdate',
+      // Nová verze se po nasazení stáhne sama, ale aktivuje se až ve vhodnou chvíli (viz src/lib/pwa.svelte.ts):
+      // stránka se neobnovuje uprostřed práce. Proto 'prompt' – nový service worker čeká, dokud mu aplikace neřekne.
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       manifest: {
@@ -63,7 +64,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: true,
+        // čeká na pokyn z aplikace (SKIP_WAITING); do té doby stránku obsluhuje starý worker se starými soubory
+        skipWaiting: false,
         navigateFallback: '/index.html',
         // API se nikdy necachuje
         navigateFallbackDenylist: [/^\/api\//],

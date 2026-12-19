@@ -53,7 +53,7 @@ export async function askCoach(
     res = await fetch('/api/coach', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${me.token}` },
-      body: JSON.stringify({ ...req, profile: currentProfile() }),
+      body: JSON.stringify({ ...req, profile: currentProfile(), code: settings.aiCode ?? '' }),
       signal,
     });
   } catch (e) {
@@ -73,6 +73,24 @@ export async function askCoach(
     onText(decoder.decode(value, { stream: true }));
   }
   return { left: left === null ? null : Number(left) };
+}
+
+/** Ověří přístupový kód k AI trenérovi na serveru. Vrací '' když platí, jinak důvod. */
+export async function checkAiCode(code: string): Promise<string> {
+  try {
+    await ensureIdentity();
+    const me = identity()!;
+    const res = await fetch('/api/coach/check', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${me.token}` },
+      body: JSON.stringify({ code }),
+    });
+    if (res.ok) return '';
+    const data = await res.json().catch(() => ({}));
+    return data.error ?? `Chyba ${res.status}`;
+  } catch {
+    return 'Ověření kódu potřebuje internet.';
+  }
 }
 
 function sideName(c: 'w' | 'b') {

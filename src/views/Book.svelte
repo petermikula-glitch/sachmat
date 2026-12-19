@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { BOOK, PARTS, type Block } from '../content/book';
   import { QUIZZES } from '../content/quizzes';
   import { FAMOUS_GAMES } from '../content/games';
@@ -8,7 +9,8 @@
   import Icon from '../components/Icon.svelte';
   import { md } from '../lib/md';
   import { linkTerms } from '../lib/glossaryLinks';
-  import { stats, saveStats, go, bumpDay } from '../lib/store.svelte';
+  import { stats, saveStats, go, bumpDay, persist } from '../lib/store.svelte';
+  import { getResume, setResume, clearResume } from '../lib/resume.svelte';
 
   let { id }: { id?: string } = $props();
   const chapter = $derived(id ? BOOK.find((c) => c.id === id) : undefined);
@@ -32,14 +34,78 @@
     }
   }
 
-  let quizScore = $state({ ok: 0, done: 0 });
-  function quizDone(ok: boolean) {
-    quizScore = { ok: quizScore.ok + (ok ? 1 : 0), done: quizScore.done + 1 };
-    if (chapter && quizScore.done === quiz.length && !stats.quizzesDone.includes(chapter.id)) {
-      stats.quizzesDone = [...stats.quizzesDone, chapter.id];
+  // ---------- kvíz: odpovědi se ukládají průběžně, výsledek natrvalo ----------
+  type Ans = { ok: boolean; v: number | boolean };
+  const qkey = $derived(chapter ? `quiz:${chapter.id}` : '');
+  let answers = $state<(Ans | null)[]>([]);
+  let quizRound = $state(0);
+  $effect(() => {
+    const key = qkey;
+    const n = quiz.length;
+    untrack(() => {
+      const sv = key ? getResume<{ ans: (Ans | null)[] }>(key) : null;
+      answers = Array.from({ length: n }, (_, i) => sv?.ans?.[i] ?? null);
+    });
+  });
+  const quizScore = $derived({ ok: answers.filter((a) => a?.ok).length, done: answers.filter((a) => a).length });
+  function quizDone(i: number, ok: boolean, v: number | boolean) {
+    if (!chapter || answers[i]) return;
+    answers[i] = { ok, v };
+    setResume(qkey, { ans: $state.snapshot(answers) });
+    if (quizScore.done === quiz.length) {
+      stats.quizBest = { ...(stats.quizBest ?? {}), [chapter.id]: Math.max(stats.quizBest?.[chapter.id] ?? 0, quizScore.ok) };
+      if (!stats.quizzesDone.includes(chapter.id)) {
+        stats.quizzesDone = [...stats.quizzesDone, chapter.id];
+        bumpDay('drills');
+      }
       saveStats();
-      bumpDay('drills');
     }
+  }
+  function quizAgain() {
+    clearResume(qkey);
+    answers = answers.map(() => null);
+    quizRound++;
+  }
+
+  // ---------- místo ve čtení: kam nejdál jsi v kapitole došel (v procentech) ----------
+  const bookPos = $state<Record<string, number>>(
+    (() => {
+      try {
+        const v = JSON.parse(localStorage.getItem('sachmat.bookPos') ?? '{}');
+        return v && typeof v === 'object' ? v : {};
+      } catch {
+        return {};
+      }
+    })(),
+  );
+  /** pozice při otevření kapitoly (nabídka „pokračovat“) */
+  let resumeAt = $state(0);
+  const scrollMax = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  $effect(() => {
+    const ch = chapter;
+    if (!ch) return;
+    const startAt = untrack(() => bookPos[ch.id] ?? 0);
+    resumeAt = startAt >= 8 && startAt < 95 ? startAt : 0;
+    let last = 0;
+    const onScroll = () => {
+      const now = Date.now();
+      if (now - last < 400) return;
+      last = now;
+      const pct = Math.round((window.scrollY / scrollMax()) * 100);
+      if (pct > 12) resumeAt = 0;
+      if (pct > (bookPos[ch.id] ?? 0)) {
+        bookPos[ch.id] = Math.min(100, pct);
+        persist('sachmat.bookPos', bookPos);
+        // dočteno až na konec → kapitola je přečtená
+        if (pct >= 97) markRead();
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  });
+  function continueReading() {
+    window.scrollTo({ top: (resumeAt / 100) * scrollMax(), behavior: 'smooth' });
+    resumeAt = 0;
   }
 </script>
 
@@ -69,8 +135,10 @@
                 <span class="muted">{c.lead}</span>
                 <span class="meta">
                   {c.minutes} min čtení
-                  {#if stats.chaptersRead.includes(c.id)}<span class="done">✓ přečteno</span>{/if}
-                  {#if stats.quizzesDone.includes(c.id)}<span class="done">✓ kvíz</span>{/if}
+                  {#if stats.chaptersRead.includes(c.id)}<span class="done">✓ přečteno</span>
+                  {:else if (bookPos[c.id] ?? 0) >= 8}<span class="part-read">rozečteno {bookPos[c.id]} %</span>{/if}
+                  {#if stats.quizzesDone.includes(c.id)}<span class="done">✓ kvíz{stats.quizBest?.[c.id] !== undefined ? ` ${stats.quizBest[c.id]}/${(QUIZZES[c.id] ?? []).filter((b) => b.t === 'quiz' || b.t === 'choice').length}` : ''}</span>
+                  {:else if getResume(`quiz:${c.id}`)}<span class="part-read">kvíz rozdělaný</span>{/if}
                 </span>
               </span>
             </a>
@@ -84,6 +152,12 @@
     <a class="back" href="#/knizka">← Obsah</a>
     <h1>{chapter.title}</h1>
     <p class="lead">{chapter.lead}</p>
+    {#if resumeAt}
+      <button class="card continue" onclick={continueReading}>
+        <span><strong>Pokračovat ve čtení</strong><span class="muted small">Minule jsi došel do {resumeAt} % kapitoly.</span></span>
+        <span aria-hidden="true">↓</span>
+      </button>
+    {/if}
     {#each chapter.blocks as b}
       {#if b.t === 'h'}
         <h2>{b.text}</h2>
@@ -107,12 +181,15 @@
     {/each}
     {#if quiz.length}
       <h2 class="quiz-h">Ověř si to</h2>
-      <p class="muted">{quiz.length} otázek k této kapitole.{#if quizScore.done} Zatím správně {quizScore.ok} z {quizScore.done}.{/if}</p>
-      {#each quiz as q, i}
-        <QuizBlock block={q} n={i + 1} ondone={quizDone} />
-      {/each}
+      <p class="muted">{quiz.length} {quiz.length === 1 ? 'otázka' : quiz.length < 5 ? 'otázky' : 'otázek'} k této kapitole.{#if quizScore.done}{' '}Zatím správně {quizScore.ok} z {quizScore.done}.{/if}</p>
+      {#key `${chapter.id}:${quizRound}`}
+        {#each quiz as q, i}
+          <QuizBlock block={q} n={i + 1} prior={answers[i]?.v ?? null} ondone={(ok, v) => quizDone(i, ok, v)} />
+        {/each}
+      {/key}
       {#if quizScore.done === quiz.length}
         <p class="done">Kvíz hotový: {quizScore.ok} / {quiz.length} správně.</p>
+        <p><button onclick={quizAgain}>Zkusit kvíz znovu</button></p>
       {/if}
     {/if}
     <div class="row end">
@@ -129,6 +206,23 @@
 {/if}
 
 <style>
+  .continue {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.8rem;
+    width: 100%;
+    text-align: left;
+    border-left: 4px solid var(--accent);
+    margin: 0 0 1rem;
+  }
+  .continue span:first-child {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .part-read {
+    color: var(--accent);
+  }
   .toc ol {
     list-style: none;
     padding: 0;
@@ -158,7 +252,7 @@
     gap: 0.6rem;
   }
   .done {
-    color: #69db7c;
+    color: var(--good);
   }
   .chapter-text {
     max-width: 46rem;
@@ -179,7 +273,7 @@
   }
   .tip {
     background: rgba(116, 192, 252, 0.12);
-    border-left: 4px solid #74c0fc;
+    border-left: 4px solid var(--c-blue);
     padding: 0.6rem 0.8rem;
     border-radius: var(--radius);
     margin: 1rem 0;

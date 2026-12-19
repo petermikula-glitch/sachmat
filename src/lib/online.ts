@@ -353,6 +353,24 @@ export async function pushState(): Promise<PushState> {
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
 
+/** Hráč upozornění na tomto zařízení sám vypnul – po spuštění se nesmí zapnout zpět. (Nesynchronizuje se.) */
+const PUSH_OFF = 'sachmat.pushOff';
+function pushTurnedOff(): boolean {
+  try {
+    return localStorage.getItem(PUSH_OFF) === '1';
+  } catch {
+    return false;
+  }
+}
+function setPushTurnedOff(off: boolean) {
+  try {
+    if (off) localStorage.setItem(PUSH_OFF, '1');
+    else localStorage.removeItem(PUSH_OFF);
+  } catch {
+    /* plné úložiště */
+  }
+}
+
 async function sendSubscription(sub: PushSubscription) {
   await call('push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
 }
@@ -387,10 +405,13 @@ export async function enablePush(): Promise<PushState> {
     await sub.unsubscribe().catch(() => {});
     throw e;
   }
+  setPushTurnedOff(false);
   return 'on';
 }
 
 export async function disablePush(): Promise<PushState> {
+  // zapamatovat hned – i kdyby odhlášení odběru selhalo, po spuštění se upozornění sama nezapnou
+  setPushTurnedOff(true);
   const sub = await (await registration())?.pushManager.getSubscription();
   if (sub) {
     await call('push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
@@ -410,6 +431,11 @@ export function initPush() {
   const refresh = async () => {
     if (!identity() || !('Notification' in window) || Notification.permission !== 'granted') return;
     const sub = await (await registration())?.pushManager.getSubscription();
+    if (pushTurnedOff()) {
+      // hráč upozornění vypnul: nic neobnovovat; zbylý odběr (nepovedené odhlášení) dorušit
+      if (sub) await disablePush().catch(() => {});
+      return;
+    }
     if (sub) await sendSubscription(sub).catch(() => {});
     else await enablePush().catch(() => {});
   };
