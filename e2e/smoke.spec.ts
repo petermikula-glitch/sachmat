@@ -10,6 +10,7 @@ const ROUTES = [
   'trenink/propocet/zakryte', 'trenink/propocet/kandidati', 'knizka/prehled-zahajeni', 'ulohy?filtr=vidlicka', 'online/z/NEEXIST',
   'kurz', 'kurz/test', 'trenink/hodnoceni', 'trenink/technika', 'trenink/hadej', 'trenink/hadej/morphy-opera', 'trenink/datel',
   'profil', 'trenink/zmena', 'partie', 'trenink/koncovky', 'trenink/import',
+  'problem', 'online/s', 'online/s/NEEXIST', 'ulohy?filtr=zakladni-rada', 'trenink/koncovky/opozice-vyhra',
 ];
 
 // Známé vodorovné přetečení na šířce 402 px (formulář „Lichess / Chess.com / Načíst“ je o 7 px širší než okno).
