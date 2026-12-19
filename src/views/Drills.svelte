@@ -389,7 +389,8 @@
     cands = [];
     shapes = [];
     // na pozadí si engine pozici rozebere, ať je vyhodnocení rychlé
-    void engine.analyse(f, { depth: 12, movetime: 1200, multipv: 5 });
+    // (výsledek tu nikdo nečeká – zrušený výpočet při odchodu z obrazovky není chyba)
+    engine.analyse(f, { depth: 12, movetime: 1200, multipv: 5 }).catch(() => {});
   }
   async function candMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
     if (type !== 'kandidati' || phase !== 'ask') return;
