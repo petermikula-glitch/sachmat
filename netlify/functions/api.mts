@@ -889,8 +889,8 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
     model: COACH_MODEL,
     max_tokens: 4000,
     system: [{ type: 'text', text: COACH_SYSTEM, cache_control: { type: 'ephemeral' } }],
-    // rozbor celé partie si zaslouží víc přemýšlení, rychlé otázky stačí s nízkým úsilím
-    output_config: { effort: body.kind === 'game' ? 'medium' : 'low' },
+    // rozbor celé partie a týdenní zpráva si zaslouží víc přemýšlení, rychlé otázky stačí s nízkým úsilím
+    output_config: { effort: body.kind === 'game' || body.kind === 'week' ? 'medium' : 'low' },
     messages,
   });
 

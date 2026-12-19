@@ -1,6 +1,7 @@
 <script lang="ts">
   // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
   import MiniChart from '../components/MiniChart.svelte';
+  import WeekReport from '../components/WeekReport.svelte';
   import WeekCard from '../components/WeekCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
@@ -146,6 +147,8 @@
   </div>
 
   <WeekCard />
+
+  <WeekReport auto />
 
   <div class="card">
     <h2>Dovednosti</h2>

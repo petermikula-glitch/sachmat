@@ -42,7 +42,7 @@ async function ensureIdentity() {
 }
 
 export async function askCoach(
-  req: { kind: 'position' | 'game'; context: string; question: string; history: ChatMsg[] },
+  req: { kind: 'position' | 'game' | 'week'; context: string; question: string; history: ChatMsg[] },
   onText: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<{ left: number | null }> {

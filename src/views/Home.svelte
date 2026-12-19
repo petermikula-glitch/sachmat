@@ -1,6 +1,7 @@
 <script lang="ts">
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
   import WeekCard from '../components/WeekCard.svelte';
+  import WeekReport from '../components/WeekReport.svelte';
   import { importState, checkNewGames } from '../lib/importCheck.svelte';
   import { course } from '../lib/course.svelte';
   import { retestDue } from '../lib/courseutil';
@@ -166,6 +167,8 @@
   {/if}
 
   <WeekCard compact />
+
+  <WeekReport auto />
 
   <a class="card summary" href="#/profil">
     <dl>

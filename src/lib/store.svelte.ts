@@ -73,6 +73,8 @@ export interface Settings {
   playerName?: string;
   /** přístupový kód k AI trenérovi (bez něj se AI trenér v aplikaci vůbec neukazuje) */
   aiCode?: string;
+  /** AI trenér píše týdenní zprávu sám (jednou za týden) */
+  weekReportAuto?: boolean;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';

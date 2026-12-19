@@ -93,3 +93,52 @@ describe('opakovaný test', () => {
     expect(out.diagnosis.date).toBe('2026-12-01');
   });
 });
+
+import { buildWeekContext, pickMoments, weekHasActivity, WEEK_QUESTION, type WeekMoment } from '../src/lib/weekReport';
+
+describe('týdenní zpráva trenéra – podklady', () => {
+  const g = (date: string, blunders: number, accuracy: number, outcome: string, extra = {}) => ({ date, blunders, accuracy, source: 'hra' as const, mode: 'real' as const, outcome, ...extra });
+  const history = [
+    g('2026-12-08', 1, 80, 'win'),
+    g('2026-12-14', 3, 62, 'loss', { fastErr: 3, timedErr: 4 }),
+    g('2026-12-16', 2, 70, 'loss', { fastErr: 2, timedErr: 3 }),
+    g('2026-12-18', 1, 84, 'win', { fastErr: 0, timedErr: 1 }),
+  ];
+  const days = { '2026-12-14': { games: 1, puzzles: 12 }, '2026-12-16': { games: 1 }, '2026-12-18': { games: 1, puzzles: 8 }, '2026-12-08': { games: 1 } };
+  const m = (date: string, drop: number, cls = 'blunder'): WeekMoment => ({ date, opponent: 'Lidský soupeř', moveNo: 14, fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3', played: 'Jd4', best: 'Jf6', cls, kind: 'visici', drop });
+
+  it('pozná, jestli je o čem psát', () => {
+    expect(weekHasActivity({ history, days, from: '2026-12-14', to: '2026-12-20' })).toBe(true);
+    expect(weekHasActivity({ history: [], days: {}, from: '2026-12-14', to: '2026-12-20' })).toBe(false);
+  });
+  it('vybere nejhorší momenty, nejvýš jeden z partie', () => {
+    const picked = pickMoments([m('2026-12-14', 30), m('2026-12-14', 55), m('2026-12-16', 40), m('2026-12-18', 20), m('2026-12-18', 90, 'inaccuracy'), m('2026-12-15', 35)]);
+    expect(picked.map((x) => x.drop)).toEqual([55, 40, 35]);
+  });
+  it('podklady obsahují čísla týdne, srovnání, tempo, typy chyb a momenty', () => {
+    const text = buildWeekContext({
+      from: '2026-12-14',
+      to: '2026-12-20',
+      prevFrom: '2026-12-07',
+      prevTo: '2026-12-13',
+      history,
+      days,
+      kindDays: { '2026-12-14': { visici: 2, vidlicka: 1 }, '2026-12-01': { mat: 5 } },
+      kindLabels: { visici: 'Nechal jsem figuru bez ochrany', vidlicka: 'Přehlédl jsem soupeřovu vidličku', mat: 'Dovolil jsem mat' },
+      moments: [m('2026-12-14', 55), m('2026-12-16', 40)],
+      goal: 'Trénovat 4 dny: nesplněno',
+      lesson: 'rozdělaná lekce „Vidličky“',
+    });
+    expect(text).toContain('Tento týden: 3 dní tréninku, 3 partií (3 naostro), 20 úloh');
+    expect(text).toContain('Týden předtím: 1 dní tréninku, 1 partií');
+    expect(text).toContain('1 výher, 0 remíz, 2 proher');
+    expect(text).toContain('5 z 8 chyb zahráno do 5 vteřin');
+    expect(text).toContain('Nechal jsem figuru bez ochrany 2×');
+    expect(text).not.toContain('Dovolil jsem mat');
+    expect(text).toContain('zahráno Jd4, lepší bylo Jf6 (ztráta 55 %');
+    expect(text).toContain('Cíl týdne: Trénovat 4 dny: nesplněno');
+    expect(text.length).toBeLessThanOrEqual(5500);
+    // otázka se musí vejít do limitu serveru (600 znaků)
+    expect(WEEK_QUESTION.length).toBeLessThanOrEqual(600);
+  });
+});
