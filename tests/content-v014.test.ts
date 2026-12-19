@@ -118,7 +118,7 @@ const NEW_PLANS = [
 
 /** Varianty, o které se opírají vysvětlení (od pozice úlohy) – musí být legální. */
 const PLAN_LINES: Record<string, string[][]> = {
-  'meranska-uder-c5': [['c5', 'd5', 'Qc7'], ['Be7', 'e5', 'Nd5', 'Nxd5', 'cxd5'], ['b4', 'e5', 'bxc3', 'exf6']],
+  'meranska-uder-c5': [['c5', 'd5', 'Qc7'], ['Be7', 'e5', 'Nd5', 'Nxd5', 'cxd5'], ['b4', 'Na4', 'c5', 'e5']],
   'stredova-vetsina-prulom-d5': [['d5', 'Na5'], ['a4', 'Na5', 'Ba2', 'Nc4'], ['e5', 'Ne7']],
   'francouzska-vymena-strelcu-e5': [['Bf4', 'Bxf4', 'Nxf4'], ['Ng5', 'h6', 'Nh3'], ['Be3', 'Ng4']],
   'nestejnopolni-strelci-zachrana': [['Nxe4', 'Bxe4'], ['Be7', 'Nd2'], ['Be5', 'Nd2']],
@@ -129,8 +129,8 @@ const PLAN_LINES: Record<string, string[][]> = {
   'caro-kann-ustup-pro-strelce': [['h5'], ['e6', 'g4', 'Bg6', 'h5', 'Be4', 'f3'], ['c5', 'dxc5']],
   'zavrena-sicilska-damske-kridlo': [['Rb8', 'Qd2', 'b5'], ['d5', 'Bxc5'], ['e5', 'fxe5']],
   'kralovsky-indicky-utok-kridlo': [['Nf1', 'a5', 'h4'], ['c4', 'bxc4', 'dxc4'], ['d4', 'Qb6', 'c3', 'cxd4', 'cxd4', 'Nxd4', 'Nxd4', 'Qxd4']],
-  'vez-na-sedmou-radu': [['Rc7', 'Rab8', 'Rfc1'], ['f4', 'Ne4'], ['b4', 'Rfc8', 'Rfd1', 'Rc4']],
-  'nimcovic-opora-pro-jezdce-e4': [['f5', 'Bxe4', 'fxe4'], ['O-O', 'Nxe4', 'Bxe4', 'Bxe4'], ['d5', 'Qa4+', 'Nc6', 'Ne5']],
+  'vez-na-sedmou-radu': [['Rc7', 'Rab8', 'Rfc1'], ['f4', 'Rfe8'], ['b4', 'Rfc8', 'Rfd1', 'Rc4']],
+  'nimcovic-opora-pro-jezdce-e4': [['f5', 'Bxe4', 'fxe4'], ['O-O', 'Nxe4', 'Bxe4', 'Bxe4'], ['d5', 'Qa4+', 'Nc6', 'Nxe4', 'dxe4', 'Bxe4']],
   'maroczy-jezdec-na-c5': [['a5', 'b3', 'Nd7', 'Be3', 'Nc5'], ['e5', 'Be3'], ['e6', 'Rfd1']],
   'nimcovic-zdvojeny-pesec-c4': [['Ba6', 'f4', 'f5'], ['d5', 'cxd5', 'exd5', 'exd5', 'Qxd5'], ['f5', 'exf5', 'exf5']],
   'zaostaly-pesec-c6': [['Na4', 'Rc7', 'Nc5'], ['e4', 'dxe4'], ['h4', 'c5']],
