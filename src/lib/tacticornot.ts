@@ -90,6 +90,12 @@ function shuffle<T>(a: T[], rnd: () => number): T[] {
   return out;
 }
 
+/**
+ * Úlohy, které nejsou „kombinace“ v běžném smyslu (zisk materiálu nebo mat): jediný tah, který drží remízu,
+ * a čistě obranné tahy. Hráč by takovou pozici právem označil za klidnou.
+ */
+const NOT_A_COMBINATION = ['equality', 'defensiveMove'];
+
 /** Skupina pro pestrost výběru: hlavní téma úlohy, u matů bez tématu „mat“. */
 export function themeGroup(tags: string[]): string {
   if (tags.includes('mateIn1')) return 'mateIn1';
@@ -107,7 +113,8 @@ export interface PickTacticsOptions {
 /**
  * Vybere `count` taktických pozic: úlohy o něco lehčí až stejně těžké jako rating hráče
  * (bez nápovědy „něco tu je“ je hledání těžší), pestře podle témat – mat 1. tahem nejvýš jednou,
- * stejné téma nejvýš dvakrát. Když se tak kolo naplnit nedá, omezení postupně padají.
+ * stejné téma nejvýš dvakrát. Když se tak kolo naplnit nedá, omezení pestrosti postupně padají.
+ * Úlohy na obranu a na udržení remízy se neberou vůbec.
  */
 export function pickTactics(
   puzzles: TacticSource[],
@@ -121,7 +128,7 @@ export function pickTactics(
   // úvodní tah soupeře může jednu figuru sebrat, proto o jednu víc
   const fits = (p: TacticSource) => {
     const n = pieceCount(p.fen);
-    return !!p.pre && n >= minPieces && n <= maxPieces + 1;
+    return !!p.pre && n >= minPieces && n <= maxPieces + 1 && !p.tags.some((t) => NOT_A_COMBINATION.includes(t));
   };
   const usable = puzzles.filter(fits);
   let lo = rating - 300;

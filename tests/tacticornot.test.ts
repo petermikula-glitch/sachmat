@@ -105,6 +105,9 @@ describe('je tu: výběr taktických pozic', () => {
         expect(picked.filter((t) => t.tags.includes('mateIn1')).length).toBeLessThanOrEqual(1);
         const groups: Record<string, number> = {};
         for (const t of picked) {
+          // obrana a udržení remízy nejsou kombinace
+          expect(t.tags).not.toContain('equality');
+          expect(t.tags).not.toContain('defensiveMove');
           groups[themeGroup(t.tags)] = (groups[themeGroup(t.tags)] ?? 0) + 1;
           const n = pieceCount(t.fen);
           expect(n).toBeGreaterThanOrEqual(range.minPieces);
@@ -134,6 +137,10 @@ describe('je tu: výběr taktických pozic', () => {
     expect(picked).toHaveLength(4);
     expect(pickTactics(mates.slice(0, 2), 800, 4, {}, seeded(3))).toHaveLength(2);
     expect(pickTactics([], 800, 4)).toEqual([]);
+    // samé obranné úlohy: raději nic než pozice, kterou by hráč právem označil za klidnou
+    const defensive = PUZZLES.filter((p) => p.tags.includes('defensiveMove') || p.tags.includes('equality'));
+    expect(defensive.length).toBeGreaterThan(100);
+    expect(pickTactics(defensive, 1500, 4, {}, seeded(3))).toEqual([]);
     expect(pickTactics(PUZZLES, 1200, 0)).toEqual([]);
   });
 
