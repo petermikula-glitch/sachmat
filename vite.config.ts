@@ -49,7 +49,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,webmanifest,woff2}'],
         // rozšířená sada úloh (~5 MB) a „lidská“ kniha zahájení se nestahují předem – jen co hráč použije
-        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*'],
+        // zkušební soupeř Maia (model 10,7 MB + běhové prostředí ONNX 14,8 MB) si soubory stáhne a uloží sám,
+        // až když si ho hráč vybere (src/lib/maia.worker.ts) – do instalace aplikace nepatří
+        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*', 'maia/**', '**/ort-wasm*'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/puzzles/'),
