@@ -51,7 +51,7 @@ export interface Settings {
   /** styl soupeře v partii s trenérem */
   opponentStyle: 'engine' | 'human';
   /** nápověda otázkami (hráč odpovídá ťuknutím na pole) */
-  socratic: boolean;
+  socraticHints: boolean;
   /** v kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“ */
   askWhy: boolean;
   /** po partii nejdřív vlastní rozbor, pak engine */
@@ -126,7 +126,7 @@ export const settings = $state<Settings>(
     premove: true,
     onboarded: false,
     opponentStyle: 'human',
-    socratic: true,
+    socraticHints: false,
     askWhy: true,
     reflect: true,
     aiProfile: true,

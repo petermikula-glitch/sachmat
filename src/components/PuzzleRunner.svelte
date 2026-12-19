@@ -4,7 +4,6 @@
   import { Chess, type Square } from 'chess.js';
   import type { Snippet } from 'svelte';
   import Board from './Board.svelte';
-  import SocraticPanel from './SocraticPanel.svelte';
   import type { Puzzle } from '../content/puzzles';
   import { THEME, mainTheme } from '../content/themes';
   import { parseUci, tryMove, cz } from '../lib/chessutil';
@@ -32,9 +31,8 @@
   let status = $state<'intro' | 'play' | 'wrong' | 'solved' | 'failed'>('intro');
   let failed = $state(false);
   let shapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
-  let socratic = $state(false);
-  let picked = $state<string[]>([]);
-  let sShapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
+  /** nápověda: zvýrazněná figura, kterou se táhne */
+  let marked = $state<string[]>([]);
   let started = 0;
   let reported = false;
   let preSan = $state('');
@@ -58,9 +56,7 @@
     status = 'intro';
     failed = false;
     shapes = [];
-    socratic = false;
-    picked = [];
-    sShapes = [];
+    marked = [];
     reported = false;
     preSan = '';
     if (p.pre) {
@@ -101,6 +97,7 @@
     const expected = puzzle.moves[step];
     const correct = uci === expected || r.chess.isCheckmate() || (step === 0 && puzzle.accept?.includes(uci));
     shapes = [];
+    marked = [];
     if (!correct) {
       sound.warn();
       status = 'wrong';
@@ -147,20 +144,14 @@
 
   function showSolution() {
     fail();
-    socratic = false;
+    marked = [];
     const m = parseUci(puzzle.moves[step]);
     shapes = [{ orig: m.from, dest: m.to, brush: 'green' }];
   }
 
   function startHint() {
     fail();
-    picked = [];
-    sShapes = [];
-    socratic = true;
-  }
-
-  function tap(sq: string) {
-    if (socratic) picked = picked.includes(sq) ? picked.filter((x) => x !== sq) : [...picked, sq];
+    marked = [parseUci(puzzle.moves[step]).from];
   }
 
   const solutionSan = $derived.by(() => {
@@ -188,12 +179,11 @@
     <Board
       {fen}
       {orientation}
-      movable={done || status === 'intro' || socratic ? 'none' : orientation}
+      movable={done || status === 'intro' ? 'none' : orientation}
       {lastMove}
-      marked={socratic ? picked : []}
-      shapes={socratic ? sShapes : shapes}
+      {marked}
+      {shapes}
       onmove={onMove}
-      onselect={tap}
     />
   </div>
   <div class="side">
@@ -210,17 +200,6 @@
       {:else}
         <h2>Řešení dokončeno</h2>
       {/if}
-      {#if socratic && !done}
-        <SocraticPanel
-          fen={fen}
-          best={puzzle.moves[step]}
-          bind:picked
-          bind:shapes={sShapes}
-          plain
-          onclose={() => (socratic = false)}
-          onreveal={() => showSolution()}
-        />
-      {/if}
       {#if done && explain}
         <p class="small">Řešení: <strong>{solutionSan}</strong></p>
         {#if theme}<p class="muted small"><strong>{theme.name}:</strong> {theme.tip ?? ''}</p>{/if}
@@ -228,8 +207,8 @@
       <div class="row">
         {#if done}
           {#if onnext}<button class="primary" onclick={onnext}>{nextLabel}</button>{/if}
-        {:else if !socratic}
-          {#if hints}<button onclick={startHint} disabled={status === 'intro'}>🤔 Naveď mě</button>{/if}
+        {:else}
+          {#if hints && !marked.length}<button onclick={startHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
           <button class="link" onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
         {/if}
       </div>

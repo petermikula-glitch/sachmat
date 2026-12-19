@@ -130,10 +130,10 @@
   <div class="card">
     <h2>Trenér</h2>
     <label class="switch">
-      <input type="checkbox" bind:checked={settings.socratic} onchange={saveSettings} />
-      Nápověda otázkami (navádění)
+      <input type="checkbox" bind:checked={settings.socraticHints} onchange={saveSettings} />
+      Nápověda v partii otázkami (navádění)
     </label>
-    <span class="muted small">Místo hotového tahu se trenér ptá: co hrozí, které figury nejsou kryté, kterou figurou… Odpovídáš ťuknutím na šachovnici.</span>
+    <span class="muted small">Vypnuto: Nápověda ukáže myšlenku a figuru, druhým ťuknutím tah. Zapnuto: trenér se nejdřív ptá a ty odpovídáš ťuknutím na šachovnici.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.askWhy} onchange={saveSettings} />
       V kritických chvílích se ptát „Co hrozí?“ a „Proč tento tah?“
