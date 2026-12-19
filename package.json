@@ -25,6 +25,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@netlify/vite-plugin": "^3.2.0",
+    "@playwright/test": "1.63.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "svelte": "^5.61.1",

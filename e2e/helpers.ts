@@ -1,0 +1,220 @@
+// Společné pomůcky prohlížečových testů.
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
+
+export { expect };
+
+export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+/** Nastavení, se kterým se nezobrazí úvodní průvodce. */
+export const ONBOARDED = { 'sachmat.settings': { onboarded: true } };
+
+/** Chyby v konzoli, které s aplikací nesouvisí (vibrace bez gesta, ikona, serverové API – vite preview ho nemá). */
+const IGNORED_CONSOLE = /vibrate|favicon|\/api\/|Failed to load resource|net::ERR_/i;
+
+export interface Problems {
+  /** neodchycené výjimky na stránce */
+  page: string[];
+  /** chyby vypsané do konzole + varování Svelte */
+  console: string[];
+}
+
+export const test = base.extend<{ problems: Problems }>({
+  // Každý test sbírá chyby stránky a potvrzuje dialogy (confirm/alert). Neodchycená výjimka = test neprošel.
+  problems: [
+    async ({ page, context }, use) => {
+      const problems: Problems = { page: [], console: [] };
+      // Serverové funkce (/api/*: online partie, synchronizace, AI trenér) při testech neběží.
+      // Volání hned selže jako „bez připojení“ – aplikace to umí a do chyb se to nepočítá.
+      await context.route('**/api/**', (r) => r.abort('connectionrefused'));
+      page.on('pageerror', (e) => problems.page.push(e.message));
+      page.on('console', (m) => {
+        const t = m.text();
+        if ((m.type() === 'error' || /\[svelte\]/.test(t)) && !IGNORED_CONSOLE.test(t) && !IGNORED_CONSOLE.test(m.location().url)) {
+          problems.console.push(t.slice(0, 300));
+        }
+      });
+      page.on('dialog', (d) => void d.accept().catch(() => {}));
+      await use(problems);
+      expect(problems.page, 'neodchycené chyby na stránce').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+/**
+ * Před prvním načtením stránky vymaže localStorage a naplní ho zadanými klíči (hodnoty se uloží jako JSON).
+ * Při dalším načtení ve stejné záložce (reload, goto) už na úložiště nesahá – aplikace si drží svůj stav.
+ */
+export async function seed(page: Page, data: Record<string, unknown> = ONBOARDED) {
+  await page.addInitScript((data) => {
+    try {
+      if (sessionStorage.getItem('__e2e_seeded')) return;
+      sessionStorage.setItem('__e2e_seeded', '1');
+      localStorage.clear();
+      for (const [k, v] of Object.entries(data)) localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* stránka bez úložiště (about:blank) */
+    }
+  }, data);
+}
+
+/** Hodnota z localStorage (JSON), nebo null. */
+export function ls<T = any>(page: Page, key: string): Promise<T | null> {
+  return page.evaluate((key) => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? 'null');
+    } catch {
+      return null;
+    }
+  }, key);
+}
+
+/** Přejde na obrazovku aplikace (hash routing), např. open(page, 'trenink/strazce'). */
+export async function open(page: Page, route = '') {
+  await page.goto('/#/' + route);
+}
+
+/** Aktuální cesta v aplikaci (bez „#“). */
+export function hash(page: Page): Promise<string> {
+  return page.evaluate(() => location.hash.slice(1));
+}
+
+/** Text prvku s normalizovanými mezerami ('' když prvek není). */
+export async function text(page: Page, selector = 'main'): Promise<string> {
+  const loc = page.locator(selector).first();
+  if (!(await loc.count())) return '';
+  return (await loc.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+}
+
+/** Počká, až je na stránce vykreslená šachovnice (chessground) i s figurami. */
+export async function boardReady(page: Page, timeout = 20_000) {
+  await page.locator('cg-board piece').first().waitFor({ state: 'attached', timeout });
+}
+
+/** Střed pole (např. 'e4') v souřadnicích okna; počítá s otočenou šachovnicí. */
+export function squareCenter(page: Page, square: string): Promise<[number, number]> {
+  return page.evaluate((k) => {
+    const board = document.querySelector('cg-board')!.getBoundingClientRect();
+    const size = board.width / 8;
+    const flipped = document.querySelector('.cg-wrap')!.classList.contains('orientation-black');
+    let f = k.charCodeAt(0) - 97;
+    let r = +k[1] - 1;
+    if (flipped) {
+      f = 7 - f;
+      r = 7 - r;
+    }
+    return [board.left + size * (f + 0.5), board.top + size * (7 - r + 0.5)] as [number, number];
+  }, square);
+}
+
+/** Zahraje tah dvěma ťuknutími (odkud, kam). Případnou proměnu pěšce potvrdí první nabídkou (dáma). */
+export async function clickMove(page: Page, from: string, to: string) {
+  const a = await squareCenter(page, from);
+  await page.mouse.click(a[0], a[1]);
+  await page.waitForTimeout(120);
+  const b = await squareCenter(page, to);
+  await page.mouse.click(b[0], b[1]);
+  const promo = page.locator('.promo-btn').first();
+  if (await promo.isVisible().catch(() => false)) await promo.click();
+}
+
+export interface Shape {
+  orig: string;
+  /** cíl šipky; kroužek ho nemá */
+  dest?: string;
+  /** barva: green, red, blue, yellow… */
+  brush: string;
+}
+
+/** Šipky a kroužky nakreslené na šachovnici (chessground). */
+export function shapes(page: Page): Promise<Shape[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('svg.cg-shapes g')]
+      .map((g) => g.getAttribute('cgHash'))
+      .filter((h): h is string => !!h)
+      .map((h) => {
+        // cgHash = "šířka,výška,[1,]odkud,[kam,]barva,…"
+        const parts = h.split(',');
+        const squares = parts.filter((x) => /^[a-h][1-8]$/.test(x));
+        const brush = parts.find((x) => /^[a-zA-Z]{3,}$/.test(x)) ?? '';
+        return { orig: squares[0], dest: squares[1], brush };
+      })
+      .filter((s) => !!s.orig),
+  );
+}
+
+/** Šipky dané barvy (např. 'blue'). */
+export async function arrows(page: Page, brush?: string): Promise<Shape[]> {
+  return (await shapes(page)).filter((s) => s.dest && (!brush || s.brush === brush));
+}
+
+/** Je šachovnice otočená (dole černý)? */
+export function flipped(page: Page): Promise<boolean> {
+  return page.evaluate(() => !!document.querySelector('.cg-wrap')?.classList.contains('orientation-black'));
+}
+
+/** Rozehraná partie s počítačem tak, jak ji aplikace ukládá (sachmat.game). */
+export function game(page: Page): Promise<any> {
+  return ls(page, 'sachmat.game');
+}
+
+/** Počká, až má uložená partie aspoň `count` půltahů (typicky: odpověď enginu). Vrací uloženou partii. */
+export async function waitForMoves(page: Page, count: number, timeout = 45_000): Promise<any> {
+  await expect
+    .poll(async () => (await game(page))?.moves?.length ?? 0, { timeout, message: `partie má mít aspoň ${count} půltahů` })
+    .toBeGreaterThanOrEqual(count);
+  return game(page);
+}
+
+/** Zahraje tah v partii s počítačem a počká na odpověď enginu. */
+export async function playAndWaitReply(page: Page, from: string, to: string, timeout = 45_000) {
+  const before = (await game(page))?.moves?.length ?? 0;
+  await clickMove(page, from, to);
+  await waitForMoves(page, before + 2, timeout);
+}
+
+/** Počká, až uložená partie skončí; vrací text výsledku. */
+export async function waitForResult(page: Page, timeout = 45_000): Promise<string> {
+  let result: string | null = null;
+  await expect
+    .poll(async () => (result = (await game(page))?.result ?? null), { timeout, message: 'partie má skončit' })
+    .not.toBeNull();
+  return result!;
+}
+
+/** Zpoždění soupeřovy odpovědi v úlohách (v aplikaci 400–450 ms) s rezervou. */
+const REPLY_DELAY = 650;
+
+/**
+ * Dořeší úlohu přes „Ukaž řešení“: aplikace ukáže tah zelenou šipkou a test ho zahraje – dokud se neobjeví
+ * tlačítko `done` (např. „Další“). Vrací false, když se úlohu dořešit nepodařilo.
+ *  - reveal: tlačítko, které ukáže řešení (v úlohách se nejdřív zeptá „Opravdu?“ – proto se kliká opakovaně)
+ */
+export async function solveByReveal(page: Page, opts: { reveal: Locator; done: Locator; maxMoves?: number }): Promise<boolean> {
+  const { reveal, done, maxMoves = 10 } = opts;
+  const visible = (l: Locator) => l.first().isVisible().catch(() => false);
+  const greenArrow = async () => (await arrows(page, 'green')).pop();
+  const deadline = Date.now() + maxMoves * 5000;
+  while (Date.now() < deadline) {
+    if (await visible(done)) return true;
+    if (!(await visible(reveal)) || !(await reveal.first().isEnabled().catch(() => false))) {
+      // úloha se teprve chystá (soupeřův úvodní tah)
+      await page.waitForTimeout(150);
+      continue;
+    }
+    await reveal.first().click({ timeout: 3000 }).catch(() => {});
+    let arrow: Shape | undefined;
+    for (let w = 0; w < 6 && !arrow; w++) {
+      await page.waitForTimeout(80);
+      arrow = await greenArrow();
+    }
+    if (!arrow) continue; // první ťuknutí se jen zeptalo „Opravdu?“
+    await clickMove(page, arrow.orig, arrow.dest!);
+    // po správném tahu šipka zmizí…
+    await expect.poll(async () => !(await greenArrow()), { timeout: 3000 }).toBe(true).catch(() => {});
+    if (await visible(done)) return true;
+    // …a soupeř odpoví s krátkým zpožděním (400–450 ms). Řešení ukázané dřív by patřilo jeho tahu.
+    await page.waitForTimeout(REPLY_DELAY);
+  }
+  return visible(done);
+}
