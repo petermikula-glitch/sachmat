@@ -182,6 +182,8 @@
 <style>
   .storm {
     display: grid;
+    /* jeden sloupec přesně na šířku obrazovky – obsah (dlouhý text) ho nesmí roztáhnout (Safari) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
   @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {

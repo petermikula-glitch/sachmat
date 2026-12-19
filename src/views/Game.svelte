@@ -1005,7 +1005,7 @@
       {:else if busy === 'engine'}
         <span class="dot"></span> Soupeř přemýšlí…
       {:else if myTurn}
-        Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).
+        <span class="turn">Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).</span>
         {#if lastVerdict && lastVerdict.cls !== 'ok'}
           <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
             {lastVerdict.san}<sup>{CLASS_ICON[lastVerdict.cls]}</sup>
@@ -1310,6 +1310,8 @@
 <style>
   .game {
     display: grid;
+    /* jeden sloupec přesně na šířku obrazovky – obsah (dlouhý text) ho nesmí roztáhnout (Safari) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     container: game / inline-size;
   }
@@ -1331,7 +1333,11 @@
     flex: 1;
     min-width: 0;
   }
+  .board-col {
+    min-width: 0;
+  }
   .status {
+    min-width: 0;
     min-height: 2rem;
     display: flex;
     align-items: center;
@@ -1490,7 +1496,11 @@
     gap: 0.35rem;
     margin-bottom: 0.9rem;
   }
+  .turn {
+    white-space: nowrap;
+  }
   .verdict {
+    white-space: nowrap;
     background: none;
     border: 0;
     padding: 0 0.3rem;
@@ -1615,6 +1625,9 @@
     font-size: 0.78rem;
     color: var(--muted);
     margin-left: auto;
+    /* dlouhý název zahájení se zkrátí „…“ a nikdy nerozšíří řádek */
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 55%;
     overflow: hidden;
     text-overflow: ellipsis;
