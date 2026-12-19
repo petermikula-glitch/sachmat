@@ -68,9 +68,22 @@ test('Strážce: modrá šipka je v každé pozici „Je to bezpečné?“', asy
       if (lastOrientation !== null && lastOrientation !== black) flips++;
       lastOrientation = black;
       const heading = await page.locator('.side .card h2').innerText();
-      const blue = await arrows(page, 'blue');
-      // šipka musí být opravdu nakreslená (čára v SVG), ne jen evidovaná
-      const drawn = await page.locator('svg.cg-shapes g[cgHash$="blue"] line').count();
+      // šipka musí být opravdu nakreslená (čára v SVG), ne jen evidovaná.
+      // Šachovnice ji dokresluje až v dalším snímku prohlížeče – na pomalém stroji to chvilku trvá,
+      // proto se čeká; šipka, která chybí doopravdy (regrese), se neobjeví ani po čekání.
+      let blue = await arrows(page, 'blue');
+      let drawn = 0;
+      await expect
+        .poll(
+          async () => {
+            blue = await arrows(page, 'blue');
+            drawn = await page.locator('svg.cg-shapes g[cgHash$="blue"] line').count();
+            return blue.length === 1 && drawn === 1;
+          },
+          { timeout: 3000 },
+        )
+        .toBe(true)
+        .catch(() => {});
       if (blue.length !== 1 || drawn !== 1) {
         missing.push(`pozice ${seen} (${black ? 'dole černý' : 'dole bílý'}): „${heading}“ – modrých šipek ${blue.length}, nakreslených ${drawn}`);
       } else {
