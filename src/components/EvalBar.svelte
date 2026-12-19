@@ -16,7 +16,7 @@
   aria-valuenow={Math.round(white)}
   title={score ? formatScore(score) : ''}
 >
-  <div class="white" style:height="{white}%"></div>
+  <div class="white" style:--p="{white}%"></div>
 </div>
 
 <style>
@@ -33,6 +33,25 @@
   }
   .white {
     background: #f1efe9;
-    transition: height 0.4s ease;
+    height: var(--p);
+    transition:
+      height 0.4s ease,
+      width 0.4s ease;
+  }
+  /* telefon na výšku: vodorovný proužek nad šachovnicí (bílý zleva, při otočení zprava),
+     aby šachovnice mohla stát přesně uprostřed */
+  @media (max-width: 899px) and (orientation: portrait) {
+    .bar {
+      width: auto;
+      height: 8px;
+      flex-direction: row;
+    }
+    .bar.flip {
+      flex-direction: row-reverse;
+    }
+    .white {
+      height: auto;
+      width: var(--p);
+    }
   }
 </style>

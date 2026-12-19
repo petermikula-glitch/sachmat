@@ -1579,6 +1579,16 @@
       max-width: max(16rem, calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px) - 13rem));
       margin-inline: auto;
       width: 100%;
+      /* hodnocení je vodorovně nad šachovnicí */
+      flex-direction: column;
+      gap: 4px;
+      /* čísla řad vlevo by šachovnici posunula doprava – o polovinu jejich šířky ji vrátíme,
+         takže pole stojí přesně uprostřed displeje */
+      position: relative;
+      left: calc(var(--cpad) / -2);
+    }
+    .board-row > :global(.bar) {
+      margin: 0 0 0 var(--cpad);
     }
   }
   /* Strážce na telefonu: okno dole, šachovnice zůstane vidět */

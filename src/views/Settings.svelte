@@ -6,7 +6,7 @@
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
   import Board from '../components/Board.svelte';
-  import { applyTheme } from '../lib/theme';
+  import { applyTheme, applyFont, FONT_SCALES } from '../lib/theme';
 
   const BOARDS = [
     ['brown', 'Hnědá'],
@@ -82,6 +82,20 @@
         <option value="dark">Tmavé</option>
       </select>
     </label>
+    <div class="field">
+      <span id="font-label">Velikost písma</span>
+      <div class="chips" role="radiogroup" aria-labelledby="font-label">
+        {#each FONT_SCALES as [f, label]}
+          <button
+            role="radio"
+            aria-checked={settings.fontScale === f}
+            class:on={settings.fontScale === f}
+            onclick={() => ((settings.fontScale = f), saveSettings(), applyFont())}
+            ><span class="aa" style:font-size="{f}em" aria-hidden="true">Aa</span>{label}</button
+          >
+        {/each}
+      </div>
+    </div>
     <div class="look">
       <div class="preview"><Board fen={PREVIEW} coordinates={false} /></div>
       <div class="pickers">
@@ -307,6 +321,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+  }
+  .aa {
+    font-weight: 700;
+    line-height: 1;
   }
   .chips button.on {
     outline: 2px solid var(--accent);

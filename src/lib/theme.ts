@@ -13,7 +13,21 @@ export function applyTheme() {
   }
 }
 
+/** velikost písma: všechny rozměry v rem se zvětší/zmenší spolu s textem */
+export const FONT_SCALES: [number, string][] = [
+  [0.9, 'Menší'],
+  [1, 'Normální'],
+  [1.12, 'Větší'],
+  [1.25, 'Největší'],
+];
+
+export function applyFont() {
+  const f = settings.fontScale || 1;
+  document.documentElement.style.fontSize = f === 1 ? '' : `${Math.round(f * 100)}%`;
+}
+
 export function initTheme() {
   applyTheme();
+  applyFont();
   mq.addEventListener('change', applyTheme);
 }

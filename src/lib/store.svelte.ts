@@ -60,6 +60,8 @@ export interface Settings {
   reflect: boolean;
   /** AI trenér dostává krátký profil (slabiny, deník, kurz) */
   aiProfile: boolean;
+  /** velikost písma v celé aplikaci (1 = normální) */
+  fontScale: number;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
@@ -131,6 +133,7 @@ export const settings = $state<Settings>(
     askWhy: true,
     reflect: true,
     aiProfile: true,
+    fontScale: 1,
   }),
 );
 
