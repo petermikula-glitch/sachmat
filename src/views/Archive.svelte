@@ -10,6 +10,9 @@
   import { CLASS_ICON, CLASS_LABEL } from '../lib/coach';
   import { pending, go } from '../lib/store.svelte';
   import { isTyping } from '../lib/device';
+  import { editorLink, openingCut } from '../lib/repcustom';
+
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
   let { id }: { id?: string } = $props();
 
@@ -194,6 +197,11 @@
             event: `Šachmat – ${kind(game)}`,
           })}
         />
+        {#if game.startFen === START && game.moves.length >= 4}
+          <a class="button" href={editorLink({ uci: game.moves.slice(0, 24), side: game.myColor, len: openingCut(game.myColor, game.moves.length), from: 'partie' })}>
+            📖 Uložit zahájení do repertoáru
+          </a>
+        {/if}
         <button class="link danger" onclick={remove}>Odstranit z archivu</button>
       </div>
     </div>

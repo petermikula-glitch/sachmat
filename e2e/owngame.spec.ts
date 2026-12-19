@@ -1,5 +1,5 @@
 // Vlastní partie (zápis → rozbor → Moje partie) a vlastní varianta v Trenažéru zahájení.
-import { test, expect, seed, open, ls, hash, boardReady, clickMove, text } from './helpers';
+import { test, expect, seed, open, ls, hash, boardReady, clickMove, text, arrows, pieceAt } from './helpers';
 
 // italská hra, 12 tahů každého; černý ve 12. tahu nechá viset figuru
 const PGN = `[Event "Klubový přebor"]
@@ -44,7 +44,7 @@ test('vložený zápis: chyba se ukáže přesně, opravená partie se rozebere 
   await run.click();
   await expect(page.getByText('Partie je rozebraná')).toBeVisible({ timeout: 150_000 });
   // koncept je pryč, partie je v historii, v zahájeních i v archivu
-  expect(await ls(page, 'sachmat.ownGameDraft')).toBeNull();
+  expect(await ls(page, 'sachmat.ownGameDraft')).toMatchObject({ text: '', moves: [], color: null, outcome: null });
   const archive = await ls(page, 'sachmat.archive');
   expect(archive).toHaveLength(1);
   expect(archive[0]).toMatchObject({ source: 'vlastni', myColor: 'w', outcome: 'win', opponent: 'Petr Svoboda', date: '2026-11-07' });
@@ -62,6 +62,9 @@ test('vložený zápis: chyba se ukáže přesně, opravená partie se rozebere 
   await expect(page.locator('main')).toContainText('Petr Svoboda');
   await expect(page.locator('main')).toContainText('vlastní partie');
   await expect(page.locator('.moves .mv')).toHaveCount(24);
+  // zahájení partie jde poslat do editoru vlastní varianty (prvních 6 tahů, končí mým tahem)
+  const toRep = page.getByRole('link', { name: /Uložit zahájení do repertoáru/ });
+  await expect(toRep).toHaveAttribute('href', /nova\?tahy=e2e4\.e7e5\.g1f3\.b8c6.*&barva=w&delka=11&zdroj=partie$/);
   await open(page, 'partie');
   await expect(page.locator('.list .item')).toHaveCount(1);
   expect(await text(page, '.list .item')).toMatch(/Výhra · Petr Svoboda.*7\. 11\. 2026 · vlastní partie · 12 tahů/);
@@ -90,4 +93,111 @@ test('tahy zahrané na šachovnici: zpět o tah, koncept a přenos ze zápisu', 
   // prázdný zápis se při přepnutí doplní z šachovnice
   await page.getByLabel('Vložit zápis').check();
   await expect(page.getByLabel('Zápis partie')).toHaveValue('1.e4 e5');
+});
+
+test('vlastní varianta: přidání na šachovnici, je v seznamu, trénuje se, jde přejmenovat a smazat', async ({ page }) => {
+  await seed(page);
+  await open(page, 'trenink/repertoar');
+  await page.getByRole('link', { name: '+ Přidat vlastní variantu' }).click();
+  expect(await hash(page)).toBe('/trenink/repertoar/nova');
+  await boardReady(page);
+  const save = page.getByRole('button', { name: 'Uložit variantu' });
+  await expect(save).toBeDisabled();
+
+  // lotyšský gambit: 1.e4 e5 2.Jf3 f5 3.Jxe5 (tahy za obě strany)
+  const line = page.getByLabel('Tahy varianty');
+  const moves = [['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3'], ['f7', 'f5'], ['f3', 'e5'], ['d8', 'f6']];
+  for (const [i, [from, to]] of moves.entries()) {
+    await clickMove(page, from, to);
+    await expect(line.locator('.mv')).toHaveCount(i + 1);
+  }
+  await expect(line.locator('.mv')).toHaveText(['1.e4', 'e5', '2.Jf3', 'f5', '3.Jxe5', 'Df6']);
+  // zkrácení: ťuknutím na tah varianta končí tam, zbytek se neuloží
+  await line.locator('.mv', { hasText: '3.Jxe5' }).click();
+  await expect(line.locator('.mv.cut')).toHaveText(['Df6']);
+  await expect(save).toBeDisabled();
+  await page.getByLabel('bílými').check();
+  await page.getByLabel('Název varianty').fill('Lotyšský gambit');
+  await page.getByLabel(/Poznámka/).fill('Po 3…Df6 hraju 4.d4.');
+  await save.click();
+
+  // přehled: hláška, karta „Moje varianty“ a varianta v seznamu
+  await expect.poll(() => hash(page)).toBe('/trenink/repertoar');
+  await expect(page.getByRole('status')).toContainText('„Lotyšský gambit“ je uložená');
+  const stored = await ls(page, 'sachmat.repCustom');
+  expect(stored.lines).toHaveLength(1);
+  expect(stored.lines[0]).toMatchObject({ name: 'Lotyšský gambit', side: 'w', moves: ['e4', 'e5', 'Nf3', 'f5', 'Nxe5'], note: 'Po 3…Df6 hraju 4.d4.' });
+  const id: string = stored.lines[0].id;
+  const item = page.locator('.manage li');
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText('Lotyšský gambit');
+  await expect(item).toContainText('bílými · 1.e4 e5 2.Jf3 f5 3.Jxe5');
+  await expect(item).toContainText('nová – ještě jsi ji netrénoval');
+
+  // trénink: nová varianta se hraje podle šipek, soupeř odpovídá sám, špatný tah se nepočítá
+  await page.getByRole('link', { name: /Moje varianty.*1 varianta/ }).click();
+  expect(await hash(page)).toBe('/trenink/repertoar/moje');
+  await boardReady(page);
+  await expect(page.locator('.side')).toContainText('Lotyšský gambit · nová varianta');
+  await expect.poll(async () => (await arrows(page, 'green'))[0]).toMatchObject({ orig: 'e2', dest: 'e4' });
+  await clickMove(page, 'e2', 'e4');
+  await expect(page.locator('.side .moves')).toHaveText('1.e4 e5');
+  await clickMove(page, 'd2', 'd4');
+  await expect(page.locator('.side .note')).toContainText('V repertoáru tu hraješ Jf3');
+  await expect(page.locator('.side .moves')).toHaveText('1.e4 e5');
+  // chybný tah je chvilku vidět, pak se deska vrátí
+  await expect.poll(() => pieceAt(page, 'd2')).toContain('pawn');
+  await clickMove(page, 'g1', 'f3');
+  await expect(page.locator('.side .moves')).toHaveText('1.e4 e5 2.Jf3 f5');
+  await clickMove(page, 'f3', 'e5');
+  await expect(page.locator('.side')).toContainText('Hotovo (1 chyba)');
+  await expect(page.locator('.side .note')).toContainText('Po 3…Df6 hraju 4.d4.');
+  expect((await ls(page, 'sachmat.rep'))[id]).toMatchObject({ box: 1 });
+
+  // přejmenování a smazání (i s postupem opakování)
+  await open(page, 'trenink/repertoar');
+  await item.getByRole('button', { name: 'Přejmenovat' }).click();
+  await item.getByLabel('Název varianty').fill('Proti lotyšskému gambitu');
+  await item.getByRole('button', { name: 'Uložit' }).click();
+  await expect(item.locator('strong')).toHaveText('Proti lotyšskému gambitu');
+  expect((await ls(page, 'sachmat.repCustom')).lines[0].name).toBe('Proti lotyšskému gambitu');
+  await item.getByRole('button', { name: 'Smazat' }).click(); // potvrzení přijímají pomůcky testů
+  await expect(item).toHaveCount(0);
+  const after = await ls(page, 'sachmat.repCustom');
+  expect(after.lines).toEqual([]);
+  expect(Object.keys(after.removed)).toEqual([id]);
+  expect((await ls(page, 'sachmat.rep'))[id]).toBeUndefined();
+});
+
+test('odpověď na soupeřův tah: editor se otevře s tahy, trenér navrhne odpověď a varianta se uloží', async ({ page }) => {
+  // dvě partie, ve kterých soupeř po 1.e4 e5 2.Jf3 zahrál 2…f5 (v repertoáru není)
+  const g = (d: string) => ({ d, c: 'w', m: ['e2e4', 'e7e5', 'g1f3', 'f7f5', 'f3e5', 'd8f6', 'd2d4', 'd7d6'] });
+  await seed(page, { 'sachmat.settings': { onboarded: true }, 'sachmat.openingLog': [g('2026-12-01'), g('2026-12-08')] });
+  await open(page, 'trenink/repertoar');
+  const dev = page.locator('.devs li', { hasText: 'tenhle tah v repertoáru nemáš' });
+  await expect(dev).toContainText('Po 1.e4 e5 2.Jf3 přišlo 2…f5');
+  await dev.getByRole('link', { name: 'Přidat odpověď do repertoáru' }).click();
+  await expect.poll(() => hash(page)).toBe('/trenink/repertoar/nova?tahy=e2e4.e7e5.g1f3.f7f5&barva=w&zdroj=odchylka');
+  await expect(page.locator('main h1')).toHaveText('Odpověď na soupeřův tah');
+  await boardReady(page);
+  await expect(page.getByLabel('Tahy varianty').locator('.mv')).toHaveText(['1.e4', 'e5', '2.Jf3', 'f5']);
+  await expect(page.getByLabel('bílými')).toBeChecked();
+
+  // návrh trenéra: zelená šipka a tlačítko „Přijmout návrh“
+  const accept = page.getByRole('button', { name: 'Přijmout návrh' });
+  await expect(accept).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.hint')).toContainText(/Trenér navrhuje 3\./);
+  expect(await arrows(page, 'green')).toHaveLength(1);
+  await accept.click();
+  await expect(page.getByLabel('Tahy varianty').locator('.mv')).toHaveCount(5);
+  await page.getByLabel('Název varianty').fill('Proti lotyšskému gambitu');
+  await page.getByRole('button', { name: 'Uložit variantu' }).click();
+  await expect.poll(() => hash(page)).toBe('/trenink/repertoar');
+  const stored = await ls(page, 'sachmat.repCustom');
+  expect(stored.lines[0]).toMatchObject({ name: 'Proti lotyšskému gambitu', side: 'w' });
+  expect(stored.lines[0].moves.slice(0, 4)).toEqual(['e4', 'e5', 'Nf3', 'f5']);
+  expect(stored.lines[0].moves).toHaveLength(5);
+  // partie podle nové varianty už soupeřovou odchylkou není
+  await expect(page.locator('.manage li')).toHaveCount(1);
+  await expect(dev).toHaveCount(0);
 });

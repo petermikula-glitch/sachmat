@@ -44,6 +44,9 @@ describe('vlastní varianty – úložiště', () => {
     expect(lineProblem('w', m('e4 e5 Nf3'), [])).toBeNull();
     expect(lineProblem('b', m('e4 e5 Nf3'), [])).toContain('moc krátká');
     expect(lineProblem('b', m('e4 e5 Nf3 Nc6'), [])).toBeNull();
+    // varianta končí mým tahem (poslední tah soupeře by se netrénoval)
+    expect(lineProblem('w', m('e4 e5 Nf3 Nc6'), [])).toContain('končit tvým tahem');
+    expect(lineProblem('b', m('e4 e5 Nf3 Nc6 Bb5'), [])).toContain('končit tvým tahem');
     expect(lineProblem('w', new Array(MAX_PLIES + 1).fill('e4'), [])).toContain('moc dlouhá');
     const { store } = addLine(EMPTY, { name: 'a', side: 'w', moves: m('e4 e5 Nf3') }, 1, '2026-12-19');
     expect(lineProblem('w', m('e4 e5 Nf3'), store.lines)).toContain('už v Mých variantách');

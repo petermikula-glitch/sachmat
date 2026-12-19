@@ -109,6 +109,8 @@ export function lineProblem(side: 'w' | 'b' | null, moves: string[], existing: C
   if (!side) return 'Vyber, za kterou barvu variantu hraješ.';
   if (ownMoves(side, moves.length) < 2) return 'Varianta je moc krátká – zahraj aspoň dva své tahy.';
   if (moves.length > MAX_PLIES) return `Varianta je moc dlouhá – nejvýš ${MAX_PLIES / 2} tahů.`;
+  // poslední tah soupeře by se neměl jak trénovat
+  if ((moves.length % 2 === 1) !== (side === 'w')) return 'Varianta má končit tvým tahem – zahraj ještě svou odpověď, nebo poslední tah soupeře uber (ťukni na tah před ním).';
   const key = moves.join(' ');
   if (existing.some((l) => l.side === side && l.moves.join(' ') === key)) return 'Tuhle variantu už v Mých variantách máš.';
   return null;
