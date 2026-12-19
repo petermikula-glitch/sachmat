@@ -40,6 +40,7 @@
     a.download = `sachmat-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    localStorage.setItem('sachmat.lastBackup', new Date().toISOString().slice(0, 10));
     backupMsg = 'Záloha stažena. Ulož si ji třeba na Disk nebo pošli do druhého zařízení.';
   }
 

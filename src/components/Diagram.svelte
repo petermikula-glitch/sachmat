@@ -39,7 +39,9 @@
   let idx = $state(0);
   const cur = $derived(idx === 0 ? { fen: base.fen, last: base.last } : steps[idx - 1]);
   const shapes = $derived(idx === 0 ? arrows.map(([o, d, b]) => ({ orig: o, dest: d, brush: b ?? 'green' })) : []);
-  const orient = $derived(orientation ?? (base.fen.split(' ')[1] === 'b' ? 'black' : 'white'));
+  // jako v šachové knize: diagram je z pohledu bílého, pokud kapitola výslovně neřekne jinak
+  // (dřív se otáčel podle strany na tahu, takže se pohled v jedné kapitole střídal)
+  const orient = $derived(orientation ?? 'white');
   const moveNo = $derived(+base.fen.split(' ')[5]);
   const blackFirst = $derived(base.fen.split(' ')[1] === 'b');
 

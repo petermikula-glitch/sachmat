@@ -1,0 +1,425 @@
+<script lang="ts">
+  // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
+  import MiniChart from '../components/MiniChart.svelte';
+  import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
+  import { history } from '../lib/training.svelte';
+  import { syncEnabled } from '../lib/sync';
+  import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
+  import { estimateRating, tierOf, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+
+  snapshotProfile();
+
+  const input = $derived(levelInput());
+  const est = $derived(estimateRating(input));
+  const tier = $derived(tierOf(est.rating));
+  const skills = $derived(skillScores(input));
+  const tr = $derived(trends(input, profileLog));
+  const cmp = $derived(modeCompare(history));
+  const old = $derived(snapshotBefore(profileLog, today()));
+  const ratingDelta = $derived(old ? est.rating - old.snap.r : null);
+
+  const known = $derived(skills.filter((s) => s.score !== null));
+  const best = $derived(known.length >= 2 ? [...known].sort((a, b) => b.score! - a.score!)[0] : null);
+  const worst = $derived(known.length >= 2 ? [...known].sort((a, b) => a.score! - b.score!)[0] : null);
+
+  // vývoj odhadu síly po týdnech
+  const logKeys = $derived(Object.keys(profileLog).sort().slice(-16));
+  const fmt = (d: string) => {
+    const [, m, day] = d.split('-').map(Number);
+    return `${day}. ${m}.`;
+  };
+  const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
+
+  let name = $state(playerName());
+  let editing = $state(false);
+  function saveName() {
+    settings.playerName = name.trim().slice(0, 30);
+    saveSettings();
+    editing = false;
+  }
+
+  const since = firstDay();
+  const daysTrained = Object.keys(stats.days).length;
+  const lastBackup = localStorage.getItem('sachmat.lastBackup');
+  const synced = syncEnabled();
+</script>
+
+<a class="back" href="#/trenink">← Trénink</a>
+<section class="profile">
+  <header class="card head">
+    <span class="avatar" aria-hidden="true">{(name.trim()[0] ?? '♞').toUpperCase()}</span>
+    <div class="who">
+      {#if editing}
+        <form
+          class="namef"
+          onsubmit={(e) => {
+            e.preventDefault();
+            saveName();
+          }}
+        >
+          <input bind:value={name} maxlength="30" placeholder="Tvoje jméno" aria-label="Tvoje jméno" />
+          <button class="primary">Uložit</button>
+        </form>
+      {:else}
+        <h1>{name.trim() || 'Můj profil'}</h1>
+        <button class="link" onclick={() => (editing = true)}>{name.trim() ? 'Změnit jméno' : 'Doplnit jméno'}</button>
+      {/if}
+      <p class="muted small">
+        {#if since}Trénuješ od {fmt(since)} {since.slice(0, 4)} · {daysTrained} {daysTrained === 1 ? 'den' : daysTrained < 5 ? 'dny' : 'dní'} tréninku{:else}Začni první úlohou nebo partií.{/if}
+        {#if streak()} · série {streak()} 🔥{/if}
+      </p>
+    </div>
+  </header>
+
+  <div class="card level">
+    <p class="muted small">Aktuální úroveň</p>
+    <div class="lv">
+      <h2>{tier.name}</h2>
+      <div class="rt" aria-label="Odhad síly {est.rating}">
+        <strong>≈ {est.rating}</strong>
+        {#if ratingDelta !== null && Math.abs(ratingDelta) >= 10}
+          <span class="delta" class:up={ratingDelta > 0} class:down={ratingDelta < 0}>{ratingDelta > 0 ? '▲ +' : '▼ −'}{Math.abs(ratingDelta)} od {fmt(old!.date)}</span>
+        {/if}
+      </div>
+    </div>
+    <p>{tier.desc}</p>
+    <div class="scale" role="img" aria-label="Úroveň {tier.index + 1} z {TIERS.length}, {Math.round(tier.progress)} % cesty k další">
+      {#each TIERS as t, i}
+        <span class="seg" class:done={i < tier.index} class:cur={i === tier.index}>
+          {#if i === tier.index}<span class="fill" style:width="{tier.progress}%"></span>{/if}
+        </span>
+      {/each}
+    </div>
+    <p class="muted small">
+      {#if tier.next}Do úrovně „{tier.next}“ zbývá asi {tier.toNext} bodů.{:else}Jsi na nejvyšší úrovni, kterou aplikace rozlišuje.{/if}
+      {est.confidence === 0
+        ? ' Zatím je to jen výchozí odhad – zahraj partii a vyřeš pár úloh.'
+        : est.confidence === 1
+          ? ' Odhad je zatím hrubý, zpřesní se s dalšími partiemi a úlohami.'
+          : ' Odhad vychází z tvých partií, úloh a vstupního testu; je orientační.'}
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Jak se vyvíjíš</h2>
+    <p>{verdict(tr)}</p>
+    {#if tr.length}
+      <ul class="trends">
+        {#each tr as t}
+          <li>
+            <span>{t.label}</span>
+            <span class="chg">
+              <span class="muted">{t.before}</span>
+              <span aria-hidden="true">→</span>
+              <strong>{t.now}</strong>
+              <span class="arrow" class:up={t.dir === 1} class:down={t.dir === -1}>{t.dir === 1 ? '▲ lepší' : t.dir === -1 ? '▼ horší' : '● stejné'}</span>
+            </span>
+          </li>
+        {/each}
+      </ul>
+      <p class="muted small">Partie: posledních 30 dní proti předchozím 30. Ratingy: proti stavu {old ? `z ${fmt(old.date).replace(/\.$/, '')}` : 'před měsícem'}.</p>
+    {/if}
+    {#if logKeys.length >= 3}
+      <h3>Odhad síly po týdnech</h3>
+      <MiniChart values={logKeys.map((k) => profileLog[k].r)} labels={logKeys.map(fmt)} title="Odhad síly po týdnech" />
+    {:else}
+      <p class="muted small">Graf vývoje se začne kreslit po třech týdnech – stav si ukládám jednou týdně.</p>
+    {/if}
+  </div>
+
+  <div class="card">
+    <h2>Dovednosti</h2>
+    {#if best && worst && best.id !== worst.id}
+      <p>Nejsilnější: <strong>{best.label.toLowerCase()}</strong>. Nejvíc ti teď pomůže trénovat: <strong>{worst.label.toLowerCase()}</strong>.</p>
+    {/if}
+    <ul class="skills">
+      {#each skills as s}
+        {@const was = old?.snap.sk[s.id]}
+        <li>
+          <a href={s.href}>
+            <span class="sl">
+              <strong>{s.label}</strong>
+              <span class="sv">
+                {#if s.score !== null}
+                  {s.score}
+                  {#if was !== undefined && Math.abs(s.score - was) >= 3}
+                    <span class="arrow" class:up={s.score > was} class:down={s.score < was}>{s.score > was ? '▲' : '▼'} {Math.abs(s.score - was)}</span>
+                  {/if}
+                {:else}
+                  <span class="muted">málo dat</span>
+                {/if}
+              </span>
+            </span>
+            <span class="track" aria-hidden="true"><span class="bar" style:width="{s.score ?? 0}%"></span></span>
+            <span class="muted small">{s.detail}</span>
+          </a>
+        </li>
+      {/each}
+    </ul>
+    <p class="muted small">Stupnice 0–100. Ťuknutím na dovednost přejdeš na cvičení, které ji trénuje.</p>
+  </div>
+
+  {#if cmp.real || cmp.coach}
+    <div class="card">
+      <h2>Naostro a s trenérem</h2>
+      <p class="muted small">Přenáší se trénink do hry bez pomoci? Posledních 30 partií.</p>
+      <table>
+        <thead><tr><th></th><th>Partií</th><th>Přesnost</th><th>Hrubé chyby</th></tr></thead>
+        <tbody>
+          {#if cmp.real}<tr><th>Naostro a online</th><td>{cmp.real.n}</td><td>{cmp.real.accuracy} %</td><td>{cz1(cmp.real.blunders)}</td></tr>{/if}
+          {#if cmp.coach}<tr><th>S trenérem</th><td>{cmp.coach.n}</td><td>{cmp.coach.accuracy} %</td><td>{cz1(cmp.coach.blunders)}</td></tr>{/if}
+        </tbody>
+      </table>
+      {#if cmp.real && cmp.coach}
+        <p class="small">
+          {cmp.real.blunders <= cmp.coach.blunders + 0.3
+            ? 'Bez pomoci hraješ skoro stejně jistě jako s trenérem – trénink se přenáší.'
+            : 'Bez trenéra děláš víc hrubých chyb. Před každým tahem si sám polož otázku „Co hrozí?“ – tu ti jinak připomíná trenér.'}
+        </p>
+      {:else if !cmp.real}
+        <p class="small">Zatím žádná partie naostro. Zkus jednu – ukáže, co z tréninku už umíš použít sám.</p>
+      {/if}
+    </div>
+  {/if}
+
+  <div class="card">
+    <h2>V číslech</h2>
+    <dl class="nums">
+      <div><dt>Partie</dt><dd>{stats.games}</dd><span class="muted small">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span></div>
+      <div><dt>Úlohy</dt><dd>{stats.puzzlesSolved}</dd><span class="muted small">vyřešeno napoprvé</span></div>
+      <div><dt>Kurz</dt><dd>{input.course.passed} / {input.course.total}</dd><span class="muted small">splněných lekcí</span></div>
+      <div><dt>Knížka</dt><dd>{stats.chaptersRead.length}</dd><span class="muted small">přečtených kapitol</span></div>
+    </dl>
+    <p><a href="#/pokrok">Podrobné grafy a tabulka partií →</a></p>
+  </div>
+
+  <p class="muted small safe">
+    {#if synced}
+      Profil je synchronizovaný mezi tvými zařízeními.
+    {:else}
+      Profil je uložený jen v tomto zařízení{lastBackup ? ` (poslední záloha ${fmt(lastBackup)})` : ' a zatím nemá zálohu'}.
+      <a href="#/nastaveni">Zapnout synchronizaci nebo stáhnout zálohu</a>
+    {/if}
+  </p>
+</section>
+
+<style>
+  .profile {
+    display: grid;
+    gap: 1rem;
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+  }
+  h2 {
+    font-size: 1.15rem;
+  }
+  h3 {
+    font-size: 0.95rem;
+    margin-top: 0.8rem;
+  }
+  p {
+    margin: 0.4rem 0 0;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .avatar {
+    flex: none;
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .who {
+    min-width: 0;
+    display: grid;
+    gap: 0.15rem;
+    justify-items: start;
+  }
+  .who h1 {
+    font-size: 1.4rem;
+    overflow-wrap: anywhere;
+  }
+  .namef {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .namef input {
+    min-width: 0;
+    flex: 1 1 9rem;
+  }
+  .link {
+    background: none;
+    border: 0;
+    padding: 0;
+    min-block-size: 32px;
+    color: var(--accent);
+    text-decoration: underline;
+    font-size: 0.9rem;
+  }
+  .lv {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .lv h2 {
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+  }
+  .rt {
+    display: grid;
+    justify-items: end;
+    line-height: 1.2;
+  }
+  .rt strong {
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .delta,
+  .arrow {
+    font-size: 0.85rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .up {
+    color: var(--good);
+  }
+  .down {
+    color: var(--bad);
+  }
+  .scale {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+    margin-top: 0.7rem;
+  }
+  .seg {
+    height: 0.6rem;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--muted) 22%, transparent);
+    overflow: hidden;
+  }
+  .seg.done {
+    background: var(--accent);
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+  }
+  .trends,
+  .skills {
+    list-style: none;
+    padding: 0;
+    margin: 0.6rem 0 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+  .trends li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .chg {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+  .skills a {
+    display: grid;
+    gap: 0.2rem;
+    text-decoration: none;
+    color: inherit;
+    padding: 0.2rem 0;
+  }
+  .sl {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .sv {
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+  }
+  .sv .muted {
+    font-weight: 400;
+    font-size: 0.85rem;
+  }
+  .track {
+    height: 0.55rem;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--muted) 22%, transparent);
+    overflow: hidden;
+  }
+  .bar {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--accent);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    text-align: right;
+    padding: 0.3rem 0.2rem;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  tbody th {
+    text-align: left;
+    font-weight: 600;
+  }
+  .nums {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.75rem;
+    margin: 0.6rem 0 0;
+  }
+  .nums div {
+    display: grid;
+  }
+  .nums dt {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .nums dd {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .safe {
+    text-align: center;
+    margin: 0;
+  }
+</style>

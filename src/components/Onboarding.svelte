@@ -2,6 +2,7 @@
   // Úvodní průvodce při prvním spuštění: co aplikace umí a jak silně hraješ.
   import Icon, { type IconName } from './Icon.svelte';
   import { settings, saveSettings, stats, saveStats, go } from '../lib/store.svelte';
+  import { modal } from '../lib/modal';
 
   const LEVELS = [
     { label: 'Učím se', sub: 'Znám pravidla, hraju málo', level: 1, rating: 800 },
@@ -57,7 +58,7 @@
   }
 </script>
 
-<div class="overlay ob" role="dialog" aria-modal="true" aria-labelledby="ob-h">
+<div class="overlay ob" role="dialog" aria-modal="true" aria-labelledby="ob-h" use:modal>
   <div class="card box">
     {#if step === 0}
       <h2 id="ob-h">Vítej v Šachmatu!</h2>
@@ -122,6 +123,8 @@
   }
   .levels button {
     display: grid;
+    justify-items: start;
+    justify-content: stretch;
     text-align: left;
     gap: 0.1rem;
   }

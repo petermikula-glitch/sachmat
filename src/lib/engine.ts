@@ -49,6 +49,16 @@ export const LEVELS: { label: string; elo: string; rating: number; strength: Pla
   { label: 'Úroveň 8', elo: '≈ 2500+', rating: 2500, strength: { elo: 2600, movetime: 1500 } },
 ];
 
+/**
+ * Zpráva chyby (Error.message), když se engine opakovaně nepodařilo spustit. Volající podle ní
+ * pozná, že nemá cenu čekat, a řekne to hráči. Jiné chyby: 'zrušeno' (cancelAll), 'engine' (jednorázové selhání).
+ */
+export const ENGINE_UNAVAILABLE = 'engine-unavailable';
+/** po kolika nepovedených startech za sebou se engine hlásí jako nedostupný */
+const MAX_BOOT_FAILS = 2;
+/** nedostupný engine se zkouší spustit znovu nejvýš jednou za tuto dobu (ne při každém požadavku) */
+const RETRY_AFTER_MS = 15_000;
+
 class Engine {
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
@@ -56,6 +66,13 @@ class Engine {
   private busy = false;
   private listener: ((line: string) => void) | null = null;
   private generation = 0;
+  private bootFails = 0;
+  private lastFail = 0;
+
+  /** true, když se engine opakovaně nepodařilo spustit; po úspěšném startu je zase false */
+  get unavailable(): boolean {
+    return this.bootFails >= MAX_BOOT_FAILS;
+  }
 
   /** počet vláken, se kterými engine běží (1 = jednovláknová verze) */
   threads = 1;
@@ -67,14 +84,38 @@ class Engine {
    */
   private start(): Promise<void> {
     if (this.ready) return this.ready;
+    if (this.unavailable && Date.now() - this.lastFail < RETRY_AFTER_MS) return Promise.reject(new Error(ENGINE_UNAVAILABLE));
     const cores = navigator.hardwareConcurrency || 2;
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
     const want = Math.max(1, Math.min(ios ? 2 : 4, cores - 1));
     const multi = typeof SharedArrayBuffer !== 'undefined' && globalThis.crossOriginIsolated === true && want > 1;
-    this.ready = (multi ? this.boot('/engine/stockfish-19-lite.js', want) : Promise.reject(new Error('single'))).catch(
-      () => this.boot('/engine/stockfish-19-lite-single.js', 1),
-    );
-    return this.ready;
+    // (start workeru může selhat i synchronně – i to má skončit odmítnutím, ne výjimkou)
+    const p: Promise<void> = (multi ? Promise.resolve().then(() => this.boot('/engine/stockfish-19-lite.js', want)) : Promise.reject(new Error('single')))
+      .catch(() => this.boot('/engine/stockfish-19-lite-single.js', 1))
+      .then(
+        () => {
+          this.bootFails = 0;
+        },
+        () => {
+          // nepovedený start si nepamatujeme napořád – další požadavek to zkusí znovu
+          if (this.ready === p) this.ready = null;
+          this.bootFails++;
+          this.lastFail = Date.now();
+          const err = new Error(this.unavailable ? ENGINE_UNAVAILABLE : 'engine');
+          // co čekalo ve frontě, by se už nikdy nedočkalo
+          this.busy = false;
+          for (const j of this.queue.splice(0)) j.reject(err);
+          throw err;
+        },
+      );
+    this.ready = p;
+    return p;
+  }
+
+  /** Zkusí engine spustit znovu hned, bez čekání (např. tlačítko „Zkusit znovu“). Odmítne se, když se to nepovede. */
+  retry(): Promise<void> {
+    this.lastFail = 0;
+    return this.start();
   }
 
   private boot(url: string, threads: number): Promise<void> {
@@ -114,8 +155,9 @@ class Engine {
   /** Nahřát engine v klidu (např. když uživatel otevře obrazovku se šachovnicí). */
   warmup() {
     const idle = (globalThis as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
-    if (idle) idle(() => void this.start());
-    else setTimeout(() => void this.start(), 500);
+    const go = () => void this.start().catch(() => {});
+    if (idle) idle(go);
+    else setTimeout(go, 500);
   }
 
   private send(cmd: string) {
@@ -164,9 +206,10 @@ class Engine {
                 }
                 job.retried = true;
                 this.queue.unshift(job);
+                // když se restart nepovede, start() sám odmítne všechno ve frontě (včetně této úlohy)
                 this.start().then(
                   () => this.pump(),
-                  () => reject(new Error('engine')),
+                  () => {},
                 );
               }, ms + 10000);
               const listener = (line: string) => {
@@ -238,7 +281,10 @@ class Engine {
 
   newGame() {
     this.cancelAll();
-    this.start().then(() => this.send('ucinewgame'));
+    this.start().then(
+      () => this.send('ucinewgame'),
+      () => {},
+    );
   }
 }
 

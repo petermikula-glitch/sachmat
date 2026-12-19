@@ -82,6 +82,8 @@ export interface WoodpeckerState {
   size: number;
   /** id úloh v pevném pořadí */
   ids: string[];
+  /** rozšířené sady úloh, ze kterých sada čerpá (starší sady je nemají – dohledají se) */
+  chunks?: string[];
   rating: number;
   cycles: WoodpeckerCycle[];
 }

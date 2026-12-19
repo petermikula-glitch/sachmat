@@ -4,8 +4,12 @@
 import { ApiError, identity, register } from './online';
 
 const META = 'sachmat.sync';
-/** klíče, které se nesynchronizují (identita zařízení, technické údaje) */
-const EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.puzzleCounter', 'sachmat.installHint']);
+/** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
+const EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.installHint', 'sachmat.pushOff']);
+/** větší hodnotu server nepřijme – neposíláme ji, ať nezablokuje ostatní klíče */
+const MAX_VALUE = 1_500_000;
+/** kolik klíčů se posílá v jednom požadavku */
+const BATCH = 25;
 
 interface SyncMeta {
   enabled: boolean;
@@ -13,14 +17,24 @@ interface SyncMeta {
   lastPull: string | null;
   /** otisk hodnoty každého klíče při poslední synchronizaci */
   hashes: Record<string, string>;
+  /** čas serveru verze klíče, kterou toto zařízení naposledy vidělo nebo samo zapsalo (základ pro další zápis) */
+  bases: Record<string, string>;
+  /** klíče, které se nepodařilo odeslat, protože jsou příliš velké */
+  skipped: string[];
   lastOk: string | null;
 }
 
+const EMPTY: SyncMeta = { enabled: false, lastPull: null, hashes: {}, bases: {}, skipped: [], lastOk: null };
+
 function meta(): SyncMeta {
   try {
-    return { enabled: false, lastPull: null, hashes: {}, lastOk: null, ...JSON.parse(localStorage.getItem(META) ?? '{}') };
+    const m = { ...EMPTY, ...JSON.parse(localStorage.getItem(META) ?? '{}') } as SyncMeta;
+    if (!isObj(m.hashes)) m.hashes = {};
+    if (!isObj(m.bases)) m.bases = {};
+    if (!Array.isArray(m.skipped)) m.skipped = [];
+    return m;
   } catch {
-    return { enabled: false, lastPull: null, hashes: {}, lastOk: null };
+    return { ...EMPTY, hashes: {}, bases: {}, skipped: [] };
   }
 }
 function saveMeta(m: SyncMeta) {
@@ -32,6 +46,10 @@ export function syncEnabled(): boolean {
 }
 export function lastSync(): string | null {
   return meta().lastOk;
+}
+/** Klíče, které se při poslední synchronizaci nepodařilo odeslat (příliš velká data). */
+export function syncSkipped(): string[] {
+  return meta().skipped;
 }
 
 /** Rychlý otisk textu (FNV-1a) – stačí na poznání změny. */
@@ -68,7 +86,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 // ---------- slučování dat změněných na obou zařízeních ----------
 
 type Json = unknown;
-const isObj = (v: Json): v is Record<string, Json> => !!v && typeof v === 'object' && !Array.isArray(v);
+type Obj = Record<string, Json>;
+const isObj = (v: Json): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: Json, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const str = (v: Json): string => (typeof v === 'string' ? v : '');
 
 /** Obecné sloučení: čísla – větší hodnota (počty jen rostou), objekty – po klíčích, pole – sjednocení. */
 export function deepMerge(a: Json, b: Json): Json {
@@ -78,15 +99,25 @@ export function deepMerge(a: Json, b: Json): Json {
     return b;
   }
   if (isObj(a) && isObj(b)) {
-    const out: Record<string, Json> = { ...a };
+    const out: Obj = { ...a };
     for (const k of Object.keys(b)) out[k] = k in a ? deepMerge(a[k], b[k]) : b[k];
     return out;
   }
   return b ?? a;
 }
 
+/** Sloučení objektu po klíčích: u klíče na obou stranách rozhodne `pick`. */
+function mergeByKey(a: Json, b: Json, pick: (x: Json, y: Json) => Json): Json {
+  if (!isObj(a) || !isObj(b)) return undefined;
+  const out: Obj = { ...a };
+  for (const k of Object.keys(b)) out[k] = k in a ? pick(a[k], b[k]) : b[k];
+  return out;
+}
+
 interface MistakeLike {
   id: string;
+  fen?: string;
+  added?: string;
   ok?: number;
   fail?: number;
   due?: string;
@@ -98,8 +129,164 @@ interface RecordLike {
   moves?: number;
 }
 
-/** Sloučí hodnotu klíče změněnou lokálně (local) i na jiném zařízení (remote). */
+const MAX_MISTAKES = 400;
+
+/** Moje chyby: sjednocení podle id i pozice; vyhrává záznam, který byl víckrát procvičen. Seznam je od nejnovějších. */
+function mergeMistakes(a: Json, b: Json): Json {
+  if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
+  const tries = (x: MistakeLike) => num(x.ok) + num(x.fail);
+  const better = (x: MistakeLike, y: MistakeLike) => tries(y) > tries(x) || (tries(y) === tries(x) && str(y.due) > str(x.due));
+  const posKey = (x: MistakeLike) => str(x.fen).split(' ').slice(0, 4).join(' ');
+  const out: MistakeLike[] = [];
+  const byId = new Map<string, number>();
+  const byPos = new Map<string, number>();
+  for (const m of [...a, ...b] as MistakeLike[]) {
+    if (!isObj(m)) continue;
+    const pk = posKey(m);
+    const i = byId.get(str(m.id)) ?? (pk ? byPos.get(pk) : undefined);
+    if (i === undefined) {
+      byId.set(str(m.id), out.length);
+      if (pk) byPos.set(pk, out.length);
+      out.push(m);
+    } else if (better(out[i], m)) {
+      byId.set(str(m.id), i);
+      out[i] = m;
+    }
+  }
+  // od nejnovějších (stejně jako v aplikaci); při stejném datu zůstává pořadí: nejdřív místní
+  const sorted = out
+    .map((m, i) => ({ m, i }))
+    .sort((x, y) => (str(x.m.added) === str(y.m.added) ? x.i - y.i : str(x.m.added) > str(y.m.added) ? -1 : 1))
+    .map((x) => x.m);
+  return sorted.slice(0, MAX_MISTAKES);
+}
+
+/** Kurz: splněná lekce se nikdy nevrátí na rozpracovanou, počty jsou maxima. */
+function mergeCourse(a: Json, b: Json): Json {
+  if (!isObj(a) || !isObj(b)) return undefined;
+  const lessons = mergeByKey(isObj(a.lessons) ? a.lessons : {}, isObj(b.lessons) ? b.lessons : {}, (x, y) => {
+    if (!isObj(x)) return y;
+    if (!isObj(y)) return x;
+    const passed = x.status === 'passed' || y.status === 'passed';
+    const out: Obj = { ...y, ...x, status: passed ? 'passed' : 'started' };
+    out.practice = Math.max(num(x.practice), num(y.practice));
+    out.tries = Math.max(num(x.tries), num(y.tries));
+    if (typeof x.best === 'number' || typeof y.best === 'number') out.best = Math.max(num(x.best), num(y.best));
+    // datum splnění: to dřívější
+    const dates = [str(x.passedAt), str(y.passedAt)].filter(Boolean).sort();
+    if (passed && dates.length) out.passedAt = dates[0];
+    else delete out.passedAt;
+    return out;
+  });
+  const out: Obj = { ...b, ...a, lessons };
+  const da = isObj(a.diagnosis) ? a.diagnosis : null;
+  const db = isObj(b.diagnosis) ? b.diagnosis : null;
+  const diagnosis = da && db ? (str(db.date) > str(da.date) ? db : da) : (da ?? db);
+  if (diagnosis) out.diagnosis = diagnosis;
+  const active = [str(a.active), str(b.active)].sort()[1];
+  if (active) out.active = active;
+  return out;
+}
+
+/** Repertoár zahájení: karta ve vyšší krabičce; při shodě ta s pozdějším termínem. */
+function mergeRep(a: Json, b: Json): Json {
+  return mergeByKey(a, b, (x, y) => {
+    if (!isObj(x)) return y;
+    if (!isObj(y)) return x;
+    if (num(y.box) !== num(x.box)) return num(y.box) > num(x.box) ? y : x;
+    return str(y.due) > str(x.due) ? y : x;
+  });
+}
+
+/** Hádej tah: lepší výsledek partie (podíl bodů); při shodě novější. */
+function mergeGuess(a: Json, b: Json): Json {
+  const ratio = (r: Obj) => num(r.points) / Math.max(1, num(r.max));
+  return mergeByKey(a, b, (x, y) => {
+    if (!isObj(x)) return y;
+    if (!isObj(y)) return x;
+    if (ratio(y) !== ratio(x)) return ratio(y) > ratio(x) ? y : x;
+    return str(y.date) > str(x.date) ? y : x;
+  });
+}
+
+/** Woodpecker: stejná sada → z každého cyklu ten dál rozpracovaný; různé sady → zůstává místní. */
+function mergeWoodpecker(a: Json, b: Json): Json {
+  if (!isObj(a) || !isObj(b)) return undefined;
+  const sa = a.set;
+  const sb = b.set;
+  if (!isObj(sa)) return isObj(sb) ? { ...a, ...b } : a;
+  if (!isObj(sb)) return a;
+  const ids = (s: Obj) => (Array.isArray(s.ids) ? s.ids.join(',') : '');
+  if (!ids(sa) || ids(sa) !== ids(sb)) return a;
+  const ca = Array.isArray(sa.cycles) ? (sa.cycles as Json[]) : [];
+  const cb = Array.isArray(sb.cycles) ? (sb.cycles as Json[]) : [];
+  const score = (c: Json) => (isObj(c) ? (c.finished ? 1e9 : 0) + num(c.pos) : -1);
+  const cycles: Json[] = [];
+  for (let i = 0; i < Math.max(ca.length, cb.length); i++) cycles.push(score(cb[i]) > score(ca[i]) ? cb[i] : ca[i]);
+  return { ...b, ...a, set: { ...sb, ...sa, cycles } };
+}
+
+/** Deník: sjednocení podle data a textu; odpověď na připomenutí se neztratí. */
+function mergeJournal(a: Json, b: Json): Json {
+  if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
+  const out: Obj[] = [];
+  const seen = new Map<string, number>();
+  for (const j of [...a, ...b]) {
+    if (!isObj(j)) continue;
+    const k = `${str(j.date)}|${str(j.text)}`;
+    const i = seen.get(k);
+    if (i === undefined) {
+      seen.set(k, out.length);
+      out.push(j);
+    } else if (!out[i].recall && j.recall) out[i] = { ...out[i], recall: j.recall };
+  }
+  return out
+    .map((j, i) => ({ j, i }))
+    .sort((x, y) => (str(x.j.date) === str(y.j.date) ? x.i - y.i : str(x.j.date) < str(y.j.date) ? -1 : 1))
+    .map((x) => x.j)
+    .slice(-400);
+}
+
+/** Chyby podle zahájení: u každého zahájení sjednocení, posledních 6. */
+function mergeOpeningMemory(a: Json, b: Json): Json {
+  return mergeByKey(a, b, (x, y) => {
+    if (!Array.isArray(x)) return y;
+    if (!Array.isArray(y)) return x;
+    const seen = new Set<string>();
+    const out: Obj[] = [];
+    for (const m of [...x, ...y]) {
+      if (!isObj(m)) continue;
+      const k = `${str(m.date)}|${num(m.moveNo)}|${str(m.san)}|${str(m.kind)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(m);
+    }
+    return out
+      .map((m, i) => ({ m, i }))
+      .sort((p, q) => (str(p.m.date) === str(q.m.date) ? p.i - q.i : str(p.m.date) < str(q.m.date) ? -1 : 1))
+      .map((p) => p.m)
+      .slice(-6);
+  });
+}
+
+/** Rozehraná partie: když je jedna verze pokračováním druhé, platí ta delší; jinak verze z jiného zařízení. */
+function mergeGame(a: Json, b: Json): Json {
+  if (!isObj(a) || !isObj(b)) return undefined;
+  const ma = a.moves;
+  const mb = b.moves;
+  if (!Array.isArray(ma) || !Array.isArray(mb) || a.startFen !== b.startFen || a.myColor !== b.myColor) return undefined;
+  const [short, long] = ma.length <= mb.length ? [ma, mb] : [mb, ma];
+  if (!short.every((u, i) => u === long[i])) return undefined;
+  if (ma.length !== mb.length) return ma.length > mb.length ? a : b;
+  // stejné tahy: dál je ta verze, která už má výsledek / rozbor
+  const done = (g: Obj) => (g.result ? 1 : 0) + (g.reviewed ? 1 : 0) + (g.recorded ? 1 : 0);
+  return done(a) > done(b) ? a : b;
+}
+
+/** Sloučí hodnotu klíče změněnou lokálně (local) i na jiném zařízení (remote). Nikdy nevyhodí chybu. */
 export function mergeValue(key: string, local: string, remote: string): string {
+  // datum poslední zálohy je prostý text (ne JSON): platí pozdější
+  if (key === 'sachmat.lastBackup') return local > remote ? local : remote;
   let a: Json, b: Json;
   try {
     a = JSON.parse(local);
@@ -107,45 +294,97 @@ export function mergeValue(key: string, local: string, remote: string): string {
   } catch {
     return remote;
   }
+  try {
+    const merged = mergeParsed(key, a, b);
+    return merged === undefined ? remote : JSON.stringify(merged);
+  } catch {
+    // nečekaný tvar dat – platí verze z jiného zařízení
+    return remote;
+  }
+}
+
+/** Vrací sloučenou hodnotu, nebo undefined = „platí verze z jiného zařízení“. */
+function mergeParsed(key: string, a: Json, b: Json): Json {
   switch (key) {
-    case 'sachmat.mistakes': {
-      if (!Array.isArray(a) || !Array.isArray(b)) return remote;
-      const map = new Map<string, MistakeLike>();
-      for (const m of [...(a as MistakeLike[]), ...(b as MistakeLike[])]) {
-        const prev = map.get(m.id);
-        const tries = (x: MistakeLike) => (x.ok ?? 0) + (x.fail ?? 0);
-        // vyhrává záznam, který byl víckrát procvičen (nese novější stav opakování)
-        if (!prev || tries(m) > tries(prev) || (tries(m) === tries(prev) && (m.due ?? '') > (prev.due ?? ''))) map.set(m.id, m);
-      }
-      return JSON.stringify([...map.values()].slice(-400));
-    }
+    case 'sachmat.mistakes':
+      return mergeMistakes(a, b);
     case 'sachmat.history': {
-      if (!Array.isArray(a) || !Array.isArray(b)) return remote;
+      if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
       const map = new Map<string, RecordLike>();
       for (const r of [...(a as RecordLike[]), ...(b as RecordLike[])])
-        map.set(r.key ?? `${r.date}|${r.accuracy}|${r.moves}`, r);
-      return JSON.stringify([...map.values()].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)).slice(-300));
+        if (isObj(r)) map.set(r.key ?? `${r.date}|${r.accuracy}|${r.moves}`, r);
+      return [...map.values()].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)).slice(-300);
     }
     case 'sachmat.stats': {
-      if (!isObj(a) || !isObj(b)) return remote;
-      const merged = deepMerge(a, b) as Record<string, Json>;
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const merged = deepMerge(a, b) as Obj;
       // rating úloh není součet – vezmeme ho ze zařízení, kde bylo vyřešeno víc úloh
-      const n = (x: Record<string, Json>) => Number(x.puzzlesSolved ?? 0) + Number(x.puzzlesFailed ?? 0);
+      const n = (x: Obj) => Number(x.puzzlesSolved ?? 0) + Number(x.puzzlesFailed ?? 0);
       const src = n(a) >= n(b) ? a : b;
       merged.puzzleRating = src.puzzleRating;
       merged.puzzleStreak = src.puzzleStreak;
-      return JSON.stringify(merged);
+      // odhad ratingu z partií taky ne: platí ze zařízení, kde bylo odehráno víc partií
+      const src2 = num(a.games) >= num(b.games) ? a : b;
+      if (typeof src2.gameRating === 'number') merged.gameRating = src2.gameRating;
+      return merged;
     }
+    case 'sachmat.course':
+      return mergeCourse(a, b);
+    case 'sachmat.rep':
+      return mergeRep(a, b);
+    case 'sachmat.plans':
+      // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
+      return mergeByKey(a, b, (x, y) => x === true || y === true);
+    case 'sachmat.guess':
+      return mergeGuess(a, b);
+    case 'sachmat.woodpecker':
+      return mergeWoodpecker(a, b);
+    case 'sachmat.journal':
+      return mergeJournal(a, b);
+    case 'sachmat.openingMemory':
+      return mergeOpeningMemory(a, b);
+    case 'sachmat.evalStats': {
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const merged = deepMerge(a, b) as Obj;
+      if (Array.isArray(merged.seen)) merged.seen = merged.seen.slice(-380);
+      return merged;
+    }
+    case 'sachmat.resume':
+      // místo, kde hráč skončil: u každého klíče novější záznam podle času `t`
+      return mergeByKey(a, b, (x, y) => {
+        if (!isObj(x)) return y;
+        if (!isObj(y)) return x;
+        const tx = x.t as string | number | undefined;
+        const ty = y.t as string | number | undefined;
+        if (ty === undefined || ty === null) return x;
+        if (tx === undefined || tx === null) return y;
+        return ty > tx ? y : x;
+      });
+    case 'sachmat.profileLog':
+      // den → záznam: zůstanou oba, u stejného dne místní
+      return isObj(a) && isObj(b) ? { ...b, ...a } : undefined;
+    case 'sachmat.onlineCounted':
+      return Array.isArray(a) && Array.isArray(b) ? [...new Set([...a, ...b])].slice(-300) : undefined;
+    case 'sachmat.game':
+      return mergeGame(a, b);
+    case 'sachmat.puzzleCounter':
+      return typeof a === 'number' && typeof b === 'number' ? Math.max(a, b) : undefined;
+    case 'sachmat.typicalDone':
+      return Array.isArray(a) && Array.isArray(b) ? deepMerge(a, b) : undefined;
     case 'sachmat.themeStats':
     case 'sachmat.drill':
     case 'sachmat.endgames':
     case 'sachmat.kinds':
     case 'sachmat.kindDays':
     case 'sachmat.puzzles':
-      return JSON.stringify(deepMerge(a, b));
+    case 'sachmat.technique':
+    case 'sachmat.thinking':
+    case 'sachmat.bookPos':
+    case 'sachmat.changed':
+      return isObj(a) && isObj(b) ? deepMerge(a, b) : undefined;
     default:
-      // nastavení, rozehraná partie apod.: platí novější změna z jiného zařízení
-      return remote;
+      // nastavení apod.: platí novější změna z jiného zařízení
+      return undefined;
   }
 }
 
@@ -168,6 +407,12 @@ export function pushOnly(): Promise<boolean> {
   return running;
 }
 
+interface PulledItem {
+  key: string;
+  value: string;
+  updatedAt?: string;
+}
+
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
   if (!m.enabled || !identity()) return false;
@@ -175,13 +420,16 @@ async function doSync(pull: boolean): Promise<boolean> {
 
   // 1) stáhnout změny z ostatních zařízení
   if (pull) {
-    const pulled = await call<{ serverTime: string; items: { key: string; value: string }[] }>(
-      `sync?since=${encodeURIComponent(m.lastPull ?? '')}`,
-    );
+    const pulled = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(m.lastPull ?? '')}`);
     for (const it of pulled.items) {
       if (EXCLUDED.has(it.key)) continue;
-      const local = localStorage.getItem(it.key);
       const remoteHash = hash(it.value);
+      // tuhle verzi ze serveru teď známe – další zápis klíče staví na ní
+      if (it.updatedAt) m.bases[it.key] = it.updatedAt;
+      // Ozvěna: server vrací hodnotu, kterou toto zařízení samo naposledy odeslalo (nebo už jednou převzalo).
+      // Místní hodnota je stejná nebo novější – nesmí se přepsat starší verzí.
+      if (remoteHash === m.hashes[it.key]) continue;
+      const local = localStorage.getItem(it.key);
       if (local === null || hash(local) === m.hashes[it.key]) {
         // tady se od poslední synchronizace nic nezměnilo → převezmeme verzi z jiného zařízení
         if (local !== it.value) {
@@ -202,19 +450,31 @@ async function doSync(pull: boolean): Promise<boolean> {
   }
 
   // 2) odeslat, co se tady změnilo
-  const items: { key: string; value: string }[] = [];
+  const items: { key: string; value: string; base?: string }[] = [];
+  const skipped: string[] = [];
   for (const k of syncKeys()) {
     const v = localStorage.getItem(k);
-    if (v !== null && hash(v) !== m.hashes[k]) items.push({ key: k, value: v });
+    if (v === null || hash(v) === m.hashes[k]) continue;
+    if (v.length > MAX_VALUE) skipped.push(k);
+    else items.push({ key: k, value: v, base: m.bases[k] });
   }
-  if (items.length) {
-    const r = await call<{ saved: string[]; conflicts: string[] }>('sync', {
+  for (let i = 0; i < items.length; i += BATCH) {
+    const batch = items.slice(i, i + BATCH);
+    const r = await call<{ saved: string[]; conflicts: string[]; times?: Record<string, string>; rejected?: string[] }>('sync', {
       method: 'POST',
-      body: JSON.stringify({ items, base: m.lastPull }),
+      // `base` u položky: verze klíče, kterou zařízení zná; `base` celkově: pro starší server
+      body: JSON.stringify({ items: batch, base: m.lastPull }),
     });
     // konflikty (změněné mezitím jinde) se sloučí při příští úplné synchronizaci
-    for (const it of items) if (r.saved.includes(it.key)) m.hashes[it.key] = hash(it.value);
+    for (const it of batch) {
+      if (!r.saved.includes(it.key)) continue;
+      m.hashes[it.key] = hash(it.value);
+      // čas zápisu ze serveru = základ pro příští zápis (starší server ho nevrací → příště rozhodne stažení)
+      if (r.times?.[it.key]) m.bases[it.key] = r.times[it.key];
+    }
+    for (const k of r.rejected ?? []) skipped.push(k);
   }
+  m.skipped = skipped;
   m.lastOk = new Date().toISOString();
   saveMeta(m);
   return changedLocal;
@@ -230,7 +490,7 @@ export async function enableSync(): Promise<void> {
 }
 
 export function disableSync() {
-  saveMeta({ enabled: false, lastPull: null, hashes: {}, lastOk: null });
+  saveMeta({ ...EMPTY, hashes: {}, bases: {}, skipped: [] });
 }
 
 export async function createLinkCode(): Promise<{ code: string; expiresAt: string }> {
@@ -257,7 +517,7 @@ export async function claimLinkCode(code: string): Promise<void> {
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   localStorage.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
   // prázdné otisky = všechna místní data se berou jako změněná a sloučí se s daty z druhého zařízení
-  saveMeta({ enabled: true, lastPull: null, hashes: {}, lastOk: null });
+  saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });
   await syncNow();
 }
 

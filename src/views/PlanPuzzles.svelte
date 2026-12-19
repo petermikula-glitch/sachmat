@@ -159,7 +159,7 @@
   }
   .idea {
     background: rgba(116, 192, 252, 0.12);
-    border-left: 4px solid #74c0fc;
+    border-left: 4px solid var(--c-blue);
     padding: 0.5rem 0.7rem;
     border-radius: var(--radius);
   }

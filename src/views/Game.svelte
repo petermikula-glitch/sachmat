@@ -6,7 +6,7 @@
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
-  import { engine, LEVELS, type Analysis } from '../lib/engine';
+  import { engine, LEVELS, ENGINE_UNAVAILABLE, type Analysis } from '../lib/engine';
   import { bookBand, bookMove, chooseHumanMove, loadBook } from '../lib/human';
   import {
     reviewMove,
@@ -47,6 +47,7 @@
   } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
+  import { modal } from '../lib/modal';
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
@@ -73,6 +74,8 @@
     reviewed?: boolean;
     /** přesnost a historie partie už jsou zapsané ve statistikách */
     recorded?: boolean;
+    /** naostro na čas: zbývající čas (ms) a přídavek za tah */
+    clock?: { me: number; opp: number; inc: number; label: string };
   }
 
   interface Msg {
@@ -133,10 +136,41 @@
   /** partie naostro: během hry žádné rady, nápovědy ani hodnocení */
   const real = $derived(game.mode === 'real');
   const live = $derived(real && !game.result);
+
+  // ---------- hodiny (jen naostro) ----------
+  const CLOCKS: { id: string; label: string; min: number; inc: number }[] = [
+    { id: 'none', label: 'Bez hodin', min: 0, inc: 0 },
+    { id: '5+3', label: '5 + 3', min: 5, inc: 3 },
+    { id: '10+5', label: '10 + 5', min: 10, inc: 5 },
+    { id: '15+10', label: '15 + 10', min: 15, inc: 10 },
+    { id: '30+0', label: '30 min', min: 30, inc: 0 },
+  ];
+  let newClock = $state(settings.realClock ?? '15+10');
+  /** můj zbývající čas v ms (běží jen, když jsem na tahu a aplikace je vidět) */
+  let myMs = $state(0);
+  let oppMs = $state(0);
+  const fmtClock = (ms: number) => {
+    const t = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  };
   /** průchod dohranou partií s trenérem */
   let walk = $state(false);
   /** naostro: průběh rozboru celé partie [hotovo, celkem] */
   let reviewProgress = $state<[number, number] | null>(null);
+  let reviewFailed = $state(false);
+  /** šachový motor se nepodařilo spustit – partie čeká a hráč to vidí */
+  let engineDown = $state(false);
+  async function retryEngine() {
+    engineDown = false;
+    try {
+      await engine.retry();
+    } catch {
+      engineDown = true;
+      return;
+    }
+    if (!game.result && turn !== game.myColor) void engineMove(liveFen);
+    else if (game.result && game.mode === 'real' && !game.reviewed) void runFullReview();
+  }
   let reviewSignal = { cancelled: false };
 
   // ---- úkoly od trenéra: navádění otázkami, „Co hrozí?“, „Proč tento tah?“ ----
@@ -352,6 +386,10 @@
     if (game.mode === 'real') {
       // naostro: žádný rozbor během hry – trenér se podívá až po partii
       game.reviews[game.moves.length - 1] = null;
+      if (game.clock) {
+        myMs += game.clock.inc;
+        game.clock.me = myMs;
+      }
       save();
       if (!checkEnd()) await engineMove(r.chess.fen());
       return;
@@ -458,6 +496,13 @@
       const r = tryMove(fenNow, a.bestmove)!;
       game.moves.push(a.bestmove);
       game.reviews[game.moves.length - 1] = null;
+      if (game.clock) {
+        // soupeř „přemýšlí“ úměrně zbývajícímu času, ale na čas neprohrává
+        const used = (oppMs / 35) * (0.5 + Math.random());
+        oppMs = Math.max(15_000, oppMs - used) + game.clock.inc;
+        game.clock.opp = oppMs;
+        game.clock.me = myMs;
+      }
       if (r.chess.inCheck()) sound.check();
       else if (r.move.captured) sound.capture();
       else sound.move();
@@ -469,7 +514,8 @@
       if (settings.threatPrompt || settings.askWhy) maybePromptThreat();
     } catch (e) {
       busy = 'none';
-      if ((e as Error).message !== 'zrušeno') console.error(e);
+      if ((e as Error).message === ENGINE_UNAVAILABLE || engine.unavailable) engineDown = true;
+      else if ((e as Error).message !== 'zrušeno') console.error(e);
     }
   }
 
@@ -613,7 +659,8 @@
   }
 
   function checkEnd(): boolean {
-    const c = new Chess(liveFen);
+    // instance s celou historií tahů – jinak by se nepoznalo trojí opakování pozice
+    const c = positions.chess;
     if (!c.isGameOver()) return false;
     let result: string;
     let outcome: 'win' | 'loss' | 'draw';
@@ -629,7 +676,7 @@
           ? 'Remíza – trojí opakování pozice.'
           : c.isInsufficientMaterial()
             ? 'Remíza – nedostatek materiálu.'
-            : 'Remíza.';
+            : 'Remíza – 50 tahů bez braní a tahu pěšcem.';
     }
     finish(result, outcome);
     return true;
@@ -678,7 +725,7 @@
         stats.blundersPlayed += mine.filter((r) => r.cls === 'blunder').length;
         addMistakes(game.reviews, 'hra', 'partie naostro');
       }
-      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label });
+      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' });
       saveStats();
       save();
     }
@@ -691,6 +738,7 @@
     const no = gameNo;
     reviewSignal.cancelled = true;
     const sig = (reviewSignal = { cancelled: false });
+    reviewFailed = false;
     reviewProgress = [0, 1];
     try {
       const res = await reviewGameFull(
@@ -709,8 +757,12 @@
       reviewProgress = null;
       save();
       afterReview(game.outcome ?? 'draw');
-    } catch {
-      if (no === gameNo) reviewProgress = null;
+    } catch (e) {
+      if (no === gameNo) {
+        reviewProgress = null;
+        // přerušení (odchod ze stránky, nová partie) není chyba; pád motoru ano
+        if ((e as Error).message !== 'zrušeno' && !sig.cancelled) reviewFailed = true;
+      }
     }
   }
 
@@ -864,16 +916,28 @@
     analyseBefore();
   }
 
-  function startNew(fenStart = START) {
+  function confirmNew() {
+    if (reviewProgress && !confirm('Trenér ještě rozebírá poslední partii. Když začneš novou, její hodnocení se nezapíše. Začít novou?')) return;
+    startNew();
+  }
+
+  function startNew(fenStart = START, fromPosition = false) {
+    // pozice z knížky či cvičení se hraje vždy s trenérem a nemění výchozí nastavení
+    const mode = fromPosition ? 'coach' : newMode;
     engine.newGame();
     const color = newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
-    settings.color = newColor;
-    settings.level = newLevel;
-    settings.opponentStyle = newStyle;
-    settings.gameMode = newMode;
-    saveSettings();
+    if (!fromPosition) {
+      settings.color = newColor;
+      settings.level = newLevel;
+      settings.opponentStyle = newStyle;
+      settings.gameMode = newMode;
+      settings.realClock = newClock;
+      saveSettings();
+    }
+    const ck = mode === 'real' ? CLOCKS.find((c) => c.id === newClock && c.min > 0) : undefined;
     reviewSignal.cancelled = true;
     reviewProgress = null;
+    reviewFailed = false;
     walk = false;
     game = {
       startFen: fenStart,
@@ -881,12 +945,15 @@
       myColor: color,
       level: newLevel,
       style: newStyle,
-      mode: newMode,
+      mode: mode,
       reviews: [],
       result: null,
       tips: [],
       counted: false,
+      ...(ck ? { clock: { me: ck.min * 60_000, opp: ck.min * 60_000, inc: ck.inc * 1000, label: ck.label } } : {}),
     };
+    myMs = game.clock?.me ?? 0;
+    oppMs = game.clock?.opp ?? 0;
     messages = [];
     clearPopups();
     gameNo++;
@@ -909,7 +976,7 @@
     const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : ''}.`;
     say(
       'coach',
-      newMode === 'real'
+      mode === 'real'
         ? [
             vs,
             'Hraješ naostro: žádné nápovědy, varování ani vracení tahů. Hraj s tím, co ses naučil.',
@@ -922,13 +989,13 @@
               : 'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
             'Před každým tahem si projdi: Co chtěl soupeř? Šachy, braní, hrozby – jeho i moje.',
           ],
-      newMode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
+      mode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
       undefined,
       true,
     );
     const turnNow = fenStart.split(' ')[1];
     if (turnNow !== color) engineMove(fenStart);
-    else if (newMode !== 'real') analyseBefore();
+    else if (mode !== 'real') analyseBefore();
   }
 
   function selectPly(p: number) {
@@ -956,15 +1023,28 @@
       pending.fen = null;
       pending.lines = undefined;
       pending.title = undefined;
-      newColor = f.split(' ')[1] as 'w' | 'b';
-      startNew(f);
-      if (note) say('tip', note.lines, note.title ?? 'Plán', undefined, true);
-      return;
+      // rozehranou (nebo ještě nerozebranou) partii nepřepíšeme bez zeptání
+      const unfinished = game.moves.length >= 2 && (!game.result || (game.mode === 'real' && !game.recorded));
+      if (
+        !unfinished ||
+        confirm(
+          game.result
+            ? 'Poslední partie naostro ještě není rozebraná. Začít novou pozici a o její hodnocení přijít?'
+            : 'Máš rozehranou partii. Zahrát si tuto pozici a rozehranou partii zahodit?',
+        )
+      ) {
+        newColor = f.split(' ')[1] as 'w' | 'b';
+        startNew(f, true);
+        if (note) say('tip', note.lines, note.title ?? 'Plán', undefined, true);
+        return;
+      }
     }
     if (!loadGame()) {
       showNew = true;
       return;
     }
+    myMs = game.clock?.me ?? 0;
+    oppMs = game.clock?.opp ?? 0;
     if (game.result && game.mode === 'real' && !game.reviewed) void runFullReview();
     else if (game.result) void computeEvals();
     if (!game.result) {
@@ -980,9 +1060,40 @@
     engine.cancelAll();
   });
 
+  // Hodiny naostro: běží jen na mém tahu a jen když je aplikace vidět (telefonát partii neprohraje).
+  $effect(() => {
+    if (!game.clock || game.result || showNew || turn !== game.myColor || busy !== 'none' || !game.moves.length) return;
+    let last = performance.now();
+    let sinceSave = 0;
+    const t = setInterval(() => {
+      const now = performance.now();
+      const dt = now - last;
+      last = now;
+      if (document.hidden || dt > 2000) return;
+      myMs -= dt;
+      sinceSave += dt;
+      if (myMs <= 0) {
+        myMs = 0;
+        if (game.clock) game.clock.me = 0;
+        engine.cancelAll();
+        finish('Prohrál jsi na čas.', 'loss');
+        return;
+      }
+      if (sinceSave > 5000 && game.clock) {
+        sinceSave = 0;
+        game.clock.me = myMs;
+        save();
+      }
+    }, 250);
+    return () => {
+      clearInterval(t);
+      if (game.clock && !game.result) game.clock.me = myMs;
+    };
+  });
+
   // Pojistka proti zaseknutí: je na tahu soupeř a nic se nepočítá → po chvilce táhne.
   $effect(() => {
-    if (busy !== 'none' || guard || showNew || game.result || turn === game.myColor) return;
+    if (busy !== 'none' || guard || showNew || game.result || turn === game.myColor || engine.unavailable || engineDown) return;
     const f = liveFen;
     const t = setTimeout(() => {
       if (!destroyed && busy === 'none' && !guard && !game.result && liveFen === f && turn !== game.myColor) void engineMove(f);
@@ -1080,7 +1191,7 @@
       else if (viewPly !== null) viewPly = null;
       return;
     }
-    if (showNew || guard) return;
+    if (showNew || guard || reflect) return;
     const k = e.key.toLowerCase();
     if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowRight') step(1);
@@ -1117,6 +1228,18 @@
         />
       </div>
     </div>
+    {#if real && game.clock}
+      <div class="clocks" aria-label="Hodiny">
+        <span class="clock" class:run={!game.result && turn !== game.myColor}>Soupeř <strong>{fmtClock(oppMs)}</strong></span>
+        <span class="clock" class:run={!game.result && turn === game.myColor} class:low={myMs < 30_000 && !game.result}>Ty <strong>{fmtClock(myMs)}</strong></span>
+      </div>
+    {/if}
+    {#if engineDown && !game.result}
+      <div class="engine-down" role="alert">
+        Šachový motor se nepodařilo spustit, soupeř proto netáhne. Zkontroluj připojení.
+        <button class="primary" onclick={retryEngine}>Zkusit znovu</button>
+      </div>
+    {/if}
     <div class="status" aria-live="polite">
       {#if game.result}
         <strong>{game.result}</strong>
@@ -1168,7 +1291,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} progress={reviewProgress} onwalk={reviewProgress ? undefined : startWalk} />
+      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1307,7 +1430,7 @@
 {/if}
 
 {#if reflect && !showNew}
-  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="refl-h">
+  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="refl-h" use:modal>
     <div class="dialog reflect">
       <h2 id="refl-h">Nejdřív ty, pak engine</h2>
       {#if !reflect.result}
@@ -1354,7 +1477,7 @@
 {/if}
 
 {#if guard}
-  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="guard-title">
+  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="guard-title" use:modal>
     <div class="dialog guard">
       <h2 id="guard-title">✋ Zastav se!</h2>
       <p>Tah <strong>{guard.review.san}</strong> je {guard.review.cls === 'blunder' ? 'hrubá chyba' : 'chyba'}.</p>
@@ -1373,7 +1496,7 @@
 {/if}
 
 {#if showNew}
-  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title">
+  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
     <div class="dialog">
       <h2 id="new-title">Nová partie</h2>
       <fieldset>
@@ -1415,6 +1538,17 @@
             : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}
         </p>
       </fieldset>
+      {#if newMode === 'real'}
+        <fieldset>
+          <legend>Hodiny</legend>
+          <div class="seg">
+            {#each CLOCKS as c}
+              <label><input type="radio" bind:group={newClock} value={c.id} /> {c.label}</label>
+            {/each}
+          </div>
+          <p class="muted small hint">Minuty na partii + sekundy za každý tah. Čas běží jen tobě na tahu; když aplikaci opustíš, hodiny se zastaví.</p>
+        </fieldset>
+      {/if}
       {#if newMode === 'coach'}
       <label class="field">
         Strážce pozornosti
@@ -1426,7 +1560,7 @@
       </label>
       {/if}
       <div class="row">
-        <button class="primary" onclick={() => startNew()}>Začít</button>
+        <button class="primary start" onclick={confirmNew}>Začít</button>
         {#if loadGame()}<button onclick={() => (showNew = false)}>Zrušit</button>{/if}
       </div>
     </div>
@@ -1532,8 +1666,8 @@
   .mv {
     background: none;
     border: 0;
-    padding: 0.15rem 0.3rem;
-    min-block-size: 32px;
+    padding: 0.15rem 0.45rem;
+    min-block-size: 40px;
     min-inline-size: 0;
     color: var(--text);
     font: inherit;
@@ -1548,17 +1682,17 @@
     margin-left: 1px;
   }
   .mv.blunder sup {
-    color: #ff6b6b;
+    color: var(--bad);
   }
   .mv.mistake sup {
-    color: #ffa94d;
+    color: var(--warn);
   }
   .mv.inaccuracy sup {
-    color: #ffd43b;
+    color: var(--c-yellow);
   }
   .mv.best sup,
   .mv.good sup {
-    color: #69db7c;
+    color: var(--good);
   }
   .mv.empty {
     color: var(--muted);
@@ -1583,13 +1717,13 @@
     margin: 0.2rem 0;
   }
   .msg.good {
-    border-color: #69db7c;
+    border-color: var(--good);
   }
   .msg.warn {
-    border-color: #ff8787;
+    border-color: var(--bad);
   }
   .msg.tip {
-    border-color: #74c0fc;
+    border-color: var(--c-blue);
   }
   .msg.coach {
     border-color: var(--accent);
@@ -1599,7 +1733,7 @@
     gap: 0.5rem;
   }
   .guard h2 {
-    color: #ff8787;
+    color: var(--bad);
   }
   fieldset {
     border: 0;
@@ -1633,6 +1767,48 @@
   .mode:has(input:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  .engine-down {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 0.4rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 12px;
+    border: 1px solid var(--bad);
+    background: color-mix(in srgb, var(--bad) 10%, var(--panel));
+    font-size: 0.9rem;
+  }
+  .row .start {
+    flex: 1 1 8rem;
+  }
+  .clocks {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.25rem 0;
+  }
+  .clock {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.15rem 0.7rem;
+    border-radius: 99px;
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock strong {
+    font-size: 1.05rem;
+    color: var(--text);
+  }
+  .clock.run {
+    outline: 2px solid var(--accent);
+  }
+  .clock.low strong {
+    color: var(--bad);
   }
   .real-chip {
     font-size: 0.75rem;
@@ -1674,10 +1850,10 @@
     font-size: 0.75em;
   }
   .verdict.blunder sup {
-    color: #ff6b6b;
+    color: var(--bad);
   }
   .verdict.mistake sup {
-    color: #ffa94d;
+    color: var(--warn);
   }
   .verdict.inaccuracy sup {
     color: #e0b000;

@@ -2,12 +2,15 @@
   import { KIND_INFO, KIND_WEEK } from '../lib/coach';
   import { kindDays, weeklyBlindSpot } from '../lib/training.svelte';
 
+  /** téma úloh, které už dnes nabízí denní plán – stejnou věc neříkáme dvakrát */
+  let { skipFilter }: { skipFilter?: string } = $props();
+
   const spot = $derived((void kindDays, weeklyBlindSpot()));
   const w = $derived(spot ? KIND_WEEK[spot.kind] : null);
   const href = $derived(w ? (w.filter ? `#/ulohy?filtr=${w.filter}&serie=5` : KIND_INFO[spot!.kind].drill) : '#/ulohy');
 </script>
 
-{#if spot && w}
+{#if spot && w && !(skipFilter && w.filter === skipFilter)}
   <a class="card spot" {href}>
     <span class="eye" aria-hidden="true">👁</span>
     <span class="grow">

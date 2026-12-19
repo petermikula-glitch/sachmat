@@ -1,42 +1,83 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
-  import { loadPuzzles, type Puzzle } from '../content/puzzles';
+  import { loadBasePuzzles, findPuzzles, type Puzzle } from '../content/puzzles';
   import { woodpecker, saveWoodpecker, pickWoodpeckerSet, nextTarget, formatMs, type WoodpeckerCycle } from '../lib/drills.svelte';
   import { stats, bumpDay, today } from '../lib/store.svelte';
   import { recordThemes } from '../lib/training.svelte';
   import { keepAwake } from '../lib/device';
 
   const SIZES = [50, 100, 200];
+  /** úlohy aktuální sady podle id */
   let byId = $state<Map<string, Puzzle>>(new Map());
+  /** základní výběr úloh – z něj se tvoří nové sady (je v aplikaci i offline) */
+  let basePool: Puzzle[] = [];
   let loading = $state(true);
+  /** úlohy sady, které se nepodařilo najít */
+  let missing = $state<string[]>([]);
+  /** rozšířené sady úloh, které se nepodařilo stáhnout (offline) */
+  let failed = $state<string[]>([]);
   let solving = $state(false);
   let size = $state(100);
   let confirmReset = $state(false);
+  let createError = $state('');
   let sessionCount = 0;
 
   const set = $derived(woodpecker.set);
   const cycle = $derived<WoodpeckerCycle | undefined>(set?.cycles.find((c) => !c.finished));
   const puzzle = $derived(set && cycle ? byId.get(set.ids[cycle.pos]) : undefined);
   const target = $derived(set ? nextTarget(set.cycles) : null);
+  /** sada je celá k dispozici – jen tehdy se dá řešit (žádná úloha se potichu nepřeskakuje) */
+  const ready = $derived(!loading && !missing.length);
+
+  /** Dohledá úlohy sady; starší sady mohou potřebovat rozšířené sady úloh, které se teprve stáhnou. */
+  async function resolveSet() {
+    const s = woodpecker.set;
+    if (!s) {
+      missing = [];
+      failed = [];
+      return;
+    }
+    loading = true;
+    try {
+      const r = await findPuzzles($state.snapshot(s.ids), s.chunks ? $state.snapshot(s.chunks) : []);
+      byId = r.found;
+      missing = r.missing;
+      failed = r.failed;
+    } finally {
+      loading = false;
+    }
+  }
 
   onMount(async () => {
-    const all = await loadPuzzles();
-    byId = new Map(all.map((p) => [p.id, p]));
+    basePool = await loadBasePuzzles();
+    await resolveSet();
     loading = false;
   });
 
   function create() {
-    const all = [...byId.values()].filter((p) => p.source !== 'vlastni');
+    // jen ze základního výběru: sada pak funguje vždy stejně, i bez připojení
+    const all = basePool.filter((p) => p.source !== 'vlastni');
+    if (!all.length) {
+      createError = 'Databázi úloh se nepodařilo načíst. Zkus to znovu, až budeš připojený.';
+      void loadBasePuzzles().then((list) => (basePool = list));
+      return;
+    }
+    createError = '';
     const rating = stats.puzzleRating;
     const ids = pickWoodpeckerSet(all, rating, size, Date.now() % 100000);
-    woodpecker.set = { size: ids.length, ids, rating, cycles: [] };
+    woodpecker.set = { size: ids.length, ids, chunks: [], rating, cycles: [] };
     saveWoodpecker();
     confirmReset = false;
+    solving = false;
+    const idSet = new Set(ids);
+    byId = new Map(all.filter((p) => idSet.has(p.id)).map((p) => [p.id, p]));
+    missing = [];
+    failed = [];
   }
 
   function startCycle() {
-    if (!set) return;
+    if (!set || !ready) return;
     set.cycles = [...set.cycles, { started: today(), ms: 0, pos: 0, solved: 0, failed: [] }];
     saveWoodpecker();
     solving = true;
@@ -63,9 +104,29 @@
     saveWoodpecker();
   }
 
-  // přeskočit úlohu, která v databázi chybí (např. po aktualizaci dat)
+  /**
+   * Úlohy, které už v databázi opravdu nejsou (všechny sady se načetly a úloha v nich není),
+   * může hráč ze sady vyřadit – výslovně, nikdy se nepřeskakují samy.
+   */
+  function dropMissing() {
+    const s = woodpecker.set;
+    if (!s || failed.length || !missing.length) return;
+    const gone = new Set(missing);
+    const goneBefore = (pos: number) => s.ids.slice(0, pos).filter((id) => gone.has(id)).length;
+    for (const c of s.cycles) {
+      if (c.finished) continue;
+      c.pos -= goneBefore(c.pos);
+    }
+    s.ids = s.ids.filter((id) => !gone.has(id));
+    s.size = s.ids.length;
+    for (const c of s.cycles) if (!c.finished && c.pos >= s.ids.length && c.pos > 0) c.finished = today();
+    saveWoodpecker();
+    missing = [];
+  }
+
+  // úloha není k dispozici (nemělo by nastat – řešení se spouští jen s úplnou sadou): zpět na přehled, nic se nepřeskakuje
   $effect(() => {
-    if (!loading && solving && cycle && set && !puzzle) next();
+    if (!loading && solving && cycle && set && !puzzle) solving = false;
   });
 
   $effect(() => (solving ? keepAwake() : undefined));
@@ -105,6 +166,7 @@
           {/each}
         </div>
         <div class="row"><button class="primary" onclick={create}>Vytvořit sadu</button></div>
+        {#if createError}<p class="muted small" role="alert">{createError}</p>{/if}
       </div>
     {:else}
       <div class="card">
@@ -124,7 +186,24 @@
             </tbody>
           </table>
         {/if}
-        {#if cycle}
+        {#if missing.length}
+          <div class="warn" role="alert">
+            {#if failed.length}
+              <p>
+                <strong>Sadu teď nejde načíst celou.</strong> {missing.length === 1 ? 'Jedna úloha je' : `${missing.length} úloh je`} v rozšířené
+                databázi, která v tomto zařízení ještě není stažená. Připoj se k internetu a zkus to znovu – cyklus počká,
+                žádná úloha se nepřeskočí.
+              </p>
+              <div class="row"><button onclick={resolveSet}>Zkusit znovu</button></div>
+            {:else}
+              <p>
+                <strong>{missing.length === 1 ? 'Jedna úloha ze sady' : `${missing.length} úloh ze sady`} už v databázi není</strong>
+                (změnila se po aktualizaci aplikace). Můžeš pokračovat bez {missing.length === 1 ? 'ní' : 'nich'}, nebo si vytvořit novou sadu.
+              </p>
+              <div class="row"><button onclick={dropMissing}>Pokračovat bez {missing.length === 1 ? 'ní' : 'nich'}</button></div>
+            {/if}
+          </div>
+        {:else if cycle}
           <div class="row"><button class="primary" onclick={() => (solving = true)}>Pokračovat v cyklu {set.cycles.length}</button></div>
         {:else}
           {#if target}<p>Cíl dalšího cyklu: <strong>{formatMs(target)}</strong> (polovina posledního).</p>{/if}
@@ -141,6 +220,7 @@
           <button class="link" onclick={() => (confirmReset = true)}>Vytvořit novou sadu</button>
         {/if}
       </div>
+      {#if createError}<p class="muted small" role="alert">{createError}</p>{/if}
     {/if}
     <aside class="muted small">
       Rada: první cyklus řeš pečlivě a klidně déle. Mezi cykly si dej pár dní pauzu. Čas se měří jen při řešení, takže
@@ -164,6 +244,16 @@
     text-align: left;
     padding: 0.3rem 0.4rem;
     border-bottom: 1px solid var(--line);
+  }
+  .warn {
+    margin-top: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    border-left: 4px solid var(--bad);
+    background: var(--panel-2);
+    border-radius: 8px;
+  }
+  .warn p {
+    margin: 0;
   }
   .bar {
     height: 6px;

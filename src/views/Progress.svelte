@@ -85,7 +85,7 @@
         value: String(stats.blundersSaved),
         sub: `zahrané celkem: ${stats.blundersPlayed}`,
       },
-      week.pct !== null && { label: 'Strážce (7 dní)', value: `${week.pct} %`, sub: week.sec !== null ? `${week.sec.toFixed(1)} s na pozici` : '' },
+      week.pct !== null && { label: 'Strážce (7 dní)', value: `${week.pct} %`, sub: week.sec !== null ? `${week.sec.toFixed(1).replace('.', ',')} s na pozici` : '' },
       mistakes.length > 0 && { label: 'Opravené chyby', value: `${mastered}/${mistakes.length}`, sub: 'vyřešené aspoň 2×' },
       stats.stormBest > 0 && { label: 'Bouřka úloh', value: String(stats.stormBest), sub: 'nejlepší výsledek' },
       egSolved > 0 && { label: 'Koncovky', value: `${egSolved}/${ENDGAMES.length}`, sub: 'zvládnuté' },
@@ -95,7 +95,7 @@
   const advice = $derived.by(() => {
     const out: { text: string; href: string }[] = [];
     if (due) out.push({ text: `Zopakuj ${due} ${due === 1 ? 'pozici' : due < 5 ? 'pozice' : 'pozic'} z Mých chyb – jsou na řadě.`, href: '#/trenink/chyby' });
-    if (blund !== null && blund >= 1) out.push({ text: `V posledních partiích máš průměrně ${blund.toFixed(1)} hrubé chyby. Dej si kolo cvičení Strážce, než začneš hrát.`, href: '#/trenink/strazce' });
+    if (blund !== null && blund >= 1) out.push({ text: `V posledních partiích máš průměrně ${blund.toFixed(1).replace('.', ',')} hrubé chyby. Dej si kolo cvičení Strážce, než začneš hrát.`, href: '#/trenink/strazce' });
     if (week.pct !== null && week.pct < 70) out.push({ text: `Ve Strážci máš tento týden ${week.pct} % – zpomal a před rozhodnutím projdi šachy, braní a hrozby.`, href: '#/trenink/strazce' });
     if (weakest[0] && weakest[0].pct < 60) out.push({ text: `Nejslabší téma: ${weakest[0].name} (${weakest[0].pct} %). Přečti si o něm a trénuj úlohy.`, href: '#/ulohy' });
     if (egSolved < ENDGAMES.length) out.push({ text: `Koncovky: zvládnuto ${egSolved} z ${ENDGAMES.length}. Další na řadě: ${ENDGAMES.find((e) => !endgameProgress[e.id]?.solved)?.title}.`, href: '#/trenink/koncovky' });
@@ -142,24 +142,25 @@
       <Icon name="upload" size={18} /> Export do PDF
     </button>
   </div>
+  <p class="no-print"><a href="#/profil">Můj profil: úroveň, dovednosti a vývoj →</a></p>
   <p class="print-only muted">Šachmat – můj trenér · přehled ze dne {today()}</p>
 
   {#if history.length}
     <div class="tiles main">
       <div class="card tile">
-        <span class="muted small">Přesnost (posl. 10 partií)</span>
+        <span class="muted small">Přesnost</span>
         <strong>{acc !== null ? `${Math.round(acc)} %` : '–'}</strong>
         <span class="small">{trend(acc, accPrev, true)}</span>
       </div>
       <div class="card tile">
-        <span class="muted small">Hrubé chyby na partii</span>
-        <strong>{blund !== null ? blund.toFixed(1) : '–'}</strong>
+        <span class="muted small">Hrubé chyby / partie</span>
+        <strong>{blund !== null ? blund.toFixed(1).replace('.', ',') : '–'}</strong>
         <span class="small">{trend(blund, blundPrev, false)}</span>
       </div>
       <div class="card tile">
-        <span class="muted small">Odhad ratingu (partie)</span>
+        <span class="muted small">Rating z partií</span>
         <strong>{stats.gameRating}</strong>
-        <span class="small muted">{stats.wins} / {stats.draws} / {stats.losses} (V / R / P)</span>
+        <span class="small muted">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span>
       </div>
     </div>
   {:else}

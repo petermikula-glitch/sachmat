@@ -6,6 +6,7 @@
   import { CLASS_LABEL, type MoveReview } from '../lib/coach';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { sound } from '../lib/sound';
+  import { modal } from '../lib/modal';
 
   let {
     moments,
@@ -124,7 +125,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="km-title">
+<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="km-title" use:modal>
   <div class="dialog km">
     <div class="head">
       <h2 id="km-title">Klíčové momenty</h2>

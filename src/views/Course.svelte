@@ -22,6 +22,7 @@
   import { seeded, evalStats } from '../lib/drills.svelte';
   import { bumpDay } from '../lib/store.svelte';
   import { recordThemes } from '../lib/training.svelte';
+  import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
   let { id }: { id?: string } = $props();
   const lesson = $derived<Lesson | undefined>(LESSONS.find((l) => l.id === id));
@@ -51,6 +52,59 @@
     });
   });
 
+  // ---------- rozdělané procvičování / test: ukládá se po každé úloze ----------
+  interface Saved {
+    phase: 'practice' | 'test';
+    ids: string[];
+    evals?: EvalPosition[];
+    k: number;
+    score: number;
+  }
+  const rkey = $derived(lesson ? `lesson:${lesson.id}` : '');
+  const saved = $derived(rkey ? getResume<Saved>(rkey) : null);
+  const savedTotal = $derived(saved ? (saved.evals?.length ?? saved.ids.length) : 0);
+
+  function saveProg(nextK: number) {
+    if (!lesson || (phase !== 'practice' && phase !== 'test')) return;
+    setResume(rkey, {
+      phase,
+      ids: puzzles.map((p) => p.id),
+      evals: phase === 'test' && lesson.test.kind === 'eval' ? $state.snapshot(evals) : undefined,
+      k: nextK,
+      score,
+    });
+  }
+
+  async function resumeSaved() {
+    const sv = saved;
+    if (!lesson || !sv) return;
+    if (sv.evals?.length) {
+      evals = sv.evals;
+      puzzles = [];
+    } else {
+      loading = true;
+      const all = await loadPuzzles();
+      loading = false;
+      const byId = new Map(all.map((p) => [p.id, p]));
+      const list = sv.ids.map((i) => byId.get(i)).filter((p): p is Puzzle => !!p);
+      if (list.length !== sv.ids.length) {
+        clearResume(rkey);
+        return;
+      }
+      puzzles = list;
+    }
+    score = sv.score;
+    passed = null;
+    phase = sv.phase;
+    const total = sv.evals?.length ?? sv.ids.length;
+    if (sv.k >= total) {
+      // poslední úloha už byla zodpovězená – rovnou vyhodnotíme
+      k = total - 1;
+      if (sv.phase === 'test') nextTest();
+      else nextPractice();
+    } else k = sv.k;
+  }
+
   async function practice() {
     if (!lesson || lesson.practice.kind !== 'puzzles') return;
     loading = true;
@@ -61,6 +115,7 @@
     k = 0;
     score = 0;
     phase = 'practice';
+    saveProg(0);
   }
 
   async function test() {
@@ -82,6 +137,7 @@
     score = 0;
     passed = null;
     phase = 'test';
+    saveProg(0);
   }
 
   function onPractice(ok: boolean) {
@@ -90,21 +146,27 @@
     if (ok) score++;
     bumpDay('puzzles');
     if (lesson) addPractice(lesson.id);
+    saveProg(k + 1);
   }
 
   function nextPractice() {
     if (k + 1 < puzzles.length) k++;
-    else phase = 'read';
+    else {
+      clearResume(rkey);
+      phase = 'read';
+    }
   }
 
   function onTestPuzzle(ok: boolean) {
     const p = puzzles[k];
     if (p) recordThemes(p.tags, ok);
     if (ok) score++;
+    saveProg(k + 1);
   }
 
   function onTestEval(r: { ok: boolean }) {
     if (r.ok) score++;
+    saveProg(k + 1);
   }
 
   function nextTest() {
@@ -114,13 +176,25 @@
       return;
     }
     if (!lesson) return;
+    clearResume(rkey);
     passed = recordTest(lesson.id, score, lesson.test.pass);
     bumpDay('drills');
     phase = 'result';
   }
 
-  const paragraphs = $derived(lesson ? lesson.text.split(/\n\s*\n/) : []);
+  /** odstavce výkladu; odstavec z řádků „1. …“ se vykreslí jako číslovaný seznam */
+  const paragraphs = $derived(
+    (lesson ? lesson.text.split(/\n\s*\n/) : []).map((p) => {
+      const lines = p.split('\n').map((l) => l.trim()).filter(Boolean);
+      const list = lines.length > 1 && lines.every((l) => /^\d+\.\s/.test(l));
+      return list ? { list: lines.map((l) => l.replace(/^\d+\.\s+/, '')) } : { text: p };
+    }),
+  );
   const testTotal = $derived(lesson ? lesson.test.count : 0);
+  const fmtDate = (d: string) => {
+    const [, m, day] = d.split('-').map(Number);
+    return `${day}. ${m}.`;
+  };
 </script>
 
 {#if !lesson}
@@ -166,7 +240,18 @@
             {#if open}
               <a class="card item" class:current={cur?.id === l.id} href="#/kurz/{l.id}">
                 <span class="state" class:done={st?.status === 'passed'}>{st?.status === 'passed' ? '✓' : skipped ? '↷' : cur?.id === l.id ? '▶' : '○'}</span>
-                <span class="txt"><strong>{LESSONS.indexOf(l) + 1}. {l.title}</strong><span class="muted small">{l.goal}</span></span>
+                <span class="txt">
+                  <strong>{LESSONS.indexOf(l) + 1}. {l.title}</strong>
+                  <span class="muted small">{l.goal}</span>
+                  {#if st?.tries || st?.practice || getResume(`lesson:${l.id}`)}
+                    <span class="meta small">
+                      {#if st?.tries}test {st.best ?? 0}/{l.test.count}{st.tries > 1 ? ` · ${st.tries} pokusy` : ''}{/if}
+                      {#if st?.passedAt}{' '}· splněno {fmtDate(st.passedAt)}{/if}
+                      {#if !st?.tries && st?.practice}procvičeno {st.practice} úloh{/if}
+                      {#if getResume(`lesson:${l.id}`)}{' '}· <em>rozdělaný {getResume<Saved>(`lesson:${l.id}`)?.phase === 'test' ? 'test' : 'trénink'}</em>{/if}
+                    </span>
+                  {/if}
+                </span>
               </a>
             {:else}
               <div class="card item locked" aria-disabled="true">
@@ -234,7 +319,26 @@
       </div>
     {/if}
 
-    {#each paragraphs as p}<CoachText text={p} />{/each}
+    {#if saved && phase === 'read'}
+      <div class="card resume">
+        <strong>Máš rozdělan{saved.phase === 'test' ? 'ý test' : 'é procvičování'}</strong>
+        <span class="muted small">
+          {saved.k >= savedTotal ? 'Zbývá jen vyhodnotit' : `Úloha ${saved.k + 1} z ${savedTotal}`} · správně {saved.score} · {agoText(saved.t)}
+        </span>
+        <div class="row">
+          <button class="primary" disabled={loading} onclick={resumeSaved}>Pokračovat</button>
+          <button onclick={() => clearResume(rkey)}>Zahodit</button>
+        </div>
+      </div>
+    {/if}
+
+    {#each paragraphs as p}
+      {#if p.list}
+        <ol class="steps textlist">{#each p.list as li}<CoachText tag="li" text={li} />{/each}</ol>
+      {:else}
+        <CoachText text={p.text ?? ''} />
+      {/if}
+    {/each}
 
     <div class="example">
       <Diagram fen={lesson.example.fen} line={lesson.example.moves} caption={lesson.example.caption} orientation={lesson.example.orientation} play />
@@ -262,6 +366,22 @@
 {/if}
 
 <style>
+  .resume {
+    display: grid;
+    gap: 0.35rem;
+    border-left: 4px solid var(--accent);
+  }
+  .resume .row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .meta {
+    color: var(--accent);
+  }
+  .textlist {
+    margin: 0.2rem 0 0.8rem;
+  }
   .sec {
     margin: 0;
     font-size: 1.1rem;

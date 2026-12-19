@@ -33,13 +33,15 @@
   let loading = $state(true);
   // odkaz z osobního plánu může rovnou vybrat téma: #/ulohy?filtr=vidlicka
   const params = new URLSearchParams(route.path.split('?')[1] ?? '');
-  const linked = params.get('filtr');
-  if (linked && FILTERS.some((f) => f.id === linked)) localStorage.setItem('sachmat.puzzleFilter', linked);
+  const linkedRaw = params.get('filtr');
+  const linked = linkedRaw && FILTERS.some((f) => f.id === linkedRaw) ? linkedRaw : null;
   // krátká série (např. 5 úloh na týdenní slepé místo): #/ulohy?filtr=vidlicka&serie=5
   const seriesLen = Math.min(20, Math.max(0, Number(params.get('serie')) || 0));
+  // krátká série je jednorázová – trvale zvolené téma úloh nemění
+  if (linked && !seriesLen) localStorage.setItem('sachmat.puzzleFilter', linked);
   let series = $state<{ ok: number; fail: number } | null>(seriesLen && linked ? { ok: 0, fail: 0 } : null);
   const seriesDone = $derived(!!series && series.ok + series.fail >= seriesLen);
-  let filterId = $state(localStorage.getItem('sachmat.puzzleFilter') ?? 'vse');
+  let filterId = $state(linked ?? localStorage.getItem('sachmat.puzzleFilter') ?? 'vse');
 
   /** nejslabší téma hráče – v mixu dostane víc úloh */
   const weak = weakestTheme(themeStats);
@@ -142,7 +144,11 @@
     ratingDelta = delta;
   }
 
+  /** taktika dne vyřešená už dřív dnes: dá se zopakovat, ale znovu se nepočítá */
+  let noRecord = $state(false);
+
   function record(win: boolean) {
+    if (noRecord) return;
     counter++;
     localStorage.setItem('sachmat.puzzleCounter', String(counter));
     const pr = (progress[puzzle.id] ??= { ok: 0, fail: 0, due: 0 });
@@ -240,6 +246,18 @@
     hinted = true;
   }
 
+  /** „Ukaž řešení“ stojí body – první ťuknutí se jen zeptá */
+  let askReveal = $state(false);
+  function revealClick() {
+    if (failedOnce || noRecord || askReveal) {
+      askReveal = false;
+      showSolution();
+    } else {
+      askReveal = true;
+      setTimeout(() => (askReveal = false), 5000);
+    }
+  }
+
   function showSolution() {
     if (!failedOnce) {
       failedOnce = true;
@@ -252,6 +270,7 @@
   async function changeFilter() {
     localStorage.setItem('sachmat.puzzleFilter', filterId);
     isDaily = false;
+    noRecord = false;
     loading = true;
     all = await loadPuzzles(filterId);
     loading = false;
@@ -261,6 +280,8 @@
 
   function next() {
     isDaily = false;
+    noRecord = false;
+    askReveal = false;
     load(nextPuzzle(puzzle.id));
   }
 
@@ -290,6 +311,7 @@
 
   onMount(async () => {
     if (isDaily) {
+      noRecord = stats.dailyDone.includes(today());
       load(await dailyPuzzle(today()));
       all = await loadPuzzles(filterId);
       loading = false;
@@ -350,7 +372,7 @@
         >
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
-      {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}</p>{/if}
+      {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}{noRecord ? ' · dnes už vyřešena, opakování se nepočítá' : ''}</p>{/if}
       {#if status === 'intro' || status === 'play'}
         <h2>Najdi nejlepší tah za {solverColor === 'w' ? 'bílého' : 'černého'}</h2>
         {#if preSan && status === 'play'}
@@ -378,13 +400,15 @@
       <div class="row">
         {#if !done}
           {#if !hinted}<button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
-          <button onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
+          <button onclick={revealClick} class:ask={askReveal} disabled={status === 'intro'}>
+            {askReveal ? 'Opravdu? Počítá se jako nevyřešená' : 'Ukaž řešení'}
+          </button>
         {/if}
         <button class:primary={done} onclick={next}>Další úloha →</button>
       </div>
     </div>
     <p class="muted small">
-      {#if loading}Načítám databázi úloh…{:else}Úloh v aplikaci: {PUZZLE_TOTAL_TEXT}.{#if filterId === 'vse' && weak} Víc úloh dostáváš z tématu, kde chybuješ: {weak.label}.{/if}{/if}
+      {#if loading}Načítám databázi úloh…{:else}Úloh v aplikaci: {PUZZLE_TOTAL_TEXT}.{#if filterId === 'vse' && weak}{' '}Víc úloh dostáváš z tématu, kde chybuješ: {weak.label}.{/if}{/if}
       Vyřešeno: {stats.puzzlesSolved}, nevyřešeno: {stats.puzzlesFailed}. Úlohy, ve kterých chybuješ, se ti vrátí.
       Velká sada úloh pochází z otevřené databáze Lichess (CC0).
     </p>
@@ -392,6 +416,10 @@
 </section>
 
 <style>
+  button.ask {
+    border-color: var(--bad);
+    color: var(--bad);
+  }
   .series {
     display: grid;
     gap: 0.3rem;
@@ -439,11 +467,11 @@
     font-weight: 700;
   }
   .up {
-    color: #69db7c;
+    color: var(--good);
     margin-left: 0.3rem;
   }
   .down {
-    color: #ff8787;
+    color: var(--bad);
     margin-left: 0.3rem;
   }
   h2 {
@@ -455,10 +483,10 @@
     font-size: 1rem;
   }
   .ok {
-    color: #69db7c;
+    color: var(--good);
   }
   .bad {
-    color: #ff8787;
+    color: var(--bad);
   }
   .chips {
     display: flex;

@@ -1,0 +1,83 @@
+// Sběr dat pro profil hráče z úložišť aplikace + týdenní záznamy vývoje.
+import { stats, today, persist, settings } from './store.svelte';
+import { history, themeStats, drill, endgameProgress, addDays } from './training.svelte';
+import { evalStats, techniqueStats } from './drills.svelte';
+import { thinking, openingMemory } from './memory.svelte';
+import { course, courseProgress } from './course.svelte';
+import { LESSONS } from '../content/curriculum';
+import { ENDGAMES } from '../content/endgames';
+import { REPERTOIRES } from '../content/repertoire';
+import { estimateRating, skillScores, weekKey, type LevelInput, type Snapshot, type SkillId } from './level';
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return v ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function levelInput(now = today()): LevelInput {
+  const from = addDays(now, -13);
+  const guard = { ok: 0, fail: 0 };
+  for (const [d, v] of Object.entries(drill.days)) {
+    if (d >= from && d <= now) {
+      guard.ok += v.ok;
+      guard.fail += v.fail;
+    }
+  }
+  const plans = readJson<Record<string, boolean>>('sachmat.plans', {});
+  const cards = Object.values(readJson<Record<string, { box: number }>>('sachmat.rep', {}));
+  const total = REPERTOIRES.reduce((a, r) => a + r.lines.length, 0);
+  return {
+    today: now,
+    puzzleRating: stats.puzzleRating,
+    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
+    gameRating: stats.gameRating,
+    ratedGames: stats.games,
+    diagnosisRating: course.diagnosis?.rating,
+    history,
+    themeStats,
+    guard,
+    thinking,
+    evalQuiz: { total: evalStats.total, points: evalStats.points },
+    plans: { ok: Object.values(plans).filter(Boolean).length, total: Object.keys(plans).length },
+    repertoire: { cards: cards.length, avgBox: cards.length ? cards.reduce((a, c) => a + (c.box ?? 0), 0) / cards.length : 0, total },
+    openingMistakes: Object.values(openingMemory).reduce((a, l) => a + l.length, 0),
+    endgames: { mastered: ENDGAMES.filter((e) => (endgameProgress[e.id]?.solved ?? 0) > 0).length, total: ENDGAMES.length },
+    technique: { ok: techniqueStats.win.ok + techniqueStats.hold.ok, tries: techniqueStats.win.tries + techniqueStats.hold.tries },
+    course: courseProgress(LESSONS, course),
+  };
+}
+
+/** týden (pondělí, YYYY-MM-DD) → stav na začátku toho týdne */
+export const profileLog = $state<Record<string, Snapshot>>(readJson('sachmat.profileLog', {}));
+
+/** Jednou týdně si uloží aktuální stav, aby šlo ukázat vývoj. Volá se při otevření Domů a Profilu. */
+export function snapshotProfile(now = today()) {
+  const key = weekKey(now);
+  if (profileLog[key]) return;
+  const input = levelInput(now);
+  const sk: Partial<Record<SkillId, number>> = {};
+  for (const s of skillScores(input)) if (s.score !== null) sk[s.id] = s.score;
+  profileLog[key] = { r: estimateRating(input).rating, pr: stats.puzzleRating, gr: stats.gameRating, sk };
+  const keys = Object.keys(profileLog).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - 104))) delete profileLog[k];
+  persist('sachmat.profileLog', profileLog);
+}
+
+/** jméno hráče: vlastní z profilu, jinak online přezdívka */
+export function playerName(): string {
+  if (settings.playerName?.trim()) return settings.playerName.trim();
+  const online = readJson<{ name?: string } | null>('sachmat.online', null);
+  return online?.name ?? '';
+}
+
+/** první den, kdy hráč v aplikaci trénoval */
+export function firstDay(): string | null {
+  const days = Object.keys(stats.days).sort();
+  const h = history[0]?.date;
+  const first = [days[0], h].filter(Boolean).sort()[0];
+  return first ?? null;
+}

@@ -9,6 +9,7 @@
   import { sound } from '../lib/sound';
   import { bumpDay } from '../lib/store.svelte';
   import { guessStats, recordGuess, guessPoints } from '../lib/drills.svelte';
+  import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
   let { id }: { id?: string } = $props();
   const game = $derived(FAMOUS_GAMES.find((g) => g.id === id));
@@ -52,7 +53,36 @@
   });
   const moveNo = $derived(`${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}`);
 
+  // rozehrané hádání se ukládá po každém tahu
+  interface Saved {
+    side: 'w' | 'b';
+    ply: number;
+    points: number;
+    max: number;
+    exact: number;
+    counted: number;
+  }
+  const rkey = $derived(game ? `guess:${game.id}` : '');
+  const saved = $derived(rkey ? getResume<Saved>(rkey) : null);
+  function saveProg() {
+    if (side && rkey && phase !== 'done') setResume(rkey, { side, ply, points, max, exact, counted });
+  }
+  function resumeSaved() {
+    const sv = saved;
+    if (!sv || sv.ply >= line.moves.length) return clearResume(rkey);
+    side = sv.side;
+    points = sv.points;
+    max = sv.max;
+    exact = sv.exact;
+    counted = sv.counted;
+    feedback = null;
+    phase = 'guess';
+    ply = sv.ply;
+    advanceToMine();
+  }
+
   function begin(s: 'w' | 'b') {
+    clearResume(rkey);
     side = s;
     points = max = exact = counted = 0;
     feedback = null;
@@ -72,6 +102,7 @@
 
   function finish() {
     phase = 'done';
+    clearResume(rkey);
     if (game && counted) {
       recordGuess(game.id, { points, max, exact, moves: counted });
       bumpDay('reading');
@@ -129,6 +160,7 @@
     ply++;
     phase = 'guess';
     advanceToMine();
+    saveProg();
   }
 
   function giveUp() {
@@ -169,7 +201,14 @@
     <h1>{game.title}</h1>
     <p class="muted">{game.white} – {game.black} · {game.event} {game.year}</p>
     <div class="card"><CoachText text={game.lead} /></div>
-    <p>Za koho budeš hádat?</p>
+    {#if saved}
+      <div class="card">
+        <strong>Máš rozehrané hádání</strong>
+        <p class="muted small">Tah {Math.floor(saved.ply / 2) + 1} z {Math.ceil(line.moves.length / 2)} · {saved.points} / {saved.max} bodů · {agoText(saved.t)}</p>
+        <div class="row"><button class="primary" onclick={resumeSaved}>Pokračovat</button></div>
+      </div>
+    {/if}
+    <p>{saved ? 'Nebo začni znovu – za koho budeš hádat?' : 'Za koho budeš hádat?'}</p>
     <div class="row">
       <button class="primary" onclick={() => begin(game.orientation === 'black' ? 'b' : 'w')}>
         Za {game.orientation === 'black' ? game.black : game.white} (doporučeno)

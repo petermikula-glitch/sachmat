@@ -85,7 +85,7 @@
         <h2>Tvoje statistika</h2>
         <p>
           Ohodnoceno {evalStats.total} pozic, dobře {Math.round((evalStats.ok / evalStats.total) * 100)} %, průměr
-          {(evalStats.points / evalStats.total).toFixed(1)} bodu.
+          {(evalStats.points / evalStats.total).toFixed(1).replace('.', ',')} bodu.
         </p>
         {#if weakest.length}
           <p class="muted small">

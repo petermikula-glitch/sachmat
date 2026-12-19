@@ -89,7 +89,8 @@
   .suggest .chip {
     border: none;
     cursor: pointer;
-    min-block-size: auto;
+    min-block-size: 40px;
+    padding-block: 0.4rem;
     text-align: left;
     white-space: normal;
   }

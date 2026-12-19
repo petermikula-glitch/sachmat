@@ -128,13 +128,13 @@
     }
   }
   .coach-pop.warn {
-    border-left-color: #ff8787;
+    border-left-color: var(--bad);
   }
   .coach-pop.good {
-    border-left-color: #69db7c;
+    border-left-color: var(--good);
   }
   .coach-pop.tip {
-    border-left-color: #74c0fc;
+    border-left-color: var(--c-blue);
   }
   .coach-pop.info {
     border-left-color: var(--muted);

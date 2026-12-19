@@ -17,6 +17,8 @@ export interface Puzzle {
   title?: string;
   explain?: string;
   source: 'vlastni' | 'lichess';
+  /** rozšířená sada (public/data/puzzles/<set>.json), ze které úloha pochází; základní výběr ji nemá */
+  set?: string;
 }
 
 export const OWN_PUZZLES: Puzzle[] = (
@@ -168,10 +170,12 @@ type Raw = [string, string, string, number, string];
 let base: Puzzle[] | null = null;
 const chunks = new Map<string, Puzzle[]>();
 
-function parse(raw: Raw[]): Puzzle[] {
+function parse(raw: Raw[], set?: string): Puzzle[] {
   return raw.map(([id, fen, moves, rating, themes]) => {
     const m = moves.split(' ');
-    return { id, fen, pre: m[0], moves: m.slice(1), rating, tags: themes.split(' '), source: 'lichess' as const };
+    const p: Puzzle = { id, fen, pre: m[0], moves: m.slice(1), rating, tags: themes.split(' '), source: 'lichess' as const };
+    if (set) p.set = set;
+    return p;
   });
 }
 
@@ -191,20 +195,38 @@ export const CHUNKED = ['mat1', 'mat2', 'mat3', 'odtazeni', 'vazba', 'vidlicka',
 /** Počet úloh v aplikaci celkem (základní výběr + rozšířené sady), pro texty. */
 export const PUZZLE_TOTAL_TEXT = 'přes 40 000';
 
-const pendingChunks = new Map<string, Promise<void>>();
-/** Načte rozšířenou sadu jednoho tématu (jednou; při chybě se příště zkusí znovu). */
-export function loadChunk(id: string): Promise<void> {
-  if (chunks.has(id)) return Promise.resolve();
+const pendingChunks = new Map<string, Promise<boolean>>();
+/**
+ * Načte rozšířenou sadu jednoho tématu (jednou; při chybě se příště zkusí znovu).
+ * Vrací true, když je sada k dispozici (false = nepodařilo se ji stáhnout, např. offline bez cache).
+ */
+export function loadChunk(id: string): Promise<boolean> {
+  if (chunks.has(id)) return Promise.resolve(true);
   let p = pendingChunks.get(id);
   if (!p) {
     p = fetchJson(`/data/puzzles/${id}.json`).then((raw) => {
-      const list = parse(raw);
+      const list = parse(raw, id);
       if (list.length) chunks.set(id, list);
       pendingChunks.delete(id);
+      return list.length > 0;
     });
     pendingChunks.set(id, p);
   }
   return p;
+}
+
+let pendingBase: Promise<Puzzle[]> | null = null;
+/** Základní výběr (vlastní úlohy + výběr z Lichess) – je v aplikaci i offline. */
+export function loadBasePuzzles(): Promise<Puzzle[]> {
+  if (base) return Promise.resolve(base);
+  pendingBase ??= fetchJson('/data/lichess-puzzles.json').then((raw) => {
+    pendingBase = null;
+    const lichess = parse(raw);
+    // nepovedené načtení si nepamatujeme – příště se zkusí znovu
+    if (!lichess.length) return [...OWN_PUZZLES];
+    return (base ??= [...OWN_PUZZLES, ...lichess]);
+  });
+  return pendingBase;
 }
 
 /**
@@ -212,16 +234,41 @@ export function loadChunk(id: string): Promise<void> {
  * a pro zvolené téma navíc rozšířenou sadu (načítá se až při výběru tématu).
  */
 export async function loadPuzzles(filter?: string): Promise<Puzzle[]> {
-  base ??= [...OWN_PUZZLES, ...parse(await fetchJson('/data/lichess-puzzles.json'))];
+  const out = [...(await loadBasePuzzles())];
   if (filter && CHUNKED.includes(filter)) await loadChunk(filter);
-  const out = [...base];
   for (const list of chunks.values()) out.push(...list);
   return out;
 }
 
-/** Deterministická „taktika dne“ – pro všechny stejná, mění se o půlnoci. */
+/**
+ * Najde úlohy podle id (pevná sada Woodpecker). Nejdřív hledá v tom, co je načtené, pak donačte
+ * rozšířené sady: napřed ty z `hint` (sady, ze kterých byla sada vybrána), při nouzi všechny.
+ * `missing` = id, která se nenašla; `failed` = sady, které se nepodařilo stáhnout (offline).
+ * Když je `failed` prázdné a něco chybí, úloha už v databázi opravdu není.
+ */
+export async function findPuzzles(ids: string[], hint: string[] = []): Promise<{ found: Map<string, Puzzle>; missing: string[]; failed: string[] }> {
+  const found = new Map<string, Puzzle>();
+  const want = new Set(ids);
+  const scan = (list: Puzzle[]) => {
+    for (const p of list) if (want.has(p.id) && !found.has(p.id)) found.set(p.id, p);
+  };
+  scan(await loadBasePuzzles());
+  for (const list of chunks.values()) scan(list);
+  const failed: string[] = [];
+  const order = [...hint.filter((c) => CHUNKED.includes(c)), ...CHUNKED.filter((c) => !hint.includes(c))];
+  for (const c of order) {
+    if (found.size >= want.size) break;
+    if (chunks.has(c)) continue;
+    if (await loadChunk(c)) scan(chunks.get(c)!);
+    else failed.push(c);
+  }
+  return { found, missing: ids.filter((id) => !found.has(id)), failed };
+}
+
+/** Deterministická „taktika dne“ – pro všechny stejná, mění se o půlnoci (a během dne zůstává stejná). */
 export async function dailyPuzzle(day: string): Promise<Puzzle> {
-  const all = await loadPuzzles();
+  // jen ze základního výběru: rozšířené sady se donačítají během dne a úloha dne by se tím měnila
+  const all = await loadBasePuzzles();
   const pool = all.filter((p) => p.source === 'lichess' && p.rating >= 1100 && p.rating <= 1800);
   let h = 2166136261;
   for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
