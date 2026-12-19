@@ -89,7 +89,7 @@ export function socraticSteps(fen: string, bestUci: string): SocraticStep[] {
     const answer = uniq([...myHanging.map((h) => h.sq), ...(mates.length && king ? [king] : [])]);
     const parts = [
       ...myHanging.map((h) => `${ACC[h.type]} na ${h.sq} napadá ${NAME[chess.get(h.attacker)!.type]} z ${h.attacker}`),
-      ...(mates.length ? [`soupeř hrozí matem na ${listCz(mates)}`] : []),
+      ...(mates.length ? [`mat na ${listCz(mates)}`] : []),
     ];
     first = {
       kind: 'threat',
@@ -108,7 +108,10 @@ export function socraticSteps(fen: string, bestUci: string): SocraticStep[] {
       answer: from,
       accept: [],
       multi: from.length > 1,
-      why: `Šach můžou dát: ${listCz(from.map((s) => pieceOn(chess, s)))}. U útoku na krále prověř každý z nich.`,
+      why:
+        from.length === 1
+          ? `Šach může dát ${pieceOn(chess, from[0])}. U útoku na krále ho vždycky prověř.`
+          : `Šach můžou dát: ${listCz(from.map((s) => pieceOn(chess, s)))}. U útoku na krále prověř každý z nich.`,
     };
   } else if (capture && theirHanging.some((h) => h.sq === m.to)) {
     const answer = theirHanging.map((h) => h.sq);

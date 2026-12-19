@@ -329,7 +329,7 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
       const t = describeTactic(fenBefore, bestUci, 'me');
       const mBefore = mateText(sBefore, me);
       if (mBefore && (sBefore?.mate ?? 0) * (me === 'w' ? 1 : -1) > 0 && (sAfter.mate === undefined || (sAfter.mate ?? 0) * (me === 'w' ? 1 : -1) <= 0))
-        lines.push(`Přehlédl jsi mat! ${mBefore.replace('Máš', 'Měl jsi')} Začínal tahem ${bestSan}.`);
+        lines.push(`Přehlédl jsi mat! ${mBefore.replace('Máš', 'Měl jsi')} ${Math.abs(sBefore?.mate ?? 0) === 1 ? 'Byl to tah' : 'Začínal tahem'} ${bestSan}.`);
       else if (t) lines.push(`Lepší bylo ${bestSan}. ${t}`);
       else lines.push(`Lepší bylo ${bestSan} (${bestLine.join(' ')}).`);
       const b = parseUci(bestUci);

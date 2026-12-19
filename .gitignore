@@ -3,3 +3,6 @@ dist
 public/engine
 .netlify
 *.local
+.claude/
+playwright-report/
+test-results/

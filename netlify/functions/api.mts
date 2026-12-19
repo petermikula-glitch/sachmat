@@ -819,43 +819,46 @@ function aiCodes(): string[] {
     .filter((x) => x.length >= AI_CODE_MIN);
 }
 
-/** Ověří přístupový kód k AI trenérovi; chybné pokusy z jedné adresy jsou omezené (hádání kódu). */
-async function checkAiAccess(raw: unknown, ip: string | undefined) {
+/** Ověří přístupový kód k AI trenérovi; chybné pokusy jednoho hráče jsou omezené (hádání kódu). */
+async function checkAiAccess(raw: unknown, playerId: string) {
   const codes = aiCodes();
   if (!codes.length) throw new HttpError(403, 'AI trenér je vypnutý.');
   const code = typeof raw === 'string' ? raw.trim() : '';
   if (!code) throw new HttpError(403, 'AI trenér je jen pro pozvané. Přístupový kód zadej v Nastavení.');
-  const ipHash = ip ? await sha256(`aicode:${ip}`) : null;
+  // Počítadlo pokusů patří hráči, ne adrese: někdo jiný na stejné síti majiteli přístup nezamkne
+  // a střídání adres limit neobejde. (Zakládání nových hráčů omezuje limit na adresu výš.)
+  // Pokus se započítá předem jedním příkazem (souběžné hádání limit neobejde) a po úspěchu se vrátí.
+  const who = await sha256(`aicode:${playerId}`);
+  let counted = false;
   let tries = 0;
-  if (ipHash) {
-    try {
-      await ensureSignupTable();
-      const [row] = await db.sql<{ count: number }>`SELECT count FROM signup_usage WHERE ip_hash = ${ipHash} AND day = CURRENT_DATE`;
-      tries = row?.count ?? 0;
-    } catch (e) {
-      console.error('ai code tries', e);
-    }
+  try {
+    await ensureSignupTable();
+    const [row] = await db.sql<{ count: number }>`
+      INSERT INTO signup_usage (ip_hash, day, count) VALUES (${who}, CURRENT_DATE, 1)
+      ON CONFLICT (ip_hash, day) DO UPDATE SET count = signup_usage.count + 1
+      RETURNING count`;
+    tries = row?.count ?? 0;
+    counted = true;
+  } catch (e) {
+    console.error('ai code tries', e);
   }
-  if (tries >= AI_CODE_TRIES) throw new HttpError(429, 'Příliš mnoho chybných pokusů o kód. Zkus to zítra.');
+  if (tries > AI_CODE_TRIES) throw new HttpError(429, 'Příliš mnoho chybných pokusů o kód. Zkus to zítra.');
   // porovnávají se otisky stejné délky, ne samotné kódy
   const given = await sha256(`ai:${code}`);
   let ok = false;
   for (const c of codes) if ((await sha256(`ai:${c}`)) === given) ok = true;
-  if (ok) return;
-  if (ipHash) {
+  if (!ok) throw new HttpError(403, 'Přístupový kód k AI trenérovi neplatí.');
+  if (counted) {
     try {
-      await db.sql`
-        INSERT INTO signup_usage (ip_hash, day, count) VALUES (${ipHash}, CURRENT_DATE, 1)
-        ON CONFLICT (ip_hash, day) DO UPDATE SET count = signup_usage.count + 1`;
+      await db.sql`UPDATE signup_usage SET count = GREATEST(count - 1, 0) WHERE ip_hash = ${who} AND day = CURRENT_DATE`;
     } catch (e) {
       console.error('ai code tries', e);
     }
   }
-  throw new HttpError(403, 'Přístupový kód k AI trenérovi neplatí.');
 }
 
-async function coach(body: Record<string, unknown>, me: Player, ip: string | undefined): Promise<Response> {
-  await checkAiAccess(body.code, ip);
+async function coach(body: Record<string, unknown>, me: Player): Promise<Response> {
+  await checkAiAccess(body.code, me.id);
   if (!Netlify.env.get('ANTHROPIC_API_KEY'))
     throw new HttpError(503, 'AI trenér zatím není na serveru zapnutý.');
   const context = clip(body.context, 6000);
@@ -1133,10 +1136,10 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // POST /api/coach – otázka pro AI trenéra (odpověď se streamuje jako text)
   // POST /api/coach/check – jen ověří přístupový kód (Nastavení)
   if (parts[0] === 'coach' && parts[1] === 'check' && method === 'POST') {
-    await checkAiAccess(body.code, context.ip);
+    await checkAiAccess(body.code, me.id);
     return Response.json({ ok: true });
   }
-  if (parts[0] === 'coach' && method === 'POST') return coach(body, me, context.ip);
+  if (parts[0] === 'coach' && method === 'POST') return coach(body, me);
 
   // POST /api/push/subscribe | unsubscribe | test
   if (parts[0] === 'push' && method === 'POST') {

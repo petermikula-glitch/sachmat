@@ -49,3 +49,32 @@ describe('názvy zahájení', () => {
     expect(unstable.slice(0, 5)).toEqual([]);
   });
 });
+
+describe('v0.12.2: okrajové případy synchronizace a profilu', () => {
+  it('nastavení: novější hodnoty z jiného zařízení, ale místní jméno a kód AI se neztratí', () => {
+    const local = JSON.stringify({ sound: true, level: 2, aiCode: 'Abcdefgh12', playerName: 'Petr' });
+    const remote = JSON.stringify({ sound: false, level: 4 });
+    expect(JSON.parse(mergeValue('sachmat.settings', local, remote))).toEqual({ sound: false, level: 4, aiCode: 'Abcdefgh12', playerName: 'Petr' });
+  });
+  it('dvě různé partie: platí ta novější, ne automaticky ta z jiného zařízení', () => {
+    const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const mine = { startFen: START, myColor: 'w', moves: ['d2d4', 'd7d5', 'c2c4'], result: null, at: 2000 };
+    const other = { startFen: START, myColor: 'w', moves: ['e2e4', 'e7e5'], result: 'Vzdal ses.', at: 1000 };
+    expect(JSON.parse(mergeValue('sachmat.game', JSON.stringify(mine), JSON.stringify(other))).moves[0]).toBe('d2d4');
+    expect(JSON.parse(mergeValue('sachmat.game', JSON.stringify(other), JSON.stringify(mine))).moves[0]).toBe('d2d4');
+  });
+  it('dokončená rozdělaná práce se z druhého zařízení nevrátí, pozdější pokračování ano', () => {
+    const done = JSON.stringify({ 'lesson:x': { t: 2000, done: true } });
+    const stale = JSON.stringify({ 'lesson:x': { t: 1000, phase: 'test', k: 2 } });
+    const later = JSON.stringify({ 'lesson:x': { t: 3000, phase: 'test', k: 4 } });
+    expect(JSON.parse(mergeValue('sachmat.resume', done, stale))['lesson:x'].done).toBe(true);
+    expect(JSON.parse(mergeValue('sachmat.resume', stale, done))['lesson:x'].done).toBe(true);
+    expect(JSON.parse(mergeValue('sachmat.resume', done, later))['lesson:x'].k).toBe(4);
+  });
+  it('vývoj ratingu se nesrovnává se záznamem z doby, kdy ještě nebyla data', async () => {
+    const { trends } = await import('../src/lib/level');
+    const base = { today: '2026-12-19', puzzleRating: 870, puzzlesDone: 40, gameRating: 1000, ratedGames: 0, history: [], themeStats: {}, guard: { ok: 0, fail: 0 }, thinking: { threatAsked: 0, threatOk: 0, whyAsked: 0, whyOk: 0 }, evalQuiz: { total: 0, points: 0 }, plans: { ok: 0, total: 0 }, repertoire: { cards: 0, avgBox: 0, total: 33 }, openingMistakes: 0, endgames: { mastered: 0, total: 8 }, technique: { ok: 0, tries: 0 }, course: { passed: 0, total: 24 } };
+    expect(trends(base, { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {} } })).toEqual([]);
+    expect(trends(base, { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {}, pn: 0, gn: 0 } })).toEqual([]);
+  });
+});

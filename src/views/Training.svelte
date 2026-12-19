@@ -78,6 +78,7 @@
       title: 'Rozbor',
       tiles: () => [
         { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
+        { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
         { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy, slabiny' },
         { href: '#/trenink/import', icon: 'upload', title: 'Partie z Lichess', sub: 'i Chess.com' },
         { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'analýza enginem' },

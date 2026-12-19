@@ -218,6 +218,9 @@ export interface Snapshot {
   pr: number;
   gr: number;
   sk: Partial<Record<SkillId, number>>;
+  /** kolik úloh a započítaných partií za ratingy tehdy stálo (bez nich jsou to jen výchozí hodnoty) */
+  pn?: number;
+  gn?: number;
 }
 
 const addDays = (date: string, n: number) => {
@@ -267,8 +270,9 @@ export function trends(p: LevelInput, log: Record<string, Snapshot>): Trend[] {
   }
   const old = snapshotBefore(log, p.today);
   if (old) {
-    if (p.puzzlesDone >= 10) out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: sign(p.puzzleRating - old.snap.pr, 12) });
-    if (p.ratedGames > 0) out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: sign(p.gameRating - old.snap.gr, 12) });
+    // ratingy srovnáváme jen se záznamem, který už stál na skutečných datech (ne na výchozí hodnotě)
+    if (p.puzzlesDone >= 10 && (old.snap.pn ?? 0) >= 10) out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: sign(p.puzzleRating - old.snap.pr, 12) });
+    if (p.ratedGames > 0 && (old.snap.gn ?? 0) > 0) out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: sign(p.gameRating - old.snap.gr, 12) });
   }
   return out;
 }

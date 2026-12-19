@@ -114,6 +114,13 @@ const PHRASES: Record<string, string> = {
   Classical: 'klasická varianta',
   'Two Knights Defense': 'obrana dvou jezdců',
   'Two Knights Variation': 'varianta dvou jezdců',
+  'Knights Variation': 'varianta jezdců',
+  'Slav Gambit': 'slovanský gambit',
+  'Hippopotamus Attack': 'hroší útok',
+  'Pin Variation': 'varianta s vazbou',
+  'Modern Variations': 'moderní varianty',
+  'Old Sicilian': 'stará sicilská',
+  'Fianchetto Defense': 'obrana s fianchettem',
   'Three Knights Variation': 'varianta tří jezdců',
   'Three Knights Game': 'hra tří jezdců',
   'Four Knights Variation': 'varianta čtyř jezdců',
@@ -247,6 +254,21 @@ const PHRASES: Record<string, string> = {
 const ADJ: Record<string, [string, string, string]> = {
   // [ženský rod (varianta, obrana), mužský (útok, gambit, systém), mužský neživotný stejně]
   Classical: ['klasická', 'klasický', 'klasický'],
+  // národní a zeměpisná přídavná jména
+  Swedish: ['švédská', 'švédský', 'švédský'],
+  Finnish: ['finská', 'finský', 'finský'],
+  Danish: ['dánská', 'dánský', 'dánský'],
+  Chinese: ['čínská', 'čínský', 'čínský'],
+  Ukrainian: ['ukrajinská', 'ukrajinský', 'ukrajinský'],
+  Bulgarian: ['bulharská', 'bulharský', 'bulharský'],
+  Siberian: ['sibiřská', 'sibiřský', 'sibiřský'],
+  Portuguese: ['portugalská', 'portugalský', 'portugalský'],
+  Irish: ['irská', 'irský', 'irský'],
+  Standard: ['standardní', 'standardní', 'standardní'],
+  // jména, která mají v češtině zavedenou přivlastňovací podobu
+  Alekhine: ['Aljechinova', 'Aljechinův', 'Aljechinův'],
+  Nimzowitsch: ['Nimcovičova', 'Nimcovičův', 'Nimcovičův'],
+  Chigorin: ['Čigorinova', 'Čigorinův', 'Čigorinův'],
   Exchange: ['výměnná', 'výměnný', 'výměnný'],
   Symmetrical: ['symetrická', 'symetrický', 'symetrický'],
   Advance: ['postupová', 'postupový', 'postupový'],
@@ -324,6 +346,12 @@ const czMove = (s: string) => (MOVE.test(s) ? s.replace(/[NBRQK]/g, (c) => CZ_PI
 
 /** Rod českého názvu podle posledního slova (kvůli „přijatý gambit“ × „přijatá obrana“). */
 function genderOf(phrase: string): 0 | 1 | 2 {
+  // rozhoduje řídící podstatné jméno („útok Maxe Langeho“ je mužského rodu, i když končí jménem)
+  for (const w of phrase.toLowerCase().split(' ')) {
+    if (/^(gambit|protigambit|útok|protiútok|systém)$/.test(w)) return 1;
+    if (/^(zahájení|sevření)$/.test(w)) return 2;
+    if (/^(varianta|obrana|hra|formace|past)$/.test(w)) return 0;
+  }
   const last = phrase.split(' ').pop()!.toLowerCase();
   if (/^(gambit|protigambit|útok|protiútok|systém|drak|pěšec)$/.test(last)) return 1;
   if (/^(zahájení|sevření)$/.test(last)) return 2;
@@ -357,7 +385,11 @@ function translatePart(p: string): string {
   if (PHRASES[p]) return PHRASES[p];
   if (ADJ[p]) return `${ADJ[p][0]} varianta`;
   const w = p.match(/^with (.+)$/);
-  if (w) return `s ${w[1].replace(/N/g, 'J').replace(/B/g, 'S').replace(/R/g, 'V').replace(/Q/g, 'D')}`;
+  if (w) {
+    const moves = w[1].replace(/ and /g, ' a ').replace(/N/g, 'J').replace(/B/g, 'S').replace(/R/g, 'V').replace(/Q/g, 'D');
+    // „se Sc4“, „se Sf5“ – před sykavkou
+    return `${/^[SZsz]/.test(moves) ? 'se' : 's'} ${moves}`;
+  }
   let rest = p;
   let state = '';
   const st = rest.match(/^(.*) (Accepted|Declined|Deferred|Reversed)$/);
@@ -385,7 +417,7 @@ function translatePart(p: string): string {
   // „Geller's System“ → „Gellerův systém“
   if (names.length === 1 && /'s$/.test(names[0])) return `${pre}${possessive(names[0].slice(0, -2), gender)} ${noun}`;
   // vlastní jména: „Najdorf Variation“ → „varianta Najdorf“
-  return `${pre}${noun} ${names.map((x) => czMove(x.replace(/'s$/, ''))).join(' ')}`;
+  return `${pre}${noun} ${names.map((x) => czMove(x.replace(/'s?$/, ''))).join(' ')}`;
 }
 
 /** Rodina zahájení (před dvojtečkou): slovníček, české názvy se stavem, jinak obecný vzor. */

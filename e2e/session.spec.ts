@@ -1,0 +1,82 @@
+// První spuštění (úvodní průvodce) a řízený „dnešní trénink“: lišta musí vést krok za krokem.
+import { test, expect, seed, open, hash, ls, text, boardReady } from './helpers';
+
+test('úvodní průvodce nastaví úroveň a zmizí', async ({ page }) => {
+  await seed(page, {});
+  await open(page);
+  const overlay = page.locator('.overlay.ob');
+  await expect(overlay).toBeVisible();
+  await page.locator('.levels button').nth(1).click();
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  const dal = page.getByRole('button', { name: 'Dál', exact: true });
+  const explore = page.getByRole('button', { name: 'Rozhlédnu se sám' });
+  for (let i = 0; i < 8 && !(await explore.isVisible()); i++) await dal.click();
+  await explore.click();
+  await expect(overlay).toHaveCount(0);
+  const settings = await ls(page, 'sachmat.settings');
+  expect(settings.onboarded).toBe(true);
+  expect(settings.level).toBe(2);
+  // po obnovení stránky se průvodce znovu neukáže
+  await page.reload();
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await expect(overlay).toHaveCount(0);
+});
+
+test('dnešní trénink: přeskočení vede na následující krok, splněný krok nabídne „Další krok“', async ({ page }) => {
+  test.slow();
+  await seed(page);
+  await open(page);
+  const bar = page.locator('.sbar');
+  await page.getByRole('button', { name: /Spustit dnešní trénink/ }).click();
+
+  // 1. krok: vstupní test kurzu
+  await expect.poll(() => hash(page)).toMatch(/^\/kurz\/test/);
+  await expect(bar).toContainText('1/');
+  await expect(bar).toContainText('Vstupní test kurzu');
+
+  // přeskočit → hned následující krok (úlohy), ne o krok dál
+  await bar.getByRole('button', { name: 'Přeskočit' }).click();
+  await expect.poll(() => hash(page)).toMatch(/^\/ulohy\?filtr=/);
+  await expect(bar).toContainText('2/');
+  await expect(bar).toContainText('8 úloh');
+  await expect(bar).toContainText('0/8');
+
+  // 8 úloh přes „Ukaž řešení“ (počítá se i nevyřešená)
+  const reveal = page.locator('.side button', { hasText: /Ukaž řešení|Opravdu/ });
+  const solved = async () => {
+    const s = await ls(page, 'sachmat.stats');
+    return (s?.puzzlesSolved ?? 0) + (s?.puzzlesFailed ?? 0);
+  };
+  for (let i = 0; i < 8; i++) {
+    await boardReady(page);
+    await expect(reveal).toBeEnabled();
+    // první ťuknutí se jen zeptá „Opravdu?“, další řešení ukáže (dotaz po 5 s sám zmizí – proto opakovaně)
+    await expect(async () => {
+      await reveal.click();
+      expect(await solved(), `úloha ${i + 1} se má započítat`).toBe(i + 1);
+    }).toPass({ timeout: 15_000, intervals: [100, 200, 400] });
+    if (i < 7) {
+      await expect(bar).toContainText(`${i + 1}/8`);
+      await page.locator('.side button', { hasText: 'Další úloha' }).click();
+    }
+  }
+
+  // krok splněn → „Další krok“ vede na Strážce
+  await expect(bar).toContainText('✓');
+  const nextStep = bar.getByRole('button', { name: /Další krok/ });
+  await expect(nextStep).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Přeskočit' })).toHaveCount(0);
+  await nextStep.click();
+  await expect.poll(() => hash(page)).toBe('/trenink/strazce');
+  await expect(bar).toContainText('3/');
+  await expect(bar).toContainText('Strážce');
+
+  // mimo krok lišta nabízí návrat
+  await page.evaluate(() => (location.hash = '#/knizka'));
+  await expect(bar.getByRole('link', { name: 'Zpět ke kroku' })).toHaveAttribute('href', '#/trenink/strazce');
+
+  // křížek trénink ukončí
+  await bar.locator('.x').click();
+  await expect(bar).toHaveCount(0);
+  expect(await text(page)).not.toBe('');
+});

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
   import MiniChart from '../components/MiniChart.svelte';
+  import WeekCard from '../components/WeekCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { syncEnabled } from '../lib/sync';
@@ -16,7 +17,8 @@
   const tr = $derived(trends(input, profileLog));
   const cmp = $derived(modeCompare(history));
   const old = $derived(snapshotBefore(profileLog, today()));
-  const ratingDelta = $derived(old ? est.rating - old.snap.r : null);
+  // změna odhadu jen proti záznamu, který už stál na skutečných datech
+  const ratingDelta = $derived(old && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
 
   const known = $derived(skills.filter((s) => s.score !== null));
   const best = $derived(known.length >= 2 ? [...known].sort((a, b) => b.score! - a.score!)[0] : null);
@@ -127,6 +129,8 @@
     {/if}
   </div>
 
+  <WeekCard />
+
   <div class="card">
     <h2>Dovednosti</h2>
     {#if best && worst && best.id !== worst.id}
@@ -185,10 +189,10 @@
   <div class="card">
     <h2>V číslech</h2>
     <dl class="nums">
-      <div><dt>Partie</dt><dd>{stats.games}</dd><span class="muted small">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span></div>
-      <div><dt>Úlohy</dt><dd>{stats.puzzlesSolved}</dd><span class="muted small">vyřešeno napoprvé</span></div>
-      <div><dt>Kurz</dt><dd>{input.course.passed} / {input.course.total}</dd><span class="muted small">splněných lekcí</span></div>
-      <div><dt>Knížka</dt><dd>{stats.chaptersRead.length}</dd><span class="muted small">přečtených kapitol</span></div>
+      <div><dt>Partie</dt><dd><strong>{stats.games}</strong><span class="muted small">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span></dd></div>
+      <div><dt>Úlohy</dt><dd><strong>{stats.puzzlesSolved}</strong><span class="muted small">vyřešeno napoprvé</span></dd></div>
+      <div><dt>Kurz</dt><dd><strong>{input.course.passed} / {input.course.total}</strong><span class="muted small">splněných lekcí</span></dd></div>
+      <div><dt>Knížka</dt><dd><strong>{stats.chaptersRead.length}</strong><span class="muted small">přečtených kapitol</span></dd></div>
     </dl>
     <p><a href="#/pokrok">Podrobné grafy a tabulka partií →</a></p>
   </div>
@@ -414,6 +418,9 @@
   }
   .nums dd {
     margin: 0;
+    display: grid;
+  }
+  .nums dd strong {
     font-size: 1.35rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;

@@ -206,6 +206,8 @@ describe('synchronizace proti serveru', () => {
     expect(c.lessons.l2).toMatchObject({ status: 'started', practice: 1 });
     expect(c.active).toBe('2026-12-21');
     expect(json('sachmat.settings')).toEqual({ level: 4 });
+    // stažená data ukončí synchronizaci hned (aplikace se obnoví); sloučená verze se odešle při další
+    await sync.syncNow();
     // sloučená verze je i na serveru a B ji převezme
     expect(JSON.parse((await serverValue(me.token, 'sachmat.course'))!).lessons.l1.practice).toBe(7);
     use(b);

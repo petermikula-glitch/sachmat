@@ -2,6 +2,7 @@
 // Na iOS má každá aplikace na ploše vlastní úložiště, proto se data posílají na server pod identitou hráče
 // a druhé zařízení se připojí jednorázovým kódem. Když se data změní na obou zařízeních, sloučí se.
 import { ApiError, identity, register } from './online';
+import { safeRoute } from './saferoute';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -276,7 +277,10 @@ function mergeGame(a: Json, b: Json): Json {
   const mb = b.moves;
   if (!Array.isArray(ma) || !Array.isArray(mb) || a.startFen !== b.startFen || a.myColor !== b.myColor) return undefined;
   const [short, long] = ma.length <= mb.length ? [ma, mb] : [mb, ma];
-  if (!short.every((u, i) => u === long[i])) return undefined;
+  if (!short.every((u, i) => u === long[i])) {
+    // dvě různé partie: platí ta, se kterou se pracovalo později (když to obě verze vědí)
+    return typeof a.at === 'number' && typeof b.at === 'number' ? (a.at >= b.at ? a : b) : undefined;
+  }
   if (ma.length !== mb.length) return ma.length > mb.length ? a : b;
   // stejné tahy: dál je ta verze, která už má výsledek / rozbor
   const done = (g: Obj) => (g.result ? 1 : 0) + (g.reviewed ? 1 : 0) + (g.recorded ? 1 : 0);
@@ -360,6 +364,14 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
         if (tx === undefined || tx === null) return y;
         return ty > tx ? y : x;
       });
+    case 'sachmat.settings': {
+      // nastavení: platí novější hodnoty z jiného zařízení, ale co tam chybí (např. právě zadané
+      // jméno nebo přístupový kód), si toto zařízení nechá
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const out: Obj = { ...a, ...b };
+      for (const k of ['aiCode', 'playerName']) if (!b[k] && a[k]) out[k] = a[k];
+      return out;
+    }
     case 'sachmat.profileLog':
       // den → záznam: zůstanou oba, u stejného dne místní
       return isObj(a) && isObj(b) ? { ...b, ...a } : undefined;
@@ -369,6 +381,25 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
       return mergeGame(a, b);
     case 'sachmat.puzzleCounter':
       return typeof a === 'number' && typeof b === 'number' ? Math.max(a, b) : undefined;
+    case 'sachmat.openingLog': {
+      // zahájení z partií: sjednocení bez duplicit, posledních 150
+      if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
+      const seen = new Map<string, Json>();
+      for (const g of [...b, ...a] as Json[]) if (isObj(g) && Array.isArray(g.m)) seen.set(`${g.c}|${(g.m as Json[]).join(' ')}|${g.d}`, g);
+      return [...seen.values()].sort((x, y) => (str((x as Obj).d) < str((y as Obj).d) ? -1 : 1)).slice(-150);
+    }
+    case 'sachmat.archive': {
+      // archiv partií: sjednocení podle id (u stejné partie verze s rozborem / novější), posledních 30
+      if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
+      const byId = new Map<string, Obj>();
+      for (const g of [...b, ...a] as Json[]) {
+        if (!isObj(g) || typeof g.id !== 'string') continue;
+        const prev = byId.get(g.id);
+        const rich = (x: Obj) => (Array.isArray(x.evals) ? 1 : 0) + (Array.isArray(x.reviews) ? (x.reviews as Json[]).filter(Boolean).length : 0);
+        if (!prev || rich(g) >= rich(prev)) byId.set(g.id, g);
+      }
+      return [...byId.values()].sort((x, y) => num(y.at) - num(x.at)).slice(0, 30);
+    }
     case 'sachmat.typicalDone':
       return Array.isArray(a) && Array.isArray(b) ? deepMerge(a, b) : undefined;
     case 'sachmat.mistakesRemoved': {
@@ -398,13 +429,23 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
 // ---------- vlastní synchronizace ----------
 
 let running: Promise<boolean> | null = null;
+let runningFull = false;
 
 /**
  * Úplná synchronizace: stáhne změny, sloučí je a odešle vlastní.
  * Vrací true, když se změnila data v tomto zařízení (aplikace je pak musí znovu načíst).
  */
 export function syncNow(): Promise<boolean> {
-  running ??= doSync(true).finally(() => (running = null));
+  // běží-li zrovna jen odesílání, úplná synchronizace (se stažením) naváže hned po něm –
+  // jinak by se vrátil slib odesílání a stažení by se tiše přeskočilo
+  if (running && !runningFull) return running.catch(() => false).then(() => syncNow());
+  if (!running) {
+    runningFull = true;
+    running = doSync(true).finally(() => {
+      running = null;
+      runningFull = false;
+    });
+  }
   return running;
 }
 
@@ -454,6 +495,12 @@ async function doSync(pull: boolean): Promise<boolean> {
       m.hashes[it.key] = remoteHash;
     }
     m.lastPull = pulled.serverTime;
+    // Stažená data se zapsala do úložiště, ale běžící aplikace má v paměti starý stav a prvním uložením
+    // by je přepsala. Proto hned skončíme: volající stránku obnoví a vlastní změny se odešlou potom.
+    if (changedLocal) {
+      saveMeta(m);
+      return true;
+    }
   }
 
   // 2) odeslat, co se tady změnilo
@@ -488,12 +535,14 @@ async function doSync(pull: boolean): Promise<boolean> {
 }
 
 /** Zapne synchronizaci na tomto zařízení (případně založí identitu) a odešle data. */
-export async function enableSync(): Promise<void> {
+export async function enableSync(): Promise<boolean> {
   if (!identity()) await register('Hráč');
   const m = meta();
   m.enabled = true;
   saveMeta(m);
-  await syncNow();
+  const changed = await syncNow();
+  if (autoSyncCallback) startAutoSync(autoSyncCallback);
+  return changed;
 }
 
 export function disableSync() {
@@ -535,13 +584,14 @@ let hiddenAt = 0;
  * Automatická synchronizace: změny se průběžně odesílají. Stahují se při návratu do aplikace –
  * když přijdou data z jiného zařízení, aplikace se znovu načte (onRemoteChange).
  */
-/** Přehledové obrazovky, kde hráč nemá nic rozdělaného – tam se smí stránka kvůli novým datům obnovit. */
-const SAFE_ROUTES = new Set(['', '/trenink', '/knizka', '/nastaveni', '/pokrok', '/profil', '/kurz', '/online']);
-export function safeRoute(hash: string): boolean {
-  return SAFE_ROUTES.has(hash.replace(/^#/, '').split('?')[0].replace(/\/$/, ''));
-}
+export { safeRoute };
+
+let autoSyncCallback: (() => void) | null = null;
 
 export function startAutoSync(onRemoteChange: () => void) {
+  // zapamatujeme si, co dělat při změně z jiného zařízení: když hráč zapne synchronizaci až
+  // za běhu aplikace (Nastavení), automatika se spustí hned a nečeká na příští spuštění
+  autoSyncCallback = onRemoteChange;
   if (started || !syncEnabled()) return;
   started = true;
   const full = () =>
@@ -565,7 +615,8 @@ export function startAutoSync(onRemoteChange: () => void) {
     }
   });
   window.addEventListener('hashchange', () => {
-    if (!pullPending) return;
+    // až když hráč dojde na přehledovou obrazovku (ne při přechodu z úlohy rovnou do partie)
+    if (!pullPending || !safeRoute(location.hash)) return;
     pullPending = false;
     full();
   });

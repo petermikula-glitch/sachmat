@@ -5,7 +5,7 @@ import { cz, formatScore, pvToSan } from './chessutil';
 import { CLASS_LABEL, type MoveReview } from './coach';
 import { identity, register, ApiError } from './online';
 import { buildProfile } from './profile';
-import { settings, stats } from './store.svelte';
+import { settings, stats, saveSettings } from './store.svelte';
 import { history, kindTotals, themeStats } from './training.svelte';
 import { thinking, journal, openingMemory } from './memory.svelte';
 import { evalStats } from './drills.svelte';
@@ -62,6 +62,11 @@ export async function askCoach(
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    // kód přestal platit (majitel ho zrušil): nemá smysl ho posílat znovu s každou otázkou
+    if (res.status === 403 && settings.aiCode) {
+      settings.aiCode = '';
+      saveSettings();
+    }
     throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   }
   const left = res.headers.get('x-ai-left');

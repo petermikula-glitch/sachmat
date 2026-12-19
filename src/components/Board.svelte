@@ -195,8 +195,13 @@
       cg.set({ orientation });
       return;
     }
+    const flipped = cg.state.orientation !== orientation;
     cg.set({ ...c, movable: { ...c.movable, events: { after: handleMove } } });
     cg.setAutoShapes(shapes as DrawShape[]);
+    // Otočení šachovnice vymění její vnitřní prvky. Překreslení naplánované ještě před otočením pak
+    // nakreslí šipky do starých (zahozených) prvků a knihovna je považuje za hotové – na nové desce chybí.
+    // Proto po otočení desku rovnou překreslíme celou i se šipkami.
+    if (flipped) cg.redrawAll();
     // předtah se zahraje, jakmile jsme na tahu
     if (premove && movable !== 'none' && movable === turnOf(fen)) {
       queueMicrotask(() => cg?.playPremove());

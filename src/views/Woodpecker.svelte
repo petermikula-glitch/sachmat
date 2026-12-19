@@ -85,6 +85,10 @@
 
   function onresult(ok: boolean, ms: number) {
     if (!cycle || !puzzle) return;
+    // úloha na této pozici už je započítaná (hráč po vyřešení odešel dřív, než ťukl na Další) → nepočítat znovu
+    const c = cycle as typeof cycle & { counted?: number };
+    if (c.counted === cycle.pos) return;
+    c.counted = cycle.pos;
     cycle.ms += Math.min(ms, 10 * 60_000);
     if (ok) cycle.solved++;
     else cycle.failed = [...cycle.failed, puzzle.id];

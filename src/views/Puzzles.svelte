@@ -248,13 +248,15 @@
 
   /** „Ukaž řešení“ stojí body – první ťuknutí se jen zeptá */
   let askReveal = $state(false);
+  let askTimer: ReturnType<typeof setTimeout> | undefined;
   function revealClick() {
+    clearTimeout(askTimer);
     if (failedOnce || noRecord || askReveal) {
       askReveal = false;
       showSolution();
     } else {
       askReveal = true;
-      setTimeout(() => (askReveal = false), 5000);
+      askTimer = setTimeout(() => (askReveal = false), 5000);
     }
   }
 
@@ -281,6 +283,7 @@
   function next() {
     isDaily = false;
     noRecord = false;
+    clearTimeout(askTimer);
     askReveal = false;
     load(nextPuzzle(puzzle.id));
   }

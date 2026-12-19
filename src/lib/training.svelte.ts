@@ -219,6 +219,8 @@ export function addGameRecord(reviews: (MoveReview | null)[], rec: Omit<GameReco
     inaccuracies: mine.filter((r) => r.cls === 'inaccuracy').length,
     moves: mine.length,
     ...rec,
+    // jednoznačný klíč: bez něj by synchronizace sloučila dvě různé partie se stejným dnem, přesností a délkou
+    key: rec.key ?? `${today()}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
   });
   if (history.length > 300) history.splice(0, history.length - 300);
   persist('sachmat.history', history);

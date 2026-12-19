@@ -8,7 +8,10 @@
     progress = null,
     failed = false,
     onretry,
+    onpick,
   }: {
+    /** ťuknutí na řádek hodnocení: ukázat (další) tah této kategorie v partii */
+    onpick?: (ply: number) => void;
     /** rozbor se nepovedl (např. se nenačetl šachový motor) */
     failed?: boolean;
     onretry?: () => void;
@@ -42,6 +45,17 @@
     ) as Record<string, number>,
   );
   const max = $derived(Math.max(1, ...Object.values(counts)));
+
+  /** tahy dané kategorie; opakované ťuknutí na stejný řádek jde na další z nich */
+  const inRow = (key: string) => mine.filter((m) => (key === 'only' ? m.only : m.cls === key && !(key === 'best' && m.only)));
+  let lastPick = { key: '', i: -1 };
+  function pick(key: string) {
+    const list = inRow(key);
+    if (!list.length || !onpick) return;
+    const i = lastPick.key === key ? (lastPick.i + 1) % list.length : 0;
+    lastPick = { key, i };
+    onpick(list[i].ply);
+  }
   const verdict = $derived(
     acc >= 90
       ? 'Výborně odehraná partie.'
@@ -67,15 +81,22 @@
       <h2>Hodnocení partie</h2>
       <div class="acc" aria-label="Přesnost {acc} procent"><strong>{acc}&nbsp;%</strong><span>přesnost</span></div>
     </div>
-    <p class="muted">{verdict} Tvých tahů: {mine.length}.</p>
+    <p class="muted">{verdict} Tvých tahů: {mine.length}.{#if onpick}{' '}Ťukni na řádek a ukážu ti ty tahy v partii.{/if}</p>
     <ul class="rows">
       {#each ROWS as r}
         {#if r.key !== 'only' || counts.only}
-          <li class="row {r.key}">
-            <span class="ic" aria-hidden="true">{r.icon}</span>
-            <span class="lb">{r.label}</span>
-            <span class="track" aria-hidden="true"><span class="fill" style:width="{(counts[r.key] / max) * 100}%"></span></span>
-            <strong class="n">{counts[r.key]}</strong>
+          <li>
+            <button
+              class="row {r.key}"
+              disabled={!onpick || !counts[r.key]}
+              onclick={() => pick(r.key)}
+              aria-label="{r.label}: {counts[r.key]}{onpick && counts[r.key] ? ' – ukázat v partii' : ''}"
+            >
+              <span class="ic" aria-hidden="true">{r.icon}</span>
+              <span class="lb">{r.label}</span>
+              <span class="track" aria-hidden="true"><span class="fill" style:width="{(counts[r.key] / max) * 100}%"></span></span>
+              <strong class="n">{counts[r.key]}</strong>
+            </button>
           </li>
         {/if}
       {/each}
@@ -132,6 +153,23 @@
     grid-template-columns: 1.8rem 7.5rem 1fr 2rem;
     align-items: center;
     gap: 0.4rem;
+    width: 100%;
+    padding: 0.15rem 0;
+    min-block-size: 36px;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    box-shadow: none;
+  }
+  .row:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+  .row:not(:disabled):active {
+    background: color-mix(in srgb, var(--muted) 15%, transparent);
   }
   .ic {
     font-weight: 800;

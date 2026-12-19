@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { importState, rememberAccount, saveImportState } from '../lib/importCheck.svelte';
+  import { logOpening } from '../lib/openingLog.svelte';
+  import { today } from '../lib/store.svelte';
   import { Chess } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -26,6 +29,8 @@
     speed: string;
     startFen: string;
     moves: string[];
+    /** čas partie (ms) */
+    ts: number;
   }
 
   const saved = (() => {
@@ -89,6 +94,7 @@
         platform: 'lichess',
         url: `https://lichess.org/${g.id}`,
         date: new Date(g.createdAt).toLocaleDateString('cs-CZ'),
+        ts: g.createdAt ?? 0,
         white: w,
         black: b,
         myColor,
@@ -123,6 +129,7 @@
           platform: 'chesscom',
           url: g.url,
           date: new Date(g.end_time * 1000).toLocaleDateString('cs-CZ'),
+          ts: g.end_time * 1000,
           white: g.white?.username ?? '?',
           black: g.black?.username ?? '?',
           myColor: me,
@@ -140,13 +147,15 @@
   async function load() {
     const name = user.trim();
     if (!name) return;
-    localStorage.setItem('sachmat.import', JSON.stringify({ platform, user: name }));
+    rememberAccount(platform, name);
     loading = true;
     error = '';
     games = [];
     try {
       games = platform === 'lichess' ? await loadLichess(name) : await loadChessCom(name);
       if (!games.length) error = 'Nenašel jsem žádné standardní partie.';
+      // počet nových partií (karta na úvodní obrazovce) hned odpovídá tomu, co je vidět tady
+      saveImportState({ fresh: games.filter(isNew).length, lastCheck: today() });
     } catch (e) {
       error = (e as Error).message.startsWith('Failed') || (e as Error).name === 'TypeError' ? 'Nepodařilo se spojit se serverem. Jsi online?' : (e as Error).message;
     }
@@ -169,6 +178,8 @@
         label: `proti ${opp}`,
         key: g.key,
       });
+      logOpening(g.startFen, g.moves, g.myColor, new Date(g.ts || Date.now()).toISOString().slice(0, 10));
+      saveImportState({ fresh: Math.max(0, (importState.fresh ?? 0) - 1) });
       const first = reviews.find((r) => r && (r.cls === 'blunder' || r.cls === 'mistake'));
       focus = first ?? null;
     } catch (e) {
@@ -178,11 +189,42 @@
   }
 
   function back() {
+    batch = null;
     engine.cancelAll();
     selected = null;
     reviews = null;
     progress = null;
   }
+
+  // ---------- nové partie: rozebrat všechny najednou ----------
+  const isNew = (g: Imported) => !done.has(g.key) && g.ts >= (importState.since ?? 0);
+  const fresh = $derived(games.filter(isNew));
+  /** [kolikátá, z kolika] při hromadném rozboru */
+  let batch = $state<[number, number] | null>(null);
+  let batchMsg = $state('');
+  async function analyseNew() {
+    const list = fresh.slice(0, 5);
+    batchMsg = '';
+    let n = 0;
+    for (const g of list) {
+      batch = [n + 1, list.length];
+      await analyse(g);
+      if (!batch || error) break;
+      n++;
+    }
+    const stopped = !batch;
+    batch = null;
+    if (!stopped) {
+      selected = null;
+      reviews = null;
+      batchMsg = `Rozebráno ${n} ${n === 1 ? 'partie' : n < 5 ? 'partie' : 'partií'}. Chyby najdeš v Mých chybách, zahájení v přehledu repertoáru.`;
+    }
+  }
+
+  // účet je zapamatovaný → seznam se načte sám
+  onMount(() => {
+    if (user.trim()) void load();
+  });
 
   const bad = $derived((reviews ?? []).filter((r): r is MoveReview => !!r && ['blunder', 'mistake', 'inaccuracy'].includes(r.cls)));
   const summary = $derived.by(() => {
@@ -226,6 +268,14 @@
       {#if error}<p class="bad-text">{error}</p>{/if}
     </form>
 
+    {#if batchMsg}<p class="card good-text" role="status">{batchMsg}</p>{/if}
+    {#if fresh.length}
+      <div class="card newgames">
+        <strong>{fresh.length === 1 ? '1 nová partie' : fresh.length < 5 ? `${fresh.length} nové partie` : `${fresh.length} nových partií`} k rozboru</strong>
+        <span class="muted small">Trenér je projde jednu po druhé (každá zabere asi půl minuty) a chyby uloží do Mých chyb.</span>
+        <button class="primary" onclick={analyseNew}>Rozebrat {fresh.length > 5 ? 'prvních 5' : fresh.length === 1 ? 'ji' : 'všechny'}</button>
+      </div>
+    {/if}
     {#if games.length}
       <ul class="games">
         {#each games as g (g.key)}
@@ -236,7 +286,7 @@
                 <span class="muted small">{g.date} · {g.speed} · {g.myColor === 'w' ? 'bílými' : 'černými'} · {Math.ceil(g.moves.length / 2)} tahů</span>
               </span>
               <span class="chip" class:win={g.result === 'výhra'} class:loss={g.result === 'prohra'}>{g.result}</span>
-              {#if done.has(g.key)}<span class="chip">rozebráno</span>{/if}
+              {#if done.has(g.key)}<span class="chip">rozebráno</span>{:else if isNew(g)}<span class="chip new">nová</span>{/if}
             </button>
           </li>
         {/each}
@@ -245,6 +295,7 @@
   </section>
 {:else}
   <button class="link back" onclick={back}>← Seznam partií</button>
+  {#if batch}<p class="muted small" role="status">Rozebírám nové partie: {batch[0]} z {batch[1]}. Klepnutím na „Seznam partií“ rozbor zastavíš.</p>{/if}
   <section class="trainer">
     <div class="board-col">
       <Board
@@ -317,6 +368,15 @@
 {/if}
 
 <style>
+  .newgames {
+    display: grid;
+    gap: 0.4rem;
+    justify-items: start;
+    border-left: 4px solid var(--accent);
+  }
+  .chip.new {
+    background: color-mix(in srgb, var(--accent) 25%, var(--panel));
+  }
   .narrow {
     max-width: 40rem;
     margin: 0 auto;

@@ -53,6 +53,7 @@
   $effect(() => {
     const p = puzzle;
     step = 0;
+    revealing = false;
     status = 'intro';
     failed = false;
     shapes = [];
@@ -142,11 +143,35 @@
     }
   }
 
-  function showSolution() {
+  /** řešení se právě přehrává (šachovnice je zamčená) */
+  let revealing = $state(false);
+
+  /** „Ukaž řešení“: úloha se počítá jako nevyřešená a zbytek řešení se přehraje sám, tah po tahu. */
+  async function showSolution() {
+    if (revealing) return;
     fail();
     marked = [];
-    const m = parseUci(puzzle.moves[step]);
-    shapes = [{ orig: m.from, dest: m.to, brush: 'green' }];
+    revealing = true;
+    const pid = puzzle.id;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    while (step < puzzle.moves.length) {
+      const uci = puzzle.moves[step];
+      const m = parseUci(uci);
+      shapes = [{ orig: m.from, dest: m.to, brush: 'green' }];
+      await wait(650);
+      if (puzzle.id !== pid) return;
+      const r = tryMove(fen, uci);
+      if (!r) break;
+      fen = r.chess.fen();
+      lastMove = [m.from, m.to];
+      shapes = [];
+      r.move.captured ? sound.capture() : sound.move();
+      step++;
+      await wait(350);
+      if (puzzle.id !== pid) return;
+    }
+    revealing = false;
+    finish();
   }
 
   function startHint() {
@@ -179,7 +204,7 @@
     <Board
       {fen}
       {orientation}
-      movable={done || status === 'intro' ? 'none' : orientation}
+      movable={done || revealing || status === 'intro' ? 'none' : orientation}
       {lastMove}
       {marked}
       {shapes}
@@ -209,7 +234,7 @@
           {#if onnext}<button class="primary" onclick={onnext}>{nextLabel}</button>{/if}
         {:else}
           {#if hints && !marked.length}<button onclick={startHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
-          <button class="link" onclick={showSolution} disabled={status === 'intro'}>Ukaž řešení</button>
+          <button class="link" onclick={showSolution} disabled={status === 'intro' || revealing}>{revealing ? 'Přehrávám řešení…' : hints ? 'Ukaž řešení' : 'Nevím – ukaž řešení a pokračuj'}</button>
         {/if}
       </div>
     </div>

@@ -48,6 +48,8 @@
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
   import { modal } from '../lib/modal';
+  import { archiveGame } from '../lib/archive.svelte';
+  import { logOpening } from '../lib/openingLog.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
@@ -74,6 +76,8 @@
     reviewed?: boolean;
     /** přesnost a historie partie už jsou zapsané ve statistikách */
     recorded?: boolean;
+    /** čas posledního uložení (ms) */
+    at?: number;
     /** naostro na čas: zbývající čas (ms) a přídavek za tah */
     clock?: { me: number; opp: number; inc: number; label: string };
   }
@@ -296,6 +300,8 @@
   });
 
   function save() {
+    // čas poslední změny: podle něj synchronizace pozná, která ze dvou různých partií je novější
+    game.at = Date.now();
     persist('sachmat.game', game);
   }
 
@@ -489,7 +495,9 @@
     busy = 'engine';
     try {
       const [a] = await Promise.all([opponentMove(fenNow), new Promise((r) => setTimeout(r, 350))]);
-      if (destroyed || !a.bestmove || liveFen !== fenNow) {
+      engineDown = false;
+      // partie mezitím skončila (vzdání, čas) → soupeř už netáhne
+      if (destroyed || game.result || !a.bestmove || liveFen !== fenNow) {
         busy = 'none';
         return;
       }
@@ -726,11 +734,31 @@
         addMistakes(game.reviews, 'hra', 'partie naostro');
       }
       addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' });
+      saveToArchive();
       saveStats();
       save();
     }
     void computeEvals();
     if (settings.reflect && myMoveIdx.length >= 8 && !reflect) reflect = { guess: undefined, surprise: null, note: '', result: null };
+  }
+
+  /** Dohraná partie do archivu (Moje partie); volá se znovu, až je hotový graf – záznam se jen doplní. */
+  function saveToArchive() {
+    if (!game.result || game.startFen !== START) return;
+    logOpening(game.startFen, game.moves, game.myColor);
+    archiveGame({
+      source: 'hra',
+      mode: game.mode ?? 'coach',
+      startFen: game.startFen,
+      moves: $state.snapshot(game.moves),
+      myColor: game.myColor,
+      result: game.result,
+      outcome: game.outcome ?? 'draw',
+      opponent: `${game.style === 'engine' ? 'Počítač' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
+      opening: opening?.name,
+      reviews: $state.snapshot(game.reviews) as (MoveReview | null)[],
+      evals: game.evals ? $state.snapshot(game.evals) : undefined,
+    });
   }
 
   /** Naostro: po partii trenér rozebere všechny tahy (dá se přerušit a dokončí se při návratu). */
@@ -792,6 +820,8 @@
     const k = stats.games <= 10 ? 60 : 30;
     const delta = Math.round(k * (score - expected));
     stats.gameRating = Math.max(400, stats.gameRating + delta);
+    // kolik partií se do odhadu opravdu započítalo (krátké partie a partie z pozic se nepočítají)
+    stats.ratedGames = (stats.ratedGames ?? Math.max(0, stats.games - 1)) + 1;
     let note = `Odhad tvého ratingu: ${stats.gameRating} (${delta >= 0 ? '+' : ''}${delta}).`;
     if (settings.adaptive) {
       const before = settings.level;
@@ -835,6 +865,7 @@
         game.evals = [...ev];
       }
       save();
+      if (game.recorded) saveToArchive();
     } catch {
       /* zrušeno */
     } finally {
@@ -938,6 +969,7 @@
     reviewSignal.cancelled = true;
     reviewProgress = null;
     reviewFailed = false;
+    engineDown = false;
     walk = false;
     game = {
       startFen: fenStart,
@@ -1000,6 +1032,12 @@
 
   function selectPly(p: number) {
     viewPly = p === game.moves.length ? null : p;
+  }
+
+  /** z hodnocení partie: ukáže tah na šachovnici (na telefonu je šachovnice nad hodnocením → posun nahoru) */
+  function showMove(p: number) {
+    viewPly = p;
+    document.querySelector('.board-col')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function step(d: number) {
@@ -1079,16 +1117,16 @@
         finish('Prohrál jsi na čas.', 'loss');
         return;
       }
-      if (sinceSave > 5000 && game.clock) {
+      // stav hodin držíme v partii průběžně; na disk se ukládá jednou za 5 s a při každém tahu
+      if (game.clock) game.clock.me = myMs;
+      if (sinceSave > 5000) {
         sinceSave = 0;
-        game.clock.me = myMs;
         save();
       }
     }, 250);
-    return () => {
-      clearInterval(t);
-      if (game.clock && !game.result) game.clock.me = myMs;
-    };
+    // Úklid jen zastaví tikání. Čas se tu nezapisuje: úklidová funkce vidí hodnoty z doby před změnou,
+    // takže by po pádu praporku (nebo po tahu s přídavkem) vrátila do partie starý čas.
+    return () => clearInterval(t);
   });
 
   // Pojistka proti zaseknutí: je na tahu soupeř a nic se nepočítá → po chvilce táhne.
@@ -1256,7 +1294,7 @@
         {#if live}<span class="real-chip" title="Bez nápověd a hodnocení – rozbor po partii">naostro</span>{/if}
         {#if lastVerdict && lastVerdict.cls !== 'ok' && !live}
           <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
-            {lastVerdict.san}<sup>{CLASS_ICON[lastVerdict.cls]}</sup>
+            {lastVerdict.san}<sup>{lastVerdict.only ? '!' : CLASS_ICON[lastVerdict.cls]}</sup>
           </button>
         {/if}
       {/if}
@@ -1268,7 +1306,7 @@
     <div class="toolbar" class:real>
       {#if !real}
       <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">{hintLevel >= 1 ? 'Ukaž tah' : 'Nápověda'}</span></button>
-      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
+      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady && myTurn} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
       <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
       {/if}
       <button onclick={() => (flipped = !flipped)} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>
@@ -1291,7 +1329,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} />
+      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1307,8 +1345,8 @@
           {#each [pair.w, pair.b] as i}
             {#if i !== undefined}
               {@const r = game.reviews[i]}
-              <button class="mv {r ? r.cls : ''}" class:active={ply === i + 1} onclick={() => selectPly(i + 1)}>
-                {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{CLASS_ICON[r.cls]}</sup>{/if}
+              <button class="mv {r ? r.cls : ''}" class:only={r?.only} class:active={ply === i + 1} title={r?.only ? 'Skvělý tah' : undefined} onclick={() => selectPly(i + 1)}>
+                {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{r.only ? '!' : CLASS_ICON[r.cls]}</sup>{/if}
               </button>
             {:else}
               <span class="mv empty">…</span>
@@ -1321,7 +1359,7 @@
 
     {#if viewReview && !walk}
       <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
-        <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
+        <h3>{viewReview.san} – {viewReview.only ? 'Skvělý tah!' : CLASS_LABEL[viewReview.cls]}</h3>
         {#each viewReview.lines as l}<CoachText text={l} />{/each}
         {#if viewReview.bestSan && viewReview.cls !== 'best'}
           <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={viewReview.bestLine.join(' ')} /></p>
@@ -1373,6 +1411,7 @@
 
     <div class="actions">
       <button class="primary" onclick={() => (showNew = true)}>Nová partie</button>
+      <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>
   </div>
@@ -1693,6 +1732,12 @@
   .mv.best sup,
   .mv.good sup {
     color: var(--good);
+  }
+  /* skvělý tah (jediný dobrý v pozici): modrý vykřičník jako v hodnocení partie */
+  .mv.only sup {
+    color: var(--c-blue);
+    font-weight: 800;
+    font-size: 0.85em;
   }
   .mv.empty {
     color: var(--muted);

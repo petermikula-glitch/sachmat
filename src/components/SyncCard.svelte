@@ -66,8 +66,10 @@
 
   const turnOn = () =>
     run(async () => {
-      await enableSync();
+      const changed = await enableSync();
       msg = 'Synchronizace zapnutá. Data jsou zálohovaná na serveru.';
+      // na serveru byla novější data z dřívějška → načíst je do běžící aplikace
+      if (changed) setTimeout(() => location.reload(), 900);
     });
 
   function turnOff() {

@@ -21,7 +21,7 @@ export const resume = $state<Record<string, Entry>>(load());
 /** Uložený rozdělaný stav (nebo null, když není nebo je starší než 30 dní). */
 export function getResume<T extends object>(key: string): (T & { t: number }) | null {
   const e = resume[key];
-  if (!e || typeof e.t !== 'number' || Date.now() - e.t > MAX_AGE) return null;
+  if (!e || e.done || typeof e.t !== 'number' || Date.now() - e.t > MAX_AGE) return null;
   return e as unknown as T & { t: number };
 }
 
@@ -32,9 +32,14 @@ export function setResume(key: string, data: object) {
   persist(KEY, resume);
 }
 
+/**
+ * Rozdělaná práce je dokončená nebo zahozená. Místo smazání zůstane značka s časem – jinak by ji
+ * synchronizace vrátila z druhého zařízení, které o dokončení ještě neví.
+ */
 export function clearResume(key: string) {
-  if (!(key in resume)) return;
-  delete resume[key];
+  if (!key || !(key in resume) || resume[key]?.done) return;
+  resume[key] = { t: Date.now(), done: true };
+  for (const k of Object.keys(resume)) if (Date.now() - (resume[k]?.t ?? 0) > MAX_AGE) delete resume[k];
   persist(KEY, resume);
 }
 

@@ -343,6 +343,7 @@
   }
   .danger {
     border-color: var(--bad);
-    color: var(--bad);
+    /* o něco tmavší než --bad, aby byl text čitelný i na šedém tlačítku ve světlém režimu */
+    color: color-mix(in srgb, var(--bad) 78%, var(--text));
   }
 </style>

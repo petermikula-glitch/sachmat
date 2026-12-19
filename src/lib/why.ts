@@ -1,7 +1,7 @@
 // Myšlenkový postup v partii: „Co hrozí?“, „Proč tento tah?“ a sebereflexe po partii.
 // Trenér nehodnotí jen tah, ale i důvod, proč ho hráč zahrál.
 import { Chess, type Color, type Square } from 'chess.js';
-import { hangingPieces, forkTargets, tryMove, parseUci, opposite, cz, ACC } from './chessutil';
+import { hangingPieces, forkTargets, tryMove, parseUci, opposite, cz, ACC, NAME } from './chessutil';
 import { CLASS_LABEL, type MoveReview, type MistakeKind } from './coach';
 import { mateThreats } from './socratic';
 
@@ -34,19 +34,23 @@ export function threatQuiz(fen: string, threatUci: string): ThreatQuiz | null {
     const k = c.findPiece({ type: 'k', color: me })[0];
     if (k) answer.add(k);
     parts.push(`matem: ${cz(r.move.san)} (z ${m.from} na ${m.to})`);
-  } else if (victim && victim.color === me) {
-    parts.push(`sebrat ${ACC[victim.type]} na ${m.to}`);
   }
   // po hrozícím tahu napadené figury (vidlička, dvojí úder)
-  for (const t of forkTargets(r.chess, m.to)) if (t.type !== 'k') answer.add(t.sq);
-  for (const h of hangingPieces(r.chess, me)) answer.add(h.sq);
+  const forks = forkTargets(r.chess, m.to).filter((t) => t.type !== 'k');
+  for (const t of forks) answer.add(t.sq);
+  const hanging = hangingPieces(r.chess, me);
+  for (const h of hanging) answer.add(h.sq);
   if (!parts.length) {
-    const hit = [...answer].filter((s) => s !== m.to && c.get(s)?.color === me);
-    parts.push(
-      hit.length
-        ? `tahem ${GEN[r.move.piece]} na ${m.to} napadnout ${hit.map((s) => `${ACC[c.get(s)!.type]} na ${s}`).join(' a ')}`
-        : `tahem ${GEN[r.move.piece]} z ${m.from} na ${m.to}`,
+    // ve větě jmenujeme jen to, co táhnoucí figura opravdu napadá (ne figury, které visely už předtím)
+    const hit = [...new Set([...forks.map((t) => t.sq), ...hanging.filter((h) => h.attacker === m.to).map((h) => h.sq)])].filter(
+      (s) => s !== m.to && c.get(s)?.color === me,
     );
+    const hitTxt = hit.map((s) => `${ACC[c.get(s)!.type]} na ${s}`).join(' a ');
+    const chk = r.chess.inCheck() ? ' se šachem' : '';
+    if (victim && victim.color === me) parts.push(`sebrat ${ACC[victim.type]} na ${m.to}${chk}${hitTxt ? ` a napadnout ${hitTxt}` : ''}`);
+    else if (r.move.promotion) parts.push(`proměnit pěšce na ${m.to}${chk}`);
+    else if (hitTxt) parts.push(`tahem ${GEN[r.move.piece]} na ${m.to}${chk} napadnout ${hitTxt}`);
+    else parts.push(`tahem ${GEN[r.move.piece]} z ${m.from} na ${m.to}${chk}`);
   }
   return { answer: [...answer], text: `Soupeř hrozí ${parts.join(', ')}.` };
 }
@@ -101,15 +105,15 @@ export function moveFacts(fenBefore: string, uci: string): MoveFacts | null {
   if (move.captured) reasons.add('capture');
 
   const threats: string[] = [];
-  if (after.inCheck()) threats.push('šach');
+  if (after.inCheck()) threats.push('dává šach');
   const theirBefore = new Set(hangingPieces(before, them).map((h) => h.sq));
   for (const h of hangingPieces(after, them)) {
-    if (!theirBefore.has(h.sq) || h.attacker === move.to) threats.push(`${ACC[h.type]} na ${h.sq}`);
+    if (!theirBefore.has(h.sq) || h.attacker === move.to) threats.push(`napadá ${ACC[h.type]} na ${h.sq}`);
   }
   const forks = forkTargets(after, move.to);
-  if (forks.length >= 2) threats.push(`dvojí úder na ${forks.map((f) => f.sq).join(' a ')}`);
+  if (forks.length >= 2) threats.push(`je to dvojí úder (${forks.map((f) => `${NAME[f.type]} ${f.sq}`).join(' a ')})`);
   // hrozba matu: kdybych byl hned znovu na tahu
-  if (!after.inCheck() && !after.isGameOver() && mateThreats(after.fen()).length) threats.push('mat');
+  if (!after.inCheck() && !after.isGameOver() && mateThreats(after.fen()).length) threats.push('hrozí matem');
   if (threats.length) reasons.add('attack');
 
   const backRank = me === 'w' ? '1' : '8';
@@ -155,7 +159,7 @@ export function whyFeedback(review: MoveReview, reason: Reason, facts: MoveFacts
   const good = GOOD.has(review.cls);
   const actual = [...facts.reasons].filter((r) => r !== 'plan');
   const label = (r: Reason) => REASONS.find((x) => x.id === r)!.label.toLowerCase();
-  const threatTxt = facts.threats.length ? ` Tvůj tah hrozí: ${facts.threats.join(', ')}.` : '';
+  const threatTxt = facts.threats.length ? ` Tvůj tah ${facts.threats.join(', ')}.` : '';
   const matches = reason === 'plan' ? actual.length === 0 || actual.includes('improve') : facts.reasons.has(reason);
   const bad = review.lines[0] ? ` ${review.lines[0]}` : '';
   if (good && matches) return { ok: true, text: `Dobrý tah ze správného důvodu.${threatTxt}` };
