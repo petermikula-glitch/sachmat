@@ -26,6 +26,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `v014.spec.ts` | čas na tah, rada k přestávce, uspěchané chyby v profilu, kontrolní test, týdenní zpráva trenéra, obsah hlášení problému |
 | `storage.spec.ts` | velké seznamy se stěhují do IndexedDB; automatická záloha před smazáním dat a obnova z ní |
 | `endgame-tb.spec.ts` | koncovky: verdikt databáze koncovek (napodobené) a záložní posouzení motorem |
+| `maia.spec.ts` | zkušební soupeř Maia: tři odpovědi sítě jsou legální, model se podruhé vezme z mezipaměti; nestažený model → náhradní soupeř |
 
 Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
 
