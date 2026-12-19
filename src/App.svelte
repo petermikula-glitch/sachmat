@@ -108,7 +108,7 @@
         {:else if parts[1] === 'koncovky'}
           <Lazy load={V.Endgames} props={{ id: parts[2] }} />
         {:else if parts[1] === 'import'}
-          <Lazy load={V.ImportGames} />
+          <Lazy load={V.ImportGames} props={{ tab: parts[2] }} />
         {:else if parts[1] === 'propocet'}
           {#key parts[2]}<Lazy load={V.Drills} props={{ type: parts[2] }} />{/key}
         {:else if parts[1] === 'bourka'}

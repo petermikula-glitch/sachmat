@@ -79,7 +79,7 @@
     const [y, m, day] = d.split('-').map(Number);
     return `${day}. ${m}. ${y}`;
   };
-  const kind = (g: ArchivedGame) => (g.source === 'online' ? 'online' : g.mode === 'real' ? 'naostro' : 's trenérem');
+  const kind = (g: ArchivedGame) => (g.source === 'vlastni' ? 'vlastní partie' : g.source === 'online' ? 'online' : g.mode === 'real' ? 'naostro' : 's trenérem');
   const outcomeLabel = { win: 'Výhra', loss: 'Prohra', draw: 'Remíza' } as const;
   const pgnResult = (g: ArchivedGame) => (g.outcome === 'draw' ? '1/2-1/2' : (g.outcome === 'win') === (g.myColor === 'w') ? '1-0' : '0-1');
 </script>
@@ -95,6 +95,7 @@
       Posledních {MAX_ARCHIVE} dohraných partií – proti počítači i online. Ke každé se můžeš vrátit, projít si ji s trenérem a
       zkusit znovu místa, kde jsi chyboval.
     </p>
+    <p><a href="#/trenink/import/vlastni">+ Zadat vlastní partii</a> <span class="muted small">(turnaj, partie u šachovnice, jiný web)</span></p>
     {#if !archive.length}
       <div class="card">
         <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů).</p>
