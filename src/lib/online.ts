@@ -7,6 +7,23 @@ export interface OnlinePlayer {
   rating?: number | null;
 }
 
+/** souboj v úlohách: stejných deset úloh pro dva hráče */
+export interface Duel {
+  id: string;
+  puzzles: string[];
+  rating: number;
+  createdAt: string;
+  role: 'creator' | 'opponent' | 'guest';
+  opponent: { id: string; name: string } | null;
+  invited: boolean;
+  mine: { solved: number; ms: number; answers: boolean[] } | null;
+  /** soupeřův výsledek – server ho pošle až po odevzdání vlastního */
+  theirs: { solved: number; ms: number; answers: boolean[] } | null;
+  theirsDone: boolean;
+  finished: boolean;
+  winner: 1 | 0 | -1 | null;
+}
+
 export interface Friend {
   id: string;
   name: string;
@@ -258,6 +275,13 @@ export const api = {
   rematch: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/rematch`, { method: 'POST' }),
   analysis: (id: string, ply: number, shapes: SharedAnalysis['shapes']) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/analysis`, { method: 'POST', body: JSON.stringify({ ply, shapes }) }),
+  duels: () => call<{ duels: Duel[] }>('duels').then((r) => r.duels),
+  duel: (id: string) => call<Duel>(`duels/${encodeURIComponent(id)}`),
+  createDuel: (puzzles: string[], rating: number, opponent?: string) =>
+    call<Duel>('duels', { method: 'POST', body: JSON.stringify({ puzzles, rating, opponent }) }),
+  joinDuel: (id: string) => call<Duel>(`duels/${encodeURIComponent(id)}/join`, { method: 'POST', body: '{}' }),
+  duelResult: (id: string, answers: boolean[], ms: number) =>
+    call<Duel>(`duels/${encodeURIComponent(id)}/result`, { method: 'POST', body: JSON.stringify({ answers, ms }) }),
   events: () => call<{ events: OnlineEvent[] }>('events').then((r) => r.events),
   event: (id: string) => call<OnlineEvent>(`events/${encodeURIComponent(id)}`),
   createEvent: (opts: {

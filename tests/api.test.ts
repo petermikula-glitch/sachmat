@@ -315,3 +315,60 @@ describe('hlášení problémů a úklid', () => {
     expect(before[0].n).toBeGreaterThan(0);
   });
 });
+
+describe('souboj v úlohách', () => {
+  const IDS = Array.from({ length: 10 }, (_, i) => `pz${i}Abc`);
+  const res = (n: number, ms: number) => ({ answers: IDS.map((_, i) => i < n), ms });
+
+  it('založení, připojení, výsledky a vítěz', async () => {
+    const a = await player('Anna');
+    const b = await player('Bob');
+    const c = await player('Cyril');
+    expect((await call('duels', a.token, { puzzles: IDS.slice(0, 9), rating: 1200 }))[0]).toBe(400);
+    expect((await call('duels', a.token, { puzzles: [...IDS.slice(0, 9), IDS[0]], rating: 1200 }))[0]).toBe(400);
+    const [s, d] = await call('duels', a.token, { puzzles: IDS, rating: 1200 });
+    expect(s).toBe(201);
+    expect(d).toMatchObject({ role: 'creator', opponent: null, mine: null, finished: false });
+    expect(d.puzzles).toEqual(IDS);
+
+    // host vidí úlohy, ale výsledek odevzdat nemůže, dokud se nepřipojí
+    expect((await call(`duels/${d.id}`, b.token))[1].role).toBe('guest');
+    expect((await call(`duels/${d.id}/result`, b.token, res(5, 1000)))[0]).toBe(403);
+    const [sj, joined] = await call(`duels/${d.id}/join`, b.token, {});
+    expect(sj).toBe(200);
+    expect(joined).toMatchObject({ role: 'opponent', opponent: { name: 'Anna' } });
+    expect((await call(`duels/${d.id}/join`, c.token, {}))[0]).toBe(409);
+
+    // Bob odevzdá první: Annin výsledek nevidí (ještě není), Anna nevidí Bobův, dokud neodevzdá svůj
+    const [, rb] = await call(`duels/${d.id}/result`, b.token, res(6, 90_000));
+    expect(rb).toMatchObject({ mine: { solved: 6 }, theirs: null, theirsDone: false, finished: false });
+    const [, va] = await call(`duels/${d.id}`, a.token);
+    expect(va).toMatchObject({ mine: null, theirs: null, theirsDone: true });
+    expect((await call(`duels/${d.id}/result`, b.token, res(10, 1)))[0]).toBe(409);
+    const [, ra] = await call(`duels/${d.id}/result`, a.token, res(6, 80_000));
+    expect(ra).toMatchObject({ mine: { solved: 6, ms: 80_000 }, theirs: { solved: 6 }, finished: true, winner: 1 });
+    expect((await call(`duels/${d.id}`, b.token))[1]).toMatchObject({ winner: -1, finished: true });
+    const [, list] = await call('duels', a.token);
+    expect(list.duels.map((x: Json) => x.id)).toContain(d.id);
+  });
+
+  it('výzva konkrétnímu hráči: jiný se připojit nemůže, vyzvaný ji vidí v seznamu', async () => {
+    const a = await player('Dana');
+    const b = await player('Emil');
+    const c = await player('Filip');
+    const [, d] = await call('duels', a.token, { puzzles: IDS, rating: 1500, opponent: b.id });
+    expect(d.invited).toBe(true);
+    expect((await call(`duels/${d.id}/join`, c.token, {}))[0]).toBe(403);
+    expect((await call('duels', b.token))[1].duels.map((x: Json) => x.id)).toContain(d.id);
+    expect((await call(`duels/${d.id}/join`, b.token, {}))[0]).toBe(200);
+    expect((await call('duels', a.token, { puzzles: IDS, rating: 1500, opponent: a.id }))[0]).toBe(400);
+  });
+
+  it('vítěz: víc vyřešených, při shodě rychlejší', async () => {
+    const { duelWinner } = await import('../netlify/functions/api.mts');
+    const r = (solved: number, ms: number) => ({ solved, ms, answers: [] });
+    expect(duelWinner(r(7, 99_000), r(6, 1000))).toBe(1);
+    expect(duelWinner(r(6, 50_000), r(6, 40_000))).toBe(-1);
+    expect(duelWinner(r(6, 40_000), r(6, 40_000))).toBe(0);
+  });
+});

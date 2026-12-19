@@ -34,6 +34,7 @@
     Book: () => import('./views/Book.svelte'),
     Settings: () => import('./views/Settings.svelte'),
     Report: () => import('./views/Report.svelte'),
+    Duel: () => import('./views/Duel.svelte'),
     Online: () => import('./views/Online.svelte'),
     Mistakes: () => import('./views/Mistakes.svelte'),
     GuardDrill: () => import('./views/GuardDrill.svelte'),
@@ -156,6 +157,8 @@
       {:else if section === 'online'}
         {#if parts[1] === 'z' && parts[2]}
           {#key parts[2]}<Lazy load={V.OnlineEvent} props={{ id: parts[2].toUpperCase() }} />{/key}
+        {:else if parts[1] === 's'}
+          {#key parts[2]}<Lazy load={V.Duel} props={{ id: parts[2]?.toUpperCase() }} />{/key}
         {:else}
           {#key parts[1]}<Lazy load={V.Online} props={{ id: parts[1] }} />{/key}
         {/if}

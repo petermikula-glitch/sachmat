@@ -1096,6 +1096,166 @@ async function countSignup(ip: string | undefined) {
   if (count > SIGNUP_LIMIT) throw new HttpError(429, 'Z této sítě dnes vzniklo příliš mnoho hráčů. Zkus to zítra.');
 }
 
+// ---------- souboj v úlohách ----------
+
+interface DuelRow {
+  id: string;
+  creator_id: string;
+  opponent_id: string | null;
+  invited_id: string | null;
+  puzzles: string;
+  rating: number;
+  creator_result: string | null;
+  opponent_result: string | null;
+  created_at: Date;
+  finished_at: Date | null;
+}
+interface DuelResult {
+  solved: number;
+  ms: number;
+  answers: boolean[];
+}
+const DUEL_SIZE = 10;
+const DUEL_OPEN_LIMIT = 10;
+
+function parseDuelResult(v: string | null): DuelResult | null {
+  if (!v) return null;
+  try {
+    return JSON.parse(v) as DuelResult;
+  } catch {
+    return null;
+  }
+}
+
+/** Kdo vyhrál: víc vyřešených; při shodě kratší čas. 0 = nerozhodně. */
+export function duelWinner(a: DuelResult, b: DuelResult): 1 | 0 | -1 {
+  if (a.solved !== b.solved) return a.solved > b.solved ? 1 : -1;
+  if (a.ms !== b.ms) return a.ms < b.ms ? 1 : -1;
+  return 0;
+}
+
+async function duelView(d: DuelRow, me: Player) {
+  const iAmCreator = d.creator_id === me.id;
+  const otherId = iAmCreator ? d.opponent_id : d.creator_id;
+  const [other] = otherId ? await db.sql<Player>`SELECT id, name FROM players WHERE id = ${otherId}` : [];
+  const mine = parseDuelResult(iAmCreator ? d.creator_result : d.opponent_result);
+  const theirs = parseDuelResult(iAmCreator ? d.opponent_result : d.creator_result);
+  return {
+    id: d.id,
+    puzzles: JSON.parse(d.puzzles) as string[],
+    rating: d.rating,
+    createdAt: new Date(d.created_at).toISOString(),
+    role: iAmCreator ? 'creator' : d.opponent_id === me.id ? 'opponent' : 'guest',
+    opponent: other ? { id: other.id, name: other.name } : null,
+    invited: !!d.invited_id,
+    mine,
+    // soupeřův výsledek uvidím až po odevzdání svého – ať je to souboj, ne opisování
+    theirs: mine ? theirs : null,
+    theirsDone: !!theirs,
+    finished: !!d.finished_at,
+    winner: mine && theirs ? duelWinner(mine, theirs) : null,
+  };
+}
+
+async function loadDuel(id: string): Promise<DuelRow> {
+  const [d] = await db.sql<DuelRow>`SELECT * FROM duels WHERE id = ${id}`;
+  if (!d) throw new HttpError(404, 'Souboj nenalezen.');
+  return d;
+}
+
+async function duelRoutes(req: Request, parts: string[], body: Record<string, unknown>, me: Player, context: Context): Promise<Response> {
+  const method = req.method;
+  // GET /api/duels – moje souboje (posledních 20)
+  if (parts.length === 1 && method === 'GET') {
+    const rows = await db.sql<DuelRow>`
+      SELECT * FROM duels WHERE creator_id = ${me.id} OR opponent_id = ${me.id} OR (invited_id = ${me.id} AND opponent_id IS NULL)
+      ORDER BY created_at DESC LIMIT 20`;
+    return Response.json({ duels: await Promise.all(rows.map((d) => duelView(d, me))) });
+  }
+  // POST /api/duels {puzzles, rating, opponent?} – nový souboj
+  if (parts.length === 1 && method === 'POST') {
+    const ids = Array.isArray(body.puzzles) ? body.puzzles.map(String) : [];
+    if (ids.length !== DUEL_SIZE || new Set(ids).size !== DUEL_SIZE || !ids.every((x) => /^[A-Za-z0-9_-]{3,24}$/.test(x)))
+      throw new HttpError(400, 'Neplatný výběr úloh.');
+    const [{ n }] = await db.sql<{ n: number }>`
+      SELECT COUNT(*)::int AS n FROM duels WHERE creator_id = ${me.id} AND finished_at IS NULL AND created_at > NOW() - INTERVAL '7 days'`;
+    if (n >= DUEL_OPEN_LIMIT) throw new HttpError(429, 'Máš hodně rozehraných soubojů. Nejdřív některý dohraj.');
+    let invited: string | null = null;
+    if (typeof body.opponent === 'string' && body.opponent) {
+      const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${body.opponent}`.catch(() => []);
+      if (!p || p.id === me.id) throw new HttpError(400, 'Tohoto hráče vyzvat nejde.');
+      invited = p.id;
+    }
+    let id = '';
+    for (let i = 0; i < 5 && !id; i++) {
+      const c = randomCode(6);
+      const rows = await db.sql`SELECT 1 FROM duels WHERE id = ${c}`;
+      if (!rows.length) id = c;
+    }
+    if (!id) throw new HttpError(500, 'Nepodařilo se vytvořit kód souboje.');
+    const rating = Math.max(0, Math.min(3500, Math.round(Number(body.rating) || 0)));
+    const [d] = await db.sql<DuelRow>`
+      INSERT INTO duels (id, creator_id, invited_id, puzzles, rating) VALUES (${id}, ${me.id}, ${invited}, ${JSON.stringify(ids)}, ${rating}) RETURNING *`;
+    if (invited)
+      context.waitUntil(
+        notify(invited, { title: 'Výzva na souboj v úlohách', body: `${me.name} tě vyzývá: stejných ${DUEL_SIZE} úloh, kdo jich vyřeší víc?`, gameId: '', url: `/#/online/s/${id}` }).catch(() => {}),
+      );
+    return Response.json(await duelView(d, me), { status: 201 });
+  }
+  const id = String(parts[1] ?? '').toUpperCase();
+  let d = await loadDuel(id);
+  // GET /api/duels/:id
+  if (parts.length === 2 && method === 'GET') return Response.json(await duelView(d, me));
+  // POST /api/duels/:id/join – druhý hráč se přidá (jen jeden; u výzvy jen vyzvaný)
+  if (parts[2] === 'join' && method === 'POST') {
+    if (d.creator_id === me.id || d.opponent_id === me.id) return Response.json(await duelView(d, me));
+    if (d.invited_id && d.invited_id !== me.id) throw new HttpError(403, 'Tento souboj je výzva pro jiného hráče.');
+    const rows = await db.sql<DuelRow>`UPDATE duels SET opponent_id = ${me.id} WHERE id = ${id} AND opponent_id IS NULL RETURNING *`;
+    if (!rows.length) throw new HttpError(409, 'Souboj už má druhého hráče.');
+    return Response.json(await duelView(rows[0], me));
+  }
+  // POST /api/duels/:id/result {solved, ms, answers} – odevzdání výsledku (jednou)
+  if (parts[2] === 'result' && method === 'POST') {
+    const creator = d.creator_id === me.id;
+    if (!creator && d.opponent_id !== me.id) throw new HttpError(403, 'V tomto souboji nehraješ.');
+    const answers = Array.isArray(body.answers) ? body.answers.slice(0, DUEL_SIZE).map((x) => x === true) : [];
+    if (answers.length !== DUEL_SIZE) throw new HttpError(400, 'Neúplný výsledek.');
+    const result: DuelResult = {
+      solved: answers.filter(Boolean).length,
+      ms: Math.max(0, Math.min(3 * 3600_000, Math.round(Number(body.ms) || 0))),
+      answers,
+    };
+    const value = JSON.stringify(result);
+    const rows = creator
+      ? await db.sql<DuelRow>`UPDATE duels SET creator_result = ${value} WHERE id = ${id} AND creator_result IS NULL RETURNING *`
+      : await db.sql<DuelRow>`UPDATE duels SET opponent_result = ${value} WHERE id = ${id} AND opponent_result IS NULL RETURNING *`;
+    if (!rows.length) throw new HttpError(409, 'Výsledek už jsi odevzdal.');
+    d = rows[0];
+    const other = creator ? d.opponent_id : d.creator_id;
+    if (d.creator_result && d.opponent_result) {
+      const [f] = await db.sql<DuelRow>`UPDATE duels SET finished_at = NOW() WHERE id = ${id} AND finished_at IS NULL RETURNING *`;
+      if (f) d = f;
+      const theirs = parseDuelResult(creator ? d.opponent_result : d.creator_result)!;
+      const w = duelWinner(theirs, result);
+      if (other)
+        context.waitUntil(
+          notify(other, {
+            title: 'Souboj v úlohách dohrán',
+            body: `${me.name} má ${result.solved} z ${DUEL_SIZE}, ty ${theirs.solved}. ${w === 1 ? 'Vyhrál(a) jsi!' : w === -1 ? 'Tentokrát prohra.' : 'Nerozhodně.'}`,
+            gameId: '',
+            url: `/#/online/s/${id}`,
+          }).catch(() => {}),
+        );
+    } else if (other) {
+      context.waitUntil(
+        notify(other, { title: 'Souboj v úlohách', body: `${me.name} už má hotovo. Jsi na řadě!`, gameId: '', url: `/#/online/s/${id}` }).catch(() => {}),
+      );
+    }
+    return Response.json(await duelView(d, me));
+  }
+  throw new HttpError(404, 'Neznámá akce.');
+}
+
 // ---------- hlášení problémů ----------
 
 const REPORT_DAILY_LIMIT = 8;
@@ -1259,6 +1419,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
 
   // zápasy a turnaje
   if (parts[0] === 'events') return eventRoutes(req, parts, body, me, context);
+  if (parts[0] === 'duels') return duelRoutes(req, parts, body, me, context);
 
   // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
   if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));

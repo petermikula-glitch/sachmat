@@ -142,3 +142,39 @@ describe('týdenní zpráva trenéra – podklady', () => {
     expect(WEEK_QUESTION.length).toBeLessThanOrEqual(600);
   });
 });
+
+import { pickDuelPuzzles, duelVerdict, clock } from '../src/lib/duel';
+
+describe('souboj v úlohách – výběr a verdikt', () => {
+  type Raw = [string, string, string, number, string];
+  const base = (JSON.parse(readFileSync('public/data/lichess-puzzles.json', 'utf8')) as Raw[]).map(([id, , , rating]) => ({ id, rating, source: 'lichess' }));
+  const seeded = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff), seed / 0x7fffffff);
+
+  it('deset různých úloh ze základní sady, od lehčích po těžší kolem ratingu', () => {
+    for (const r of [600, 900, 1200, 1500, 1800, 2400]) {
+      const p = pickDuelPuzzles(base, r, seeded(r));
+      expect(p, `rating ${r}`).toHaveLength(10);
+      expect(new Set(p.map((x) => x.id)).size).toBe(10);
+      for (let i = 1; i < p.length; i++) expect(p[i].rating).toBeGreaterThanOrEqual(p[i - 1].rating);
+      const mid = Math.max(700, Math.min(2300, r));
+      expect(p[0].rating).toBeLessThan(mid);
+      expect(p.at(-1)!.rating).toBeGreaterThan(mid);
+    }
+  });
+  it('nebere úlohy z rozšířených sad ani vlastní úvodní úlohy (soupeř je mít nemusí)', () => {
+    const mixed = [...base.slice(0, 2000), { id: 'x1', rating: 1200, source: 'lichess', set: 'mat2' }, { id: 'x2', rating: 1200, source: 'vlastni' }];
+    for (let s = 1; s < 30; s++) {
+      const ids = pickDuelPuzzles(mixed, 1200, seeded(s)).map((p) => p.id);
+      expect(ids).not.toContain('x1');
+      expect(ids).not.toContain('x2');
+    }
+  });
+  it('verdikt a čas', () => {
+    const r = (solved: number, ms: number) => ({ solved, ms, answers: [] });
+    expect(duelVerdict(r(7, 1), r(5, 1), 'Petr')).toBe('Vyhrál jsi 7 : 5!');
+    expect(duelVerdict(r(4, 1), r(5, 1), 'Petr')).toBe('Petr vyhrává 5 : 4.');
+    expect(duelVerdict(r(5, 100), r(5, 200), 'Petr')).toContain('byl jsi rychlejší');
+    expect(duelVerdict(r(5, 300), r(5, 200), 'Petr')).toContain('Petr byl(a) rychlejší');
+    expect(clock(155_000)).toBe('2:35');
+  });
+});
