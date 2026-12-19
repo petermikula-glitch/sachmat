@@ -43,7 +43,7 @@ test('skvělý tah má v zápisu „!“ a ťuknutí na řádek hodnocení na n�
   await expect(page.locator('.moves .mv.active')).toHaveText(/Jf3/);
   // šachovnice ukazuje pozici po tomto tahu: jezdec stojí na f3
   await expect.poll(() => pieceAt(page, 'f3')).toContain('white knight');
-  expect(await pieceAt(page, 'c4')).toBe('');
+  await expect.poll(() => pieceAt(page, 'c4'), { message: 'střelec se má vrátit z c4 (přesun je animovaný)' }).toBe('');
 
   // jiný řádek skočí na svůj tah
   await page.locator('.report button.row.best').click();
