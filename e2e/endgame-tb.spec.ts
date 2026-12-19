@@ -32,7 +32,8 @@ test('koncovky: databáze koncovek pozná, že výhra utekla, a bez ní rozhoduj
   // bez databáze (bez připojení k ní) cvičení běží dál s motorem
   verdict = null;
   await page.getByRole('button', { name: /Začít znovu/ }).click();
-  await clickMove(page, 'h1', 'h4');
+  // jiný tah než výše – výsledek pro už ověřenou pozici si aplikace pamatuje
+  await clickMove(page, 'h1', 'h3');
   await expect(page.getByRole('button', { name: /Nápověda/ })).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator('.side')).not.toContainText('ověřeno databází koncovek');
 });
