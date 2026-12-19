@@ -2,6 +2,7 @@
 // úspěšnost témat úloh, výsledky cvičení Strážce a koncovek.
 import type { MoveReview, MistakeKind } from './coach';
 import { persist, today, bumpDay } from './store.svelte';
+import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -44,7 +45,13 @@ export interface Mistake {
 export const INTERVALS = [1, 3, 7, 14, 30, 60];
 const MAX_MISTAKES = 400;
 
-export const mistakes = $state<Mistake[]>(load('sachmat.mistakes', []));
+/** pozice, které hráč z Mých chyb odstranil (aby se při synchronizaci nevracely z jiného zařízení) */
+let removed: Removed = load('sachmat.mistakesRemoved', {});
+const stored = load<Mistake[]>('sachmat.mistakes', []);
+const kept = dropRemoved(stored, removed);
+export const mistakes = $state<Mistake[]>(kept);
+// po synchronizaci se mohla odstraněná pozice vrátit z druhého zařízení – uklidíme ji hned při načtení
+if (kept.length !== stored.length) persist('sachmat.mistakes', kept);
 
 function saveMistakes() {
   persist('sachmat.mistakes', mistakes);
@@ -61,6 +68,8 @@ export function addMistake(r: MoveReview, source: MistakeSource, from?: string):
   if ((r.cls !== 'mistake' && r.cls !== 'blunder') || !r.bestUci || !r.bestSan) return false;
   // pozice bez ohledu na čísla tahů
   const key = r.fenBefore.split(' ').slice(0, 4).join(' ');
+  // pozici, kterou hráč dnes sám odstranil, hned znovu nepřidáváme
+  if (removed[key] === today()) return false;
   if (mistakes.some((m) => m.fen.split(' ').slice(0, 4).join(' ') === key)) return false;
   mistakes.unshift({
     id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -117,7 +126,11 @@ export function gradeMistake(id: string, success: boolean) {
 
 export function removeMistake(id: string) {
   const i = mistakes.findIndex((x) => x.id === id);
-  if (i >= 0) mistakes.splice(i, 1);
+  if (i >= 0) {
+    removed = markRemoved(removed, mistakes[i].fen, today());
+    persist('sachmat.mistakesRemoved', removed);
+    mistakes.splice(i, 1);
+  }
   saveMistakes();
 }
 
