@@ -1,0 +1,350 @@
+<script lang="ts">
+  // Moje partie: archiv posledních dohraných partií. Seznam + prohlížení partie s rozborem.
+  import Board from '../components/Board.svelte';
+  import EvalGraph from '../components/EvalGraph.svelte';
+  import GameReport from '../components/GameReport.svelte';
+  import WalkPanel from '../components/WalkPanel.svelte';
+  import ShareGame from '../components/ShareGame.svelte';
+  import CoachText from '../components/CoachText.svelte';
+  import { archive, hydrate, removeArchived, MAX_ARCHIVE, type ArchivedGame } from '../lib/archive.svelte';
+  import { CLASS_ICON, CLASS_LABEL } from '../lib/coach';
+  import { pending, go } from '../lib/store.svelte';
+  import { isTyping } from '../lib/device';
+
+  let { id }: { id?: string } = $props();
+
+  const game = $derived<ArchivedGame | undefined>(id ? archive.find((g) => g.id === id) : undefined);
+  const h = $derived(game ? hydrate(game) : null);
+
+  let ply = $state(0);
+  let walk = $state(false);
+  let flipped = $state(false);
+  // nová partie → na konec zápisu
+  $effect(() => {
+    ply = h ? h.sans.length : 0;
+    walk = false;
+    flipped = false;
+  });
+
+  const orientation = $derived<'white' | 'black'>((game?.myColor === 'b') !== flipped ? 'black' : 'white');
+  const review = $derived(h && ply > 0 ? h.reviews[ply - 1] : null);
+  const shapes = $derived.by(() => {
+    if (!review) return [];
+    const out: { orig: string; dest: string; brush: string }[] = review.arrows.map((a) => ({ orig: a.orig, dest: a.dest, brush: a.brush }));
+    if ((review.cls === 'good' || review.cls === 'ok') && review.bestUci && !out.some((x) => x.brush === 'green'))
+      out.push({ orig: review.bestUci.slice(0, 2), dest: review.bestUci.slice(2, 4), brush: 'green' });
+    return out;
+  });
+  const marks = $derived(
+    h ? h.reviews.flatMap((r, i) => (r && (r.cls === 'blunder' || r.cls === 'mistake') ? [{ ply: i + 1, kind: r.cls as 'blunder' | 'mistake' }] : [])) : [],
+  );
+  const pairs = $derived.by(() => {
+    const out: { no: number; w?: number; b?: number }[] = [];
+    h?.sans.forEach((_, i) => {
+      if (i % 2 === 0) out.push({ no: i / 2 + 1, w: i });
+      else out[out.length - 1].b = i;
+    });
+    return out;
+  });
+
+  const setPly = (p: number) => (ply = Math.max(0, Math.min(h?.sans.length ?? 0, p)));
+  function show(p: number) {
+    setPly(p);
+    document.querySelector('.board-col')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function onKey(e: KeyboardEvent) {
+    if (!game || isTyping(e)) return;
+    if (e.key === 'ArrowLeft') setPly(ply - 1);
+    else if (e.key === 'ArrowRight') setPly(ply + 1);
+    else if (e.key === 'Home') setPly(0);
+    else if (e.key === 'End') setPly(h?.sans.length ?? 0);
+    else return;
+    e.preventDefault();
+  }
+
+  function playFromHere() {
+    if (!h) return;
+    pending.fen = h.fens[ply];
+    pending.title = 'Pozice z tvé partie';
+    pending.lines = ['Zkus to tentokrát zahrát lépe. Před tahem: šachy, braní, hrozby.'];
+    go('/hra');
+  }
+  function remove() {
+    if (!game || !confirm('Odstranit tuto partii z archivu?')) return;
+    removeArchived(game.id);
+    go('/partie');
+  }
+
+  const fmt = (d: string) => {
+    const [y, m, day] = d.split('-').map(Number);
+    return `${day}. ${m}. ${y}`;
+  };
+  const kind = (g: ArchivedGame) => (g.source === 'online' ? 'online' : g.mode === 'real' ? 'naostro' : 's trenérem');
+  const outcomeLabel = { win: 'Výhra', loss: 'Prohra', draw: 'Remíza' } as const;
+  const pgnResult = (g: ArchivedGame) => (g.outcome === 'draw' ? '1/2-1/2' : (g.outcome === 'win') === (g.myColor === 'w') ? '1-0' : '0-1');
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+{#if !game || !h}
+  <a class="back" href="#/hra">← Hra</a>
+  <section class="narrow">
+    <h1>Moje partie</h1>
+    {#if id}<p class="muted">Tahle partie už v archivu není.</p>{/if}
+    <p class="muted">
+      Posledních {MAX_ARCHIVE} dohraných partií – proti počítači i online. Ke každé se můžeš vrátit, projít si ji s trenérem a
+      zkusit znovu místa, kde jsi chyboval.
+    </p>
+    {#if !archive.length}
+      <div class="card">
+        <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů).</p>
+        <a class="button primary" href="#/hra">Zahrát partii</a>
+      </div>
+    {:else}
+      <ul class="list">
+        {#each archive as g (g.id)}
+          <li>
+            <a class="card item" href="#/partie/{g.id}">
+              <span class="res {g.outcome}" aria-hidden="true">{g.outcome === 'win' ? '1' : g.outcome === 'loss' ? '0' : '½'}</span>
+              <span class="txt">
+                <strong>{outcomeLabel[g.outcome]} · {g.opponent}</strong>
+                <span class="muted small">
+                  {fmt(g.date)} · {kind(g)} · {Math.ceil(g.moves.length / 2)} tahů{g.opening ? ` · ${g.opening.split(':')[0]}` : ''}
+                </span>
+                {#if g.accuracy !== null}
+                  <span class="small">
+                    přesnost {g.accuracy} %{#if g.blunders}{' '}· <span class="bl">{g.blunders}× hrubá chyba</span>{/if}{#if g.mistakes}{' '}· {g.mistakes}× chyba{/if}
+                  </span>
+                {/if}
+              </span>
+              <span class="go" aria-hidden="true">→</span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{:else}
+  <a class="back" href="#/partie">← Moje partie</a>
+  <section class="trainer">
+    <div class="board-col">
+      <Board fen={h.fens[ply]} {orientation} lastMove={h.lasts[ply]} {shapes} onswipe={(d) => setPly(ply + d)} />
+      <div class="toolbar">
+        <button onclick={() => (flipped = !flipped)}>⇅ Otočit</button>
+        <button onclick={() => setPly(0)} aria-label="Na začátek">⏮</button>
+        <button onclick={() => setPly(ply - 1)} aria-label="Tah zpět">◀</button>
+        <button onclick={() => setPly(ply + 1)} aria-label="Tah vpřed">▶</button>
+        <button onclick={() => setPly(h.sans.length)} aria-label="Na konec">⏭</button>
+      </div>
+      <div class="moves" role="list" aria-label="Zápis partie">
+        {#each pairs as pair}
+          <div class="pair" role="listitem">
+            <span class="no">{pair.no}.</span>
+            {#each [pair.w, pair.b] as i}
+              {#if i !== undefined}
+                {@const r = h.reviews[i]}
+                <button class="mv {r ? r.cls : ''}" class:only={r?.only} class:active={ply === i + 1} onclick={() => setPly(i + 1)}>
+                  {h.sans[i]}{#if r && r.cls !== 'ok'}<sup>{r.only ? '!' : CLASS_ICON[r.cls]}</sup>{/if}
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {/each}
+      </div>
+    </div>
+    <div class="side">
+      <div class="card head">
+        <strong>{game.result}</strong>
+        <span class="muted small">{fmt(game.date)} · {game.opponent} · {kind(game)}{game.opening ? ` · ${game.opening}` : ''}</span>
+      </div>
+      {#if walk}
+        <WalkPanel
+          reviews={h.reviews}
+          sans={h.sans}
+          {ply}
+          myColor={game.myColor}
+          startFen={game.startFen}
+          evals={game.evals}
+          onply={setPly}
+          onclose={() => (walk = false)}
+          onplayhere={playFromHere}
+        />
+      {:else}
+        {#if review}
+          <article class="card msg {review.cls === 'best' || review.cls === 'good' ? 'good' : review.cls === 'ok' ? '' : 'warn'}">
+            <h3>{review.san} – {review.only ? 'Skvělý tah!' : CLASS_LABEL[review.cls]}</h3>
+            {#each review.lines as l}<CoachText text={l} />{/each}
+          </article>
+        {/if}
+        <GameReport reviews={h.reviews} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
+      {/if}
+      {#if game.evals?.length}
+        <EvalGraph values={game.evals} current={ply} {marks} onselect={setPly} />
+      {/if}
+      <div class="row">
+        <button onclick={playFromHere}>♟ Zahrát si tuto pozici</button>
+        <ShareGame
+          game={() => ({
+            startFen: game.startFen,
+            moves: game.moves,
+            white: game.myColor === 'w' ? 'Já' : game.opponent,
+            black: game.myColor === 'b' ? 'Já' : game.opponent,
+            result: pgnResult(game),
+            event: `Šachmat – ${kind(game)}`,
+          })}
+        />
+        <button class="link danger" onclick={remove}>Odstranit z archivu</button>
+      </div>
+    </div>
+  </section>
+{/if}
+
+<style>
+  .list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    text-decoration: none;
+    color: inherit;
+  }
+  .res {
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    background: var(--panel-2);
+  }
+  .res.win {
+    background: color-mix(in srgb, var(--good) 22%, var(--panel));
+  }
+  .res.loss {
+    background: color-mix(in srgb, var(--bad) 18%, var(--panel));
+  }
+  .txt {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 0.1rem;
+  }
+  .bl {
+    color: var(--bad);
+  }
+  .go {
+    color: var(--accent);
+  }
+  .side {
+    display: grid;
+    gap: 0.75rem;
+    align-content: start;
+    min-width: 0;
+  }
+  .head {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .toolbar {
+    display: grid;
+    grid-template-columns: 2fr repeat(4, 1fr);
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+  .toolbar button {
+    min-block-size: 44px;
+    padding-inline: 0.3rem;
+  }
+  .moves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    max-height: 9.5rem;
+    overflow-y: auto;
+    padding: 0.5rem;
+    margin-top: 0.5rem;
+    background: var(--panel);
+    border-radius: var(--radius);
+  }
+  .pair {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  .no {
+    color: var(--muted);
+    font-size: 0.85rem;
+    min-width: 1.6rem;
+  }
+  .mv {
+    background: none;
+    border: 0;
+    padding: 0.15rem 0.45rem;
+    min-block-size: 40px;
+    min-inline-size: 0;
+    color: var(--text);
+    font: inherit;
+    border-radius: 4px;
+    box-shadow: none;
+  }
+  .mv.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .mv sup {
+    font-size: 0.7em;
+    margin-left: 1px;
+  }
+  .mv.blunder sup {
+    color: var(--bad);
+  }
+  .mv.mistake sup {
+    color: var(--warn);
+  }
+  .mv.inaccuracy sup {
+    color: var(--c-yellow);
+  }
+  .mv.best sup,
+  .mv.good sup {
+    color: var(--good);
+  }
+  .mv.only sup {
+    color: var(--c-blue);
+    font-weight: 800;
+    font-size: 0.85em;
+  }
+  .mv.active sup {
+    color: inherit;
+  }
+  .msg h3 {
+    margin: 0 0 0.3rem;
+    font-size: 1rem;
+  }
+  .msg.good {
+    border-left: 4px solid var(--good);
+  }
+  .msg.warn {
+    border-left: 4px solid var(--bad);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .link.danger {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    color: var(--bad);
+    text-decoration: underline;
+    margin-left: auto;
+  }
+</style>

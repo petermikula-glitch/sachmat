@@ -1,6 +1,7 @@
 <script lang="ts">
   // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
   import MiniChart from '../components/MiniChart.svelte';
+  import WeekCard from '../components/WeekCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { syncEnabled } from '../lib/sync';
@@ -127,6 +128,8 @@
       <p class="muted small">Graf vývoje se začne kreslit po třech týdnech – stav si ukládám jednou týdně.</p>
     {/if}
   </div>
+
+  <WeekCard />
 
   <div class="card">
     <h2>Dovednosti</h2>

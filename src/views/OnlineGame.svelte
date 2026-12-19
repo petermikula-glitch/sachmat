@@ -29,6 +29,8 @@
   import { sound } from '../lib/sound';
   import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord } from '../lib/training.svelte';
+  import { archiveGame } from '../lib/archive.svelte';
+  import { logOpening } from '../lib/openingLog.svelte';
   import AiCoach from '../components/AiCoach.svelte';
   import ShareGame from '../components/ShareGame.svelte';
   import { gameContext } from '../lib/aicoach';
@@ -463,6 +465,19 @@
       const res = game.result;
       const outcome = res === '1/2-1/2' ? 'draw' : (res === '1-0') === (game.myColor === 'w') ? 'win' : 'loss';
       addGameRecord(reviews, { source: 'online', outcome, label: `proti ${opp}`, key: `online-${game.id}` });
+      logOpening(new Chess().fen(), game.moves, game.myColor ?? 'w');
+      archiveGame({
+        id: `online-${game.id}`,
+        source: 'online',
+        startFen: new Chess().fen(),
+        moves: [...game.moves],
+        myColor: game.myColor ?? 'w',
+        result: outcome === 'win' ? 'Vyhrál jsi.' : outcome === 'loss' ? 'Prohrál jsi.' : 'Remíza.',
+        outcome,
+        opponent: `Online · ${opp}`,
+        reviews: $state.snapshot(reviews) as (MoveReview | null)[],
+        evals: full.evals,
+      });
     } catch (e) {
       // přerušený rozbor (odchod z partie) není chyba
       if ((e as Error).message !== 'zrušeno') error = (e as Error).message;

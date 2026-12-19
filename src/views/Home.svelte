@@ -1,5 +1,7 @@
 <script lang="ts">
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
+  import WeekCard from '../components/WeekCard.svelte';
+  import { importState, checkNewGames } from '../lib/importCheck.svelte';
   import { stats, today, streak } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
   import { planProgress } from '../lib/plan';
@@ -36,6 +38,9 @@
     }
   })();
   const steps = $derived(todaySteps());
+
+  // zapamatovaný účet na Lichess / Chess.com: jednou denně zjistit nové partie (na pozadí)
+  void checkNewGames();
 
   // profil: týdenní záznam vývoje + úroveň do záhlaví
   snapshotProfile();
@@ -135,6 +140,19 @@
   {/if}
 
   <JournalCard active={day.puzzles + day.games + (day.drills ?? 0) + (day.reading ?? 0) > 0} />
+
+  {#if importState.fresh}
+    <a class="card resume" href="#/trenink/import">
+      <span class="ico"><Icon name="upload" size={24} /></span>
+      <span class="grow">
+        <strong>{importState.fresh === 1 ? '1 nová partie' : importState.fresh < 5 ? `${importState.fresh} nové partie` : `${importState.fresh} nových partií`} na {importState.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</strong>
+        <span class="muted small">Rozeber je s trenérem – chyby se uloží do Mých chyb.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {/if}
+
+  <WeekCard compact />
 
   <a class="card summary" href="#/profil">
     <dl>

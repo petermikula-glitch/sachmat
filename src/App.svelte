@@ -40,12 +40,13 @@
     Diagnostic: () => import('./views/Diagnostic.svelte'),
     OnlineEvent: () => import('./views/OnlineEvent.svelte'),
     Profile: () => import('./views/Profile.svelte'),
+    Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
+  const navKey = $derived(section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -111,6 +112,8 @@
         {:else}
           {#key parts[1]}<Lazy load={V.Course} props={{ id: parts[1] }} />{/key}
         {/if}
+      {:else if section === 'partie'}
+        {#key parts[1]}<Lazy load={V.Archive} props={{ id: parts[1] }} />{/key}
       {:else if section === 'profil'}
         <Lazy load={V.Profile} />
       {:else if section === 'pokrok'}

@@ -7,8 +7,25 @@
   import { persist, today, bumpDay } from '../lib/store.svelte';
   import { cz } from '../lib/chessutil';
   import { sound } from '../lib/sound';
+  import { openingLog } from '../lib/openingLog.svelte';
+  import { archive } from '../lib/archive.svelte';
+  import { repertoireDeviations, type OpeningGame } from '../lib/repdev';
 
   let { id }: { id?: string } = $props();
+
+  // ---------- repertoár z vlastních partií ----------
+  const ownGames = $derived.by(() => {
+    const seen = new Map<string, OpeningGame>();
+    const all: OpeningGame[] = [
+      ...openingLog,
+      ...archive.filter((g) => g.startFen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')).map((g) => ({ d: g.date, c: g.myColor, m: g.moves.slice(0, 16) })),
+    ];
+    for (const g of all) seen.set(`${g.c}|${g.m.join(' ')}|${g.d}`, g);
+    return [...seen.values()];
+  });
+  const devs = $derived(repertoireDeviations(ownGames, REPERTOIRES));
+  const mine = $derived(devs.filter((d) => d.who === 'me').slice(0, 5));
+  const theirs = $derived(devs.filter((d) => d.who === 'opp' && d.count >= 2).slice(0, 3));
   const rep = $derived(REPERTOIRES.find((r) => r.id === id));
 
   // ---------- opakování s rozestupy (Leitnerovy krabičky) ----------
@@ -177,6 +194,39 @@
         </span>
       </a>
     {/each}
+
+    <h2 class="own">Z tvých partií</h2>
+    {#if !ownGames.length}
+      <p class="muted small">Až dohraješ pár partií (proti počítači, online nebo rozebraných z Lichess / Chess.com), ukážu ti tady, kde repertoár nejčastěji opouštíš.</p>
+    {:else if !mine.length && !theirs.length}
+      <p class="muted small">V {ownGames.length} {ownGames.length === 1 ? 'partii' : 'partiích'} jsem nenašel místo, kde bys naučený repertoár opustil. Buď ho držíš, nebo hraješ jiná zahájení.</p>
+    {:else}
+      {#if mine.length}
+        <p class="muted small">Kde jsi repertoár opustil ty (z {ownGames.length} partií):</p>
+        <ul class="devs">
+          {#each mine as d}
+            <li class="card">
+              <a href="#/trenink/repertoar/{d.rep}">
+                <strong>{d.count}× · {d.opening}</strong>
+                <span>Po {d.path || 'prvním tahu'} jsi zahrál <strong>{d.moveNo}{d.played}</strong>, repertoár říká <strong>{d.expected.join(' nebo ')}</strong>.</span>
+                <span class="meta">Zopakovat variantu →</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if theirs.length}
+        <p class="muted small">Čím tě z repertoáru nejčastěji vyvádějí soupeři:</p>
+        <ul class="devs">
+          {#each theirs as d}
+            <li class="card plain">
+              <strong>{d.count}× · {d.opening}</strong>
+              <span>Po {d.path} přišlo <strong>{d.moveNo}{d.played}</strong> – tenhle tah v repertoáru nemáš (čekal jsi {d.expected.join(' nebo ')}).</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
   </section>
 {:else}
   <section class="trainer-op">
@@ -225,6 +275,28 @@
 {/if}
 
 <style>
+  .own {
+    margin: 1.2rem 0 0.2rem;
+    font-size: 1.1rem;
+  }
+  .devs {
+    list-style: none;
+    padding: 0;
+    margin: 0.3rem 0 0.8rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .devs a,
+  .devs .plain {
+    display: grid;
+    gap: 0.2rem;
+    text-decoration: none;
+    color: inherit;
+  }
+  .devs .meta {
+    color: var(--accent);
+    font-weight: 600;
+  }
   .list {
     max-width: 46rem;
     margin: 0 auto;

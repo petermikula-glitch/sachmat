@@ -48,6 +48,8 @@
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
   import { modal } from '../lib/modal';
+  import { archiveGame } from '../lib/archive.svelte';
+  import { logOpening } from '../lib/openingLog.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
@@ -732,11 +734,31 @@
         addMistakes(game.reviews, 'hra', 'partie naostro');
       }
       addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' });
+      saveToArchive();
       saveStats();
       save();
     }
     void computeEvals();
     if (settings.reflect && myMoveIdx.length >= 8 && !reflect) reflect = { guess: undefined, surprise: null, note: '', result: null };
+  }
+
+  /** Dohraná partie do archivu (Moje partie); volá se znovu, až je hotový graf – záznam se jen doplní. */
+  function saveToArchive() {
+    if (!game.result || game.startFen !== START) return;
+    logOpening(game.startFen, game.moves, game.myColor);
+    archiveGame({
+      source: 'hra',
+      mode: game.mode ?? 'coach',
+      startFen: game.startFen,
+      moves: $state.snapshot(game.moves),
+      myColor: game.myColor,
+      result: game.result,
+      outcome: game.outcome ?? 'draw',
+      opponent: `${game.style === 'engine' ? 'Počítač' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
+      opening: opening?.name,
+      reviews: $state.snapshot(game.reviews) as (MoveReview | null)[],
+      evals: game.evals ? $state.snapshot(game.evals) : undefined,
+    });
   }
 
   /** Naostro: po partii trenér rozebere všechny tahy (dá se přerušit a dokončí se při návratu). */
@@ -843,6 +865,7 @@
         game.evals = [...ev];
       }
       save();
+      if (game.recorded) saveToArchive();
     } catch {
       /* zrušeno */
     } finally {
@@ -1388,6 +1411,7 @@
 
     <div class="actions">
       <button class="primary" onclick={() => (showNew = true)}>Nová partie</button>
+      <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>
   </div>

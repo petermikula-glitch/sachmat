@@ -381,6 +381,25 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
       return mergeGame(a, b);
     case 'sachmat.puzzleCounter':
       return typeof a === 'number' && typeof b === 'number' ? Math.max(a, b) : undefined;
+    case 'sachmat.openingLog': {
+      // zahájení z partií: sjednocení bez duplicit, posledních 150
+      if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
+      const seen = new Map<string, Json>();
+      for (const g of [...b, ...a] as Json[]) if (isObj(g) && Array.isArray(g.m)) seen.set(`${g.c}|${(g.m as Json[]).join(' ')}|${g.d}`, g);
+      return [...seen.values()].sort((x, y) => (str((x as Obj).d) < str((y as Obj).d) ? -1 : 1)).slice(-150);
+    }
+    case 'sachmat.archive': {
+      // archiv partií: sjednocení podle id (u stejné partie verze s rozborem / novější), posledních 30
+      if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
+      const byId = new Map<string, Obj>();
+      for (const g of [...b, ...a] as Json[]) {
+        if (!isObj(g) || typeof g.id !== 'string') continue;
+        const prev = byId.get(g.id);
+        const rich = (x: Obj) => (Array.isArray(x.evals) ? 1 : 0) + (Array.isArray(x.reviews) ? (x.reviews as Json[]).filter(Boolean).length : 0);
+        if (!prev || rich(g) >= rich(prev)) byId.set(g.id, g);
+      }
+      return [...byId.values()].sort((x, y) => num(y.at) - num(x.at)).slice(0, 30);
+    }
     case 'sachmat.typicalDone':
       return Array.isArray(a) && Array.isArray(b) ? deepMerge(a, b) : undefined;
     case 'sachmat.mistakesRemoved': {
