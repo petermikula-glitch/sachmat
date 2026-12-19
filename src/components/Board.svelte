@@ -325,9 +325,13 @@
       animation: none;
     }
   }
-  .cg-wrap {
+  /* Deska je čtvercová podle vlastní šířky. Výška 100 % se v Safari na iPhonu
+     počítala včetně okraje pro souřadnice a chessground pak desku protáhl
+     (pole nesouhlasila s figurami). */
+  .board-wrap > .cg-wrap {
     width: 100%;
-    height: 100%;
+    height: auto;
+    aspect-ratio: 1;
   }
   :global(cg-board square.marked) {
     background: radial-gradient(circle, rgba(255, 200, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 60%, transparent 70%);
