@@ -741,7 +741,7 @@
         {:else if game.myColor}
           <span class="dotpulse"></span> Táhne {opponent?.name ?? 'soupeř'}…
         {:else}
-          <span class="spect">👁 Sleduješ partii{#if game.status === 'active'} naživo{/if}.</span>
+          <span class="spect">👁 Sleduješ partii{#if game.status === 'active'}{' '}naživo{/if}.</span>
           <span class="muted small">Tahy se ukazují průběžně, šipkami nebo přejetím po šachovnici procházíš zápis.</span>
         {/if}
         {#if sending}<span class="muted small">odesílám…</span>{/if}

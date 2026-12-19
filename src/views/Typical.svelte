@@ -78,7 +78,7 @@
         {#each g.items as p}
           <button class="card item" onclick={() => (sel = p)}>
             <span class="mini"><Board fen={p.fen} orientation={p.side === 'w' ? 'white' : 'black'} coordinates={false} /></span>
-            <span><strong>{p.title}</strong><span class="muted small">{'★'.repeat(p.level)} · za {p.side === 'w' ? 'bílého' : 'černého'}{#if done.includes(p.id)} · <span class="ok">✓ zahráno</span>{/if}</span></span>
+            <span><strong>{p.title}</strong><span class="muted small">{'★'.repeat(p.level)} · za {p.side === 'w' ? 'bílého' : 'černého'}{#if done.includes(p.id)}{' · '}<span class="ok">✓ zahráno</span>{/if}</span></span>
           </button>
         {/each}
       </div>
