@@ -22,6 +22,10 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `online.spec.ts` | **se serverem:** online partie dvou hráčů – pozvání kódem i odkazem, tahy naživo u soupeře, hodiny, odmítnutá remíza, vzdání, mat, výsledek v seznamu partií, u přátel, v žebříčku, v historii a archivu; odveta s prohozenými barvami; tah mimo pořadí a nepovolený tah; divák |
 | `sync.spec.ts` | **se serverem:** propojení zařízení kódem (jednorázový), data z prvního zařízení na druhém a změna zpět; odstraněná chyba se nevrací; změny téže položky na obou zařízeních se sloučí |
 | `coach.spec.ts` | **se serverem:** přístupový kód k AI trenérovi (špatný / správný) a otázka k pozici s průběžně vypisovanou odpovědí |
+| `duel.spec.ts` | souboj v úlohách dvou hráčů (pozvání odkazem, přerušení a pokračování, výsledek soupeře až po odevzdání, vítěz); hlášení problému na server |
+| `v014.spec.ts` | čas na tah, rada k přestávce, uspěchané chyby v profilu, kontrolní test, týdenní zpráva trenéra, obsah hlášení problému |
+| `storage.spec.ts` | velké seznamy se stěhují do IndexedDB; automatická záloha před smazáním dat a obnova z ní |
+| `endgame-tb.spec.ts` | koncovky: verdikt databáze koncovek (napodobené) a záložní posouzení motorem |
 
 Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
 
