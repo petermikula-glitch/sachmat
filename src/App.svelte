@@ -59,6 +59,8 @@
     Profile: () => import('./views/Profile.svelte'),
     Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
+    TacticOrNot: () => import('./views/TacticOrNot.svelte'),
+    FullLine: () => import('./views/FullLine.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
@@ -109,6 +111,10 @@
           <Lazy load={V.Endgames} props={{ id: parts[2] }} />
         {:else if parts[1] === 'import'}
           <Lazy load={V.ImportGames} props={{ tab: parts[2] }} />
+        {:else if parts[1] === 'jetu'}
+          <Lazy load={V.TacticOrNot} />
+        {:else if parts[1] === 'propocet' && parts[2] === 'varianta'}
+          <Lazy load={V.FullLine} />
         {:else if parts[1] === 'propocet'}
           {#key parts[2]}<Lazy load={V.Drills} props={{ type: parts[2] }} />{/key}
         {:else if parts[1] === 'bourka'}
