@@ -17,6 +17,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `settings.spec.ts` | přepnutí vzhledu; záloha do souboru tam a zpět; taktika dne se počítá jen jednou |
 | `owngame.spec.ts` | vlastní partie: zápis s chybou, rozbor a uložení do Mých partií, tahy na šachovnici a koncept; vlastní varianta v Trenažéru zahájení (editor, trénink, přejmenování, smazání, odpověď na soupeřův tah) |
 | `mistakes.spec.ts` | odstraněná pozice z Mých chyb se nevrací; převod starých anglických názvů zahájení |
+| `newdrills.spec.ts` | celé kolo „Je tu vůbec něco?“ (rozhodnutí, tah, zpětná vazba) a „Varianta naráz“ (zadání celé varianty, kontrola, přehrání řešení); souhrn a uložení výsledku |
 | `offline.spec.ts` | po uložení do mezipaměti (service worker) fungují bez sítě i neotevřené obrazovky a engine táhne |
 
 Netestuje se nic, co potřebuje server (`/api/*`: online partie, synchronizace, AI trenér) – `vite preview`
