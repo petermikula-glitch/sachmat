@@ -1,4 +1,5 @@
 // Klient pro online partie (volá Netlify Function /api/*).
+import { setBadgePart } from './badge';
 
 export interface OnlinePlayer {
   id: string;
@@ -306,14 +307,7 @@ export function inviteUrl(id: string): string {
 
 /** Ikona aplikace ukáže počet partií, kde jsem na tahu (kde to systém umí). */
 export function updateBadge(games: OnlineGame[]) {
-  const n = games.filter(myTurn).length;
-  const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-  try {
-    if (n && nav.setAppBadge) nav.setAppBadge(n).catch(() => {});
-    else if (nav.clearAppBadge) nav.clearAppBadge().catch(() => {});
-  } catch {
-    /* nepodporováno */
-  }
+  setBadgePart('online', games.filter(myTurn).length);
 }
 
 // ---------- Push notifikace ----------

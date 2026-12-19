@@ -27,7 +27,8 @@ vi.mock('web-push', () => {
   return { ...m, default: m };
 });
 
-(globalThis as unknown as { Netlify: unknown }).Netlify = { env: { get: () => undefined } };
+const env: Record<string, string | undefined> = {};
+(globalThis as unknown as { Netlify: unknown }).Netlify = { env: { get: (k: string) => env[k] } };
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let handler: (req: Request, ctx: unknown) => Promise<Response>;
@@ -251,5 +252,66 @@ describe('rozpis turnaje', () => {
         expect(Math.abs(whites - (games - whites))).toBeLessThanOrEqual(2);
       }
     }
+  });
+});
+
+describe('hlášení problémů a úklid', () => {
+  it('uloží hlášení a správci ho vypíše jen se správným klíčem', async () => {
+    const [s1, r1] = await call('report', undefined, { message: 'V úloze se nedalo táhnout', route: 'ulohy', version: '0.14.0', detail: { screen: '402×874', errors: [] } });
+    expect(s1).toBe(201);
+    expect(r1.ok).toBe(true);
+    expect((await call('report', undefined, { message: ' a ' }))[0]).toBe(400);
+
+    // bez nastaveného klíče výpis neexistuje
+    const list = async (key?: string) => {
+      const req = new Request('http://localhost/api/reports?limit=5', { headers: key ? { 'x-admin-key': key } : {} });
+      const res = await handler(req, { params: { '0': 'reports' }, waitUntil: () => {} });
+      return [res.status, await res.json()] as [number, Json];
+    };
+    expect((await list('cokoli-dost-dlouhe-1234'))[0]).toBe(404);
+    env.ADMIN_KEY = 'tajny-klic-spravce-0001';
+    expect((await list())[0]).toBe(404);
+    expect((await list('tajny-klic-spravce-0002'))[0]).toBe(404);
+    const [s2, out] = await list('tajny-klic-spravce-0001');
+    expect(s2).toBe(200);
+    expect(out.reports[0]).toMatchObject({ message: 'V úloze se nedalo táhnout', route: 'ulohy', version: '0.14.0' });
+    expect(out.reports[0].detail.screen).toBe('402×874');
+    delete env.ADMIN_KEY;
+  });
+
+  it('denní limit hlášení z jedné adresy', async () => {
+    let last = 0;
+    for (let i = 0; i < 10; i++) last = (await call('report', undefined, { message: `hlášení ${i}` }))[0];
+    expect(last).toBe(429);
+  });
+
+  it('příliš velká příloha se zkrátí, hlášení se neztratí', async () => {
+    await pg.db.query('DELETE FROM reports');
+    const [s] = await call('report', undefined, { message: 'velké', detail: { blob: 'x'.repeat(60_000) } });
+    expect(s).toBe(201);
+    const { rows } = await pg.db.query<{ detail: string }>('SELECT detail FROM reports');
+    expect(rows[0].detail.length).toBeLessThanOrEqual(30_000);
+    expect(JSON.parse(rows[0].detail).zkraceno).toBe(true);
+  });
+
+  it('úklid smaže staré pozvánky a prošlé kódy, dohrané partie nechá', async () => {
+    const { cleanup } = await import('../netlify/functions/remind.mts');
+    const p = await player('Uklízeč');
+    const [, fresh] = await call('games', p.token, { color: 'w' });
+    const [, stale] = await call('games', p.token, { color: 'w' });
+    await pg.db.query(`UPDATE games SET created_at = NOW() - INTERVAL '9 days' WHERE id = $1`, [stale.id]);
+    const { rows: before } = await pg.db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM games WHERE status <> 'waiting'`);
+    await pg.db.query(`UPDATE games SET created_at = NOW() - INTERVAL '400 days' WHERE status <> 'waiting'`);
+    await pg.db.query(`INSERT INTO reports (ip_hash, message, created_at) VALUES ('x', 'staré', NOW() - INTERVAL '200 days')`);
+    const out = await cleanup();
+    expect(out.waitingGames).toBe(1);
+    expect(out.reports).toBe(1);
+    expect(Object.values(out).every((n) => n >= 0)).toBe(true);
+    const ids = (await pg.db.query<{ id: string }>(`SELECT id FROM games WHERE status = 'waiting'`)).rows.map((r) => r.id);
+    expect(ids).toContain(fresh.id);
+    expect(ids).not.toContain(stale.id);
+    const { rows: after } = await pg.db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM games WHERE status <> 'waiting'`);
+    expect(after[0].n).toBe(before[0].n);
+    expect(before[0].n).toBeGreaterThan(0);
   });
 });

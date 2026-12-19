@@ -39,6 +39,8 @@ export interface Settings {
   squareNames: boolean;
   /** rady trenéra ve vyskakovacím okně na telefonu a iPadu na výšku */
   coachPopup: boolean;
+  /** číslo na ikoně aplikace: chyby čekající na zopakování */
+  badgeDue: boolean;
   /** barvy šachovnice */
   boardTheme: BoardTheme;
   /** sada figur */
@@ -134,6 +136,7 @@ export const settings = $state<Settings>(
     remindHour: null,
     squareNames: false,
     coachPopup: true,
+    badgeDue: true,
     boardTheme: 'brown',
     pieceSet: 'cburnett',
     appTheme: 'auto',

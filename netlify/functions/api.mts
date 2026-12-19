@@ -1096,9 +1096,71 @@ async function countSignup(ip: string | undefined) {
   if (count > SIGNUP_LIMIT) throw new HttpError(429, 'Z této sítě dnes vzniklo příliš mnoho hráčů. Zkus to zítra.');
 }
 
+// ---------- hlášení problémů ----------
+
+const REPORT_DAILY_LIMIT = 8;
+const REPORT_MAX_TEXT = 2000;
+const REPORT_MAX_DETAIL = 30_000;
+
+/** Uloží hlášení od hráče. Bez přihlášení; limit na adresu a den, ať tabulku nejde zaplavit. */
+async function saveReport(body: Record<string, unknown>, ip: string | undefined) {
+  const message = String(body.message ?? '').trim().slice(0, REPORT_MAX_TEXT);
+  if (message.length < 3) throw new HttpError(400, 'Napiš prosím, co se stalo.');
+  let detail = '{}';
+  try {
+    detail = JSON.stringify(body.detail ?? {});
+  } catch {
+    detail = '{}';
+  }
+  if (detail.length > REPORT_MAX_DETAIL) detail = JSON.stringify({ zkraceno: true, text: detail.slice(0, REPORT_MAX_DETAIL - 100) });
+  const ipHash = await sha256(`report:${ip ?? 'neznama'}`);
+  const [{ n }] = await db.sql<{ n: number }>`
+    SELECT COUNT(*)::int AS n FROM reports WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 day'`;
+  if (n >= REPORT_DAILY_LIMIT) throw new HttpError(429, 'Dnes už přišlo hodně hlášení. Zkus to prosím zítra.');
+  const [row] = await db.sql<{ id: string }>`
+    INSERT INTO reports (ip_hash, version, route, message, detail)
+    VALUES (${ipHash}, ${String(body.version ?? '').slice(0, 40)}, ${String(body.route ?? '').slice(0, 200)}, ${message}, ${detail})
+    RETURNING id`;
+  return { ok: true, id: String(row.id) };
+}
+
+/** Porovnání dvou textů v konstantním čase (klíč správce). */
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/** Výpis hlášení pro správce aplikace. Klíč je v proměnné prostředí ADMIN_KEY; bez ní výpis neexistuje. */
+async function listReports(req: Request) {
+  const key = Netlify.env.get('ADMIN_KEY') ?? '';
+  const given = req.headers.get('x-admin-key') ?? '';
+  if (key.length < 16 || !sameSecret(key, given)) throw new HttpError(404, 'Nenalezeno.');
+  const limit = Math.min(200, Math.max(1, Number(new URL(req.url).searchParams.get('limit') ?? 50) || 50));
+  const rows = await db.sql<{ id: string; created_at: Date; version: string; route: string; message: string; detail: string }>`
+    SELECT id, created_at, version, route, message, detail FROM reports ORDER BY created_at DESC LIMIT ${limit}`;
+  return {
+    reports: rows.map((r) => {
+      let detail: unknown = r.detail;
+      try {
+        detail = JSON.parse(r.detail);
+      } catch {
+        /* necháme text */
+      }
+      return { id: String(r.id), at: new Date(r.created_at).toISOString(), version: r.version, route: r.route, message: r.message, detail };
+    }),
+  };
+}
+
 async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
   const method = req.method;
   const body = method === 'POST' ? await req.json().catch(() => ({})) : {};
+
+  // POST /api/report – hlášení problému z aplikace (bez přihlášení)
+  if (parts[0] === 'report' && method === 'POST') return Response.json(await saveReport(body, context.ip), { status: 201 });
+  // GET /api/reports – výpis hlášení pro správce (hlavička x-admin-key)
+  if (parts[0] === 'reports' && method === 'GET') return Response.json(await listReports(req));
 
   // POST /api/player – nový hráč (nebo změna jména)
   if (parts[0] === 'player' && method === 'POST') {

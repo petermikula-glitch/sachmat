@@ -78,7 +78,37 @@ export function reminderText(data: Record<string, string>, date: string): string
   return 'Dnes jsi ještě netrénoval(a). Dej si 10 úloh nebo kolo Strážce ♞';
 }
 
+/**
+ * Úklid databáze: věci, které už nikdo nepotřebuje. Dohrané partie se NEMAŽOU (počítá se z nich vzájemné skóre a rating).
+ * Každý krok zvlášť – chyba jednoho nesmí zastavit ostatní ani připomínky.
+ */
+export async function cleanup(): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  const step = async (name: string, run: () => Promise<unknown[]>) => {
+    try {
+      out[name] = (await run()).length;
+    } catch (e) {
+      console.error('úklid', name, e);
+      out[name] = -1;
+    }
+  };
+  // pozvánky do partie, na které týden nikdo nepřišel (mimo turnaje a zápasy)
+  await step('waitingGames', () => db.sql`
+    DELETE FROM games WHERE status = 'waiting' AND event_id IS NULL AND created_at < NOW() - INTERVAL '7 days' RETURNING id`);
+  // turnaje a zápasy, které se měsíc nerozběhly
+  await step('openEvents', () => db.sql`
+    DELETE FROM events WHERE status = 'open' AND created_at < NOW() - INTERVAL '30 days' RETURNING id`);
+  await step('linkCodes', () => db.sql`DELETE FROM link_codes WHERE expires_at < NOW() RETURNING code`);
+  await step('aiUsage', () => db.sql`DELETE FROM ai_usage WHERE day < CURRENT_DATE - 30 RETURNING day`);
+  await step('signups', () => db.sql`DELETE FROM signup_usage WHERE day < CURRENT_DATE - 7 RETURNING day`);
+  await step('reports', () => db.sql`DELETE FROM reports WHERE created_at < NOW() - INTERVAL '180 days' RETURNING id`);
+  return out;
+}
+
 export default async () => {
+  // úklid jednou denně (v noci), ne při každém hodinovém běhu
+  if (new Date().getUTCHours() === 2) console.log('úklid:', JSON.stringify(await cleanup()));
+
   const players = await db.sql<Row>`
     SELECT p.id, p.remind_hour, p.remind_tz, p.remind_sent FROM players p
     WHERE p.remind_hour IS NOT NULL AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.player_id = p.id)`;

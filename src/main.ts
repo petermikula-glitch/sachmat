@@ -5,7 +5,9 @@ import { initPwa } from './lib/pwa.svelte';
 import { initPush } from './lib/online';
 import { initialSync, startAutoSync, mergeValue } from './lib/sync';
 import { kvInit, kvFlush, autoSnapshot } from './lib/kv';
+import { watchErrors } from './lib/report';
 
+watchErrors();
 initPwa();
 initPush();
 // ať prohlížeč (hlavně Safari) data aplikace nemaže
