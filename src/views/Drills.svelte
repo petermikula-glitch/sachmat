@@ -10,6 +10,17 @@
   import { tryMove, cz, NAME } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { haptic } from '../lib/device';
+  import {
+    BALANCE_LABEL,
+    BALANCE_ROUNDS,
+    balanceExplain,
+    balanceOptions,
+    lineTokens,
+    pickBalanceTasks,
+    type BalanceOutcome,
+    type BalanceTask,
+    type LineToken,
+  } from '../lib/balance';
 
   let { type }: { type?: string } = $props();
 
@@ -44,10 +55,19 @@
       icon: 'list',
       text: 'Než si vybereš tah, najdi všechny vážné možnosti. Zadej své kandidáty a trenér ukáže, které silné tahy ti unikly.',
     },
+    {
+      id: 'bilance',
+      title: 'Spočítej a ohodnoť',
+      icon: 'scale',
+      text: 'Přečti si vynucenou variantu, přehraj ji jen v hlavě a řekni, co po ní získáš. Propočet má končit tím, že víš, jak jsi na tom.',
+    },
   ] as const;
   const ROUNDS = 10;
+  /** délka série: „Spočítej a ohodnoť“ má 8 pozic, ostatní cvičení 10 kol */
+  const roundsOf = (id?: string) => (id === 'bilance' ? BALANCE_ROUNDS : ROUNDS);
 
   const drill = $derived(DRILLS.find((d) => d.id === type));
+  const rounds = $derived(roundsOf(type));
 
   // ---------- společný stav ----------
   let round = $state(0);
@@ -73,6 +93,7 @@
   const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
   function startRound() {
+    stopReplay();
     feedback = null;
     shapes = [];
     marked = [];
@@ -83,6 +104,7 @@
     else if (type === 'sachy') void countRound();
     else if (type === 'zakryte') void hiddenRound();
     else if (type === 'kandidati') void candRound();
+    else if (type === 'bilance') void balanceRound();
   }
 
   function restart() {
@@ -104,8 +126,9 @@
   }
 
   function next() {
+    stopReplay();
     round++;
-    if (round >= ROUNDS) {
+    if (round >= rounds) {
       phase = 'done';
       const best = stats.drillBest[type!] ?? 0;
       if (score > best) stats.drillBest = { ...stats.drillBest, [type!]: score };
@@ -409,16 +432,91 @@
   }
   const sanOfStart = (u: string) => (tryMove(candStart, u) ? cz(tryMove(candStart, u)!.move.san) : u);
 
+  // ---------- 6) spočítej a ohodnoť ----------
+  const REPLAY_MS = 600;
+  let bSession: BalanceTask[] = [];
+  let bTask = $state<BalanceTask | null>(null);
+  let bTokens = $state<LineToken[]>([]);
+  let bOptions = $state<BalanceOutcome[]>([]);
+  let bChosen = $state<BalanceOutcome | null>(null);
+  let bStep = $state(0);
+  let bPlaying = $state(false);
+  let bFailed = $state(false);
+  let bTimer: ReturnType<typeof setInterval> | null = null;
+
+  function stopReplay() {
+    if (bTimer) clearInterval(bTimer);
+    bTimer = null;
+    bPlaying = false;
+  }
+  async function balanceRound() {
+    bTask = null;
+    bChosen = null;
+    bFailed = false;
+    const r = round;
+    if (r === 0) {
+      // celá série se vybere najednou, aby se v ní výsledky neopakovaly pořád dokola
+      const all = await loadPuzzles();
+      if (type !== 'bilance' || round !== r) return;
+      bSession = pickBalanceTasks(all, stats.puzzleRating, BALANCE_ROUNDS);
+    }
+    const t = bSession[r];
+    if (!t) {
+      bFailed = true;
+      return;
+    }
+    bTokens = lineTokens(t.fen, t.moves) ?? [];
+    bOptions = balanceOptions(t.result.outcome);
+    bStep = 0;
+    fen = t.fen;
+    orientation = t.fen.split(' ')[1] === 'w' ? 'white' : 'black';
+    lastMove = t.pre ? [t.pre.slice(0, 2), t.pre.slice(2, 4)] : null;
+    bTask = t;
+  }
+  function answerBalance(o: BalanceOutcome) {
+    if (type !== 'bilance' || phase !== 'ask' || !bTask) return;
+    bChosen = o;
+    const res = bTask.result;
+    const ok = o === res.outcome;
+    const right = BALANCE_LABEL[res.outcome];
+    answered(ok, (ok ? 'Správně. ' : `Správná odpověď: ${right.label}${right.hint ? ` (${right.hint})` : ''}. `) + balanceExplain(res));
+    playLine();
+  }
+  /** Ukáže pozici po `i` tazích varianty (0 = výchozí pozice). */
+  function showStep(i: number) {
+    if (!bTask) return;
+    bStep = Math.max(0, Math.min(bTask.moves.length, i));
+    fen = bTask.result.fens[bStep];
+    const u = bStep > 0 ? bTask.moves[bStep - 1] : bTask.pre;
+    lastMove = u ? [u.slice(0, 2), u.slice(2, 4)] : null;
+  }
+  function playLine() {
+    stopReplay();
+    if (!bTask) return;
+    showStep(0);
+    bPlaying = true;
+    bTimer = setInterval(() => {
+      showStep(bStep + 1);
+      if (!bTask || bStep >= bTask.moves.length) stopReplay();
+    }, REPLAY_MS);
+  }
+  function stepLine(d: -1 | 1) {
+    stopReplay();
+    showStep(bStep + d);
+  }
+
   function boardMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
     if (type === 'zakryte') hiddenMove(from, to, promotion);
     else if (type === 'kandidati') void candMove(from, to, promotion);
   }
 
-  $effect(() => () => stopTimer());
-
-  // jen při změně typu cvičení – restart sám čte i mění stav
+  // jen při změně typu cvičení – restart sám čte i mění stav; při odchodu se zastaví časovače
   $effect(() => {
     if (type) untrack(restart);
+    return () => {
+      stopTimer();
+      stopReplay();
+    };
   });
 </script>
 
@@ -432,7 +530,7 @@
         <span>
           <strong>{d.title}</strong>
           <span class="muted small">{d.text}</span>
-          {#if stats.drillBest[d.id]}<span class="chip">rekord {stats.drillBest[d.id]} / {ROUNDS}</span>{/if}
+          {#if stats.drillBest[d.id]}<span class="chip">rekord {stats.drillBest[d.id]} / {roundsOf(d.id)}</span>{/if}
         </span>
       </a>
     {/each}
@@ -457,13 +555,13 @@
       <h1>{drill.title}</h1>
       {#if phase === 'done'}
         <div class="card">
-          <h2>Hotovo: {score} / {ROUNDS}</h2>
-          <p class="muted">Rekord: {stats.drillBest[drill.id] ?? score} / {ROUNDS}</p>
+          <h2>Hotovo: {score} / {rounds}</h2>
+          <p class="muted">Rekord: {stats.drillBest[drill.id] ?? score} / {rounds}</p>
           <button class="primary" onclick={restart}>Znovu</button>
           <a class="button" href="#/trenink/propocet">Jiné cvičení</a>
         </div>
       {:else}
-        <p class="muted small">Kolo {round + 1} / {ROUNDS} · správně {score}</p>
+        <p class="muted small">Kolo {round + 1} / {rounds} · správně {score}</p>
         <div class="card">
           {#if type === 'jezdec'}
             <p>Kolika nejméně tahy se jezdec z <strong>{kFrom}</strong> dostane na <strong>{kTo}</strong> (žluté pole)?</p>
@@ -529,10 +627,56 @@
                 {candBusy ? 'Trenér počítá…' : 'Zkontrolovat kandidáty'}
               </button>
             {/if}
+          {:else if type === 'bilance'}
+            {#if bTask}
+              <p>
+                Hraješ <strong>{orientation === 'white' ? 'bílými' : 'černými'}</strong>. Figurami nehýbej – tuhle vynucenou
+                variantu si přehraj jen v hlavě:
+              </p>
+              <p class="moves line">
+                {#each bTokens as t, i}
+                  <span class="ply">
+                    {#if t.num}<span class="num">{t.num}</span>{/if}
+                    <span class:cur={phase === 'show' && i === bStep - 1}>{t.san}</span>
+                  </span>
+                {/each}
+              </p>
+              <p>
+                <strong>Co po těchto tazích získáš?</strong>
+                <span class="muted small">Počítej jen to, co se ve variantě opravdu sebere.</span>
+              </p>
+              <div class="opts">
+                {#each bOptions as o (o)}
+                  <button
+                    class="opt"
+                    class:right={phase === 'show' && o === bTask.result.outcome}
+                    class:wrong={phase === 'show' && o === bChosen && o !== bTask.result.outcome}
+                    disabled={phase !== 'ask'}
+                    onclick={() => answerBalance(o)}
+                  >
+                    <strong>{BALANCE_LABEL[o].label}</strong>
+                    {#if BALANCE_LABEL[o].hint}<span class="small">{BALANCE_LABEL[o].hint}</span>{/if}
+                  </button>
+                {/each}
+              </div>
+              {#if phase === 'show'}
+                <div class="replay">
+                  <button onclick={() => stepLine(-1)} disabled={bStep === 0} aria-label="O tah zpět">‹</button>
+                  <button onclick={playLine} disabled={bPlaying}>{bPlaying ? 'Přehrávám…' : '▶ Přehrát'}</button>
+                  <button onclick={() => stepLine(1)} disabled={bStep >= bTask.moves.length} aria-label="O tah dál">›</button>
+                  <span class="muted small">tah {bStep} / {bTask.moves.length}</span>
+                </div>
+              {/if}
+            {:else if bFailed}
+              <p>Pozice se nepodařilo připravit – úlohy se nenačetly. Zkontroluj připojení a zkus to znovu.</p>
+              <button onclick={restart}>Zkusit znovu</button>
+            {:else}
+              <p>Připravuji pozice…</p>
+            {/if}
           {/if}
           {#if feedback}
             <p class:ok={feedback.ok} class:bad={!feedback.ok}>{feedback.ok ? '✓ ' : '✗ '}{feedback.text}</p>
-            <button class="primary" onclick={next}>{round + 1 >= ROUNDS ? 'Výsledek' : 'Další →'}</button>
+            <button class="primary" onclick={next}>{round + 1 >= rounds ? 'Výsledek' : 'Další →'}</button>
           {/if}
         </div>
       {/if}
@@ -593,6 +737,68 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     word-spacing: 0.4em;
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    word-spacing: normal;
+    margin: 0.4rem 0;
+  }
+  .ply {
+    white-space: nowrap;
+  }
+  .num {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .cur {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+  }
+  .opt {
+    flex-direction: column;
+    gap: 0.1rem;
+    min-height: 3.4rem;
+    padding: 0.4rem 0.5rem;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .opt strong {
+    font-size: 1.05rem;
+  }
+  .opt.right,
+  .opt.wrong {
+    opacity: 1;
+    border-width: 2px;
+  }
+  .opt.right {
+    border-color: var(--good);
+    background: color-mix(in srgb, var(--good) 16%, var(--panel));
+  }
+  .opt.wrong {
+    border-color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 16%, var(--panel));
+  }
+  .replay {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.5rem 0;
+  }
+  .replay button:first-child,
+  .replay button:nth-child(3) {
+    min-width: 2.9rem;
+    font-size: 1.3rem;
+    line-height: 1;
   }
   .count {
     font-size: 2.2rem;
