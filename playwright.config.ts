@@ -2,7 +2,11 @@ import { defineConfig } from '@playwright/test';
 
 // Prohlížečové testy (e2e) běží proti produkčnímu sestavení (vite preview) – včetně service workeru.
 // Lokálně se použije už běžící server na portu 4173; v CI se aplikace sestaví a spustí sama.
-const PORT = 4173;
+// Serverové funkce (/api/*) vite preview nemá: obsluhuje je testovací server e2e/api (skutečná funkce
+// nad databází v paměti), na který náhled požadavky přeposílá – viz e2e/README.md.
+const PORT = Number(process.env.E2E_PORT ?? 4173);
+const API_PORT = Number(process.env.E2E_API_PORT ?? PORT + 1);
+const API_URL = `http://127.0.0.1:${API_PORT}`;
 const CI = !!process.env.CI;
 
 export default defineConfig({
@@ -41,12 +45,24 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !CI,
-    timeout: 180_000,
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+  webServer: [
+    {
+      command: 'node e2e/api/server.mjs',
+      url: `${API_URL}/__e2e/health`,
+      env: { E2E_API_PORT: String(API_PORT) },
+      reuseExistingServer: !CI,
+      timeout: 60_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
+      command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}`,
+      env: { E2E_API: API_URL },
+      reuseExistingServer: !CI,
+      timeout: 180_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+  ],
 });

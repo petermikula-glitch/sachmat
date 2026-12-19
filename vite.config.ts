@@ -5,6 +5,8 @@ import netlify from '@netlify/vite-plugin';
 import pkg from './package.json' with { type: 'json' };
 
 const buildTime = new Date().toISOString();
+/** adresa testovacího serveru API (nastavuje playwright.config.ts) */
+const e2eApi = process.env.E2E_API;
 
 export default defineConfig({
   define: {
@@ -81,5 +83,7 @@ export default defineConfig({
   },
   preview: {
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+    // jen pro prohlížečové testy: /api/* obslouží testovací server (e2e/api), běžný náhled nic nepřeposílá
+    proxy: e2eApi ? { '/api': e2eApi, '/__e2e': e2eApi } : undefined,
   },
 });

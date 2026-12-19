@@ -1,5 +1,5 @@
 // Partie s počítačem: naostro na čas (hodiny, zápis do historie, profil), remíza opakováním, pád praporku.
-import { test, expect, seed, open, ls, text, game, boardReady, clickMove, waitForMoves, waitForResult, START_FEN } from './helpers';
+import { test, expect, seed, open, ls, state, text, game, boardReady, clickMove, waitForMoves, waitForResult, START_FEN } from './helpers';
 import type { Page } from '@playwright/test';
 
 const SETTINGS = { onboarded: true, coachPopup: false, color: 'w' };
@@ -77,7 +77,7 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   await expect(page.locator('.report h2', { hasText: 'Hodnocení partie' })).toBeVisible({ timeout: 120_000 });
   await closeDialogs(page);
 
-  const history = await ls(page, 'sachmat.history');
+  const history = await state.history(page);
   expect(history).toHaveLength(1);
   expect(history[0]).toMatchObject({ mode: 'real', outcome: 'loss' });
   const stats = await ls(page, 'sachmat.stats');
@@ -90,7 +90,7 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   const stats2 = await ls(page, 'sachmat.stats');
   expect(stats2).toMatchObject({ games: 1, losses: 1, accuracyGames: 1 });
   expect(stats2.accuracySum).toBe(stats.accuracySum);
-  expect(await ls(page, 'sachmat.history')).toHaveLength(1);
+  expect(await state.history(page)).toHaveLength(1);
 
   // průchod partií s trenérem
   await page.locator('.report button', { hasText: 'Projít partii' }).click();
