@@ -123,20 +123,20 @@
           </li>
         {/each}
       </ul>
-      {#if haste}
-        <p class="haste">
-          <span aria-hidden="true">⏱</span>
-          <span>
-            <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
-            {haste.pct >= 50
-              ? 'Většina chyb je ze spěchu: pomůže kontrola šachů, braní a hrozeb před každým tahem.'
-              : haste.pct >= 25
-                ? 'Část chyb je ze spěchu, část z propočtu.'
-                : 'Spěch tvůj problém není – chyby vznikají i po rozmyslu, pomůže trénink propočtu.'}
-          </span>
-        </p>
-      {/if}
       <p class="muted small">Partie: posledních 30 dní proti předchozím 30. Ratingy: proti stavu {old ? `z ${fmt(old.date).replace(/\.$/, '')}` : 'před měsícem'}.</p>
+    {/if}
+    {#if haste}
+      <p class="haste">
+        <span aria-hidden="true">⏱</span>
+        <span>
+          <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
+          {haste.pct >= 50
+            ? 'Většina chyb je ze spěchu: pomůže kontrola šachů, braní a hrozeb před každým tahem.'
+            : haste.pct >= 25
+              ? 'Část chyb je ze spěchu, část z propočtu.'
+              : 'Spěch tvůj problém není – chyby vznikají i po rozmyslu, pomůže trénink propočtu.'}
+        </span>
+      </p>
     {/if}
     {#if logKeys.length >= 3}
       <h3>Odhad síly po týdnech</h3>

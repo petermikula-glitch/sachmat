@@ -314,7 +314,9 @@
   });
   function stampMoveTime() {
     const i = game.moves.length - 1;
-    const t = (game.times ??= []);
+    // pozor: přiřazení vrací obyčejné pole, ne reaktivní – zapisovat se musí přes game.times
+    game.times ??= [];
+    const t = game.times;
     if (t.length > i) t.splice(i);
     while (t.length < i) t.push(null);
     t[i] = turnStartAt ? Math.min(Date.now() - turnStartAt, MAX_MOVE_MS) : null;
