@@ -107,6 +107,22 @@ export function squareCenter(page: Page, square: string): Promise<[number, numbe
   }, square);
 }
 
+/** Figura na poli jako "barva druh" (např. "white knight"); '' když je pole prázdné. */
+export async function pieceAt(page: Page, square: string): Promise<string> {
+  const [x, y] = await squareCenter(page, square);
+  return page.evaluate(
+    ([x, y]) => {
+      // figury v chessgroundu nereagují na ukazatel, proto je hledáme podle polohy
+      for (const p of document.querySelectorAll('cg-board piece:not(.ghost):not(.fading)')) {
+        const r = p.getBoundingClientRect();
+        if (x > r.left && x < r.right && y > r.top && y < r.bottom) return p.className;
+      }
+      return '';
+    },
+    [x, y],
+  );
+}
+
 /** Zahraje tah dvěma ťuknutími (odkud, kam). Případnou proměnu pěšce potvrdí první nabídkou (dáma). */
 export async function clickMove(page: Page, from: string, to: string) {
   const a = await squareCenter(page, from);
@@ -186,9 +202,20 @@ export async function waitForResult(page: Page, timeout = 45_000): Promise<strin
 const REPLY_DELAY = 650;
 
 /**
- * Dořeší úlohu přes „Ukaž řešení“: aplikace ukáže tah zelenou šipkou a test ho zahraje – dokud se neobjeví
- * tlačítko `done` (např. „Další“). Vrací false, když se úlohu dořešit nepodařilo.
- *  - reveal: tlačítko, které ukáže řešení (v úlohách se nejdřív zeptá „Opravdu?“ – proto se kliká opakovaně)
+ * Test lekce / vstupní test (PuzzleRunner): „Ukaž řešení“ přehraje zbytek řešení samo a pak se objeví
+ * tlačítko `done` („Další“, „Vyhodnotit test“). Stačí tedy kliknout a počkat.
+ */
+export async function revealAndWait(page: Page, done: Locator, timeout = 30_000) {
+  const reveal = page.locator('.side button.link', { hasText: /ukaž řešení/i });
+  await expect(reveal).toBeEnabled({ timeout: 10_000 }); // během úvodního tahu soupeře je tlačítko vypnuté
+  await reveal.click();
+  await expect(done.first()).toBeVisible({ timeout });
+}
+
+/**
+ * Obrazovka Úlohy: dořeší úlohu přes „Ukaž řešení“ – aplikace ukáže tah zelenou šipkou a test ho zahraje,
+ * dokud se neobjeví tlačítko `done` (např. „Další úloha“). Vrací false, když se úlohu dořešit nepodařilo.
+ *  - reveal: tlačítko, které ukáže řešení (nejdřív se zeptá „Opravdu?“ – proto se kliká opakovaně)
  */
 export async function solveByReveal(page: Page, opts: { reveal: Locator; done: Locator; maxMoves?: number }): Promise<boolean> {
   const { reveal, done, maxMoves = 10 } = opts;
