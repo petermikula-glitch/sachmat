@@ -1,5 +1,5 @@
 // Sokratovská nápověda: místo hotového tahu trenér klade otázky a hráč odpovídá ťuknutím na pole.
-// 1. otázka míří na to podstatné v pozici (hrozba, šachy, nekryté figury, dvojitý útok),
+// 1. otázka míří na to podstatné v pozici (hrozba, šachy, nekryté figury, dvojí úder),
 // 2. kterou figurou, 3. kam. Učí hledat, ne jen poznat řešení.
 import { Chess, type Color, type Square } from 'chess.js';
 import { hangingPieces, forkTargets, nullMoveFen, tryMove, parseUci, cz, NAME, ACC, opposite } from './chessutil';
@@ -32,6 +32,12 @@ const uniq = <T>(a: T[]) => [...new Set(a)];
 function pieceOn(chess: Chess, sq: Square): string {
   const p = chess.get(sq);
   return p ? `${NAME[p.type]} na ${sq}` : sq;
+}
+
+/** 4. pád: „napadnout jezdce na e5“ */
+function pieceOnAcc(chess: Chess, sq: Square): string {
+  const p = chess.get(sq);
+  return p ? `${ACC[p.type]} na ${sq}` : sq;
 }
 
 function listCz(items: string[]): string {
@@ -83,7 +89,7 @@ export function socraticSteps(fen: string, bestUci: string): SocraticStep[] {
     const answer = uniq([...myHanging.map((h) => h.sq), ...(mates.length && king ? [king] : [])]);
     const parts = [
       ...myHanging.map((h) => `${ACC[h.type]} na ${h.sq} napadá ${NAME[chess.get(h.attacker)!.type]} z ${h.attacker}`),
-      ...(mates.length ? [`soupeř hrozí mat tahem na ${listCz(mates)}`] : []),
+      ...(mates.length ? [`soupeř hrozí matem na ${listCz(mates)}`] : []),
     ];
     first = {
       kind: 'threat',
@@ -118,11 +124,11 @@ export function socraticSteps(fen: string, bestUci: string): SocraticStep[] {
     const answer = forks.map((f) => f.sq);
     first = {
       kind: 'fork',
-      question: 'Hledej dvojitý útok. Které soupeřovy figury jde napadnout jedním tahem najednou? Ťukni na ně.',
+      question: 'Hledej dvojí úder. Které soupeřovy figury jde napadnout jedním tahem najednou? Ťukni na ně.',
       answer,
       accept: [],
       multi: true,
-      why: `Jedním tahem jde napadnout ${listCz(answer.map((s) => pieceOn(chess, s)))}. Soupeř zachrání jen jednu.`,
+      why: `Jedním tahem jde napadnout ${listCz(answer.map((s) => pieceOnAcc(chess, s)))}. Soupeř zachrání jen jednu.`,
     };
   } else if (capture) {
     first = {
@@ -131,7 +137,7 @@ export function socraticSteps(fen: string, bestUci: string): SocraticStep[] {
       answer: [m.to],
       accept: [],
       multi: false,
-      why: `Vyplatí se brát ${pieceOn(chess, m.to)}.`,
+      why: `Vyplatí se brát ${pieceOnAcc(chess, m.to)}.`,
     };
   }
   if (first) steps.push(first);
@@ -179,7 +185,7 @@ export function checkAnswer(fen: string, step: SocraticStep, picked: string[]): 
       bits.push(
         step.kind === 'piece' || step.kind === 'target'
           ? `Hledané pole je ${listCz(missedReal)}.`
-          : `Přehlédl jsi: ${listCz(missedReal.map((s) => pieceOn(chess, s)))}.`,
+          : `Přehlédl jsi ${listCz(missedReal.map((s) => pieceOnAcc(chess, s)))}.`,
       );
     if (wrong.length) bits.push(`Na ${listCz(wrong)} to není.`);
     text = bits.join(' ');

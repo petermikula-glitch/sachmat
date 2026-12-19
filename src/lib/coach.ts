@@ -244,8 +244,11 @@ function describeTactic(fen: string, uci: string, actor: 'me' | 'them'): string 
 function mateText(score: Score | undefined, color: Color): string | null {
   if (!score || score.mate === undefined) return null;
   const m = color === 'w' ? score.mate : -score.mate;
-  if (m > 0) return `Máš vynucený mat ve ${m} ${m === 1 ? 'tahu' : 'tazích'}.`;
-  return `Soupeř má vynucený mat ve ${-m} ${-m === 1 ? 'tahu' : 'tazích'}.`;
+  // „jedním tahem“, „ve 2/3/4 tazích“, „v 5 tazích“ (ve jen před dv-, tř-, čt-)
+  const inMoves = (n: number) =>
+    n === 1 ? 'jedním tahem' : `${[2, 3, 4, 12, 13, 14].includes(n) || (n >= 20 && n < 50) ? 've' : 'v'} ${n} tazích`;
+  if (m > 0) return `Máš vynucený mat ${inMoves(m)}.`;
+  return `Soupeř má vynucený mat ${inMoves(-m)}.`;
 }
 
 /**
@@ -400,7 +403,7 @@ export function hint(fen: string, a: Analysis, level: number): { text: string; a
     else if (r.move.captured) text = 'Podívej se na braní. Nedá se něco výhodně vzít?';
     else if (r.move.san.includes('+')) text = 'Zkus se podívat na šachy.';
     else if (hanging.length) text = `Pozor – ${MY_NOM[hanging[0].type]} na ${hanging[0].sq} není v bezpečí.`;
-    else if (forkTargets(r.chess, m.to).length >= 2) text = 'Hledej dvojitý útok – tah, který napadne dvě věci najednou.';
+    else if (forkTargets(r.chess, m.to).length >= 2) text = 'Hledej dvojí úder – tah, který napadne dvě věci najednou.';
     else text = 'Najdi svou nejhůř postavenou figuru a zlepši ji. Nebo zjisti, co chce soupeř, a zabraň tomu.';
     return { text, arrows: [], squares: [] };
   }

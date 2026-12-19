@@ -93,7 +93,7 @@ const BASE: Chapter[] = [
     id: 'pozornost',
     title: 'Myšlenkový postup: jak přestat přehlížet',
     lead: 'Nepozornost není vlastnost, ale chybějící zvyk. Tady je postup, který si zautomatizuješ.',
-    minutes: 10,
+    minutes: 14,
     blocks: [
       {
         t: 'p',
@@ -153,12 +153,57 @@ const BASE: Chapter[] = [
           ['d5', 'a8', 'red'],
         ],
         marks: ['a8'],
-        caption: 'Nekryté figury padají. Černá věž a8 nemá žádnou ochranu, a tak stačí jediný dvojitý útok: Dd5+ a věž je ztracená.',
+        caption: 'Nekryté figury padají. Černá věž a8 nemá žádnou ochranu, a tak stačí jediný dvojí úder: Dd5+ a věž je ztracená.',
       },
       {
         t: 'p',
         text: 'Anglický velmistr John Nunn to shrnul zkratkou *„loose pieces drop off“* – nekryté figury padají. Když máš figuru bez ochrany, soupeř nepotřebuje nic geniálního. Stačí mu tah, který napadne ji a ještě něco dalšího. Snaž se, aby tvé figury byly kryté, a hledej nekryté figury u soupeře.',
       },
+      { t: 'h', text: 'Je tento tah bezpečný?' },
+      {
+        t: 'p',
+        text: 'Kontrolu před tahem si nacvič na třech nejčastějších nehodách. V každé pozici je „přirozený“ tah, který by ruka zahrála sama. Než si přehraješ pokračování, zkus sám najít, co ten tah pokazí.',
+      },
+      {
+        t: 'board',
+        fen: 'r2q1rk1/ppp2pbp/2np2p1/8/3BP3/5N2/PPPQ1PPP/R4RK1 w - - 0 1',
+        line: ['Ng5', 'Bxd4'],
+        arrows: [
+          ['f3', 'g5', 'yellow'],
+          ['g7', 'd4', 'red'],
+          ['c6', 'd4', 'red'],
+        ],
+        marks: ['d4'],
+        caption: '1. Tah, který přestane krýt. Střelce d4 napadají dvě černé figury (Sg7, Jc6) a kryjí ho dvě bílé (Jf3, Dd2). Útočné Jg5? odvede jednoho obránce: po …Sxd4 už bílý brát zpět nemůže (Dxd4? Jxd4) a je o figuru slabší. Otázka před tahem: Co figura, kterou táhnu, právě teď hlídá?',
+      },
+      {
+        t: 'board',
+        fen: '4r1k1/pp2qppp/8/Q7/8/8/PP3PPP/3R2K1 w - - 0 1',
+        line: ['Qxa7', 'Qe1+', 'Rxe1', 'Rxe1#'],
+        arrows: [
+          ['a5', 'a7', 'yellow'],
+          ['a5', 'e1', 'green'],
+          ['e7', 'e1', 'red'],
+        ],
+        marks: ['e1'],
+        caption: '2. Tah, který opustí základní řadu. Pole e1 hlídá věž d1 a po diagonále i dáma a5; černý na něj míří dámou a věží. Chamtivé Dxa7?? dámu z diagonály odvede: …De1+! Vxe1 Vxe1 mat. Správně je nejdřív okénko (g3 nebo h3). Otázka před tahem: Hlídá moje figura základní řadu?',
+      },
+      {
+        t: 'board',
+        fen: '3rr1k1/pppq1ppp/3b1n2/8/8/4BN2/PPP1QPPP/R4RK1 w - - 0 1',
+        line: ['Bg5', 'Rxe2'],
+        arrows: [
+          ['e3', 'g5', 'yellow'],
+          ['e8', 'e2', 'red'],
+        ],
+        marks: ['e2'],
+        caption: '3. Tah, který otevře linii. Střelec e3 stojí mezi černou věží e8 a bílou dámou e2. Lákavé Sg5? (vazba jezdce f6) otevře sloupec e a …Vxe2 sebere dámu. Správně je nejdřív uhnout dámou, třeba Dd3. Otázka před tahem: Co stojí na stejné linii za figurou, kterou táhnu?',
+      },
+      {
+        t: 'tip',
+        text: 'Tři kontrolní otázky před tahem: **Co moje figura teď hlídá? Zůstane krytá základní řada? Co stojí na stejné linii za ní?** Na čas si je můžeš procvičit ve cvičení Strážce.',
+      },
+      { t: 'go', label: 'Procvičit ve cvičení Strážce', to: '/trenink/strazce' },
       { t: 'h', text: 'Praktické návyky' },
       {
         t: 'list',
@@ -176,16 +221,16 @@ const BASE: Chapter[] = [
     id: 'taktika',
     title: 'Taktika: základní motivy',
     lead: 'Vidlička, vazba, odtažení… Kombinace se skládají z několika opakujících se vzorů.',
-    minutes: 12,
+    minutes: 16,
     blocks: [
       {
         t: 'p',
         text: 'Kombinace vypadá jako kouzlo, ale skoro vždy se skládá z malého počtu **motivů**. Když je umíš poznat, začneš je vidět ve vlastních partiích. A taky si všimneš, když je chystá soupeř. Nejlepší cesta, jak motivy dostat do hlavy, jsou úlohy.',
       },
-      { t: 'h', text: 'Dvojitý útok a vidlička' },
+      { t: 'h', text: 'Dvojí úder a vidlička' },
       {
         t: 'p',
-        text: 'Jeden tah napadne dvě věci najednou a soupeř stihne zachránit jen jednu. Když dvojitý útok provede jezdec nebo pěšec, říká se mu **vidlička**. Jezdcové vidličky jsou nejzrádnější, protože jezdec útočí „za roh“ a lidské oko to snadno přehlédne.',
+        text: 'Jeden tah vytvoří dvě hrozby najednou a soupeř stihne odrazit jen jednu – to je **dvojí úder**. Jeho nejběžnější podobou je **vidlička**: jedna figura napadne dvě nebo víc soupeřových figur zároveň. Vidličku umí dát každá figura, nejčastěji jezdec, pěšec a dáma. Jezdcové vidličky jsou nejzrádnější, protože jezdec útočí „za roh“ a lidské oko to snadno přehlédne.',
       },
       {
         t: 'board',
@@ -225,6 +270,22 @@ const BASE: Chapter[] = [
         arrows: [['a1', 'a4', 'green']],
         caption: 'Va4+ – král musí z 4. řady pryč a věž sebere dámu na h4.',
       },
+      { t: 'h', text: 'Rentgen' },
+      {
+        t: 'p',
+        text: 'Dáma, věž nebo střelec působí i **skrz** figuru, která jim stojí v cestě – jakmile ta figura uhne nebo se vymění, jejich síla se projeví. Při počítání útočníků a obránců proto počítej i figury schované „za sebou“ na stejné linii.',
+      },
+      {
+        t: 'board',
+        fen: '3r2k1/5ppp/8/3r4/7Q/8/q4PPP/3R2K1 w - - 0 1',
+        line: ['Qxd8+', 'Rxd8', 'Rxd8#'],
+        arrows: [
+          ['h4', 'd8', 'green'],
+          ['d1', 'd8', 'yellow'],
+        ],
+        marks: ['d8'],
+        caption: 'Na pole d8 míří dáma h4 – a skrz černou věž d5 i věž d1. Dxd8+! Vxd8 Vxd8 mat: jakmile přední černá věž sebrala dámu, sloupec d se otevřel.',
+      },
       { t: 'h', text: 'Odtažený útok a dvojšach' },
       {
         t: 'p',
@@ -262,6 +323,30 @@ const BASE: Chapter[] = [
         t: 'p',
         text: 'Při výměnách se „automaticky“ bere zpět. Silní hráči se ale vždy zeptají: *Musím brát hned? Nemám nejdřív silnější tah, třeba šach nebo hrozbu?* Takovému vloženému tahu se říká **mezitah** a často obrátí výsledek výměny.',
       },
+      {
+        t: 'board',
+        fen: '4r1k1/ppp2pp1/7p/8/3q4/5N1P/PPP2PP1/4R1K1 w - - 0 1',
+        line: ['Rxe8+', 'Kh7', 'Nxd4'],
+        arrows: [
+          ['e1', 'e8', 'green'],
+          ['f3', 'd4', 'yellow'],
+        ],
+        marks: ['e8'],
+        caption: 'Černý právě vzal dámu na d4 a čeká Jxd4. Jenže jeho dáma tím přestala krýt věž e8. Mezitah Vxe8+! (šach) a teprve potom Jxd4 – bílý má věž navíc. Automatické Jxd4? by po …Vxe1+ naopak stálo kvalitu.',
+      },
+      { t: 'h', text: 'Chycená figura' },
+      {
+        t: 'p',
+        text: 'Figura, která nemá kam ustoupit, padne i bez dvojího úderu – stačí ji napadnout. Nejčastěji to potká jezdce na okraji, střelce zavřeného pěšci a dámu, která si došla pro pěšce hluboko do soupeřova tábora. Než pošleš figuru na okraj nebo k soupeři, spočítej jí **ústupová pole**.',
+      },
+      {
+        t: 'board',
+        fen: 'r1bq1rk1/pp3ppp/2pp4/n3p3/4P3/3P1N2/PPP2PPP/R1BQ1RK1 w - - 0 1',
+        line: ['b4'],
+        arrows: [['b2', 'b4', 'green']],
+        marks: ['b3', 'c4', 'b7', 'c6'],
+        caption: 'Jezdec a5 nemá jediný ústup: pole b7 a c6 obsadili vlastní pěšci, b3 a c4 hlídají bílí pěšci. Po b4! je ztracený.',
+      },
       { t: 'h', text: 'Matové obrazce' },
       {
         t: 'p',
@@ -279,13 +364,30 @@ const BASE: Chapter[] = [
   {
     id: 'propocet',
     title: 'Jak počítat varianty',
-    lead: 'Logické myšlení u šachovnice: počítání útočníků, vynucující tahy a hodnocení konečné pozice.',
-    minutes: 8,
+    lead: 'Logické myšlení u šachovnice: co se změnilo, počítání útočníků, strom variant a hodnocení konečné pozice.',
+    minutes: 15,
     blocks: [
+      { t: 'h', text: 'Co se změnilo po soupeřově tahu' },
+      {
+        t: 'p',
+        text: 'Každý tah něco **získá** a něco **opustí**. Než začneš počítat, polož si po soupeřově tahu tři otázky: *Co jeho figura z nového pole napadá? Co přestala hlídat tam, odkud odešla? Jakou linii svým odchodem otevřela nebo zavřela?* Druhou otázku lidé vynechávají nejčastěji – a právě v ní bývá výhra.',
+      },
+      {
+        t: 'board',
+        fen: 'r2q1rk1/pb2bppp/1pn1p3/3n4/3P4/P1NQ1N2/1PB2PPP/R1B1R1K1 w - - 0 1',
+        line: ['Qxh7#'],
+        arrows: [
+          ['f6', 'd5', 'yellow'],
+          ['d5', 'c3', 'red'],
+          ['d3', 'h7', 'green'],
+        ],
+        marks: ['h7'],
+        caption: 'Černý právě zahrál …Jf6–d5. Co napadá? Jezdce c3. Co otevřel? Diagonálu střelce e7. A co přestal hlídat? Pole h7 – a na něj míří dáma d3 se střelcem c2. Dxh7 mat.',
+      },
       { t: 'h', text: 'Počítej útočníky a obránce' },
       {
         t: 'p',
-        text: 'Než něco sebereš nebo necháš figuru stát, spočítej, kolikrát je pole **napadené** a kolikrát **kryté**. Když je útočníků víc než obránců, figura je v ohrožení. Pozor ale na hodnotu: když pěšcem napadneš jezdce, nepomůže, že jezdec je krytý – výměnu pěšce za jezdce prohraješ.',
+        text: 'Než něco sebereš nebo necháš figuru stát, spočítej, kolikrát je pole **napadené** a kolikrát **kryté**. Když je útočníků víc než obránců, figura je v ohrožení. Pozor ale na hodnotu: když soupeřův pěšec napadne tvého jezdce, nepomůže, že je jezdec krytý – dát jezdce za pěšce je ztráta.',
       },
       {
         t: 'board',
@@ -298,6 +400,34 @@ const BASE: Chapter[] = [
         t: 'p',
         text: 'Hodnoty figur jako vodítko: pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9. Nejsou to zákony – aktivní jezdec může být lepší než pasivní věž – ale při počítání výměn jsou to dobrá čísla.',
       },
+      { t: 'h', text: 'Výměna na jednom poli: kdo bere a v jakém pořadí' },
+      {
+        t: 'list',
+        ordered: true,
+        items: [
+          '**Spočítej útočníky a obránce** – i ty schované „za sebou“ na stejné linii (rentgen).',
+          '**Ber nejlevnější figurou napřed**, nejdražší nech na konec.',
+          '**Po každém braní se zeptej, jestli se vyplatí pokračovat.** Sérii braní smíš kdykoli zastavit – a soupeř taky.',
+        ],
+      },
+      {
+        t: 'board',
+        fen: 'r5k1/pp3ppp/4bn2/3p4/8/1BN5/PPP2PPP/3R2K1 w - - 0 1',
+        line: ['Bxd5', 'Nxd5', 'Nxd5', 'Bxd5', 'Rxd5'],
+        arrows: [
+          ['b3', 'd5', 'green'],
+          ['c3', 'd5', 'green'],
+          ['d1', 'd5', 'green'],
+          ['f6', 'd5', 'red'],
+          ['e6', 'd5', 'red'],
+        ],
+        marks: ['d5'],
+        caption: 'Pěšce d5 napadají tři bílé figury (Sb3, Jc3, Vd1) a kryjí ho dvě černé (Jf6, Se6). Tři na dva: bílý může brát. Sxd5 Jxd5 Jxd5 Sxd5 Vxd5 – vyměnily se dvě lehké figury za dvě a bílému zůstal pěšec navíc. Důležité je pořadí: kdyby začal věží (Vxd5?), dal by ji za lehkou figuru.',
+      },
+      {
+        t: 'p',
+        text: 'Pravidlo: **útočníků musí být víc než obránců** – při stejném počtu má poslední slovo obránce. A i když počty vycházejí, rozhodují **hodnoty**: dáma nebo věž, která bere jako první, se obvykle ztratí za levnější figuru.',
+      },
       { t: 'h', text: 'Začni vynucujícími tahy' },
       {
         t: 'p',
@@ -307,6 +437,46 @@ const BASE: Chapter[] = [
       {
         t: 'p',
         text: 'Nejčastější chyba v propočtu je takzvané „šachy s nadějí“: hráč počítá, co se stane, když soupeř zahraje to, co by se mu hodilo. Vždy hledej **nejsilnější odpověď soupeře** – nejlépe zase šach, braní nebo hrozbu.',
+      },
+      { t: 'h', text: 'Strom variant: dva kandidáti' },
+      {
+        t: 'p',
+        text: 'Takhle vypadá propočet v praxi. Nejdřív vyjmenuj kandidáty, potom u každého projdi **všechny** rozumné odpovědi soupeře a na konci každé větve si řekni hodnocení.',
+      },
+      {
+        t: 'board',
+        moves: ['e4', 'c5', 'd4', 'cxd4', 'Nf3', 'e5'],
+        line: ['Nxe5', 'Qa5+', 'c3', 'Qxe5'],
+        arrows: [
+          ['f3', 'e5', 'yellow'],
+          ['d8', 'a5', 'red'],
+          ['a5', 'e5', 'red'],
+        ],
+        caption: 'Bílý na tahu, pěšec e5 není krytý. Kandidát A: 4.Jxe5 – sebrat ho. Kandidát B: 4.c3 – pokračovat ve vývinu. Přehraj si, proč A nefunguje.',
+      },
+      {
+        t: 'list',
+        items: [
+          '**Kandidát A: 4.Jxe5?** Soupeřovu nejsilnější odpověď hledej mezi šachy: **4…Da5+!** napadá krále i jezdce e5. Větve: 5.c3 Dxe5 · 5.Sd2 Dxe5 · 5.Jc3 Dxe5. Ve všech padne jezdec. Hodnocení: figura méně za pěšce.',
+          '**Kandidát B: 4.c3.** Po 4…dxc3 5.Jxc3 má bílý za pěšce náskok ve vývinu a otevřené linie. Po 4…Jc6 5.cxd4 exd4 6.Jxd4 je materiál vyrovnaný. Hodnocení: zdravá pozice bez rizika.',
+          '**Rozhodnutí: B.** Kandidát A vypadal lákavě jen do chvíle, než jsi spočítal soupeřův šach.',
+        ],
+      },
+      { t: 'h', text: 'Desperado: figura, která stejně padne' },
+      {
+        t: 'p',
+        text: 'Když tvoje figura visí a zachránit ji nejde – nebo visí figura na obou stranách – nenech ji sebrat zadarmo. **Desperado** je figura, která před svým koncem ještě něco sebere. Při počítání výměn se proto vždy zeptej: *Může moje (nebo soupeřova) napadená figura nejdřív něco vzít?*',
+      },
+      {
+        t: 'board',
+        fen: 'r2q1rk1/pppb2pp/5p2/3pN3/3Pn3/5P2/PPP3PP/R1BQ1RK1 w - - 0 1',
+        line: ['Nxd7', 'Qxd7', 'fxe4', 'dxe4'],
+        arrows: [
+          ['f6', 'e5', 'red'],
+          ['f3', 'e4', 'green'],
+          ['e5', 'd7', 'green'],
+        ],
+        caption: 'Oba jezdci visí: bílého e5 napadá pěšec f6, černého e4 pěšec f3. Po fxe4 fxe5 by se jen vyměnili. Bílý jezdec ale může před svým koncem ještě sebrat střelce: Jxd7! Dxd7 fxe4 – a bílý má figuru navíc za pěšce.',
       },
       { t: 'h', text: 'Zhodnoť konečnou pozici' },
       {
@@ -324,7 +494,7 @@ const BASE: Chapter[] = [
     id: 'strategie',
     title: 'Strategie: co dělat, když není taktika',
     lead: 'Zásady zahájení, aktivita figur, pěšcová struktura a jak si udělat plán.',
-    minutes: 12,
+    minutes: 14,
     blocks: [
       { t: 'h', text: 'Zásady zahájení' },
       {
@@ -349,14 +519,43 @@ const BASE: Chapter[] = [
         t: 'p',
         text: 'Když nevíš, co hrát, najdi svou **nejhůř postavenou figuru** a zlepši ji. Typicky jde o střelce zablokovaného vlastními pěšci, věž, která ještě nevstoupila do hry, nebo jezdce na okraji šachovnice. Malá zlepšení se sčítají.',
       },
+      {
+        t: 'board',
+        moves: ['e4', 'c5', 'Nf3', 'Nc6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'e5', 'Ndb5', 'd6', 'Bg5', 'a6', 'Na3', 'b5', 'Nd5', 'Be7', 'Bxf6', 'Bxf6', 'c3', 'O-O'],
+        line: ['Nc2'],
+        arrows: [
+          ['a3', 'c2', 'green'],
+          ['c2', 'e3', 'green'],
+        ],
+        marks: ['a3'],
+        caption: 'Sicilská obrana, Svěšnikovova varianta. Jezdec a3 stojí na okraji a nic nedělá – je to nejhorší bílá figura. Plán: Jc2 a Je3, odkud podpoří jezdce d5 a hlídá pole f5 a g4.',
+      },
       { t: 'h', text: 'Aktivita figur' },
       {
         t: 'list',
         items: [
           '**Věže** patří na otevřené sloupce (bez pěšců) a později na 7. řadu, kde napadají pěšce a svírají krále.',
-          '**Jezdec** je nejsilnější na „předsunutém poli“ – v soupeřově polovině, kde ho nemůže vyhnat pěšec.',
+          '**Jezdec** je nejsilnější na **opěrném bodě** – na poli v soupeřově polovině, odkud ho nemůže vyhnat pěšec.',
           '**Střelec** potřebuje otevřené diagonály. Střelec, jehož vlastní pěšci stojí na polích jeho barvy, je „špatný střelec“.',
         ],
+      },
+      {
+        t: 'board',
+        fen: '5rk1/pp3ppp/8/8/8/8/PP3PPP/2R2K2 w - - 0 1',
+        line: ['Rc7', 'b6', 'Rxa7'],
+        arrows: [
+          ['c1', 'c7', 'green'],
+          ['c7', 'a7', 'red'],
+          ['c7', 'b7', 'red'],
+        ],
+        caption: 'Věž na 7. řadě. Vc7! napadá pěšce a7 i b7 najednou a drží černého krále na základní řadě. Po …b6 padne a7; po …Vb8 je černá věž uvězněná v obraně a bílý král jde do středu.',
+        play: true,
+      },
+      {
+        t: 'board',
+        fen: '6k1/pp1b1ppp/4p3/3pP3/3P1P2/3B4/PP4PP/6K1 w - - 0 1',
+        marks: ['d5', 'e6', 'd7'],
+        caption: 'Dobrý a špatný střelec. Černí pěšci d5 a e6 stojí na bílých polích – stejně jako střelec d7, který do nich naráží. Bílí pěšci d4, e5 a f4 stojí na černých polích, a tak bělopolnému střelci d3 nepřekážejí.',
       },
       { t: 'h', text: 'Pěšcová struktura' },
       {

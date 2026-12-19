@@ -63,7 +63,7 @@ export const THEME: Record<string, { name: string; tip?: string }> = {
 export const FILTERS: { id: string; label: string; themes: string[] }[] = [
   { id: 'vse', label: 'Mix podle mého ratingu', themes: [] },
   { id: 'pozornost', label: 'Pozornost: visící figury a obrana', themes: ['hangingPiece', 'defensiveMove', 'trappedPiece'] },
-  { id: 'vidlicka', label: 'Vidličky a dvojité útoky', themes: ['fork'] },
+  { id: 'vidlicka', label: 'Vidličky a dvojí údery', themes: ['fork'] },
   { id: 'vazba', label: 'Vazby, obrácené vazby, rentgen', themes: ['pin', 'skewer', 'xRayAttack'] },
   { id: 'odtazeni', label: 'Odtažený útok a dvojšach', themes: ['discoveredAttack', 'doubleCheck'] },
   { id: 'kombinace', label: 'Kombinace: odlákání, vlákání, oběti', themes: ['deflection', 'attraction', 'capturingDefender', 'sacrifice', 'interference', 'clearance'] },

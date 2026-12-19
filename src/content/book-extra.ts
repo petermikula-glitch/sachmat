@@ -54,7 +54,7 @@ export const ZAHAJENI: Chapter = {
     { t: 'h', text: 'Past 2: vazba, která není vazba' },
     {
       t: 'p',
-      text: 'Vazba jezdce ke dámě (ne ke králi) není absolutní. Jezdec se smí pohnout, i když za ním stojí dáma – a když tím dá mat, na dámě nezáleží. Takhle vypadá jedna z nejstarších pastí:',
+      text: 'Vazba jezdce k dámě (ne ke králi) není absolutní. Jezdec se smí pohnout, i když za ním stojí dáma – a když tím dá mat, na dámě nezáleží. Takhle vypadá jedna z nejstarších pastí:',
     },
     {
       t: 'board',
@@ -89,10 +89,10 @@ export const MATY: Chapter = {
       t: 'p',
       text: 'Silní hráči nepočítají každý mat od nuly. Vidí na šachovnici **obrazec**, který už znají, a teprve potom ověří, jestli opravdu funguje. Tady je pět nejdůležitějších.',
     },
-    { t: 'h', text: 'Mat na poslední řadě' },
+    { t: 'h', text: 'Mat na základní řadě' },
     {
       t: 'p',
-      text: 'Král za třemi vlastními pěšci nemá kam utéct. Stačí věž nebo dáma na poslední řadě. Je to nejčastější mat v partiích začátečníků i pokročilých – na obou stranách šachovnice.',
+      text: 'Král za třemi vlastními pěšci nemá kam utéct. Stačí věž nebo dáma na základní řadě. Je to nejčastější mat v partiích začátečníků i pokročilých – na obou stranách šachovnice.',
     },
     {
       t: 'board',
@@ -103,7 +103,7 @@ export const MATY: Chapter = {
     },
     {
       t: 'tip',
-      text: 'Obrana je jednoduchá: když je klid, zahraj h3 (černý h6). Král dostane „okénko“. Před každým tahem věží pryč z poslední řady se ujisti, že ti tam nehrozí mat.',
+      text: 'Obrana je jednoduchá: když je klid, zahraj h3 (černý h6). Král dostane „okénko“. Před každým tahem věží pryč ze základní řady se ujisti, že ti tam nehrozí mat.',
     },
     { t: 'h', text: 'Polibek smrti' },
     {
@@ -120,7 +120,7 @@ export const MATY: Chapter = {
       ],
       caption: 'Dg7 mat – dámu kryje pěšec f6.',
     },
-    { t: 'h', text: 'Udušený mat' },
+    { t: 'h', text: 'Dušený mat' },
     {
       t: 'p',
       text: 'Král je obklopený vlastními figurami a mat dá jezdec, kterého nejde zablokovat. Typicky v rohu: král h8, věž g8, pěšci g7 a h7.',
@@ -198,7 +198,7 @@ export const KOMBINACE: Chapter = {
     },
     {
       t: 'board',
-      fen: 'r1bq1rk1/ppp2ppp/5n2/6N1/8/3Q4/1B3PPP/6K1 w - - 0 1',
+      fen: 'r1b2rk1/ppp1qppp/5n2/6N1/8/3Q3P/PB3PP1/R4RK1 w - - 0 1',
       line: ['Bxf6', 'Qxf6', 'Qxh7#'],
       arrows: [
         ['b2', 'f6', 'green'],
@@ -207,7 +207,7 @@ export const KOMBINACE: Chapter = {
       ],
       caption: 'Jezdec f6 je jediný obránce pole h7. Sxf6! ho odstraní a po Dxf6 přijde Dxh7 mat (dámu kryje jezdec g5).',
     },
-    { t: 'h', text: 'Oběť na poslední řadě (přilákání)' },
+    { t: 'h', text: 'Oběť na základní řadě (vlákání)' },
     {
       t: 'p',
       text: 'Obětí donutíš soupeřovu figuru vstoupit na pole, kde překáží nebo kde ji jiná tvoje figura sebere s matem.',
@@ -220,7 +220,7 @@ export const KOMBINACE: Chapter = {
         ['e2', 'e8', 'green'],
         ['e1', 'e8', 'yellow'],
       ],
-      caption: 'Dxe8+! Věž d8 musí brát a věž e1 dá mat na poslední řadě. Dáma za věž – a partie je u konce.',
+      caption: 'Dxe8+! Věž d8 musí brát a věž e1 dá mat na základní řadě. Dáma za věž – a partie je u konce.',
     },
     { t: 'h', text: 'Přetížená figura' },
     {
@@ -229,13 +229,59 @@ export const KOMBINACE: Chapter = {
     },
     {
       t: 'board',
-      fen: '2r3k1/5ppp/2n5/8/7q/5Q2/5PPP/4R1K1 w - - 0 1',
+      fen: '2r3k1/5ppp/2n5/8/7q/5Q1P/5PP1/1B2R1K1 w - - 0 1',
       line: ['Qxc6', 'Rxc6', 'Re8#'],
       arrows: [
         ['f3', 'c6', 'green'],
         ['e1', 'e8', 'yellow'],
       ],
-      caption: 'Věž c8 hlídá jezdce c6 i poslední řadu. Dxc6! Když věž bere, Ve8 je mat. Když nebere, je černý o jezdce slabší.',
+      caption: 'Věž c8 hlídá jezdce c6 i základní řadu. Dxc6! Když věž bere, Ve8 je mat. Když nebere, je černý o jezdce slabší.',
+    },
+    { t: 'h', text: 'Tichý tah' },
+    {
+      t: 'p',
+      text: 'Ne každá kombinace začíná šachem. **Tichý tah** nic nebere ani nešachuje, ale vytvoří hrozbu, proti které není obrana. Hledej ho, když je soupeřův král v síti a žádný šach nefunguje.',
+    },
+    {
+      t: 'board',
+      fen: '2r3k1/5p1p/3p1Pp1/4P3/q7/8/3Q2PP/5RK1 w - - 0 1',
+      line: ['Qh6', 'Qd4+', 'Kh1', 'Qxe5', 'Qg7#'],
+      arrows: [
+        ['d2', 'h6', 'green'],
+        ['h6', 'g7', 'red'],
+      ],
+      caption: 'Dh6! Žádný šach, žádné braní – ale hrozí Dg7 mat (dámu kryje pěšec f6) a černý proti tomu nemá obranu. Šach …Dd4+ mat jen o tah oddálí.',
+    },
+    { t: 'h', text: 'Přerušení' },
+    {
+      t: 'p',
+      text: 'Obránce často kryje figuru nebo pole **na dálku** – po sloupci, řadě nebo diagonále. Když na tu linii postavíš svou figuru (nejlépe se šachem nebo jinou hrozbou), spojení se přeruší a cíl zůstane bez ochrany.',
+    },
+    {
+      t: 'board',
+      fen: '3rk3/pp3ppp/8/n7/3bN3/B7/PP3PPP/3R2K1 w - - 0 1',
+      line: ['Nd6+', 'Ke7', 'Rxd4'],
+      arrows: [
+        ['e4', 'd6', 'green'],
+        ['d8', 'd4', 'red'],
+        ['d1', 'd4', 'yellow'],
+      ],
+      caption: 'Střelce d4 kryje jen věž d8. Jd6+! dává šach a zároveň se postaví mezi věž a střelce. Po ústupu krále bere bílý Vxd4. Když černý vezme …Vxd6, po Sxd6 ztratí kvalitu.',
+    },
+    { t: 'h', text: 'Uvolnění pole' },
+    {
+      t: 'p',
+      text: 'Někdy by mat nebo vidlička fungovaly, jen na potřebném poli stojí **tvoje vlastní figura**. Řešení: uhni s ní tak, aby soupeř neměl čas – šachem, braním nebo obětí.',
+    },
+    {
+      t: 'board',
+      fen: '5r1k/5ppB/1q6/7Q/8/8/5PPP/6K1 w - - 0 1',
+      line: ['Bg6+', 'Kg8', 'Qh7#'],
+      arrows: [
+        ['h7', 'g6', 'green'],
+        ['h5', 'h7', 'yellow'],
+      ],
+      caption: 'Dáma by dala mat na h7, ale stojí tam vlastní střelec. Sg6+! pole uvolní odtaženým šachem (pěšec f7 střelce vzít nestihne) a po Kg8 přijde Dh7 mat – dámu kryje střelec g6.',
     },
     { t: 'h', text: 'Jak kombinaci propočítat' },
     {
@@ -285,16 +331,16 @@ export const STRUKTURA: Chapter = {
       marks: ['d4', 'd5'],
       caption: 'Bílý pěšec d4 je izolovaný. Pole d5 před ním je pro černého jezdce výborné místo – pěšec ho odtud nikdy nevyžene.',
     },
-    { t: 'h', text: 'Silné pole (základna)' },
+    { t: 'h', text: 'Silné pole (opěrný bod)' },
     {
       t: 'p',
-      text: 'Pole, odkud tvou figuru soupeř nemůže vyhnat pěšcem, je **základna**. Jezdec na základně v soupeřově polovině bývá silnější než věž. Když hledáš plán, zeptej se: *Kde je díra v soupeřových pěšcích a jak tam dostanu jezdce?*',
+      text: 'Pole, odkud tvou figuru soupeř nemůže vyhnat pěšcem, je **opěrný bod**. Jezdec na opěrném bodě v soupeřově polovině bývá silnější než věž. Když hledáš plán, zeptej se: *Kde je díra v soupeřových pěšcích a jak tam dostanu jezdce?*',
     },
     {
       t: 'board',
-      fen: '2r2rk1/pp2bppp/3p4/3Np3/4P3/8/PPP2PPP/2KR3R w - - 0 1',
+      fen: '2rb1rk1/pp3ppp/3p4/3Np3/4P3/8/PPP2PPP/2KR3R w - - 0 1',
       marks: ['d5'],
-      caption: 'Jezdec d5 stojí na základně: černé pěšce c a e už ho nevyženou. Kryje ho pěšec e4 a odtud útočí na c7, e7, f6 i b6.',
+      caption: 'Jezdec d5 stojí na opěrném bodě: černí pěšci c a e už ho nevyženou. Kryje ho pěšec e4 a odtud útočí na c7, e7, f6 i b6. Černý střelec d8 proti němu jen pasivně hlídá.',
     },
     { t: 'h', text: 'Pravidla pro pěšce' },
     {
@@ -325,7 +371,7 @@ export const PRAKTICKA: Chapter = {
       items: [
         '**Zpomal.** Vyhraná pozice svádí k rychlým tahům. Přitom právě teď stačí jedna nepozornost.',
         '**Vyměňuj figury**, ne pěšce. Čím méně soupeřových figur, tím méně protišancí.',
-        '**Nejdřív bezpečnost, potom zisk.** Než sebereš dalšího pěšce, zkontroluj, jestli tvůj král nebo poslední řada nejsou v ohrožení.',
+        '**Nejdřív bezpečnost, potom zisk.** Než sebereš dalšího pěšce, zkontroluj, jestli tvůj král nebo základní řada nejsou v ohrožení.',
       ],
     },
     { t: 'h', text: 'Když prohráváš' },
@@ -334,7 +380,7 @@ export const PRAKTICKA: Chapter = {
       items: [
         '**Nevzdávej se v duchu.** Soupeři, kteří vyhrávají, často polevují.',
         '**Komplikuj.** Hledej tahy, kde musí soupeř přemýšlet: hrozby, aktivní figury, útok na krále.',
-        '**Hledej remízové zbraně:** věčný šach, pat, koncovky s opačnými střelci.',
+        '**Hledej remízové zbraně:** věčný šach, pat, koncovky s nestejnobarevnými střelci.',
       ],
     },
     {

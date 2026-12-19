@@ -187,7 +187,7 @@ export const LONDYN: Chapter = {
         ['c3', 'd5', 'green'],
         ['d5', 'c7', 'red'],
       ],
-      caption: 'Po 4.Jc3 Dxb2? 5.Jxd5! hrozí Jc7+ s vidličkou na krále a věž a černá dáma na b2 má málo místa. Bílý má za pěšce rozhodující převahu ve vývinu.',
+      caption: 'Po 4.Jc3 Dxb2? 5.Jxd5! hrozí Jc7+ s vidličkou na krále a věž a černá dáma na b2 má málo místa. Materiál je vyrovnaný, ale bílý má rozhodující převahu ve vývinu.',
     },
     { t: 'h', text: 'Past 2: …Jh5 proti střelci' },
     {
@@ -282,7 +282,7 @@ export const OBRANA_E4: Chapter = {
         ['c6', 'a5', 'green'],
         ['a5', 'b3', 'yellow'],
       ],
-      caption: 'Uzavřená španělská po 8…O-O. Klidná pozice, ve které rozhoduje porozumění: černý chce …Ja5 a …c5, bílý h3 a d4.',
+      caption: 'Zavřená španělská po 8…O-O. Klidná pozice, ve které rozhoduje porozumění: černý chce …Ja5 a …c5, bílý h3 a d4.',
       orientation: 'black',
       play: true,
     },
@@ -305,17 +305,17 @@ export const OBRANA_E4: Chapter = {
     { t: 'h', text: 'Proti skotské hře (3.d4)' },
     {
       t: 'p',
-      text: 'Bílý hned otevře střed: 3.d4 exd4 4.Jxd4. Hraj **4…Sc5** – střelec napadne jezdce d4. Po 5.Se3 Df6! tlačí na d4 už tři figury. Typické pokračování je 6.c3 Jge7 a černý se vyvíjí pohodlně. Myšlenka: **útoč na jezdce ve středu**, ať se bílý musí bránit.',
+      text: 'Bílý hned otevře střed: 3.d4 exd4 4.Jxd4. Hraj **4…Jf6** – vývin s útokem na pěšce e4. Hlavní varianta je 5.Jxc6 bxc6 6.e5 De7! (pěšec e5 je teď svázaný ke králi, takže jezdce f6 vzít nesmí) 7.De2 Jd5. Jezdec stojí ve středu a černý se dál vyvíjí …Jb6 nebo …Sa6. Na klidné 5.Jc3 odpověz 5…Sb4. Myšlenka: **útoč na pěšce e4**, ať se bílý musí bránit. Stejnou variantu najdeš i v trenažéru zahájení.',
     },
     {
       t: 'board',
-      moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Bc5', 'Be3', 'Qf6', 'c3', 'Nge7'],
+      moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Nf6', 'Nxc6', 'bxc6', 'e5', 'Qe7', 'Qe2', 'Nd5'],
       arrows: [
-        ['c5', 'd4', 'red'],
-        ['f6', 'd4', 'red'],
-        ['c6', 'd4', 'red'],
+        ['e7', 'e5', 'red'],
+        ['d5', 'b6', 'green'],
       ],
-      caption: 'Skotská po 6…Jge7. Na jezdce d4 míří tři černé figury. Jezdec jde na e7, ne na f6, aby nezavřel dámu.',
+      marks: ['e5'],
+      caption: 'Skotská po 7…Jd5. Tah 6…De7 svázal pěšce e5 ke králi, takže jezdec f6 stihl odskočit do středu. Když ho bílý zažene tahem c4, ustoupí na b6 nebo přijde …Sa6 s tlakem na pěšce c4.',
       orientation: 'black',
     },
     {
@@ -403,7 +403,7 @@ export const OBRANA_D4: Chapter = {
       caption: 'Klasický manévr: …dxc4 a …Jd5. Černý nabízí výměny, aby si ulevil, a potom zahraje …e5 nebo …c5 – a střelec c8 se dostane ke slovu.',
       orientation: 'black',
     },
-    { t: 'h', text: 'Past: slon v pasti' },
+    { t: 'h', text: 'Sloní past' },
     {
       t: 'p',
       text: 'Nejznámější past v dámském gambitu vypadá jako snadný zisk pěšce pro bílého:',
@@ -553,7 +553,7 @@ export const VEZOVE_KONCOVKY: Chapter = {
       t: 'tip',
       text: 'Proti pěšci na a7 (s bílou věží na a8) patří černý král **na g7 nebo h7**. Když stojí jinde, třeba na f7, přijde trik Vh8! a po …Vxa7 šach Vh7+ – a černá věž padne.',
     },
-    { t: 'go', label: 'Procvičit koncovky', to: '/hra' },
+    { t: 'go', label: 'Procvičit koncovky', to: '/trenink/koncovky' },
   ],
 };
 
@@ -640,10 +640,10 @@ export const PLANY: Chapter = {
       caption: 'Francouzská obrana. Černý střelec c8 je zavřený za pěšci e6 a d5 – je to nejhorší černá figura. Typický plán: …b6 a …Sa6, aby se vyměnil za dobrého bílého střelce f1.',
       orientation: 'black',
     },
-    { t: 'h', text: 'Předsunutá základna' },
+    { t: 'h', text: 'Opěrný bod' },
     {
       t: 'p',
-      text: 'Silné pole v soupeřově polovině, odkud tvou figuru nevyžene pěšec, je **předsunutá základna**. Jezdec na základně bývá silnější než věž. Hledej díry v soupeřově pěšcové struktuře – vznikají hlavně tam, kde soupeř posunul pěšce vedle sebe (třeba …e5 a …d6 nechají slabé pole d5).',
+      text: 'Silné pole v soupeřově polovině, odkud tvou figuru nevyžene pěšec, je **opěrný bod**. Jezdec na opěrném bodě bývá silnější než věž. Hledej díry v soupeřově pěšcové struktuře – vznikají hlavně tam, kde soupeř posunul pěšce vedle sebe (třeba …e5 a …d6 nechají slabé pole d5).',
     },
     {
       t: 'board',
@@ -704,7 +704,7 @@ export const UTOK_NA_KRALE: Chapter = {
         ['h4', 'h5', 'green'],
         ['e3', 'h6', 'green'],
       ],
-      caption: 'Jugoslávský útok. Bílý udělal velkou rošádu a chystá h4–h5 (otevření sloupce h) a Sh6 (výměna střelce g7, který krále brání). Černý odpoví vlastním útokem: …Sd7, …Vc8 a …Je5–c4.',
+      caption: 'Jugoslávský útok. Bílý udělal dlouhou rošádu a chystá h4–h5 (otevření sloupce h) a Sh6 (výměna střelce g7, který krále brání). Černý odpoví vlastním útokem: …Sd7, …Vc8 a …Je5–c4.',
       play: true,
     },
     {

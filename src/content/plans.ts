@@ -30,18 +30,18 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
     id: 'francouzska-zakladna-retezce',
     fen: 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3',
     side: 'b',
-    title: 'Útok na základnu řetězce',
-    question: 'Bílý postoupil pěšcem na e5 a vytvořil řetězec d4–e5. Jak má černý hrát?',
+    title: 'Útok na základnu řetězu',
+    question: 'Bílý postoupil pěšcem na e5 a vytvořil řetěz d4–e5. Jak má černý hrát?',
     options: [
       {
         text: '…c5, potom …Jc6 a …Db6 – tlak na pěšce d4.',
         correct: true,
-        why: 'Pěšec d4 je **základna** bílého řetězce. Když ho černý vymění nebo získá, ztratí pěšec e5 oporu a bílý střed se rozpadne.',
+        why: 'Pěšec d4 je **základna** bílého řetězu. Když ho černý vymění nebo získá, ztratí pěšec e5 oporu a bílý střed se rozpadne.',
       },
       {
         text: '…f6 hned teď – napadnout pěšce e5.',
         correct: false,
-        why: 'Útok na hlavu řetězce je předčasný. Po exf6 Jxf6 má černý slabého pěšce e6 a otevřenou diagonálu ke králi. Tah …f6 má přijít až po přípravě.',
+        why: 'Útok na hlavu řetězu je předčasný. Po exf6 Jxf6 má černý slabého pěšce e6 a otevřenou diagonálu ke králi. Tah …f6 má přijít až po přípravě.',
       },
       {
         text: '…g5 a útok pěšci na královském křídle.',
@@ -49,7 +49,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         why: 'Na královském křídle má víc prostoru bílý (pěšec e5). Útok tam, kde je soupeř silnější, jen oslabí vlastního krále.',
       },
     ],
-    idea: 'Pěšcový řetězec se napadá u **základny**, ne u hlavy. Ve francouzské obraně je základnou pěšec d4, proto černý hraje …c5 a staví figury proti d4.',
+    idea: 'Pěšcový řetěz se napadá u **základny**, ne u hlavy. Ve francouzské obraně je základnou pěšec d4, proto černý hraje …c5 a staví figury proti d4.',
     arrows: [
       ['c7', 'c5'],
       ['c5', 'd4'],
@@ -71,7 +71,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: 'Jh4 a honit střelce f5 jezdcem.',
         correct: false,
-        why: 'Jezdec na kraji desky a další tah figurou, která už táhla. Střelec v klidu ustoupí na g6 a bílý jen ztratil čas.',
+        why: 'Jezdec na kraji šachovnice a další tah figurou, která už táhla. Střelec v klidu ustoupí na g6 a bílý jen ztratil čas.',
       },
       {
         text: 'h3 a g4 – zahnat střelce pěšci.',
@@ -130,7 +130,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: 'Ja4 a Jc5 – jezdec na útok proti pěšci b7.',
         correct: false,
-        why: 'Jezdec c3 kryl pěšce e4. Po Ja4? vezme černý …Jxe4 a bílý je o pěšce slabší. Navíc jezdec na kraji desky nic neohrožuje.',
+        why: 'Jezdec c3 kryl pěšce e4. Po Ja4? vezme černý …Jxe4 a bílý je o pěšce slabší. Navíc jezdec na kraji šachovnice nic neohrožuje.',
       },
     ],
     idea: 'V koncovce je král útočná figura. Prvním plánem skoro vždy bývá přivést ho do středu, kde pomáhá pěšcům a hlídá vstupní pole.',
@@ -159,7 +159,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         why: 'Věžové koncovky s pěšcem navíc bývají často remízové, protože aktivní soupeřova věž dokáže hodně pokazit. Vyhranou pěšcovku nevynechávej.',
       },
       {
-        text: 'Va1 a tlačit pěšce a s věžemi na desce.',
+        text: 'Va1 a tlačit pěšce a s věžemi na šachovnici.',
         correct: false,
         why: 'Černá věž se postaví před pěšce nebo za něj a bílý bude mít s proměnou potíže. Výhra je mnohem jednodušší bez věží.',
       },
@@ -178,20 +178,20 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: 'Nejdřív okénko pro krále (h3 nebo g3), potom Vd7.',
         correct: true,
-        why: 'Bílý král nemá kam uhnout. Jeden tah pěšcem odstraní hrozbu matu na první řadě a teprve potom je věž na sedmé řadě silná.',
+        why: 'Bílý král nemá kam uhnout. Jeden tah pěšcem odstraní hrozbu matu na základní řadě a teprve potom je věž na sedmé řadě silná.',
       },
       {
         text: 'Vd7 hned – napadnout pěšce b7.',
         correct: false,
-        why: 'Po …Vc1+ Vd1 Vxd1# je to mat na první řadě! Typická chyba z nepozornosti: před útokem zkontroluj vlastního krále.',
+        why: 'Po …Vc1+ Vd1 Vxd1# je to mat na základní řadě! Typická chyba z nepozornosti: před útokem zkontroluj vlastního krále.',
       },
       {
         text: 'Vd2 – krýt druhou řadu proti …Vc2.',
         correct: false,
-        why: 'Taky prohrává: …Vc1+ Vd1 Vxd1#. Věž na d2 první řadu nehlídá.',
+        why: 'Taky prohrává: …Vc1+ Vd1 Vxd1#. Věž na d2 základní řadu nehlídá.',
       },
     ],
-    idea: 'Než pošleš věž do útoku, zkontroluj vlastní zadní řadu. Okénko pro krále (h3, g3) stojí jeden tah a ušetří partii.',
+    idea: 'Než pošleš věž do útoku, zkontroluj vlastní základní řadu. Okénko pro krále (h3, g3) stojí jeden tah a ušetří partii.',
     arrows: [
       ['h2', 'h3'],
       ['d1', 'd7'],
@@ -286,7 +286,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         why: 'Po …dxe4 napadne černý pěšec zároveň střelce d3 a jezdce f3 – vidlička a bílý ztratí figuru. Otevírat střed se dá až po pečlivé přípravě.',
       },
     ],
-    idea: 'Minoritní útok: menšina pěšců útočí na většinu, aby v ní vytvořila slabinu. Typický plán bílého ve struktuře Carlsbad (pěšci d4, e3 proti c6, d5).',
+    idea: 'Minoritní útok: menšina pěšců útočí na většinu, aby v ní vytvořila slabinu. Typický plán bílého v karlovarské struktuře (pěšci d4, e3 proti c6, d5).',
     arrows: [
       ['a1', 'b1'],
       ['b2', 'b4'],
@@ -309,7 +309,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: 'Vyměňovat figury a přejít do koncovky.',
         correct: false,
-        why: 'S izolovaným pěšcem se nevyplácí měnit: v koncovce je d4 slabina, kterou nemůže krýt žádný pěšec. Figury mají hrát aktivně, dokud jsou na desce.',
+        why: 'S izolovaným pěšcem se nevyplácí měnit: v koncovce je d4 slabina, kterou nemůže krýt žádný pěšec. Figury mají hrát aktivně, dokud jsou na šachovnici.',
       },
       {
         text: 'd5 hned teď.',
@@ -395,7 +395,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: '…Jd7 nebo …Je8 a potom …f5 – útok na královském křídle.',
         correct: true,
-        why: 'Černý řetězec d6–e5 míří na královské křídlo, tam má černý víc prostoru. Jezdec uvolní cestu pěšci f a úder …f5 otevře linie proti bílému králi.',
+        why: 'Černý řetěz d6–e5 míří na královské křídlo, tam má černý víc prostoru. Jezdec uvolní cestu pěšci f a úder …f5 otevře linie proti bílému králi.',
       },
       {
         text: '…b5 – protiútok na dámském křídle.',
@@ -468,7 +468,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         why: 'Výměna na c6 posílí černý střed (pěšec b7 přijde na c6 a podpoří …d5) a otevře černé věži sloupec b proti bílé dlouhé rošádě.',
       },
     ],
-    idea: 'Při různostranných rošádách rozhoduje rychlost. Posouvej pěšce proti soupeřovu králi a otevírej linie – vlastní pěšce před králem nech na místě.',
+    idea: 'Při opačných rošádách rozhoduje rychlost. Posouvej pěšce proti soupeřovu králi a otevírej linie – vlastní pěšce před králem nech na místě.',
     arrows: [
       ['e1', 'c1'],
       ['e3', 'h6'],
@@ -496,10 +496,10 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: '…a6 a pomalu …b5.',
         correct: false,
-        why: 'Příliš pomalé: bílý mezitím zahraje h4–h5 a Sh6. Při různostranných rošádách prohraje ten, kdo ztrácí tempa.',
+        why: 'Příliš pomalé: bílý mezitím zahraje h4–h5 a Sh6. Při opačných rošádách prohraje ten, kdo ztrácí tempa.',
       },
     ],
-    idea: 'Proti útoku na krále se při různostranných rošádách často nebrání, ale **protiútočí**. Otevřený sloupec proti soupeřovu králi je tvá hlavní zbraň.',
+    idea: 'Proti útoku na krále se při opačných rošádách často nebrání, ale **protiútočí**. Otevřený sloupec proti soupeřovu králi je tvá hlavní zbraň.',
     arrows: [
       ['a8', 'c8'],
       ['c6', 'e5'],
@@ -512,7 +512,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
     fen: 'r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 w - - 1 12',
     side: 'w',
     title: 'Zlepši nejhorší figuru',
-    question: 'Uzavřená španělská hra. Která figura bílého stojí nejhůř a co s ní?',
+    question: 'Zavřená španělská hra. Která figura bílého stojí nejhůř a co s ní?',
     options: [
       {
         text: 'Jbd2–f1–g3: přivést jediného nevyvinutého jezdce.',
@@ -548,7 +548,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: '…Vab8 a …b5–b4 – minoritní útok na dámském křídle.',
         correct: true,
-        why: 'Struktura je obrácený Carlsbad: černý má na dámském křídle dva pěšce proti třem a útokem …b5–b4 vytvoří bílému slabého pěšce c3 nebo d4.',
+        why: 'Je to karlovarská struktura s obrácenými barvami: černý má na dámském křídle dva pěšce proti třem a útokem …b5–b4 vytvoří bílému slabého pěšce c3 nebo d4.',
       },
       {
         text: '…e5 – otevřít střed.',

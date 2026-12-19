@@ -120,7 +120,7 @@ export const OWN_PUZZLES: Puzzle[] = (
     tags: ['fork', 'hangingPiece'],
     title: 'Dáma útočí dvakrát',
     explain:
-      'Dd5+ dává šach králi po diagonále d5–g8 a zároveň napadá nekrytou věž a8 po diagonále d5–a8. Nekryté figury jsou nejčastějším terčem dvojitých útoků.',
+      'Dd5+ dává šach králi po diagonále d5–g8 a zároveň napadá nekrytou věž a8 po diagonále d5–a8. Nekryté figury jsou nejčastějším terčem dvojích úderů.',
   },
   {
     id: 'vazba-pesec',

@@ -42,12 +42,12 @@ export const TYPICAL: TypicalPosition[] = [
       'Měň lehké figury – každá výměna oslabuje pěšce d4 a ubírá bílému útočný potenciál.',
       'V koncovce přiveď krále do středu a pěšce d4 napadni víckrát, než ho bílý stihne krýt.',
     ],
-    tip: 'Pozor na úder d4–d5 a na jezdce, který skočí na e5. Dokud je na desce hodně figur, hraj opatrně a měň.',
+    tip: 'Pozor na úder d4–d5 a na jezdce, který skočí na e5. Dokud je na šachovnici hodně figur, hraj opatrně a měň.',
     level: 2,
   },
   {
     id: 'draci-varianta-ruzne-rosady',
-    title: 'Různostranné rošády: dračí varianta',
+    title: 'Opačné rošády: dračí varianta',
     theme: 'opposite-castling',
     fen: '2rq1rk1/pp1bppbp/3p1np1/4n3/3NP3/1BN1BP2/PPPQ2PP/2KR3R w - - 9 12',
     side: 'w',
@@ -72,7 +72,7 @@ export const TYPICAL: TypicalPosition[] = [
       'Dámu a věže dostaň na sloupec h (Vdg1, Dh2) a střelce f1 vyviň na e2 nebo c4.',
       'Když se černý král schová na h7 nebo g8, hledej šach a oběť na h-sloupci.',
     ],
-    tip: 'Černý odpoví protiútokem (…Jc4, …b5). Když tvůj útok trvá dva tahy a jeho jen jeden, nejdřív se bran.',
+    tip: 'Černý odpoví protiútokem (…Jc4, …b5). Když tvůj útok trvá dva tahy a jeho jen jeden, nejdřív se braň.',
     level: 3,
   },
   {
@@ -83,7 +83,7 @@ export const TYPICAL: TypicalPosition[] = [
     side: 'w',
     plan: [
       'Sxh7+! Kxh7 – černý král vytažen z úkrytu.',
-      'Jg5+ – šach jezdcem; král jde na g8, g6, h6 nebo h8 (po …Dxg5 fxg5 má bílý za figuru dámu).',
+      'Jg5+ – šach jezdcem; král jde na g8, g6, h6 nebo h8 (po …Dxg5 fxg5 má bílý dámu za dvě lehké figury).',
       'Dg4 nebo Dh5 – dáma přijde s hrozbou matu.',
       'Pak přiveď další figury: h4–h5, rošáda nebo věž přes h3.',
     ],
@@ -92,7 +92,7 @@ export const TYPICAL: TypicalPosition[] = [
   },
   {
     id: 'minoritni-utok',
-    title: 'Minoritní útok (Carlsbad)',
+    title: 'Minoritní útok (karlovarská struktura)',
     theme: 'minority',
     fen: 'r1bqrnk1/pp2bppp/2p5/3p2B1/3Pn3/2NBP3/PPQ1NPPP/1R3RK1 w - - 11 12',
     side: 'w',
@@ -113,7 +113,7 @@ export const TYPICAL: TypicalPosition[] = [
     side: 'w',
     plan: [
       'h4–h5: zažeň jezdce g6 – na královském křídle máš víc prostoru díky pěšci e5.',
-      'Drž řetězec d4–e5: na …cxd4 ber cxd4, pěšec d4 je základna.',
+      'Drž řetěz d4–e5: na …cxd4 ber cxd4, pěšec d4 je jeho základna.',
       'Vyviň jezdce b1 přes d2 nebo a3–c2 a střelce na d3.',
       'Až černý zahraje …f6, zvaž exf6 a hru proti slabému pěšci e6.',
     ],
@@ -159,7 +159,7 @@ export const TYPICAL: TypicalPosition[] = [
     plan: [
       'Jezdec na d5 je silný. Vyhnat ho může jen tah e4 a ten by bílému oslabil pěšce d4.',
       'Král do středu přes d6, případně dál na c6 a b5.',
-      'Pěšci na bílá pole (…f5, …h5) – pak bílému střelci nic nedosáhne.',
+      'Pěšci na bílá pole (…f5, …h5) – tam na ně bílý střelec nedosáhne.',
       'Útoč na slabé pěšce b2 a e3, a když se bílý brání, otevři druhé křídlo.',
     ],
     tip: 'Hlídej, aby bílý střelec nevnikl na b8 nebo h6 a nezačal sbírat pěšce. Koncovka se vyhrává trpělivostí, ne rychlostí.',
@@ -175,7 +175,7 @@ export const TYPICAL: TypicalPosition[] = [
       'Věž zůstane na druhé řadě – drží bílou věž v pasivní obraně pěšce a2.',
       'Pěšec a dopředu až na a3: bílý pěšec a2 se stane trvalým terčem a bílá věž se od něj nehne.',
       'Král přes f8 a e7 do hry, potom vytvoř volného pěšce na královském křídle, kde máš tři pěšce proti dvěma.',
-      'Udělej králi okénko (…g6 nebo …h5), ať tě nezaskočí šach na první řadě.',
+      'Udělej králi okénko (…g6 nebo …h5), ať tě nezaskočí šach na základní řadě.',
     ],
     tip: 'Aktivní věž je ve věžovce důležitější než pěšec. Nevracej ji do pasivní obrany – s pasivní věží se nevyhraje ani s pěšcem navíc.',
     level: 2,
@@ -203,7 +203,7 @@ export const TYPICAL: TypicalPosition[] = [
     side: 'w',
     plan: [
       'Král jde PŘED pěšce, ne za něj: Kd4 nebo Ke4.',
-      'Získej opozici: krále stojí proti sobě s jedním polem mezi nimi a na tahu je soupeř.',
+      'Získej opozici: králové stojí proti sobě s jedním polem mezi sebou a na tahu je soupeř.',
       'Když černý král ustoupí do strany, tvůj král postoupí dopředu (obchvat).',
       'Pěšce posuň, až když ho král doprovodí – král na šesté řadě před pěšcem znamená výhru.',
     ],

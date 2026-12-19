@@ -108,7 +108,7 @@ export const ENDGAMES: Endgame[] = [
     idea: [
       'Nejdřív šachem věží odřízni soupeřova krále o sloupec dál (Vd1+).',
       'Pak postav věž na 4. řadu (Vd4) – to je „most“.',
-      'Králem vylez a když začnou šachy ze strany, schovej se za věž, která se postaví mezi.',
+      'Králem vylez, a až začnou šachy, schovej se za věž, která se postaví mezi krále a černou věž.',
     ],
   },
   {
