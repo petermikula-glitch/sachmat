@@ -121,7 +121,8 @@
         showDests: !hidePieces,
       },
       premovable: { enabled: pre || (premove && mine), showDests: true, castle: true },
-      draggable: { enabled: true, showGhost: true, deleteOnDropOff: false },
+      // táhne se jen ťuknutím na figuru a pak na cílové pole (tažení prstem vypnuté)
+      draggable: { enabled: false },
       highlight: {
         lastMove: true,
         check: true,
