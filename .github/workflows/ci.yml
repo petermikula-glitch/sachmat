@@ -29,3 +29,28 @@ jobs:
         run: npm test
       - name: Sestavení aplikace
         run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Prohlížeč pro testy (Chromium)
+        run: npx playwright install --with-deps chromium
+      - name: Prohlížečové testy (Playwright)
+        run: npm run e2e -- --trace off
+      - name: Zpráva z testů (při selhání)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore

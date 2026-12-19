@@ -58,7 +58,7 @@ test('Strážce: modrá šipka je v každé pozici „Je to bezpečné?“', asy
   let lastOrientation: boolean | null = null;
 
   for (let i = 0; i < 90 && (seen < MIN_POSITIONS || flips < MIN_FLIPS); i++) {
-    let s: State = 'loading';
+    let s = 'loading' as State;
     await expect.poll(async () => (s = await state(page)), { timeout: 45_000, message: 'cvičení má připravit pozici' }).not.toBe('loading');
     expect(s, await page.locator('.side .card').innerText()).not.toBe('error');
 
