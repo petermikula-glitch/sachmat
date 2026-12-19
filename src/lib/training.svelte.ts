@@ -1,6 +1,7 @@
 // Tréninková data uložená v zařízení: moje chyby (opakování), historie partií,
 // úspěšnost témat úloh, výsledky cvičení Strážce a koncovek.
 import type { MoveReview, MistakeKind } from './coach';
+import { tempoStats } from './tempo';
 import { persist, today, bumpDay } from './store.svelte';
 import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
 
@@ -203,16 +204,30 @@ export interface GameRecord {
   key?: string;
   /** partie proti počítači: s trenérem, nebo naostro (online a import jsou vždy bez pomoci) */
   mode?: 'coach' | 'real';
+  /** čas dohrání (ms) – hlídání únavy */
+  at?: number;
+  /** chyby a hrubé chyby se změřeným časem na tah a kolik z nich bylo zahraných ve spěchu */
+  timedErr?: number;
+  fastErr?: number;
+  /** průměrný čas na tah (ms) */
+  avgMs?: number;
 }
 
 export const history = $state<GameRecord[]>(load('sachmat.history', []));
 
-export function addGameRecord(reviews: (MoveReview | null)[], rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'>) {
+export function addGameRecord(
+  reviews: (MoveReview | null)[],
+  rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'>,
+  times?: (number | null)[],
+) {
   const mine = reviews.filter((r): r is MoveReview => !!r);
   if (mine.length < 5) return;
   if (rec.key && history.some((h) => h.key === rec.key)) return;
+  const tempo = tempoStats(reviews, times);
   history.push({
     date: today(),
+    at: Date.now(),
+    ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs } : {}),
     accuracy: Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length),
     blunders: mine.filter((r) => r.cls === 'blunder').length,
     mistakes: mine.filter((r) => r.cls === 'mistake').length,

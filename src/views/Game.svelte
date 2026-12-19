@@ -21,7 +21,8 @@
   import { cz, nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
-  import { addMistake, addGameRecord } from '../lib/training.svelte';
+  import { addMistake, addGameRecord, history } from '../lib/training.svelte';
+  import { fatigueAdvice } from '../lib/fatigue';
   import AiCoach from '../components/AiCoach.svelte';
   import ShareGame from '../components/ShareGame.svelte';
   import { pgnResult } from '../lib/pgn';
@@ -53,6 +54,7 @@
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
+  import { MAX_MOVE_MS } from '../lib/tempo';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -80,6 +82,8 @@
     at?: number;
     /** naostro na čas: zbývající čas (ms) a přídavek za tah */
     clock?: { me: number; opp: number; inc: number; label: string };
+    /** čas nad vlastními tahy (ms, podle půltahu; soupeřovy tahy null) */
+    times?: (number | null)[];
   }
 
   interface Msg {
@@ -131,6 +135,8 @@
   let marked = $state<string[]>([]);
   let viewPly = $state<number | null>(null);
   let showNew = $state(false);
+  /** rada k přestávce (série proher, klesající přesnost) – počítá se při otevření okna nové partie */
+  const tired = $derived(showNew ? fatigueAdvice(history, Date.now(), new Date().getHours()) : null);
   let flipped = $state(false);
   let liveScore = $state<Analysis | null>(null);
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
@@ -284,6 +290,36 @@
   const liveFen = $derived(positions.fens[positions.fens.length - 1]);
   const turn = $derived(liveFen.split(' ')[1] as 'w' | 'b');
   const myTurn = $derived(turn === game.myColor && !game.result && busy === 'none' && !guard);
+
+  // ---- čas na tah: kolik chyb vzniká ze spěchu ----
+  /** kdy jsem přišel na tah (ms); 0 = neměří se */
+  let turnStartAt = 0;
+  let hiddenAt = 0;
+  $effect(() => {
+    // nový půltah (nebo vrácení tahu) a jsem na tahu → začíná se měřit znovu
+    void game.moves.length;
+    turnStartAt = turn === game.myColor && !game.result ? Date.now() : 0;
+  });
+  $effect(() => {
+    // čas, kdy aplikace není vidět, se do přemýšlení nepočítá
+    const onVis = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt) {
+        if (turnStartAt) turnStartAt += Date.now() - hiddenAt;
+        hiddenAt = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  });
+  function stampMoveTime() {
+    const i = game.moves.length - 1;
+    const t = (game.times ??= []);
+    if (t.length > i) t.splice(i);
+    while (t.length < i) t.push(null);
+    t[i] = turnStartAt ? Math.min(Date.now() - turnStartAt, MAX_MOVE_MS) : null;
+    turnStartAt = 0;
+  }
   const orientation = $derived<'white' | 'black'>(
     (game.myColor === 'w') !== flipped ? 'white' : 'black',
   );
@@ -387,6 +423,7 @@
     resetHelpers();
     viewPly = null;
     game.moves.push(uci);
+    stampMoveTime();
     if (r.move.captured) sound.capture();
     else sound.move();
     if (game.mode === 'real') {
@@ -733,7 +770,11 @@
         stats.blundersPlayed += mine.filter((r) => r.cls === 'blunder').length;
         addMistakes(game.reviews, 'hra', 'partie naostro');
       }
-      addGameRecord(game.reviews, { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' });
+      addGameRecord(
+        game.reviews,
+        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' },
+        game.times ? $state.snapshot(game.times) : undefined,
+      );
       saveToArchive();
       saveStats();
       save();
@@ -758,6 +799,7 @@
       opening: opening?.name,
       reviews: $state.snapshot(game.reviews) as (MoveReview | null)[],
       evals: game.evals ? $state.snapshot(game.evals) : undefined,
+      times: game.times ? $state.snapshot(game.times) : undefined,
     });
   }
 
@@ -1329,7 +1371,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport reviews={game.reviews} times={game.times} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1538,6 +1580,13 @@
   <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
     <div class="dialog">
       <h2 id="new-title">Nová partie</h2>
+      {#if tired}
+        <div class="tired" role="note">
+          <strong>☕ Chvilku počkej</strong>
+          <p>{tired.text}</p>
+          <a class="button" href="#/trenink/chyby">Projít své chyby</a>
+        </div>
+      {/if}
       <fieldset>
         <legend>Jak chceš hrát?</legend>
         <div class="modes">
@@ -2084,5 +2133,16 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .tired {
+    margin: 0 0 0.8rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--warn, #c98a1b);
+    background: color-mix(in srgb, var(--warn, #c98a1b) 12%, transparent);
+  }
+  .tired p {
+    margin: 0.3rem 0 0.6rem;
+    line-height: 1.4;
   }
 </style>

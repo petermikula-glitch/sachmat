@@ -30,6 +30,7 @@
   import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord } from '../lib/training.svelte';
   import { archiveGame } from '../lib/archive.svelte';
+  import { recordOnlineTime, onlineTimes } from '../lib/onlineTimes';
   import { logOpening } from '../lib/openingLog.svelte';
   import AiCoach from '../components/AiCoach.svelte';
   import ShareGame from '../components/ShareGame.svelte';
@@ -351,6 +352,10 @@
     const before = game;
     const version = game.version;
     let clock = game.clock ?? null;
+    // partie na hodiny: čas nad tahem (kolik chyb vzniká ze spěchu)
+    if (clock && clock.running === game.myColor && clock.turnStartedAt) {
+      recordOnlineTime(gameId, game.moves.length, serverNow - Date.parse(clock.turnStartedAt));
+    }
     if (clock && game.myColor) {
       const mine =
         clock.running === game.myColor
@@ -464,7 +469,8 @@
       savedMistakes = addMistakes(reviews, 'online', `online proti ${opp}`);
       const res = game.result;
       const outcome = res === '1/2-1/2' ? 'draw' : (res === '1-0') === (game.myColor === 'w') ? 'win' : 'loss';
-      addGameRecord(reviews, { source: 'online', outcome, label: `proti ${opp}`, key: `online-${game.id}` });
+      const times = onlineTimes(game.id);
+      addGameRecord(reviews, { source: 'online', outcome, label: `proti ${opp}`, key: `online-${game.id}` }, times);
       logOpening(new Chess().fen(), game.moves, game.myColor ?? 'w');
       archiveGame({
         id: `online-${game.id}`,
@@ -477,6 +483,7 @@
         opponent: `Online · ${opp}`,
         reviews: $state.snapshot(reviews) as (MoveReview | null)[],
         evals: full.evals,
+        times,
       });
     } catch (e) {
       // přerušený rozbor (odchod z partie) není chyba
@@ -835,7 +842,7 @@
       {#if game.status === 'finished'}
         <div class="card">
           {#if summary && reviews}
-            {#if !walk}<GameReport {reviews} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
+            {#if !walk}<GameReport {reviews} times={onlineTimes(game.id)} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}
               <p class="muted">
                 {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do

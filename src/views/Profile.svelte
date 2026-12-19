@@ -4,6 +4,7 @@
   import WeekCard from '../components/WeekCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
+  import { fastShare, FAST_MS } from '../lib/tempo';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { estimateRating, tierOf, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
@@ -16,6 +17,8 @@
   const skills = $derived(skillScores(input));
   const tr = $derived(trends(input, profileLog));
   const cmp = $derived(modeCompare(history));
+  /** podíl chyb zahraných ve spěchu (z partií se změřeným časem na tah, nejvýš 20 posledních) */
+  const haste = $derived(fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
   const old = $derived(snapshotBefore(profileLog, today()));
   // změna odhadu jen proti záznamu, který už stál na skutečných datech
   const ratingDelta = $derived(old && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
@@ -119,6 +122,19 @@
           </li>
         {/each}
       </ul>
+      {#if haste}
+        <p class="haste">
+          <span aria-hidden="true">⏱</span>
+          <span>
+            <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
+            {haste.pct >= 50
+              ? 'Většina chyb je ze spěchu: pomůže kontrola šachů, braní a hrozeb před každým tahem.'
+              : haste.pct >= 25
+                ? 'Část chyb je ze spěchu, část z propočtu.'
+                : 'Spěch tvůj problém není – chyby vznikají i po rozmyslu, pomůže trénink propočtu.'}
+          </span>
+        </p>
+      {/if}
       <p class="muted small">Partie: posledních 30 dní proti předchozím 30. Ratingy: proti stavu {old ? `z ${fmt(old.date).replace(/\.$/, '')}` : 'před měsícem'}.</p>
     {/if}
     {#if logKeys.length >= 3}
@@ -428,5 +444,11 @@
   .safe {
     text-align: center;
     margin: 0;
+  }
+  .haste {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0.7rem 0 0.4rem;
+    line-height: 1.4;
   }
 </style>

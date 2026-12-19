@@ -1,9 +1,11 @@
 <script lang="ts">
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
   import KeyMoments from './KeyMoments.svelte';
+  import { tempoStats, tempoSentence, secText } from '../lib/tempo';
 
   let {
     reviews,
+    times,
     onwalk,
     progress = null,
     failed = false,
@@ -16,6 +18,8 @@
     failed?: boolean;
     onretry?: () => void;
     reviews: (MoveReview | null)[];
+    /** čas nad vlastními tahy (ms, podle půltahu) – kolik chyb vzniklo ze spěchu */
+    times?: (number | null)[];
     /** spustí průchod partií s trenérem */
     onwalk?: () => void;
     /** [hotovo, celkem] během rozboru */
@@ -24,6 +28,8 @@
 
   let showMoments = $state(false);
   const moments = $derived(keyMoments(reviews));
+  const tempo = $derived(tempoStats(reviews, times));
+  const tempoText = $derived(tempoSentence(tempo));
   const mine = $derived(reviews.filter((r): r is MoveReview => !!r));
   const acc = $derived(mine.length ? Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length) : 0);
 
@@ -101,6 +107,12 @@
         {/if}
       {/each}
     </ul>
+    {#if tempo}
+      <p class="tempo">
+        <span class="ic" aria-hidden="true">⏱</span>
+        <span>Průměrně {secText(tempo.avgMs)} na tah.{#if tempoText}{' '}{tempoText}{/if}</span>
+      </p>
+    {/if}
     {#if moments.length}
       <button class="primary walk" onclick={() => (showMoments = true)}>
         🧩 Najdi lepší tah – {moments.length === 1 ? '1 klíčový moment' : `${moments.length} klíčové momenty`}
@@ -222,5 +234,16 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .tempo {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    margin: 0.6rem 0 0;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.6rem;
+    background: var(--surface-2, rgba(127, 127, 127, 0.12));
+    font-size: 0.92rem;
+    line-height: 1.4;
   }
 </style>

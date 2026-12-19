@@ -28,6 +28,8 @@ export interface ArchivedGame {
   reviews: (StoredReview | null)[];
   /** šance bílého (0–100) po každém tahu – graf partie */
   evals?: (number | null)[];
+  /** čas nad vlastními tahy (ms, podle půltahu; soupeřovy tahy null) */
+  times?: (number | null)[];
 }
 
 export const MAX_ARCHIVE = 30;
@@ -64,6 +66,7 @@ export interface ArchiveInput {
   opening?: string;
   reviews: (MoveReview | null)[];
   evals?: (number | null)[];
+  times?: (number | null)[];
 }
 
 /** Uloží dohranou partii (aspoň 10 půltahů). Existující záznam téže partie aktualizuje (např. doplněný rozbor). */
@@ -93,6 +96,7 @@ export function archiveGame(g: ArchiveInput) {
       return rest;
     }),
     evals: g.evals,
+    times: g.times,
   };
   const i = archive.findIndex((x) => x.id === id);
   if (i >= 0) {

@@ -176,7 +176,7 @@
             {#each review.lines as l}<CoachText text={l} />{/each}
           </article>
         {/if}
-        <GameReport reviews={h.reviews} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
+        <GameReport reviews={h.reviews} times={game?.times} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
       {/if}
       {#if game.evals?.length}
         <EvalGraph values={game.evals} current={ply} {marks} onselect={setPly} />
