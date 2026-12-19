@@ -3,6 +3,7 @@
 import { kv } from './kv';
 import type { MoveReview, MistakeKind } from './coach';
 import { tempoStats } from './tempo';
+import { INTERVALS, schedule, srsReady, type SrsState } from './srs';
 import { persist, today, bumpDay } from './store.svelte';
 import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
 
@@ -41,10 +42,14 @@ export interface Mistake {
   fail: number;
   /** typ přehlédnutí (Proč jsem to přehlédl?) */
   kind?: MistakeKind;
+  /** stav plánovače opakování (FSRS); starší chyby ho nemají a dopočítá se z krabičky */
+  srs?: SrsState;
 }
 
-/** za kolik dní se úloha vrátí podle krabičky */
-export const INTERVALS = [1, 3, 7, 14, 30, 60];
+/** rozestupy přihrádek (pro zobrazení); skutečný termín počítá plánovač v ./srs */
+export { INTERVALS };
+// plánovač opakování se načte na pozadí hned při startu
+void srsReady();
 const MAX_MISTAKES = 400;
 
 /** pozice, které hráč z Mých chyb odstranil (aby se při synchronizaci nevracely z jiného zařízení) */
@@ -114,14 +119,9 @@ export function dueMistakes(): Mistake[] {
 export function gradeMistake(id: string, success: boolean) {
   const m = mistakes.find((x) => x.id === id);
   if (!m) return;
-  if (success) {
-    m.ok++;
-    m.box = Math.min(m.box + 1, INTERVALS.length - 1);
-  } else {
-    m.fail++;
-    m.box = 0;
-  }
-  m.due = addDays(today(), INTERVALS[m.box]);
+  if (success) m.ok++;
+  else m.fail++;
+  schedule(m, success, today());
   saveMistakes();
   bumpDay('mistakes');
 }
