@@ -130,11 +130,6 @@
   <div class="card">
     <h2>Trenér</h2>
     <label class="switch">
-      <input type="checkbox" bind:checked={settings.slowThink} onchange={saveSettings} />
-      Pomalé myšlení: před každým tahem kontrolní otázky
-    </label>
-    <span class="muted small">Šachy? Braní? Hrozby? Tah se odešle až po potvrzení. Nejlepší lék na přehlédnutí.</span>
-    <label class="switch">
       <input type="checkbox" bind:checked={settings.socratic} onchange={saveSettings} />
       Nápověda otázkami (navádění)
     </label>

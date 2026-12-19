@@ -703,34 +703,6 @@
     if (text) say('tip', [text], 'Trenér si pamatuje', undefined, true);
   });
 
-  // ---------- pomalé myšlení: kontrola před odesláním tahu ----------
-  let tentative = $state<{ from: Square; to: Square; promotion?: 'q' | 'r' | 'b' | 'n'; fen: string; san: string } | null>(null);
-  let checklist = $state([false, false, false]);
-  let showReplies = $state(false);
-  const replies = $derived.by(() => {
-    if (!tentative) return null;
-    const ms = new Chess(tentative.fen).moves({ verbose: true });
-    return {
-      checks: ms.filter((m) => /[+#]/.test(m.san)).map((m) => cz(m.san)),
-      captures: ms.filter((m) => m.captured).map((m) => cz(m.san)),
-    };
-  });
-  function onBoardMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
-    if (!settings.slowThink) return onUserMove(from, to, promotion);
-    if (!myTurn) return;
-    const r = tryMove(liveFen, from + to + (promotion ?? ''));
-    if (!r) return;
-    tentative = { from, to, promotion, fen: r.chess.fen(), san: cz(r.move.san) };
-    checklist = [false, false, false];
-    showReplies = false;
-  }
-  function confirmTentative() {
-    if (!tentative) return;
-    const t = tentative;
-    tentative = null;
-    void onUserMove(t.from, t.to, t.promotion);
-  }
-
   function accuracy(list: MoveReview[]): number {
     if (!list.length) return 0;
     return Math.round(list.reduce((s, r) => s + r.accuracy, 0) / list.length);
@@ -803,7 +775,6 @@
     flipped = false;
     liveScore = null;
     threatReady = null;
-    tentative = null;
     opening = null;
     closeTask();
     reflect = null;
@@ -981,15 +952,15 @@
       {/if}
       <div class="board-box">
         <Board
-          fen={tentative ? tentative.fen : fen}
+          {fen}
           {orientation}
-          movable={viewPly === null && myTurn && !tentative && !(task && task.kind !== 'threat') && !(task?.kind === 'threat' && !task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
-          lastMove={tentative ? [tentative.from, tentative.to] : positions.lasts[ply]}
+          movable={viewPly === null && myTurn && !(task && task.kind !== 'threat') && !(task?.kind === 'threat' && !task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
+          lastMove={positions.lasts[ply]}
           shapes={task ? taskShapes : shapes}
           marked={task ? picked : marked}
-          onmove={onBoardMove}
+          onmove={onUserMove}
           onselect={tapSquare}
-          onswipe={(d) => !tentative && step(d)}
+          onswipe={(d) => step(d)}
         />
       </div>
     </div>
@@ -1207,39 +1178,6 @@
           <button onclick={() => (reflect = null)}>Zavřít</button>
         </div>
       {/if}
-    </div>
-  </div>
-{/if}
-
-{#if tentative}
-  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="slow-h">
-    <div class="card slow">
-      <h2 id="slow-h">Pomalé myšlení: {tentative.san}</h2>
-      <p class="muted">Než tah pošleš, projdi si kontrolu. Odpověz si poctivě v hlavě.</p>
-      <label class="switch"
-        ><input type="checkbox" bind:checked={checklist[0]} /> <span><strong>Šachy:</strong> jaké šachy bude mít soupeř po mém tahu?</span></label
-      >
-      <label class="switch"
-        ><input type="checkbox" bind:checked={checklist[1]} /> <span><strong>Braní:</strong> co mi může sebrat? Nezůstane něco nekryté?</span></label
-      >
-      <label class="switch"
-        ><input type="checkbox" bind:checked={checklist[2]} /> <span><strong>Hrozby:</strong> co soupeř chystá a řeší to můj tah?</span></label
-      >
-      {#if replies}
-        <button class="link" onclick={() => (showReplies = !showReplies)}>
-          {showReplies ? 'Skrýt' : 'Ukázat'} šachy a braní soupeře po tomto tahu
-        </button>
-        {#if showReplies}
-          <p class="small">
-            Šachy: {replies.checks.length ? replies.checks.join(', ') : 'žádné'}<br />
-            Braní: {replies.captures.length ? replies.captures.join(', ') : 'žádné'}
-          </p>
-        {/if}
-      {/if}
-      <div class="row">
-        <button class="primary" disabled={!checklist.every(Boolean)} onclick={confirmTentative}>Zahrát {tentative.san}</button>
-        <button onclick={() => (tentative = null)}>Vymyslím jiný tah</button>
-      </div>
     </div>
   </div>
 {/if}
@@ -1642,19 +1580,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .slow {
-    max-width: 30rem;
-    display: grid;
-    gap: 0.5rem;
-  }
-  .slow .switch {
-    align-items: flex-start;
-  }
-  .slow .row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
   .reasons {
     display: grid;

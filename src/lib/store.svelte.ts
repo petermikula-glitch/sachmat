@@ -42,8 +42,6 @@ export interface Settings {
   pieceSet: PieceSet;
   /** vzhled aplikace: podle systému / světlý / tmavý */
   appTheme: 'auto' | 'light' | 'dark';
-  /** „Pomalé myšlení“ – před odesláním tahu kontrolní otázky */
-  slowThink: boolean;
   /** trenér přizpůsobuje sílu podle výsledků */
   adaptive: boolean;
   /** předtahy v online partiích na hodiny */
@@ -124,7 +122,6 @@ export const settings = $state<Settings>(
     boardTheme: 'brown',
     pieceSet: 'cburnett',
     appTheme: 'auto',
-    slowThink: false,
     adaptive: false,
     premove: true,
     onboarded: false,
