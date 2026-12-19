@@ -149,6 +149,16 @@
       <span class="small muted">ze hry s trenérem</span>
     </div>
     <div class="card tile">
+      <span class="muted small">Partie</span>
+      <strong>{stats.games}</strong>
+      <span class="small muted">výhry / remízy / prohry: {stats.wins} / {stats.draws} / {stats.losses}</span>
+    </div>
+    <div class="card tile">
+      <span class="muted small">Zachráněné hrubé chyby</span>
+      <strong>{stats.blundersSaved}</strong>
+      <span class="small muted">zahrané hrubé chyby celkem: {stats.blundersPlayed}</span>
+    </div>
+    <div class="card tile">
       <span class="muted small">Bouřka úloh</span>
       <strong>{stats.stormBest || '–'}</strong>
       <span class="small muted">nejlepší výsledek</span>
