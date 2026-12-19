@@ -44,6 +44,7 @@ describe('varianta naráz: zadání z úlohy', () => {
     expect(t.fen).toBe(FORK.fen);
     expect(t.moves).toEqual(FORK.moves);
     expect(t.pre).toBe(byId('0aCQH').pre);
+    expect(t.origin).toBe(byId('0aCQH').fen);
     expect(t.endsInMate).toBe(false);
     expect(lineTask(byId('32IPi'))!.endsInMate).toBe(true);
   });
@@ -57,7 +58,9 @@ describe('varianta naráz: zadání z úlohy', () => {
     const long = Array.from({ length: FULLLINE_MAX_PLIES + 2 }, () => 'e2e4');
     expect(lineTask({ id: 'x', ...FORK, moves: long, rating: 1000 })).toBeNull();
     // úloha bez úvodního tahu soupeře (vlastní úlohy aplikace) se použít dá
-    expect(lineTask({ id: 'x', ...FORK, rating: 1000 })!.fen).toBe(FORK.fen);
+    const own = lineTask({ id: 'x', ...FORK, rating: 1000 })!;
+    expect(own.fen).toBe(FORK.fen);
+    expect(own.origin).toBeUndefined();
   });
 
   it('pozice po každém tahu', () => {

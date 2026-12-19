@@ -29,8 +29,9 @@ export interface LineTask {
   id: string;
   /** pozice, kterou hráč vidí (po tahu soupeře) – hráč je na tahu */
   fen: string;
-  /** poslední tah soupeře – jen pro zvýraznění na desce */
+  /** poslední tah soupeře a pozice před ním – aby šel tah na desce ukázat */
   pre?: string;
+  origin?: string;
   /** řešení v UCI: můj tah, odpověď soupeře, můj tah… */
   moves: string[];
   rating: number;
@@ -73,6 +74,7 @@ export function lineTask(p: LineSource): LineTask | null {
     id: p.id,
     fen: fens[0],
     pre: p.pre,
+    origin: p.pre ? p.fen : undefined,
     moves: [...p.moves],
     rating: p.rating,
     tags: [...(p.tags ?? [])],
