@@ -62,6 +62,16 @@
   function exportData() {
     const data: Record<string, string> = {};
     for (const k of Object.keys(localStorage)) if (k.startsWith('sachmat.')) data[k] = localStorage.getItem(k)!;
+    // přístupový kód k AI trenérovi do souboru zálohy nepatří (soubor se dá poslat dál)
+    try {
+      const st = JSON.parse(data['sachmat.settings'] ?? '{}');
+      if (st.aiCode) {
+        delete st.aiCode;
+        data['sachmat.settings'] = JSON.stringify(st);
+      }
+    } catch {
+      /* nastavení necháme, jak je */
+    }
     const blob = new Blob([JSON.stringify({ app: 'sachmat', version: __APP_VERSION__, exported: new Date().toISOString(), data }, null, 1)], {
       type: 'application/json',
     });

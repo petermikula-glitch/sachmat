@@ -557,7 +557,7 @@ export const LESSONS: Lesson[] = [
       fen: '3r2k1/pp3ppp/3q4/8/8/5N2/PP2QPPP/4R1K1 w - - 0 1',
       moves: ['Qe8+', 'Rxe8', 'Rxe8+', 'Qf8', 'Rxf8+', 'Kxf8'],
       caption:
-        'Bílý má jezdce navíc, ale na šachovnici jsou dámy a věže – a s nimi i protišance černého. De8+! vynutí výměnu všeho: Vxe8 Vxe8+ Df8 Vxf8+ Kxf8. Zbyla koncovka jezdce a pěšců proti samotným pěšcům, kterou bílý v klidu vyhraje.',
+        'Bílý má jezdce navíc, ale na šachovnici jsou dámy a věže – a s nimi i protišance černého. De8+! Po Vxe8 Vxe8+ Df8 Vxf8+ Kxf8 zmizí všechny těžké figury; kdyby černý místo toho představil dámu (…Df8), vymění se aspoň dámy. Zbyla koncovka jezdce a pěšců proti samotným pěšcům, kterou bílý v klidu vyhraje.',
     },
     read: { chapter: 'prakticka-hra', label: 'Kapitola: Praktická hra' },
     practice: {

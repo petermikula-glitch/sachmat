@@ -13,9 +13,11 @@
   const home = $derived(route.path.split('?')[0].replace(/\/$/, '') === '');
 
   function goNext() {
-    if (!next) return endSession();
-    gotoStep(next.id);
-    location.hash = next.href.slice(1);
+    // cíl si zapamatujeme předem: po změně kroku se `next` přepočítá a ukazoval by až o krok dál
+    const target = next;
+    if (!target) return endSession();
+    gotoStep(target.id);
+    location.hash = target.href.slice(1);
   }
 </script>
 

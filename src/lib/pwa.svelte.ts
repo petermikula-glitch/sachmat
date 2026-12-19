@@ -8,6 +8,7 @@
 //   • nebo když o aktualizaci sám požádá v Nastavení.
 // Dokud nová verze čeká, obsluhuje stránku starý service worker se starými soubory – nic se nerozbije.
 import { registerSW } from 'virtual:pwa-register';
+import { safeRoute } from './saferoute';
 
 export const updateState = $state({
   checking: false,
@@ -34,7 +35,8 @@ function isHome(): boolean {
 
 /** Je teď vhodná chvíle na obnovení stránky? (Hráč nic rozdělaného neztratí.) */
 function safeMoment(): boolean {
-  return wanted || document.visibilityState === 'hidden' || isHome() || Date.now() - startedAt < STARTUP_MS;
+  // schovaná aplikace se obnoví jen na přehledové obrazovce – jinak by hráč po návratu přišel o rozdělanou úlohu
+  return wanted || isHome() || (document.visibilityState === 'hidden' && safeRoute(location.hash)) || Date.now() - startedAt < STARTUP_MS;
 }
 
 /**
@@ -81,10 +83,10 @@ export function initPwa() {
   });
   // vhodné chvíle: přechod na domovskou obrazovku, schování aplikace
   window.addEventListener('hashchange', () => {
-    if (isHome()) applyUpdateIfReady();
+    if (isHome() || safeRoute(location.hash)) applyUpdateIfReady();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') applyUpdateIfReady();
+    if (document.visibilityState === 'hidden' && safeRoute(location.hash)) applyUpdateIfReady();
   });
 }
 

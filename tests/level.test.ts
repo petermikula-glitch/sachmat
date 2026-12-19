@@ -73,7 +73,7 @@ describe('vývoj', () => {
   });
   it('porovná posledních 30 dní s předchozími a pozná zlepšení', () => {
     const history = [g('2026-10-25', 60, 3), g('2026-11-05', 62, 3), g('2026-11-28', 75, 1), g('2026-12-10', 78, 1)];
-    const log = { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {} } };
+    const log = { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {}, pn: 25, gn: 3 } };
     const t = trends({ ...base, history, puzzlesDone: 40, puzzleRating: 1290, ratedGames: 4, gameRating: 1005 }, log);
     expect(t.find((x) => x.label.startsWith('Hrubé'))).toMatchObject({ before: '3,0', now: '1,0', dir: 1 });
     expect(t.find((x) => x.label === 'Rating úloh')).toMatchObject({ before: '1200', now: '1290', dir: 1 });

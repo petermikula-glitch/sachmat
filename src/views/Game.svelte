@@ -74,6 +74,8 @@
     reviewed?: boolean;
     /** přesnost a historie partie už jsou zapsané ve statistikách */
     recorded?: boolean;
+    /** čas posledního uložení (ms) */
+    at?: number;
     /** naostro na čas: zbývající čas (ms) a přídavek za tah */
     clock?: { me: number; opp: number; inc: number; label: string };
   }
@@ -296,6 +298,8 @@
   });
 
   function save() {
+    // čas poslední změny: podle něj synchronizace pozná, která ze dvou různých partií je novější
+    game.at = Date.now();
     persist('sachmat.game', game);
   }
 
@@ -489,7 +493,9 @@
     busy = 'engine';
     try {
       const [a] = await Promise.all([opponentMove(fenNow), new Promise((r) => setTimeout(r, 350))]);
-      if (destroyed || !a.bestmove || liveFen !== fenNow) {
+      engineDown = false;
+      // partie mezitím skončila (vzdání, čas) → soupeř už netáhne
+      if (destroyed || game.result || !a.bestmove || liveFen !== fenNow) {
         busy = 'none';
         return;
       }
@@ -792,6 +798,8 @@
     const k = stats.games <= 10 ? 60 : 30;
     const delta = Math.round(k * (score - expected));
     stats.gameRating = Math.max(400, stats.gameRating + delta);
+    // kolik partií se do odhadu opravdu započítalo (krátké partie a partie z pozic se nepočítají)
+    stats.ratedGames = (stats.ratedGames ?? Math.max(0, stats.games - 1)) + 1;
     let note = `Odhad tvého ratingu: ${stats.gameRating} (${delta >= 0 ? '+' : ''}${delta}).`;
     if (settings.adaptive) {
       const before = settings.level;
@@ -938,6 +946,7 @@
     reviewSignal.cancelled = true;
     reviewProgress = null;
     reviewFailed = false;
+    engineDown = false;
     walk = false;
     game = {
       startFen: fenStart,
@@ -1000,6 +1009,12 @@
 
   function selectPly(p: number) {
     viewPly = p === game.moves.length ? null : p;
+  }
+
+  /** z hodnocení partie: ukáže tah na šachovnici (na telefonu je šachovnice nad hodnocením → posun nahoru) */
+  function showMove(p: number) {
+    viewPly = p;
+    document.querySelector('.board-col')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function step(d: number) {
@@ -1256,7 +1271,7 @@
         {#if live}<span class="real-chip" title="Bez nápověd a hodnocení – rozbor po partii">naostro</span>{/if}
         {#if lastVerdict && lastVerdict.cls !== 'ok' && !live}
           <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
-            {lastVerdict.san}<sup>{CLASS_ICON[lastVerdict.cls]}</sup>
+            {lastVerdict.san}<sup>{lastVerdict.only ? '!' : CLASS_ICON[lastVerdict.cls]}</sup>
           </button>
         {/if}
       {/if}
@@ -1268,7 +1283,7 @@
     <div class="toolbar" class:real>
       {#if !real}
       <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">{hintLevel >= 1 ? 'Ukaž tah' : 'Nápověda'}</span></button>
-      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
+      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady && myTurn} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
       <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
       {/if}
       <button onclick={() => (flipped = !flipped)} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>
@@ -1291,7 +1306,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} />
+      <GameReport reviews={game.reviews} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1307,8 +1322,8 @@
           {#each [pair.w, pair.b] as i}
             {#if i !== undefined}
               {@const r = game.reviews[i]}
-              <button class="mv {r ? r.cls : ''}" class:active={ply === i + 1} onclick={() => selectPly(i + 1)}>
-                {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{CLASS_ICON[r.cls]}</sup>{/if}
+              <button class="mv {r ? r.cls : ''}" class:only={r?.only} class:active={ply === i + 1} title={r?.only ? 'Skvělý tah' : undefined} onclick={() => selectPly(i + 1)}>
+                {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{r.only ? '!' : CLASS_ICON[r.cls]}</sup>{/if}
               </button>
             {:else}
               <span class="mv empty">…</span>
@@ -1321,7 +1336,7 @@
 
     {#if viewReview && !walk}
       <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
-        <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
+        <h3>{viewReview.san} – {viewReview.only ? 'Skvělý tah!' : CLASS_LABEL[viewReview.cls]}</h3>
         {#each viewReview.lines as l}<CoachText text={l} />{/each}
         {#if viewReview.bestSan && viewReview.cls !== 'best'}
           <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={viewReview.bestLine.join(' ')} /></p>
@@ -1693,6 +1708,12 @@
   .mv.best sup,
   .mv.good sup {
     color: var(--good);
+  }
+  /* skvělý tah (jediný dobrý v pozici): modrý vykřičník jako v hodnocení partie */
+  .mv.only sup {
+    color: var(--c-blue);
+    font-weight: 800;
+    font-size: 0.85em;
   }
   .mv.empty {
     color: var(--muted);

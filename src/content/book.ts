@@ -332,7 +332,7 @@ const BASE: Chapter[] = [
           ['f3', 'd4', 'yellow'],
         ],
         marks: ['e8'],
-        caption: 'Černý právě vzal dámu na d4 a čeká Jxd4. Jenže jeho dáma tím přestala krýt věž e8. Mezitah Vxe8+! (šach) a teprve potom Jxd4 – bílý má věž navíc. Automatické Jxd4? by po …Vxe1+ naopak stálo kvalitu.',
+        caption: 'Černý právě vzal dámu na d4 a čeká Jxd4. Jenže jeho dáma tím přestala krýt věž e8. Mezitah Vxe8+! (šach) a teprve potom Jxd4 – bílý má navíc věž i jezdce. Automatické Jxd4? by po …Vxe1+ naopak stálo kvalitu.',
       },
       { t: 'h', text: 'Chycená figura' },
       {
@@ -457,7 +457,7 @@ const BASE: Chapter[] = [
       {
         t: 'list',
         items: [
-          '**Kandidát A: 4.Jxe5?** Soupeřovu nejsilnější odpověď hledej mezi šachy: **4…Da5+!** napadá krále i jezdce e5. Větve: 5.c3 Dxe5 · 5.Sd2 Dxe5 · 5.Jc3 Dxe5. Ve všech padne jezdec. Hodnocení: figura méně za pěšce.',
+          '**Kandidát A: 4.Jxe5?** Soupeřovu nejsilnější odpověď hledej mezi šachy: **4…Da5+!** napadá krále i jezdce e5. Větve: 5.c3 Dxe5 · 5.Sd2 Dxe5 · 5.Jc3 Dxe5. Ve všech padne jezdec. Hodnocení: čistá figura méně.',
           '**Kandidát B: 4.c3.** Po 4…dxc3 5.Jxc3 má bílý za pěšce náskok ve vývinu a otevřené linie. Po 4…Jc6 5.cxd4 exd4 6.Jxd4 je materiál vyrovnaný. Hodnocení: zdravá pozice bez rizika.',
           '**Rozhodnutí: B.** Kandidát A vypadal lákavě jen do chvíle, než jsi spočítal soupeřův šach.',
         ],
@@ -548,7 +548,7 @@ const BASE: Chapter[] = [
           ['c7', 'a7', 'red'],
           ['c7', 'b7', 'red'],
         ],
-        caption: 'Věž na 7. řadě. Vc7! napadá pěšce a7 i b7 najednou a drží černého krále na základní řadě. Po …b6 padne a7; po …Vb8 je černá věž uvězněná v obraně a bílý král jde do středu.',
+        caption: 'Věž na 7. řadě. Vc7! napadá pěšce b7 a za ním i a7 a drží černého krále na základní řadě. Po …b6 padne a7; po …Vb8 je černá věž uvězněná v obraně a bílý král jde do středu.',
         play: true,
       },
       {

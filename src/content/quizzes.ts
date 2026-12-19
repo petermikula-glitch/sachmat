@@ -103,7 +103,7 @@ export const QUIZZES: Record<string, Block[]> = {
       question: 'Černý nechal střelce b4 napadeného pěšcem. Co má bílý hrát?',
       options: ['axb4 – vezmu střelce', 'Jxe5 – vyměním jezdce e5', 'h3 – udělám králi okénko'],
       correct: 1,
-      explanation: 'Dar zadarmo bývá past. Černý hrozí Jd3 mat: pěšec e2 je svázaný dámou e7 a bílý král je obklopený vlastními figurami. Po axb4?? i h3?? přijde mat. Správně je Jxe5 Jxe5 a potom e3 – teprve když je vazba zrušená, dá se střelec vzít.',
+      explanation: 'Dar zadarmo bývá past. Černý hrozí Jd3 mat: pěšec e2 je svázaný dámou e7 a bílý král je obklopený vlastními figurami. Po axb4?? i h3?? přijde mat. Správně je Jxe5 Jxe5 a potom e3 – teprve když pole d3 hlídá střelec f1, dá se střelec vzít.',
     },
     {
       t: 'choice',
@@ -597,7 +597,7 @@ export const QUIZZES: Record<string, Block[]> = {
         'Vc1 – nabídne výměnu věží.',
       ],
       correct: 0,
-      explanation: 'Myšlenka je stejná na každém sloupci: po Vf4 vyleze bílý král přes e7 ven, a když dojdou šachy, věž se postaví mezi krále a černou věž. Vf8? věž prostě ztratí (…Kxf8 a remíza), po Vc1?? Vxc1 dokonce vyhraje černý.',
+      explanation: 'Myšlenka je stejná na každém sloupci: po Vf4 vyleze bílý král přes e7 ven, a když dojdou šachy, věž se postaví mezi krále a černou věž. Vf8? věž prostě ztratí (…Kxf8 a je z toho pat), po Vc1?? Vxc1 je výhra pryč – bílý už zachrání jen remízu (Ke7!).',
     },
     {
       t: 'choice',

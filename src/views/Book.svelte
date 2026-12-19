@@ -37,16 +37,14 @@
   // ---------- kvíz: odpovědi se ukládají průběžně, výsledek natrvalo ----------
   type Ans = { ok: boolean; v: number | boolean };
   const qkey = $derived(chapter ? `quiz:${chapter.id}` : '');
-  let answers = $state<(Ans | null)[]>([]);
+  // Načte se hned při vytvoření obrazovky (kapitola = nová instance), aby otázky dostaly dřívější
+  // odpovědi už při prvním vykreslení – dodatečné doplnění by přišlo pozdě a otázky by zůstaly prázdné.
+  function savedAnswers(): (Ans | null)[] {
+    const sv = qkey ? getResume<{ ans: (Ans | null)[] }>(qkey) : null;
+    return Array.from({ length: quiz.length }, (_, i) => sv?.ans?.[i] ?? null);
+  }
+  let answers = $state<(Ans | null)[]>(savedAnswers());
   let quizRound = $state(0);
-  $effect(() => {
-    const key = qkey;
-    const n = quiz.length;
-    untrack(() => {
-      const sv = key ? getResume<{ ans: (Ans | null)[] }>(key) : null;
-      answers = Array.from({ length: n }, (_, i) => sv?.ans?.[i] ?? null);
-    });
-  });
   const quizScore = $derived({ ok: answers.filter((a) => a?.ok).length, done: answers.filter((a) => a).length });
   function quizDone(i: number, ok: boolean, v: number | boolean) {
     if (!chapter || answers[i]) return;

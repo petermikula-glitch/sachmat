@@ -333,6 +333,12 @@
     sending = false;
   }
 
+  /** z hodnocení partie: ukáže tah na šachovnici */
+  function showMove(p: number) {
+    viewPly = p;
+    document.querySelector('.board-col, .board-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
     if (!game || !canMove) return;
     const uci = from + to + (promotion ?? '');
@@ -769,8 +775,8 @@
               {#each [pair.w, pair.b] as i}
                 {#if i !== undefined}
                   {@const r = reviews?.[i]}
-                  <button class="mv {r ? r.cls : ''}" class:active={ply === i + 1} onclick={() => (viewPly = i + 1 === game!.moves.length ? null : i + 1)}>
-                    {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{CLASS_ICON[r.cls]}</sup>{/if}
+                  <button class="mv {r ? r.cls : ''}" class:only={r?.only} class:active={ply === i + 1} title={r?.only ? 'Skvělý tah' : undefined} onclick={() => (viewPly = i + 1 === game!.moves.length ? null : i + 1)}>
+                    {positions.sans[i]}{#if r && r.cls !== 'ok'}<sup>{r.only ? '!' : CLASS_ICON[r.cls]}</sup>{/if}
                   </button>
                 {/if}
               {/each}
@@ -814,7 +820,7 @@
       {#if game.status === 'finished'}
         <div class="card">
           {#if summary && reviews}
-            {#if !walk}<GameReport {reviews} onwalk={() => ((walk = true), (viewPly = 0))} />{/if}
+            {#if !walk}<GameReport {reviews} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}
               <p class="muted">
                 {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do
@@ -1172,6 +1178,12 @@
   .mv.best sup,
   .mv.good sup {
     color: var(--good);
+  }
+  /* skvělý tah (jediný dobrý v pozici) */
+  .mv.only sup {
+    color: var(--c-blue);
+    font-weight: 800;
+    font-size: 0.85em;
   }
   .nav {
     margin-top: 0;

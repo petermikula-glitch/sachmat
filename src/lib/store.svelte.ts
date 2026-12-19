@@ -103,6 +103,8 @@ export interface Stats {
   gamesStudied: string[];
   /** nejlepší výsledek kvízu kapitoly (počet správných napoprvé) */
   quizBest?: Record<string, number>;
+  /** počet partií započítaných do odhadu ratingu z partií */
+  ratedGames?: number;
 }
 
 export interface DayStats {
