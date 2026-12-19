@@ -50,9 +50,11 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
   for (let i = 0; i < 8; i++) {
     await boardReady(page);
     await expect(reveal).toBeEnabled();
-    await reveal.click(); // „Opravdu?“
-    await reveal.click();
-    await expect.poll(solved, { message: `úloha ${i + 1} se má započítat` }).toBe(i + 1);
+    // první ťuknutí se jen zeptá „Opravdu?“, další řešení ukáže (dotaz po 5 s sám zmizí – proto opakovaně)
+    await expect(async () => {
+      await reveal.click();
+      expect(await solved(), `úloha ${i + 1} se má započítat`).toBe(i + 1);
+    }).toPass({ timeout: 15_000, intervals: [100, 200, 400] });
     if (i < 7) {
       await expect(bar).toContainText(`${i + 1}/8`);
       await page.locator('.side button', { hasText: 'Další úloha' }).click();
