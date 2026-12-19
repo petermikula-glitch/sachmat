@@ -66,6 +66,8 @@ export interface Settings {
   realClock?: string;
   /** jméno v profilu hráče */
   playerName?: string;
+  /** přístupový kód k AI trenérovi (bez něj se AI trenér v aplikaci vůbec neukazuje) */
+  aiCode?: string;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';

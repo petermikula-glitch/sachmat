@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { checkAiCode } from '../lib/aicoach';
   import SyncCard from '../components/SyncCard.svelte';
   import PushCard from '../components/PushCard.svelte';
   import { isIOS } from '../lib/device';
@@ -28,6 +29,35 @@
   const built = new Date(__BUILD_TIME__).toLocaleString('cs-CZ');
 
   let backupMsg = $state('');
+
+  // AI trenér: přístupový kód
+  let aiCodeInput = $state(settings.aiCode ?? '');
+  let aiChecking = $state(false);
+  let aiMsg = $state('');
+  let aiOk = $state(false);
+  async function saveAiCode() {
+    const code = aiCodeInput.trim();
+    if (!code) return removeAiCode();
+    aiChecking = true;
+    aiMsg = '';
+    const err = await checkAiCode(code);
+    aiChecking = false;
+    aiOk = !err;
+    if (err) {
+      aiMsg = err;
+      return;
+    }
+    settings.aiCode = code;
+    saveSettings();
+    aiMsg = 'Kód platí. AI trenéra najdeš v partii pod šachovnicí.';
+  }
+  function removeAiCode() {
+    settings.aiCode = '';
+    aiCodeInput = '';
+    saveSettings();
+    aiOk = true;
+    aiMsg = 'Kód odebrán, AI trenér je v tomto zařízení skrytý.';
+  }
 
   function exportData() {
     const data: Record<string, string> = {};
@@ -182,11 +212,26 @@
       Po partii nejdřív vlastní rozbor, pak engine
     </label>
     <span class="muted small">Kde byl podle tebe zlom? Co tě překvapilo? Trenér pak tvůj odhad porovná s rozborem.</span>
+    <div class="aicode">
+      <label for="aicode"><strong>AI trenér</strong> – přístupový kód</label>
+      <span class="muted small">
+        AI trenér (otázky k pozici a rozbor partie vlastními slovy) je jen pro pozvané. Kód ti dá správce aplikace.
+        Bez kódu se AI trenér v aplikaci neukazuje; všechno ostatní funguje dál.
+      </span>
+      <div class="row">
+        <input id="aicode" type="password" autocomplete="off" bind:value={aiCodeInput} placeholder="přístupový kód" />
+        <button onclick={saveAiCode} disabled={aiChecking}>{aiChecking ? 'Ověřuji…' : 'Uložit a ověřit'}</button>
+        {#if settings.aiCode}<button onclick={removeAiCode}>Odebrat</button>{/if}
+      </div>
+      {#if aiMsg}<span class="small" class:okmsg={aiOk} class:badmsg={!aiOk} role="status">{aiMsg}</span>{/if}
+    </div>
+    {#if settings.aiCode}
     <label class="switch">
       <input type="checkbox" bind:checked={settings.aiProfile} onchange={saveSettings} />
       AI trenér si pamatuje můj profil
     </label>
     <span class="muted small">K otázce se přiloží krátké shrnutí: časté chyby, slabá témata, kurz a poslední zápisy z deníku. Díky tomu může navázat na minulé partie.</span>
+    {/if}
     <label class="switch">
       <input type="checkbox" bind:checked={settings.adaptive} onchange={saveSettings} />
       Přizpůsobovat sílu trenéra mým výsledkům
@@ -277,6 +322,26 @@
 </section>
 
 <style>
+  .aicode {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.6rem 0;
+  }
+  .aicode .row {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .aicode input {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .okmsg {
+    color: var(--good);
+  }
+  .badmsg {
+    color: var(--bad);
+  }
   .settings {
     display: grid;
     gap: 1rem;

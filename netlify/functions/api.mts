@@ -802,7 +802,60 @@ async function refundAiUse(playerId: string) {
   }
 }
 
-async function coach(body: Record<string, unknown>, me: Player): Promise<Response> {
+// ---------- AI trenér jen pro pozvané ----------
+// Aplikace je veřejná, ale AI trenér stojí peníze. Proto funguje jen s přístupovým kódem, který majitel
+// nastaví v proměnné prostředí AI_ACCESS_CODES (víc kódů oddělených čárkou nebo novým řádkem; před kód
+// lze dát popisek „jmeno:kod“, aby bylo jasné, čí je – odebráním řádku se přístup zruší).
+// Bez nastavené proměnné je AI trenér vypnutý pro všechny.
+
+const AI_CODE_MIN = 8;
+const AI_CODE_TRIES = 10;
+
+function aiCodes(): string[] {
+  return (Netlify.env.get('AI_ACCESS_CODES') ?? '')
+    .split(/[,;\n]/)
+    .map((x) => x.trim())
+    .map((x) => (x.includes(':') ? x.slice(x.indexOf(':') + 1).trim() : x))
+    .filter((x) => x.length >= AI_CODE_MIN);
+}
+
+/** Ověří přístupový kód k AI trenérovi; chybné pokusy z jedné adresy jsou omezené (hádání kódu). */
+async function checkAiAccess(raw: unknown, ip: string | undefined) {
+  const codes = aiCodes();
+  if (!codes.length) throw new HttpError(403, 'AI trenér je vypnutý.');
+  const code = typeof raw === 'string' ? raw.trim() : '';
+  if (!code) throw new HttpError(403, 'AI trenér je jen pro pozvané. Přístupový kód zadej v Nastavení.');
+  const ipHash = ip ? await sha256(`aicode:${ip}`) : null;
+  let tries = 0;
+  if (ipHash) {
+    try {
+      await ensureSignupTable();
+      const [row] = await db.sql<{ count: number }>`SELECT count FROM signup_usage WHERE ip_hash = ${ipHash} AND day = CURRENT_DATE`;
+      tries = row?.count ?? 0;
+    } catch (e) {
+      console.error('ai code tries', e);
+    }
+  }
+  if (tries >= AI_CODE_TRIES) throw new HttpError(429, 'Příliš mnoho chybných pokusů o kód. Zkus to zítra.');
+  // porovnávají se otisky stejné délky, ne samotné kódy
+  const given = await sha256(`ai:${code}`);
+  let ok = false;
+  for (const c of codes) if ((await sha256(`ai:${c}`)) === given) ok = true;
+  if (ok) return;
+  if (ipHash) {
+    try {
+      await db.sql`
+        INSERT INTO signup_usage (ip_hash, day, count) VALUES (${ipHash}, CURRENT_DATE, 1)
+        ON CONFLICT (ip_hash, day) DO UPDATE SET count = signup_usage.count + 1`;
+    } catch (e) {
+      console.error('ai code tries', e);
+    }
+  }
+  throw new HttpError(403, 'Přístupový kód k AI trenérovi neplatí.');
+}
+
+async function coach(body: Record<string, unknown>, me: Player, ip: string | undefined): Promise<Response> {
+  await checkAiAccess(body.code, ip);
   if (!Netlify.env.get('ANTHROPIC_API_KEY'))
     throw new HttpError(503, 'AI trenér zatím není na serveru zapnutý.');
   const context = clip(body.context, 6000);
@@ -1078,7 +1131,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   }
 
   // POST /api/coach – otázka pro AI trenéra (odpověď se streamuje jako text)
-  if (parts[0] === 'coach' && method === 'POST') return coach(body, me);
+  // POST /api/coach/check – jen ověří přístupový kód (Nastavení)
+  if (parts[0] === 'coach' && parts[1] === 'check' && method === 'POST') {
+    await checkAiAccess(body.code, context.ip);
+    return Response.json({ ok: true });
+  }
+  if (parts[0] === 'coach' && method === 'POST') return coach(body, me, context.ip);
 
   // POST /api/push/subscribe | unsubscribe | test
   if (parts[0] === 'push' && method === 'POST') {
