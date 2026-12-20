@@ -1,7 +1,7 @@
 // Import z Lichess s údaji hodin (napodobená odpověď) → rozbor → Moje partie s větou o čase na tah;
 // Moje partie s velkým archivem: filtr, hledání, stránkování, pořadí.
 import { test, expect, seed, open, ls, state, hash, boardReady, text, START_FEN } from './helpers';
-import { lichessGame } from '../tests/fixtures/importGames';
+import { lichessGame, chesscomGame } from '../tests/fixtures/importGames';
 
 const day = (ms: number) => {
   const d = new Date(ms);
@@ -104,6 +104,52 @@ test('partie z Lichess s hodinami: čas na tah, Moje partie, týden podle dne pa
   const week = page.locator('section[aria-label="Tento týden"]');
   await expect(week.locator('.nums')).toContainText('1 partie');
   await expect(week.locator('.goals li').nth(1)).toContainText('1 z 1');
+});
+
+test('partie z Chess.com: časy z komentářů [%clk] v PGN, korespondenční partie bez časů', async ({ page }) => {
+  test.slow();
+  const end = Math.floor(Date.now() / 1000) - 60;
+  const live = chesscomGame({ endTime: end });
+  const daily = { ...chesscomGame({ uuid: 'daily-1', timeControl: '1/259200', timeClass: 'daily', clocks: null, endTime: end - 3600 }), url: 'https://www.chess.com/game/daily/987' };
+  await page.route('https://api.chess.com/pub/player/tester/games/archives', (route) =>
+    route.fulfill({ status: 200, json: { archives: ['https://api.chess.com/pub/player/tester/games/2026/12'] } }),
+  );
+  await page.route('https://api.chess.com/pub/player/tester/games/2026/12', (route) => route.fulfill({ status: 200, json: { games: [daily, live] } }));
+  await seed(page);
+  await open(page, 'trenink/import');
+  await page.getByLabel('Chess.com').check();
+  await page.getByLabel('Uživatelské jméno').fill('tester');
+  await page.getByRole('button', { name: 'Načíst' }).click();
+  const games = page.locator('.games .game');
+  await expect(games).toHaveCount(2);
+
+  // partie na čas: věta o spěchu a časy v archivu
+  await games.filter({ hasText: 'blitz' }).click();
+  await expect(page.locator('main')).toContainText('Přesnost', { timeout: 150_000 });
+  await expect(page.locator('main')).toContainText('do 5 vteřin');
+  // korespondenční partie: rozbor proběhne, ale o čase na tah se nic netvrdí
+  await page.getByRole('button', { name: '← Seznam partií' }).click();
+  await games.filter({ hasText: 'daily' }).click();
+  await expect(page.locator('main')).toContainText('Přesnost', { timeout: 150_000 });
+  await expect(page.locator('main')).not.toContainText('vteřin');
+
+  const archive = await state.archive(page);
+  const byId = Object.fromEntries(archive.map((g) => [g.id, g]));
+  const liveGame = byId['import-chesscom-11111111-2222-3333-4444-555555555555'];
+  expect(liveGame).toMatchObject({ source: 'import', site: 'Chess.com', opponent: 'Souper', oppRating: 1532, url: 'https://www.chess.com/game/live/123456789', playedAt: end * 1000 });
+  expect(liveGame.times.slice(0, 6)).toEqual([0, null, 2500, null, 1500, null]);
+  expect(byId['import-chesscom-daily-1']).toMatchObject({ source: 'import', site: 'Chess.com' });
+  expect(byId['import-chesscom-daily-1'].times).toBeUndefined();
+  const history = await state.history(page);
+  expect(history).toHaveLength(2);
+  const rec = Object.fromEntries(history.map((h) => [h.key, h]));
+  expect(rec['import-chesscom-11111111-2222-3333-4444-555555555555'].fastErr).toBeGreaterThanOrEqual(1);
+  expect(rec['import-chesscom-daily-1'].timedErr).toBeUndefined();
+  for (const h of history) expect(h).toMatchObject({ source: 'import', dated: true });
+
+  await open(page, 'partie');
+  await expect(page.locator('.list .item')).toHaveCount(2);
+  await expect(page.locator('.list .item').first()).toContainText('Chess.com');
 });
 
 // ---------- velký archiv ----------

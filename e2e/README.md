@@ -27,7 +27,8 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `v015.spec.ts` | přestavěný Trénink a úvod, Co je nového, „Zpomal“ v partii; **se serverem:** Zkouška zařízení s odesláním výsledku, poslední známý stav v Online při pomalém serveru |
 | `storage.spec.ts` | velké seznamy se stěhují do IndexedDB; automatická záloha před smazáním dat a obnova z ní |
 | `endgame-tb.spec.ts` | koncovky: verdikt databáze koncovek (napodobené) a záložní posouzení motorem |
-| `import-archive.spec.ts` | import z Lichess s údaji hodin (napodobená odpověď): čas na tah, uložení do Mých partií, týden podle dne partie, opakovaný import; Moje partie s 60 partiemi: stránky, filtr, hledání, pořadí, odstranění |
+| `import-archive.spec.ts` | import z Lichess a Chess.com s údaji hodin (napodobené odpovědi): čas na tah, uložení do Mých partií, týden podle dne partie, opakovaný import, korespondenční partie bez časů; Moje partie s 60 partiemi: stránky, filtr, hledání, pořadí, odstranění |
+| `archive-sync.spec.ts` | **se serverem:** archiv větší než limit synchronizace – druhé zařízení dostane nejnovější část, první si nechá všechno; odstraněná partie se nevrací |
 | `maia.spec.ts` | zkušební soupeř Maia: tři odpovědi sítě jsou legální, model se podruhé vezme z mezipaměti; nestažený model → náhradní soupeř |
 | `human-share.spec.ts` | „jak častá je tahle chyba u hráčů tvé úrovně“ v rozboru partie: bez stažené sítě jen nabídka a žádné stahování, po přijetí věta s procenty (příště z mezipaměti), odmítnutí platí do zavření aplikace, nepovedené stažení rozbor nerozbije |
 | `own-endgames.spec.ts` | koncovky z vlastních partií: prohledání archivu podle (napodobené) databáze koncovek, karta s nálezem, cvičení v trenažéru a uložení pokusu; prázdný archiv a nedostupná databáze; výběr tématu strategických úloh |
