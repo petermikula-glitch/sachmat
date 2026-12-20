@@ -25,6 +25,8 @@ export const WHATS_NEW: NewsBlock[] = [
       { title: 'Projevuje se trénink v partiích?', text: 'Profil porovná posledních 30 dní s předchozími: kolikrát na partii se chyba objevila a kolik úloh jsi na ni vyřešil. Když úlohy nezabírají, plán přesune trénink do hry.', href: '#/profil' },
       { title: 'Přehraj si zlom znovu', text: 'Z klíčového momentu partie (v Mých partiích) dohraješ pozici znovu proti soupeři tvé síly: udrž výhodu, nebo se ubraň. Teprve potom uvidíš, co jsi zahrál a co bylo nejlepší.', href: '#/partie' },
       { title: 'Čas tam, kde se rozhoduje', text: 'Hodnocení partie řekne, jestli jsi v rozhodujících chvílích přemýšlel déle než u klidných tahů. V partii s trenérem tě na takovou chvíli upozorní značka ⚑ – postupně jen tehdy, když v nich chybuješ.', href: '#/hra' },
+      { title: 'Vysvětlení úloh slovy', text: 'Po vyřešení úlohy (nebo ukázání řešení) ti trenér řekne, proč to funguje: která figura byla nekrytá, kterou dvojici napadla vidlička, kam nemůže král. Bez AI a bez připojení.', href: '#/ulohy' },
+      { title: 'Co hrají hráči tvé úrovně', text: 'V Trenažéru zahájení uvidíš, jak na tvůj repertoár odpovídají hráči tvé síly na Lichess, na co ještě nemáš připravenou odpověď a kde soupeři často sahají k tahu, po kterém se jim nedaří.', href: '#/trenink/repertoar?uroven' },
       { title: 'Měsíční plán', text: 'Čtyři týdny s jedním zaměřením podle vstupního testu: poznat, opakovat, přenést do partií, upevnit. Na konci kontrolní test ukáže, co se zlepšilo.', href: '#/profil' },
     ],
   },
