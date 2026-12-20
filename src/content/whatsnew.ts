@@ -16,6 +16,17 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.16',
+    date: 'prosinec 2026',
+    items: [
+      { title: 'Opakování lekcí', text: 'Splněnou lekci ti trenér připomene po 3, 10 a 30 dnech: tři krátké úlohy bez nápověd. Když to uteklo, připomene ji znovu za tři dny.', href: '#/kurz' },
+      { title: 'Moje zásady', text: 'Vyber si nejvýš tři zásady (třeba „Jaké šachy má soupeř po mém tahu?“). Připomenou se před partií a po partii uvidíš, jestli jsi je dodržel.', href: '#/trenink/zasady' },
+      { title: 'Pomoc, která ubývá', text: 'Když pět partií s trenérem půjde skoro bez hrubých chyb, trenér pomoc ubere – až k partiím bez Strážce a naostro. Změna se dá vrátit a v Nastavení vypnout.', href: '#/nastaveni' },
+      { title: 'Projevuje se trénink v partiích?', text: 'Profil porovná posledních 30 dní s předchozími: kolikrát na partii se chyba objevila a kolik úloh jsi na ni vyřešil. Když úlohy nezabírají, plán přesune trénink do hry.', href: '#/profil' },
+      { title: 'Měsíční plán', text: 'Čtyři týdny s jedním zaměřením podle vstupního testu: poznat, opakovat, přenést do partií, upevnit. Na konci kontrolní test ukáže, co se zlepšilo.', href: '#/profil' },
+    ],
+  },
+  {
     version: '0.15',
     date: 'prosinec 2026',
     items: [
