@@ -23,6 +23,8 @@ export const WHATS_NEW: NewsBlock[] = [
       { title: 'Moje zásady', text: 'Vyber si nejvýš tři zásady (třeba „Jaké šachy má soupeř po mém tahu?“). Připomenou se před partií a po partii uvidíš, jestli jsi je dodržel.', href: '#/trenink/zasady' },
       { title: 'Pomoc, která ubývá', text: 'Když pět partií s trenérem půjde skoro bez hrubých chyb, trenér pomoc ubere – až k partiím bez Strážce a naostro. Změna se dá vrátit a v Nastavení vypnout.', href: '#/nastaveni' },
       { title: 'Projevuje se trénink v partiích?', text: 'Profil porovná posledních 30 dní s předchozími: kolikrát na partii se chyba objevila a kolik úloh jsi na ni vyřešil. Když úlohy nezabírají, plán přesune trénink do hry.', href: '#/profil' },
+      { title: 'Přehraj si zlom znovu', text: 'Z klíčového momentu partie (v Mých partiích) dohraješ pozici znovu proti soupeři tvé síly: udrž výhodu, nebo se ubraň. Teprve potom uvidíš, co jsi zahrál a co bylo nejlepší.', href: '#/partie' },
+      { title: 'Čas tam, kde se rozhoduje', text: 'Hodnocení partie řekne, jestli jsi v rozhodujících chvílích přemýšlel déle než u klidných tahů. V partii s trenérem tě na takovou chvíli upozorní značka ⚑ – postupně jen tehdy, když v nich chybuješ.', href: '#/hra' },
       { title: 'Měsíční plán', text: 'Čtyři týdny s jedním zaměřením podle vstupního testu: poznat, opakovat, přenést do partií, upevnit. Na konci kontrolní test ukáže, co se zlepšilo.', href: '#/profil' },
     ],
   },
