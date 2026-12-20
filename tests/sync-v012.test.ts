@@ -324,6 +324,74 @@ describe('synchronizace jedním požadavkem (v0.14)', () => {
   });
 });
 
+describe('počítadla ze dvou zařízení se sčítají (v0.15)', () => {
+  it('úlohy vyřešené na dvou zařízeních zvlášť se sečtou, rekordy a ratingy ne', async () => {
+    const [, me] = await api('player', undefined, { name: 'Součet' });
+    vi.stubGlobal('fetch', realServer());
+    const a = device(me);
+    const b = device(me);
+    const day = '2026-12-20';
+    use(a);
+    set('sachmat.stats', { games: 2, puzzlesSolved: 10, puzzlesFailed: 4, puzzleRating: 1200, stormBest: 12, days: { [day]: { puzzles: 3, games: 1 } } });
+    set('sachmat.drill', { days: { [day]: { ok: 5, fail: 1, ms: 9000 } }, best: 7 });
+    await sync.syncNow();
+    use(b);
+    await sync.syncNow();
+    expect(json('sachmat.stats').puzzlesSolved).toBe(10);
+
+    // obě zařízení trénují bez spojení
+    use(a);
+    set('sachmat.stats', { games: 3, puzzlesSolved: 13, puzzlesFailed: 4, puzzleRating: 1230, stormBest: 15, days: { [day]: { puzzles: 6, games: 2 } } });
+    set('sachmat.drill', { days: { [day]: { ok: 9, fail: 1, ms: 15000 } }, best: 9 });
+    use(b);
+    set('sachmat.stats', { games: 2, puzzlesSolved: 14, puzzlesFailed: 6, puzzleRating: 1180, stormBest: 13, days: { [day]: { puzzles: 9, games: 1 }, '2026-12-21': { puzzles: 2, games: 0 } } });
+    set('sachmat.drill', { days: { [day]: { ok: 6, fail: 3, ms: 14000 } }, best: 8 });
+
+    // A odešle, B sloučí a odešle, A převezme
+    use(a);
+    await sync.syncNow();
+    use(b);
+    expect(await sync.syncNow()).toBe(true);
+    const sb = json('sachmat.stats');
+    expect(sb).toMatchObject({ games: 3, puzzlesSolved: 17, puzzlesFailed: 6, stormBest: 15 });
+    expect(sb.days[day]).toEqual({ puzzles: 12, games: 2 });
+    expect(sb.days['2026-12-21']).toEqual({ puzzles: 2, games: 0 });
+    // rating úloh se nesčítá: platí ze zařízení s víc vyřešenými úlohami
+    expect([1180, 1230]).toContain(sb.puzzleRating);
+    const db = json('sachmat.drill');
+    expect(db.days[day]).toEqual({ ok: 10, fail: 3, ms: 20000 });
+    expect(db.best).toBe(9);
+    await sync.syncNow();
+    use(a);
+    await sync.syncNow();
+    expect(json('sachmat.stats').puzzlesSolved).toBe(17);
+    expect(json('sachmat.drill').days[day].ok).toBe(10);
+
+    // další kolo: nic se nezapočítá dvakrát
+    set('sachmat.stats', { ...json('sachmat.stats'), puzzlesSolved: 18 });
+    await sync.syncNow();
+    use(b);
+    await sync.syncNow();
+    expect(json('sachmat.stats').puzzlesSolved).toBe(18);
+    await sync.syncNow();
+    use(a);
+    await sync.syncNow();
+    expect(json('sachmat.stats').puzzlesSolved).toBe(18);
+  });
+
+  it('bez společného základu (první sloučení) platí vyšší hodnota jako dřív', () => {
+    const out = JSON.parse(sync.mergeValue('sachmat.stats', JSON.stringify({ puzzlesSolved: 13, games: 1 }), JSON.stringify({ puzzlesSolved: 14, games: 3 })));
+    expect(out).toMatchObject({ puzzlesSolved: 14, games: 3 });
+  });
+
+  it('sumMerge: součet přírůstků, rekordy vyšší, pokles počítadla nesčítá', () => {
+    expect(sync.sumMerge({ n: 13, best: 9, d: { x: 2 } }, { n: 14, best: 8, d: { x: 5, y: 1 } }, { n: 10, best: 7, d: { x: 1 } })).toEqual({ n: 17, best: 9, d: { x: 6, y: 1 } });
+    expect(sync.sumMerge({ n: 3 }, { n: 14 }, { n: 10 })).toEqual({ n: 14 });
+    expect(sync.sumMerge({ drillBest: { a: 5 } }, { drillBest: { a: 7 } }, { drillBest: { a: 4 } })).toEqual({ drillBest: { a: 7 } });
+    expect(sync.sumMerge({ list: ['a'] }, { list: ['b'] }, { list: [] })).toEqual({ list: ['a', 'b'] });
+  });
+});
+
 describe('synchronizace proti serveru v0.11 (bez časů zápisu)', () => {
   it('místní novější data se nevrátí ke starší odeslané verzi', async () => {
     const old = oldServer();

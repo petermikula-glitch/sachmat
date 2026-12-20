@@ -13,6 +13,8 @@ const EXCLUDED = new Set([
   'sachmat.build',
   'sachmat.installHint',
   'sachmat.pushOff',
+  // poslední verze počítadel, kterou toto zařízení vidělo na serveru (základ pro sčítání)
+  'sachmat.syncBase',
   // jen pro toto zařízení: mezipaměť přehledu Online, rozepsané hlášení, rozdělaný souboj, časy tahů online partií
   'sachmat.onlineCache',
   'sachmat.reportDraft',
@@ -122,6 +124,40 @@ export function deepMerge(a: Json, b: Json): Json {
 }
 
 /** Sloučení objektu po klíčích: u klíče na obou stranách rozhodne `pick`. */
+/** klíče, jejichž čísla jsou počítadla (kolik úloh, partií, odpovědí…) – ze dvou zařízení se sčítají */
+export const COUNTER_KEYS = new Set([
+  'sachmat.stats',
+  'sachmat.themeStats',
+  'sachmat.drill',
+  'sachmat.kinds',
+  'sachmat.kindDays',
+  'sachmat.jetu',
+  'sachmat.fullline',
+  'sachmat.changed',
+]);
+/** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
+const NOT_COUNTER = /best|rating|streak|record|max/i;
+
+/**
+ * Sloučení se společným základem (`base` = verze, kterou zařízení naposledy vidělo na serveru).
+ * Počítadlo se sečte: hodnota z jiného zařízení + to, co přibylo tady od základu. Bez základu, u rekordů
+ * a u čísel, která mezitím klesla, platí vyšší hodnota (jako dřív).
+ */
+export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (typeof base !== 'number' || NOT_COUNTER.test(path) || a < base || b < base) return Math.max(a, b);
+    return a + b - base;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) return deepMerge(a, b);
+  if (isObj(a) && isObj(b)) {
+    const bs = isObj(base) ? base : {};
+    const out: Obj = { ...a };
+    for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], bs[k], `${path}.${k}`) : b[k];
+    return out;
+  }
+  return b ?? a;
+}
+
 function mergeByKey(a: Json, b: Json, pick: (x: Json, y: Json) => Json): Json {
   if (!isObj(a) || !isObj(b)) return undefined;
   const out: Obj = { ...a };
@@ -323,7 +359,7 @@ function mergeGame(a: Json, b: Json): Json {
 }
 
 /** Sloučí hodnotu klíče změněnou lokálně (local) i na jiném zařízení (remote). Nikdy nevyhodí chybu. */
-export function mergeValue(key: string, local: string, remote: string): string {
+export function mergeValue(key: string, local: string, remote: string, base?: string | null): string {
   // datum poslední zálohy je prostý text (ne JSON): platí pozdější
   if (key === 'sachmat.lastBackup') return local > remote ? local : remote;
   let a: Json, b: Json;
@@ -333,8 +369,14 @@ export function mergeValue(key: string, local: string, remote: string): string {
   } catch {
     return remote;
   }
+  let c: Json;
   try {
-    const merged = mergeParsed(key, a, b);
+    c = base ? JSON.parse(base) : undefined;
+  } catch {
+    c = undefined;
+  }
+  try {
+    const merged = mergeParsed(key, a, b, c);
     return merged === undefined ? remote : JSON.stringify(merged);
   } catch {
     // nečekaný tvar dat – platí verze z jiného zařízení
@@ -343,7 +385,9 @@ export function mergeValue(key: string, local: string, remote: string): string {
 }
 
 /** Vrací sloučenou hodnotu, nebo undefined = „platí verze z jiného zařízení“. */
-function mergeParsed(key: string, a: Json, b: Json): Json {
+function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
+  // počítadla se společným základem se sčítají; bez něj se bere vyšší hodnota (deepMerge)
+  const counters = (x: Json, y: Json): Json => (base !== undefined && COUNTER_KEYS.has(key) ? sumMerge(x, y, base) : deepMerge(x, y));
   switch (key) {
     case 'sachmat.mistakes':
       return mergeMistakes(a, b);
@@ -356,7 +400,7 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
     }
     case 'sachmat.stats': {
       if (!isObj(a) || !isObj(b)) return undefined;
-      const merged = deepMerge(a, b) as Obj;
+      const merged = counters(a, b) as Obj;
       // rating úloh není součet – vezmeme ho ze zařízení, kde bylo vyřešeno víc úloh
       const n = (x: Obj) => Number(x.puzzlesSolved ?? 0) + Number(x.puzzlesFailed ?? 0);
       const src = n(a) >= n(b) ? a : b;
@@ -461,7 +505,7 @@ function mergeParsed(key: string, a: Json, b: Json): Json {
     case 'sachmat.changed':
     case 'sachmat.jetu':
     case 'sachmat.fullline':
-      return isObj(a) && isObj(b) ? deepMerge(a, b) : undefined;
+      return isObj(a) && isObj(b) ? counters(a, b) : undefined;
     default:
       // nastavení apod.: platí novější změna z jiného zařízení
       return undefined;
@@ -505,10 +549,37 @@ interface PulledItem {
 
 type PushResult = { saved: string[]; conflicts: string[]; times?: Record<string, string>; rejected?: string[] };
 
+const BASES = 'sachmat.syncBase';
+function readBases(): Record<string, string> {
+  try {
+    const v = JSON.parse(kv.getItem(BASES) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
   if (!m.enabled || !identity()) return false;
   let changedLocal = false;
+  // základy počítadel: verze, kterou server naposledy potvrdil nebo poslal
+  const bases = readBases();
+  let basesDirty = false;
+  const setBase = (key: string, value: string) => {
+    if (!COUNTER_KEYS.has(key) || bases[key] === value) return;
+    bases[key] = value;
+    basesDirty = true;
+  };
+  const saveBases = () => {
+    if (!basesDirty) return;
+    try {
+      kv.setItem(BASES, JSON.stringify(bases));
+    } catch {
+      /* bez základu se příště vezme vyšší hodnota */
+    }
+    basesDirty = false;
+  };
 
   // co se tady od poslední synchronizace změnilo
   const items: { key: string; value: string; base?: string }[] = [];
@@ -524,6 +595,7 @@ async function doSync(pull: boolean): Promise<boolean> {
     for (const it of batch) {
       if (!r.saved.includes(it.key)) continue;
       m.hashes[it.key] = hash(it.value);
+      setBase(it.key, it.value);
       // čas zápisu ze serveru = základ pro příští zápis
       if (r.times?.[it.key]) m.bases[it.key] = r.times[it.key];
     }
@@ -551,13 +623,15 @@ async function doSync(pull: boolean): Promise<boolean> {
         }
       } else if (hash(local) !== remoteHash) {
         // změněno na obou stranách → sloučit; sloučená verze se níže odešle
-        const merged = mergeValue(it.key, local, it.value);
+        const merged = mergeValue(it.key, local, it.value, bases[it.key]);
         if (merged !== local) {
           kv.setItem(it.key, merged);
           changedLocal = true;
         }
       }
       m.hashes[it.key] = remoteHash;
+      // od teď je společným základem verze ze serveru
+      setBase(it.key, it.value);
     }
   };
 
@@ -590,6 +664,7 @@ async function doSync(pull: boolean): Promise<boolean> {
     // Stažená data se zapsala do úložiště, ale běžící aplikace má v paměti starý stav a prvním uložením
     // by je přepsala. Proto hned skončíme: volající stránku obnoví a zbylé změny se odešlou potom.
     if (changedLocal) {
+      saveBases();
       saveMeta(m);
       return true;
     }
@@ -606,6 +681,7 @@ async function doSync(pull: boolean): Promise<boolean> {
   }
   m.skipped = skipped;
   m.lastOk = new Date().toISOString();
+  saveBases();
   saveMeta(m);
   return changedLocal;
 }
@@ -622,6 +698,7 @@ export async function enableSync(): Promise<boolean> {
 }
 
 export function disableSync() {
+  kv.removeItem(BASES);
   saveMeta({ ...EMPTY, hashes: {}, bases: {}, skipped: [] });
 }
 
