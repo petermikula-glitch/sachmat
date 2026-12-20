@@ -222,7 +222,8 @@
       viewPly = null;
       popupView = false;
     } else {
-      selectPly(popup.ply);
+      // přímo daný půltah: selectPly by u posledního tahu (soupeř ještě neodpověděl) šachovnici nechalo „ve hře“
+      viewPly = popup.ply;
       popupView = true;
     }
   }

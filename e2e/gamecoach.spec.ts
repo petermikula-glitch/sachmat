@@ -35,6 +35,20 @@ const tool = (page: Page, name: string | RegExp) => page.locator('.toolbar').get
 /** označená pole na šachovnici (nepoužité prvky chessground jen schovává, proto jen viditelná) */
 const marked = (page: Page) => page.locator('cg-board square.marked:visible');
 
+/**
+ * Zdrží knihu zahájení, ze které „lidský“ soupeř vybírá tah: soupeř netáhne, dokud test knihu nepustí
+ * (vrácenou funkcí). Volej před otevřením stránky.
+ */
+async function holdBook(page: Page): Promise<() => void> {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route('**/data/book/*.json', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return release;
+}
+
 /** Ťukne na pole šachovnice (odpověď na otázku trenéra). */
 async function tap(page: Page, square: string) {
   const [x, y] = await squareCenter(page, square);
@@ -631,7 +645,7 @@ test('vyskakovací rady na telefonu: úvodní rada, hodnocení chyby s „Ukáza
   await expect(pop.locator('h3')).toContainText('Dxe5+ –');
   // za tah přišly dvě rady: hodnocení a tip k zahájení (dáma táhla podruhé)
   await expect(pop.locator('.count')).toHaveText('1/2');
-  // „Ukázat tah“ přepne šachovnici na pozici po tahu a zpět (až když soupeř odpověděl – do té doby je to poslední pozice)
+  // „Ukázat tah“ přepne šachovnici na pozici po tahu a zpět (tady až po odpovědi soupeře; před ní viz další test)
   await waitForMoves(page, BLUNDER_MOVES.length + 2);
   const show = pop.getByRole('button', { name: 'Ukázat tah' });
   await show.click();
@@ -662,6 +676,34 @@ test('vyskakovací rady na telefonu: úvodní rada, hodnocení chyby s „Ukáza
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(feed(page).locator('.msg')).toHaveCount(1);
+});
+
+test('vyskakovací rada: „Ukázat tah“ ukáže tah i dřív, než soupeř odpoví', async ({ page }) => {
+  test.slow();
+  const release = await holdBook(page);
+  await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true }, 'sachmat.game': saved(BLUNDER_MOVES, { style: 'human' }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const n = BLUNDER_MOVES.length + 1;
+  const pop = page.locator('.coach-pop');
+  await clickMove(page, 'h5', 'e5');
+  await expect(pop.locator('h3')).toContainText('Dxe5+ –', { timeout: 45_000 });
+  // soupeř ještě neodpověděl (kniha zahájení se „stahuje“): rada patří k poslednímu tahu partie
+  expect((await game(page)).moves).toHaveLength(n);
+  await pop.getByRole('button', { name: 'Ukázat tah' }).click();
+  await expect(pop.getByRole('button', { name: 'Zpět do hry' })).toHaveAttribute('aria-pressed', 'true');
+  // šachovnice se přepne na prohlížení tahu: stavový řádek, šipky z rozboru a rozbor vedle šachovnice
+  await expect(status(page)).toContainText(`Prohlížíš tah ${n}.`);
+  await expect.poll(async () => (await arrows(page)).length).toBeGreaterThan(0);
+  await expect(page.locator('.side > article.msg.warn')).toContainText('Dxe5+');
+  // odpověď soupeře prohlížení neruší – zpět do hry vrací až tlačítko
+  release();
+  await waitForMoves(page, n + 1);
+  await expect(status(page)).toContainText(`Prohlížíš tah ${n}.`);
+  expect(await pieceAt(page, 'e5')).toContain('white queen');
+  await pop.getByRole('button', { name: 'Zpět do hry' }).click();
+  await expect(status(page)).not.toContainText('Prohlížíš tah');
+  await expect(pop.getByRole('button', { name: 'Ukázat tah' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hrozí?“', async ({ page }) => {
