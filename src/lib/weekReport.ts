@@ -1,6 +1,6 @@
 // Týdenní zpráva AI trenéra: podklady z uplynulého týdne (čísla, typy chyb, nejhorší momenty z partií).
 // Čistá logika bez úložiště – skládá text, který dostane AI jako kontext.
-import { weekStats, type WeekGame, type WeekStats } from './week';
+import { weekStats, gamesPlayed, type WeekGame, type WeekStats } from './week';
 import { fastShare } from './tempo';
 
 type Day = { puzzles?: number; games?: number; drills?: number; reading?: number; mistakes?: number };
@@ -71,7 +71,7 @@ export function buildWeekContext(i: WeekReportInput): string {
   const prev = weekStats(i.history, i.days, i.prevFrom, i.prevTo);
   const lines: string[] = [`Týden ${i.from} až ${i.to}.`, statLine('Tento týden', cur), statLine('Týden předtím', prev)];
 
-  const games = i.history.filter((g) => inRange(g.date, i.from, i.to));
+  const games = gamesPlayed(i.history, i.from, i.to);
   const res = { win: 0, loss: 0, draw: 0 } as Record<string, number>;
   for (const g of games) if (g.outcome) res[g.outcome] = (res[g.outcome] ?? 0) + 1;
   if (games.length) lines.push(`Výsledky partií: ${res.win} výher, ${res.draw} remíz, ${res.loss} proher.`);

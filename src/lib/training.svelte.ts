@@ -6,6 +6,8 @@ import { tempoStats } from './tempo';
 import { INTERVALS, schedule, srsReady, type SrsState } from './srs';
 import { persist, today, bumpDay } from './store.svelte';
 import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
+import { applyPlayedDates, insertByDate } from './played';
+import { archive } from './archive.svelte';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -70,8 +72,11 @@ export function addDays(date: string, days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Uloží chybu z rozboru tahu jako budoucí úlohu. Vrátí true, když je nová. */
-export function addMistake(r: MoveReview, source: MistakeSource, from?: string): boolean {
+/**
+ * Uloží chybu z rozboru tahu jako budoucí úlohu. Vrátí true, když je nová.
+ * `played` = den partie u partie rozebrané dodatečně (typ přehlédnutí se započítá do toho dne, ne do dneška).
+ */
+export function addMistake(r: MoveReview, source: MistakeSource, from?: string, played?: string): boolean {
   if ((r.cls !== 'mistake' && r.cls !== 'blunder') || !r.bestUci || !r.bestSan) return false;
   // pozice bez ohledu na čísla tahů
   const key = r.fenBefore.split(' ').slice(0, 4).join(' ');
@@ -99,15 +104,15 @@ export function addMistake(r: MoveReview, source: MistakeSource, from?: string):
     fail: 0,
     kind: r.kind,
   });
-  if (r.kind) logKind(r.kind);
+  if (r.kind) logKind(r.kind, played);
   if (mistakes.length > MAX_MISTAKES) mistakes.splice(MAX_MISTAKES);
   saveMistakes();
   return true;
 }
 
-export function addMistakes(reviews: (MoveReview | null)[], source: MistakeSource, from?: string): number {
+export function addMistakes(reviews: (MoveReview | null)[], source: MistakeSource, from?: string, played?: string): number {
   let n = 0;
-  for (const r of reviews) if (r && addMistake(r, source, from)) n++;
+  for (const r of reviews) if (r && addMistake(r, source, from, played)) n++;
   return n;
 }
 
@@ -150,10 +155,13 @@ export function logKind(kind: MistakeKind, date = today()) {
   const m = kindLog[month];
   m[kind] = (m[kind] ?? 0) + 1;
   persist('sachmat.kinds', kindLog);
-  kindDays[date] ??= {};
-  const d = kindDays[date];
-  d[kind] = (d[kind] ?? 0) + 1;
-  const old = addDays(date, -60);
+  // přehled po dnech sahá 60 dní zpět od dneška; chyba ze starší (dodatečně rozebrané) partie do něj nepatří
+  const old = addDays(today(), -60);
+  if (date >= old) {
+    kindDays[date] ??= {};
+    const d = kindDays[date];
+    d[kind] = (d[kind] ?? 0) + 1;
+  }
   for (const k of Object.keys(kindDays)) if (k < old) delete kindDays[k];
   persist('sachmat.kindDays', kindDays);
 }
@@ -192,8 +200,12 @@ export function kindTotals(months = 3, now = today()): { kind: MistakeKind; n: n
 // ---------- Historie partií ----------
 
 export interface GameRecord {
+  /** den, kdy se partie hrála (u importů ze starších verzí den rozboru – ty nemají `dated`) */
   date: string;
+  /** 'import' = partie hraná jinde: Lichess, Chess.com i vlastní zápis */
   source: 'hra' | 'online' | 'import';
+  /** u partie hrané jinde: `date` je opravdu den partie, takže se počítá do týdenních čísel a vývoje */
+  dated?: boolean;
   accuracy: number;
   blunders: number;
   mistakes: number;
@@ -205,7 +217,7 @@ export interface GameRecord {
   key?: string;
   /** partie proti počítači: s trenérem, nebo naostro (online a import jsou vždy bez pomoci) */
   mode?: 'coach' | 'real';
-  /** čas dohrání (ms) – hlídání únavy */
+  /** čas dohrání (ms) – hlídání únavy; u partie hrané jinde jen když je známý (Lichess, Chess.com) */
   at?: number;
   /** chyby a hrubé chyby se změřeným časem na tah a kolik z nich bylo zahraných ve spěchu */
   timedErr?: number;
@@ -216,16 +228,20 @@ export interface GameRecord {
 
 export const history = $state<GameRecord[]>(load('sachmat.history', []));
 
+/**
+ * Zapíše partii do historie. Partie z aplikace má dnešní den; partie hraná jinde předá v `rec.date` den,
+ * kdy se hrála (a `dated: true`), a zařadí se mezi partie své doby.
+ */
 export function addGameRecord(
   reviews: (MoveReview | null)[],
-  rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'>,
+  rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'> & { date?: string },
   times?: (number | null)[],
 ) {
   const mine = reviews.filter((r): r is MoveReview => !!r);
   if (mine.length < 5) return;
   if (rec.key && history.some((h) => h.key === rec.key)) return;
   const tempo = tempoStats(reviews, times);
-  history.push({
+  insertByDate(history, {
     date: today(),
     at: Date.now(),
     ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs } : {}),
@@ -241,6 +257,16 @@ export function addGameRecord(
   if (history.length > 300) history.splice(0, history.length - 300);
   persist('sachmat.history', history);
 }
+
+/**
+ * Doplní den partie záznamům ze starších verzí (ty mají u partií hraných jinde den rozboru), když ho teď
+ * známe: klíč partie → den a případně čas dohrání. Volá se se seznamem partií z Lichess / Chess.com.
+ */
+export function setPlayedDates(known: ReadonlyMap<string, { date: string; at?: number }>) {
+  if (applyPlayedDates(history, known)) persist('sachmat.history', history);
+}
+// vlastní partie zadané ve starší verzi: den partie je u nich v archivu Moje partie
+setPlayedDates(new Map(archive.filter((g) => g.source === 'vlastni').map((g) => [`vlastni-${g.id}`, { date: g.date }])));
 
 // ---------- Témata úloh ----------
 
