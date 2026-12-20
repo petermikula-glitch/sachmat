@@ -761,16 +761,6 @@
     if (text) say('tip', [text], 'Trenér si pamatuje', undefined, true);
   });
 
-  function summary() {
-    const mine = game.reviews.filter((r): r is MoveReview => !!r);
-    return {
-      acc: accuracy(mine),
-      inacc: mine.filter((r) => r.cls === 'inaccuracy').length,
-      mist: mine.filter((r) => r.cls === 'mistake').length,
-      blund: mine.filter((r) => r.cls === 'blunder').length,
-    };
-  }
-
   function resign() {
     if (game.result || !game.moves.length) return;
     if (!confirm('Opravdu se vzdát?')) return;
