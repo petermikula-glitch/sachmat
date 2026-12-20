@@ -30,6 +30,11 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - **Rychlejší start online** – aplikace při startu na pozadí probudí server (`/api/ping`); Online ukáže poslední známý stav hned a přepíše ho, až server odpoví.
   - **Počítadla ze dvou zařízení se sčítají** – synchronizace si u statistik pamatuje verzi naposledy viděnou na serveru (`sachmat.syncBase`) a při změně na obou stranách sečte přírůstky; rekordy a ratingy se nesčítají.
   - **Připomínka jen jednou** – i když plánovač funkci kvůli pomalé databázi spustí vícekrát.
+  - **Čas na tah z Lichess a Chess.com** – import čte údaje z hodin (`clocks=true`, `[%clk]`; `src/lib/clocktimes.ts`), takže uspěchané chyby jsou vidět i ze skutečných partií. Importované partie se ukládají do Mých partií a do týdenních čísel se počítají podle dne, kdy se hrály.
+  - **Archiv 200 partií** – celý archiv je jen v zařízení (`sachmat.archiveAll`, IndexedDB); mezi zařízeními se synchronizuje nejnovější část, která se vejde do limitu (asi 70 partií), a seznam smazaných partií. Moje partie mají filtr podle výsledku a druhu, hledání, stránkování a AI trenéra u partie.
+  - **Koncovky z tvých partií** – aplikace projde archiv, pozice do 7 figur ověří v databázi koncovek Lichess a najde tahy, které pustily výhru nebo remízu (nejvýš 40 dotazů při otevření seznamu, 200 na tlačítko, vždy po jednom s pauzou). Z nálezů jsou cvičení v trenažéru koncovek.
+  - **Jak častá je tahle chyba** – u chyby v rozboru partie věta, kolik hráčů tvé úrovně hraje stejný tah a kolik jich najde nejlepší (odhad sítě Maia; nabídne stažení, sama nic nestahuje).
+  - **Strategické úlohy podle tématu** – devět témat a „Mix“ (`#/trenink/plany/<téma>`).
 - **Novinky ve verzi 0.14**:
   - **Čas na tah** – partie s počítačem i online partie na hodiny ukládají, jak dlouho hráč nad tahem přemýšlel. Hodnocení partie řekne, kolik chyb vzniklo ze spěchu (do 5 vteřin), profil ukazuje podíl uspěchaných chyb z posledních partií.
   - **Hlídání únavy** – okno nové partie poradí přestávku po dvou prohrách za sebou, při klesající přesnosti ve třetí partii v řadě, po partii se třemi hrubými chybami a pozdě v noci.
