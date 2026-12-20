@@ -1,0 +1,48 @@
+// „Co je nového“: krátký přehled novinek po aktualizaci. Nejnovější verze je první.
+// Při vydání nové verze sem přidej blok – test hlídá, že nejnovější blok odpovídá verzi v package.json.
+
+export interface NewsItem {
+  title: string;
+  text: string;
+  /** kam vede „Vyzkoušet“ (adresa v aplikaci) */
+  href?: string;
+}
+export interface NewsBlock {
+  /** první dvě čísla verze, např. '0.15' */
+  version: string;
+  date: string;
+  items: NewsItem[];
+}
+
+export const WHATS_NEW: NewsBlock[] = [
+  {
+    version: '0.15',
+    date: 'prosinec 2026',
+    items: [
+      { title: 'Přehlednější Trénink a úvodní obrazovka', text: 'Trénink má čtyři skupiny podle toho, co chceš zlepšit, a v každé jedno doporučené cvičení. Úvod ukazuje plán na dnes a jen pár karet; zbytek je sbalený.', href: '#/trenink' },
+      { title: 'Plán podle toho, jak chybuješ', text: 'Když většinu chyb hraješ ve spěchu, plán nabídne „Je tu vůbec něco?“. Když chybuješ i po rozmyslu, nabídne propočet variant.', href: '#/' },
+      { title: '„Zpomal“ v partii', text: 'Slabší tah zahraný do tří vteřin dostane v partii s trenérem krátké upozornění. Jde vypnout v Nastavení.', href: '#/hra' },
+      { title: 'Čas na tah i z Lichess a Chess.com', text: 'Importované partie nesou údaje z hodin, takže uspěchané chyby uvidíš i ze skutečných partií. Importované partie se ukládají do Mých partií.', href: '#/trenink/import' },
+      { title: 'Větší archiv partií', text: 'Místo 30 partií jich archiv drží 200, dá se v něm hledat a filtrovat.', href: '#/partie' },
+      { title: 'Koncovky z tvých partií', text: 'Aplikace najde ve tvých partiích koncovky, kde jsi pustil výhru nebo remízu, a udělá z nich cvičení.', href: '#/trenink/koncovky' },
+      { title: 'Jak častá je tvoje chyba', text: 'U chyby v rozboru partie se dozvíš, kolik hráčů tvé úrovně ji dělá také (potřebuje staženou Maiu).', href: '#/partie' },
+      { title: 'Výběr tématu strategických úloh', text: 'Úlohy na plán si vybereš podle tématu, nebo necháš namíchat.', href: '#/trenink/plany' },
+      { title: 'Zkouška zařízení', text: 'Jedna obrazovka ověří, co na tvém telefonu funguje (motor, Maia, úložiště, upozornění), a výsledek pošle k nahlédnutí.', href: '#/zarizeni' },
+    ],
+  },
+  {
+    version: '0.14',
+    date: 'prosinec 2026',
+    items: [
+      { title: 'Čas na tah', text: 'Po partii uvidíš, kolik chyb vzniklo ze spěchu.', href: '#/profil' },
+      { title: 'Je tu vůbec něco?', text: 'Deset pozic, kde nejdřív rozhodneš, jestli tam kombinace je.', href: '#/trenink/jetu' },
+      { title: 'Varianta naráz', text: 'Celou variantu zadáš najednou, výsledek až potom.', href: '#/trenink/propocet/varianta' },
+      { title: 'Vlastní partie a repertoár', text: 'Partii odjinud vložíš zápisem; vlastní varianty si uložíš do repertoáru.', href: '#/trenink/import/vlastni' },
+      { title: 'Soupeř Maia (zkušební)', text: 'Hraje jako člověk zvolené síly, včetně typických chyb.', href: '#/hra' },
+      { title: 'Souboj v úlohách', text: 'Stejných deset úloh pro tebe i kamaráda.', href: '#/online/s' },
+      { title: 'Vzorové partie a nové úlohy na plán', text: 'Osm partií podle strategických témat a dvacet nových strategických úloh.', href: '#/knizka/partie' },
+      { title: 'Bezpečnější ukládání', text: 'Automatická týdenní záloha v zařízení a varování při plném úložišti.', href: '#/nastaveni' },
+      { title: 'Nahlásit problém', text: 'Když něco nefunguje, pošli popis přímo z aplikace.', href: '#/problem' },
+    ],
+  },
+];

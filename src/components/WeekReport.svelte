@@ -13,8 +13,17 @@
   import { askCoach } from '../lib/aicoach';
   import { md } from '../lib/md';
   import { kv } from '../lib/kv';
+  import { markWeekReportSeen } from '../lib/weekReportState';
 
-  let { auto = false }: { /** zkusit zprávu vytvořit samo (jednou za týden) */ auto?: boolean } = $props();
+  let {
+    auto = false,
+    seen = false,
+  }: {
+    /** zkusit zprávu vytvořit samo (jednou za týden) */
+    auto?: boolean;
+    /** zobrazení zprávy se počítá jako přečtení (profil) – úvodní obrazovka na ni pak přestane upozorňovat */
+    seen?: boolean;
+  } = $props();
 
   interface Saved {
     /** pondělí týdne, o kterém zpráva je */
@@ -117,6 +126,10 @@
       busy = false;
     }
   }
+
+  $effect(() => {
+    if (seen && saved) markWeekReportSeen(today());
+  });
 
   // automaticky: jednou za týden, jen když je o čem psát a hráč to nevypnul
   $effect(() => {

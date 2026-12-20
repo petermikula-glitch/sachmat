@@ -5,6 +5,7 @@
   import { importState, checkNewGames } from '../lib/importCheck.svelte';
   import { course } from '../lib/course.svelte';
   import { retestDue } from '../lib/courseutil';
+  import { unseenWeekReport } from '../lib/weekReportState';
   import { stats, today, streak } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
   import { planProgress } from '../lib/plan';
@@ -55,6 +56,13 @@
     if (href) location.hash = href.slice(1);
   }
   const progress = $derived(planProgress(steps));
+  /** krok plánu, který je právě na řadě (jen u něj se ukazuje zdůvodnění) */
+  const nextStepId = $derived(steps.find((x) => x.done < x.goal)?.id);
+  /** nejvýš jedno upozornění najednou – podle důležitosti */
+  const notice = $derived<'games' | 'report' | 'retest' | null>(
+    importState.fresh ? 'games' : unseenWeekReport(today()) ? 'report' : retestDue(course, today()) ? 'retest' : null,
+  );
+  let moreOpen = $state(false);
   const minutesLeft = $derived(steps.filter((s) => s.done < s.goal).reduce((a, s) => a + s.minutes, 0));
 
   const greeting = (() => {
@@ -117,7 +125,8 @@
             <span class="check">{s.done >= s.goal ? '✓' : ''}</span>
             <span class="txt">
               <strong>{s.label}</strong>
-              <span class="muted small">{s.why}</span>
+              <!-- zdůvodnění jen u kroku, který je právě na řadě – ostatní stačí jedním řádkem -->
+              {#if s.id === nextStepId}<span class="muted small">{s.why}</span>{/if}
             </span>
             <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `${s.minutes} min`}</span>
           </a>
@@ -127,7 +136,35 @@
     </ol>
   </div>
 
-  <BlindSpotCard skipFilter={steps.find((s) => s.id === 'ulohy')?.href.split('filtr=')[1]} />
+  {#if notice === 'games'}
+    {@const fresh = importState.fresh ?? 0}
+    <a class="card resume" href="#/trenink/import">
+      <span class="ico"><Icon name="upload" size={24} /></span>
+      <span class="grow">
+        <strong>{fresh === 1 ? '1 nová partie' : fresh < 5 ? `${fresh} nové partie` : `${fresh} nových partií`} na {importState.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</strong>
+        <span class="muted small">Rozeber je s trenérem – chyby se uloží do Mých chyb.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {:else if notice === 'report'}
+    <a class="card resume" href="#/profil">
+      <span class="ico"><Icon name="cap" size={24} /></span>
+      <span class="grow">
+        <strong>Trenér ti napsal zprávu za minulý týden</strong>
+        <span class="muted small">Co se povedlo, kde chybuješ a tři úkoly na tento týden.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {:else if notice === 'retest'}
+    <a class="card resume" href="#/kurz/test">
+      <span class="ico"><Icon name="target" size={24} /></span>
+      <span class="grow">
+        <strong>Čas na kontrolní test</strong>
+        <span class="muted small">Od posledního testu uplynuly čtyři týdny. Dvacet minut ukáže, co se zlepšilo a co ne.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {/if}
 
   {#if daily}
     <a class="card daily" href="#/ulohy/dnes">
@@ -142,42 +179,25 @@
     </a>
   {/if}
 
-  <JournalCard active={day.puzzles + day.games + (day.drills ?? 0) + (day.reading ?? 0) > 0} />
-
-  {#if importState.fresh}
-    <a class="card resume" href="#/trenink/import">
-      <span class="ico"><Icon name="upload" size={24} /></span>
-      <span class="grow">
-        <strong>{importState.fresh === 1 ? '1 nová partie' : importState.fresh < 5 ? `${importState.fresh} nové partie` : `${importState.fresh} nových partií`} na {importState.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</strong>
-        <span class="muted small">Rozeber je s trenérem – chyby se uloží do Mých chyb.</span>
-      </span>
-      <span class="go" aria-hidden="true">→</span>
-    </a>
-  {/if}
-
-  {#if retestDue(course, today())}
-    <a class="card resume" href="#/kurz/test">
-      <span class="ico"><Icon name="target" size={24} /></span>
-      <span class="grow">
-        <strong>Čas na kontrolní test</strong>
-        <span class="muted small">Od posledního testu uplynuly čtyři týdny. Dvacet minut ukáže, co se zlepšilo a co ne.</span>
-      </span>
-      <span class="go" aria-hidden="true">→</span>
-    </a>
-  {/if}
-
   <WeekCard compact />
 
-  <WeekReport auto />
-
-  <a class="card summary" href="#/profil">
-    <dl>
-      <div><dt>Rating úloh</dt><dd>{stats.puzzleRating}</dd></div>
-      <div><dt>Rating partií</dt><dd>{stats.gameRating}</dd></div>
-      <div><dt>Přesnost</dt><dd>{avgAcc !== null ? avgAcc + ' %' : '–'}</dd></div>
-    </dl>
-    <span class="more">Můj profil →</span>
-  </a>
+  <!-- Méně časté karty jsou sbalené, ať úvodní obrazovka zůstane krátká: jedna hlavní akce a pár karet. -->
+  <details class="more-cards" bind:open={moreOpen}>
+    <summary>Další: slepé místo, deník, čísla</summary>
+    <div class="more-body">
+      <BlindSpotCard skipFilter={steps.find((s) => s.id === 'ulohy')?.href.split('filtr=')[1]} />
+      <JournalCard active={day.puzzles + day.games + (day.drills ?? 0) + (day.reading ?? 0) > 0} />
+      <WeekReport auto />
+      <a class="card summary" href="#/profil">
+        <dl>
+          <div><dt>Rating úloh</dt><dd>{stats.puzzleRating}</dd></div>
+          <div><dt>Rating partií</dt><dd>{stats.gameRating}</dd></div>
+          <div><dt>Přesnost</dt><dd>{avgAcc !== null ? avgAcc + ' %' : '–'}</dd></div>
+        </dl>
+        <span class="more">Můj profil →</span>
+      </a>
+    </div>
+  </details>
 </section>
 
 <style>
@@ -465,5 +485,19 @@
     font-weight: 600;
     color: var(--accent);
     white-space: nowrap;
+  }
+  .more-cards {
+    margin-top: 0.2rem;
+  }
+  .more-cards > summary {
+    cursor: pointer;
+    padding: 0.7rem 0.2rem;
+    min-height: 44px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .more-body {
+    display: grid;
+    gap: 0.75rem;
   }
 </style>

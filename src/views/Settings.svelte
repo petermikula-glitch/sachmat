@@ -299,7 +299,9 @@
     </label>
     <p class="muted small">Funguje u aplikace přidané na plochu (iPhone, iPad) a v prohlížečích, které to umějí. Online partie, kde jsi na tahu, se počítají vždy.</p>
     <p>Verze {__APP_VERSION__} · sestaveno {built}</p>
+    <p><a href="#/novinky">Co je nového →</a></p>
     <p><a href="#/problem">Něco nefunguje? Nahlásit problém →</a></p>
+    <p><a href="#/zarizeni">Zkouška zařízení: co na tomhle telefonu funguje →</a></p>
     <p class="muted small">
       Aplikace se aktualizuje sama: po každém otevření zkontroluje, jestli je k dispozici nová verze, a nainstaluje ji.
     </p>

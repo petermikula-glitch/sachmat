@@ -181,3 +181,35 @@ describe('souboj v úlohách – výběr a verdikt', () => {
     expect(clock(155_000)).toBe('2:35');
   });
 });
+
+import { runCheck, summarize } from '../src/lib/devicecheck';
+import { WHATS_NEW } from '../src/content/whatsnew';
+
+describe('zkouška zařízení a co je nového (v0.15)', () => {
+  it('zkouška s výjimkou nebo po limitu je neúspěch s popisem, ne pád', async () => {
+    const ok = await runCheck({ id: 'a', label: 'A', run: async () => ({ status: 'ok', detail: 'jde' }) });
+    expect(ok).toMatchObject({ id: 'a', status: 'ok', detail: 'jde' });
+    const bad = await runCheck({ id: 'b', label: 'B', run: async () => { throw new Error('spadlo'); } });
+    expect(bad).toMatchObject({ status: 'fail', detail: 'spadlo' });
+    const slow = await runCheck({ id: 'c', label: 'C', run: () => new Promise(() => {}) }, 30);
+    expect(slow.status).toBe('fail');
+    expect(slow.detail).toContain('nedoběhlo');
+  });
+  it('shrnutí říká, kolik věcí nefunguje', () => {
+    const r = (status: 'ok' | 'warn' | 'fail' | 'skip') => ({ id: status, label: status, status, detail: '' });
+    expect(summarize([r('ok'), r('ok'), r('skip')]).text).toBe('Všechno funguje.');
+    expect(summarize([r('ok'), r('warn')]).text).toContain('1 věc jen částečně');
+    expect(summarize([r('fail'), r('ok'), r('warn')]).text).toBe('1 věc nefunguje, 1 v pořádku.');
+  });
+  it('přehled novinek začíná verzí z package.json a odkazy vedou do aplikace', () => {
+    const version = JSON.parse(readFileSync('package.json', 'utf8')).version as string;
+    expect(WHATS_NEW[0].version).toBe(version.split('.').slice(0, 2).join('.'));
+    for (const b of WHATS_NEW) {
+      expect(b.items.length).toBeGreaterThan(2);
+      for (const it of b.items) {
+        expect(it.title.length).toBeGreaterThan(3);
+        if (it.href) expect(it.href).toMatch(/^#\//);
+      }
+    }
+  });
+});
