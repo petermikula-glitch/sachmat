@@ -33,6 +33,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `maia.spec.ts` | zkušební soupeř Maia: tři odpovědi sítě jsou legální, model se podruhé vezme z mezipaměti; nestažený model → náhradní soupeř |
 | `human-share.spec.ts` | „jak častá je tahle chyba u hráčů tvé úrovně“ v rozboru partie: bez stažené sítě jen nabídka a žádné stahování, po přijetí věta s procenty (příště z mezipaměti), odmítnutí platí do zavření aplikace, nepovedené stažení rozbor nerozbije |
 | `own-endgames.spec.ts` | koncovky z vlastních partií: prohledání archivu podle (napodobené) databáze koncovek, karta s nálezem, cvičení v trenažéru a uložení pokusu; prázdný archiv a nedostupná databáze; výběr tématu strategických úloh |
+| `replay-critical.spec.ts` | „Přehraj si zlom znovu“: z hodnocení archivované partie do cvičení v pozici před chybou, cíl podle hodnocení, odpověď soupeře, verdikt, zápis pokusu a „zvládnuto 2×“; signál „Tady se rozhoduje“ v partii s trenérem (vypnutý v nastavení, stažený u hráče, který rozhodující chvíle zvládá, nikdy naostro) |
 
 Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
 
