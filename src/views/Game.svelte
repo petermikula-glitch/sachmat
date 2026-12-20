@@ -3,6 +3,7 @@
   import { keepAwake, isTyping } from '../lib/device';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import NewGameDialog from '../components/NewGameDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
@@ -21,8 +22,7 @@
   import { nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
-  import { addMistake, addGameRecord, history } from '../lib/training.svelte';
-  import { fatigueAdvice } from '../lib/fatigue';
+  import { addMistake, addGameRecord } from '../lib/training.svelte';
   import AiCoach from '../components/AiCoach.svelte';
   import ShareGame from '../components/ShareGame.svelte';
   import { pgnResult } from '../lib/pgn';
@@ -57,7 +57,6 @@
   import { MAX_MOVE_MS, hastyNudge } from '../lib/tempo';
   import {
     START,
-    CLOCKS,
     loadGame,
     clockFor,
     fmtClock,
@@ -119,8 +118,6 @@
   let marked = $state<string[]>([]);
   let viewPly = $state<number | null>(null);
   let showNew = $state(false);
-  /** rada k přestávce (série proher, klesající přesnost) – počítá se při otevření okna nové partie */
-  const tired = $derived(showNew ? fatigueAdvice(history, Date.now(), new Date().getHours()) : null);
   let flipped = $state(false);
   let liveScore = $state<Analysis | null>(null);
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
@@ -1466,83 +1463,16 @@
 {/if}
 
 {#if showNew}
-  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
-    <div class="dialog">
-      <h2 id="new-title">Nová partie</h2>
-      {#if tired}
-        <div class="tired" role="note">
-          <strong>☕ Chvilku počkej</strong>
-          <p>{tired.text}</p>
-          <a class="button" href="#/trenink/chyby">Projít své chyby</a>
-        </div>
-      {/if}
-      <fieldset>
-        <legend>Jak chceš hrát?</legend>
-        <div class="modes">
-          <label class="mode" class:sel={newMode === 'coach'}>
-            <input type="radio" bind:group={newMode} value="coach" />
-            <strong>🎓 S trenérem</strong>
-            <span class="muted small">Nápovědy, „Co hrozí?“, varování před chybou a komentář ke každému tahu.</span>
-          </label>
-          <label class="mode" class:sel={newMode === 'real'}>
-            <input type="radio" bind:group={newMode} value="real" />
-            <strong>⚔️ Naostro</strong>
-            <span class="muted small">Bez rad a vracení tahů. Po partii hodnocení všech tahů a průchod s trenérem.</span>
-          </label>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Hraju za</legend>
-        <div class="seg">
-          <label><input type="radio" bind:group={newColor} value="w" /> Bílé</label>
-          <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
-          <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
-        </div>
-      </fieldset>
-      <label class="field">
-        Síla soupeře: <strong>{LEVELS[newLevel].label}</strong> <span class="muted">({LEVELS[newLevel].elo})</span>
-        <input type="range" min="0" max={LEVELS.length - 1} bind:value={newLevel} />
-      </label>
-      <fieldset>
-        <legend>Styl soupeře</legend>
-        <div class="seg">
-          <label><input type="radio" bind:group={newStyle} value="human" /> Jako člověk</label>
-          <label><input type="radio" bind:group={newStyle} value="engine" /> Počítač</label>
-          <label><input type="radio" bind:group={newStyle} value="maia" /> Maia (zkušební)</label>
-        </div>
-        <p class="muted small hint">
-          {#if newStyle === 'maia'}{#await import('../components/MaiaHint.svelte') then m}<m.default />{/await}{:else}{newStyle === 'human'
-            ? 'Zahájení hraje podle statistik partií hráčů té síly na Lichess a chybuje jako člověk – bere zpět, přehlédne tichý tah.'
-            : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}{/if}
-        </p>
-      </fieldset>
-      {#if newMode === 'real'}
-        <fieldset>
-          <legend>Hodiny</legend>
-          <div class="seg">
-            {#each CLOCKS as c}
-              <label><input type="radio" bind:group={newClock} value={c.id} /> {c.label}</label>
-            {/each}
-          </div>
-          <p class="muted small hint">Minuty na partii + sekundy za každý tah. Čas běží jen tobě na tahu; když aplikaci opustíš, hodiny se zastaví.</p>
-        </fieldset>
-      {/if}
-      {#if newMode === 'coach'}
-      <label class="field">
-        Strážce pozornosti
-        <select bind:value={settings.guard} onchange={saveSettings}>
-          <option value="blunder">Zastavit mě u hrubých chyb</option>
-          <option value="mistake">Zastavit mě i u chyb</option>
-          <option value="off">Vypnuto</option>
-        </select>
-      </label>
-      {/if}
-      <div class="row">
-        <button class="primary start" onclick={confirmNew}>Začít</button>
-        {#if loadGame()}<button onclick={() => (showNew = false)}>Zrušit</button>{/if}
-      </div>
-    </div>
-  </div>
+  <NewGameDialog
+    bind:mode={newMode}
+    bind:color={newColor}
+    bind:level={newLevel}
+    bind:style={newStyle}
+    bind:clock={newClock}
+    canCancel={!!loadGame()}
+    onstart={confirmNew}
+    oncancel={() => (showNew = false)}
+  />
 {/if}
 
 <style>
@@ -1719,39 +1649,6 @@
   .guard h2 {
     color: var(--bad);
   }
-  fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0 0 0.75rem;
-  }
-  .modes {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-  }
-  .mode {
-    position: relative;
-    display: grid;
-    gap: 0.2rem;
-    align-content: start;
-    padding: 0.6rem 0.7rem;
-    border: 2px solid var(--panel-2);
-    border-radius: var(--radius);
-    background: var(--panel-2);
-    cursor: pointer;
-  }
-  .mode.sel {
-    border-color: var(--accent);
-  }
-  .mode input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .mode:has(input:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .engine-down {
     display: flex;
     align-items: center;
@@ -1763,9 +1660,6 @@
     border: 1px solid var(--bad);
     background: color-mix(in srgb, var(--bad) 10%, var(--panel));
     font-size: 0.9rem;
-  }
-  .row .start {
-    flex: 1 1 8rem;
   }
   .clocks {
     display: flex;
@@ -1801,17 +1695,6 @@
     border-radius: 99px;
     background: var(--accent);
     color: var(--on-accent, #fff);
-  }
-  .seg {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .seg label {
-    background: var(--panel-2);
-    padding: 0 0.8rem;
-    border-radius: 999px;
-    gap: 0.35rem;
   }
   .field {
     display: grid;
@@ -2023,16 +1906,5 @@
   }
   .small {
     font-size: 0.85rem;
-  }
-  .tired {
-    margin: 0 0 0.8rem;
-    padding: 0.7rem 0.8rem;
-    border-radius: 0.7rem;
-    border: 1px solid var(--warn, #c98a1b);
-    background: color-mix(in srgb, var(--warn, #c98a1b) 12%, transparent);
-  }
-  .tired p {
-    margin: 0.3rem 0 0.6rem;
-    line-height: 1.4;
   }
 </style>
