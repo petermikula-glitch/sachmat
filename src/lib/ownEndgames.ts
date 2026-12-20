@@ -314,6 +314,17 @@ export function formatDay(d: string): string {
   return y && m && day ? `${day}. ${m}. ${y}` : d;
 }
 
+/** Část adresy cvičení v trenažéru (#/trenink/koncovky/<tohle>); id partie může obsahovat cokoli. */
+export function ownRoute(e: Pick<OwnEndgame, 'id'>): string {
+  return `moje-${encodeURIComponent(e.id)}`;
+}
+
+/** Cvičení podle části adresy, nebo undefined. */
+export function findOwn<T extends Pick<OwnEndgame, 'id'>>(items: T[], route: string | undefined): T | undefined {
+  if (!route?.startsWith('moje-')) return undefined;
+  return items.find((e) => ownRoute(e) === route || `moje-${e.id}` === route);
+}
+
 /** Zadání pro trenažér koncovek (stejný tvar jako připravené koncovky v content/endgames.ts). */
 export interface EndgameTask {
   id: string;
@@ -339,6 +350,7 @@ export function ownTask(e: OwnEndgame): EndgameTask {
   const played = moveLabel(e.fen, e.played);
   const keep = moveLabel(e.fen, e.keep);
   const others = e.keeps - 1;
+  const what = e.from === 'win' ? 'Výhru' : 'Remízu';
   const toMate = e.from === 'win' && e.mate && e.mate <= MATE_UP_TO ? e.mate : 0;
   const goal: EndgameTask['goal'] = e.from === 'draw' ? 'draw' : toMate ? 'mate' : 'win';
   const moves = toMate ? toMate + Math.max(2, Math.ceil(toMate / 2)) : HOLD_MOVES;
@@ -357,9 +369,11 @@ export function ownTask(e: OwnEndgame): EndgameTask {
     intro: `Tvoje partie z ${formatDay(e.date)} (${e.opponent}). ${e.from === 'win' ? 'Stál jsi na výhru' : 'Držel jsi remízu'}, ale po tahu **${played}?** z toho byla ${RESULT[e.to]}. ${task}`,
     idea: [
       `V partii přišlo **${played}?** – podle databáze koncovek je pak pozice ${e.to === 'draw' ? 'remízová' : 'prohraná'}.`,
-      others <= 0
-        ? `${cap(RESULT[e.from])} tu drží jediný tah: **${keep}**.`
-        : `${cap(RESULT[e.from])} tu drží **${keep}** a ještě ${others} ${others === 1 ? 'další tah' : others < 5 ? 'další tahy' : 'dalších tahů'}.`,
+      e.keeps <= 1
+        ? `${what} tu drží jediný tah: **${keep}**.`
+        : e.keeps <= 4
+          ? `${what} tu drží **${keep}** a ještě ${others === 1 ? '1 další tah' : `${others} další tahy`}.`
+          : `${what} tu drží ${e.keeps} tahů, například **${keep}**. Tah z partie mezi ně nepatří.`,
       e.from === 'win'
         ? 'Nespěchej. Před každým tahem se podívej, co soupeři zbývá: pat a ztráta posledního pěšce jsou nejčastější cesty, kterými výhra uteče.'
         : 'Hledej nejjednodušší obranu: pat, věčný šach, výměnu posledního soupeřova pěšce nebo postavení, kterým soupeřův král neprojde.',

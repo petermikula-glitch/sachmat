@@ -107,7 +107,7 @@
         <span>Téma: <strong>{label(choice)}</strong> · vyřešeno {here.solved} z {here.total}</span>
         <button class="link" onclick={() => (picking = true)}>Změnit téma</button>
       </p>
-      <p class="muted small">
+      <p class="muted small meta">
         {'★'.repeat(p.level)} · Hraješ za {p.side === 'w' ? 'bílého' : 'černého'}.{here.solved === here.total ? ' Tady už máš všechno vyřešené – úlohy si opakuješ.' : ''}
       </p>
       <div class="card">
@@ -228,6 +228,9 @@
     flex-wrap: wrap;
     align-items: baseline;
     margin: 0;
+  }
+  .meta {
+    margin: 0 0 0.2rem;
   }
   .pick {
     max-width: 40rem;

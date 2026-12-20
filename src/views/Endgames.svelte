@@ -11,13 +11,13 @@
   import { endgameProgress, recordEndgame } from '../lib/training.svelte';
   import { tbProbe, forPlayer, type TbVerdict } from '../lib/tablebase';
   import { archive } from '../lib/archive.svelte';
-  import { DONE, formatDay, ownSummary, ownTask, type EndgameTask, type OwnEndgame } from '../lib/ownEndgames';
+  import { DONE, findOwn, formatDay, ownRoute, ownSummary, ownTask, type EndgameTask, type OwnEndgame } from '../lib/ownEndgames';
   import { own, scan, scanArchive, recordOwnEndgame, unscanned } from '../lib/ownEndgames.svelte';
 
   let { id }: { id?: string } = $props();
 
   /** cvičení z vlastní partie (adresa „moje-<id>“), jinak připravená koncovka */
-  const mine = $derived<OwnEndgame | undefined>(id?.startsWith('moje-') ? own.items.find((e) => `moje-${e.id}` === id) : undefined);
+  const mine = $derived<OwnEndgame | undefined>(findOwn(own.items, id));
   // zadání se počítá jen z pozice a tahů – zápis pokusu ho nesmí přepočítat (rozehrané cvičení by začalo znovu)
   const mineKey = $derived(mine ? `${mine.id}|${mine.fen}|${mine.played}|${mine.keep}` : '');
   const eg = $derived.by<EndgameTask | undefined>(() => {
@@ -281,14 +281,16 @@
       </p>
       {#if ownNew}
         <p class="new">
-          {ownNew === 1 ? 'Čeká tu 1 koncovka z tvých partií, kterou jsi ještě nezkusil' : `Čeká tu ${count(ownNew, 'koncovka', 'koncovky', 'koncovek')} z tvých partií, které jsi ještě nezkusil`} dohrát líp.
+          {ownNew === 1
+            ? 'Čeká tu 1 koncovka z tvých partií, kterou jsi ještě nezkusil'
+            : `${ownNew < 5 ? 'Čekají' : 'Čeká'} tu ${count(ownNew, 'koncovka', 'koncovky', 'koncovek')} z tvých partií, které jsi ještě nezkusil`} dohrát líp.
         </p>
       {/if}
       {#if ownList.length}
         <ul class="list">
           {#each showAllOwn ? ownList : ownList.slice(0, OWN_SHOWN) as e (e.id)}
             <li>
-              <a class="card item" href="#/trenink/koncovky/moje-{e.id}">
+              <a class="card item" href="#/trenink/koncovky/{ownRoute(e)}">
                 <span class="state" class:done={e.solved > 0}>{e.solved > 0 ? '✓' : e.from === 'draw' ? '🛡' : '♔'}</span>
                 <span class="txt">
                   <strong>{ownSummary(e)}</strong>

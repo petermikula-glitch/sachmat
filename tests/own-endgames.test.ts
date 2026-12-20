@@ -8,9 +8,11 @@ import {
   MAX_OWN,
   cleanState,
   endgamePlies,
+  findOwn,
   findingFrom,
   judgePly,
   moveLabel,
+  ownRoute,
   ownSummary,
   ownTask,
   scanGames,
@@ -277,26 +279,38 @@ describe('zadání pro trenažér a texty', () => {
     expect(ownSummary({ ...base, from: 'draw', to: 'loss', fen: '7k/8/8/8/8/8/4P3/4K3 b - - 0 60', played: 'h8g7', me: 'b' })).toBe('Remíza → prohra po 60… Kg7?');
   });
 
+  it('adresa cvičení snese jakékoli id partie', () => {
+    expect(ownRoute(base)).toBe('moje-gkpk17-2');
+    const odd = { ...base, id: 'https://x.cz/hra/5?a=1-12' };
+    expect(ownRoute(odd)).not.toMatch(/[/?#]/);
+    expect(findOwn([base, odd], ownRoute(odd))).toBe(odd);
+    expect(findOwn([base, odd], 'moje-gkpk17-2')).toBe(base);
+    expect(findOwn([base], 'mat-damou')).toBeUndefined();
+    expect(findOwn([base], undefined)).toBeUndefined();
+    expect(findOwn([base], 'moje-neni')).toBeUndefined();
+  });
+
   it('dlouhá výhra: stačí ji 10 tahů nepustit', () => {
     const t = ownTask(base);
     expect(t).toMatchObject({ id: 'moje-gkpk17-2', goal: 'win', moves: 10, fen: base.fen });
     expect(t.intro).toContain('12. 12. 2026');
     expect(t.intro).toContain('**42. e4?**');
     expect(t.intro).toContain('udrž ji 10 tahů');
-    expect(t.idea[1]).toBe('Výhra tu drží **42. e3** a ještě 1 další tah.');
+    expect(t.idea[1]).toBe('Výhru tu drží **42. e3** a ještě 1 další tah.');
   });
 
   it('krátká výhra se hraje do matu, remíza se drží', () => {
     const mate = ownTask({ ...base, mate: 6, keeps: 1 });
     expect(mate).toMatchObject({ goal: 'mate', moves: 9 });
-    expect(mate.idea[1]).toBe('Výhra tu drží jediný tah: **42. e3**.');
+    expect(mate.idea[1]).toBe('Výhru tu drží jediný tah: **42. e3**.');
+    expect(ownTask({ ...base, keeps: 4 }).idea[1]).toBe('Výhru tu drží **42. e3** a ještě 3 další tahy.');
     // bez známé vzdálenosti do matu se hraje „na udržení“
     expect(ownTask({ ...base, mate: undefined }).goal).toBe('win');
     const draw = ownTask({ ...base, from: 'draw', to: 'loss', keeps: 7 });
     expect(draw).toMatchObject({ goal: 'draw', moves: 10 });
     expect(draw.title).toContain('udrž remízu');
     expect(draw.idea[0]).toContain('prohraná');
-    expect(draw.idea[1]).toContain('a ještě 6 dalších tahů');
+    expect(draw.idea[1]).toBe('Remízu tu drží 7 tahů, například **42. e3**. Tah z partie mezi ně nepatří.');
   });
 
   it('uložený stav: nesmysly se zahodí, seznam je od nejnovější partie a má strop', () => {
