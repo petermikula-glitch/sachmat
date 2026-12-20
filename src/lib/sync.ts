@@ -5,6 +5,7 @@ import { kv } from './kv';
 import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
 import { mergeSyncedArchive } from './archivesync';
+import { mergeReplays } from './replay';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -546,6 +547,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       const cur = current && past.has(str(current.start)) ? null : current;
       return { current: cur, at: [str(a.at), str(b.at)].sort().at(-1) ?? '', past: [...past.values()].sort((x, y) => str((x as Obj).start).localeCompare(str((y as Obj).start))).slice(-12) };
     }
+    case 'sachmat.replays':
+      // „Přehraj si zlom znovu“: pokusy u každého momentu se sečtou (viz replay.ts)
+      return mergeReplays(a, b, base);
     default:
       // nastavení apod.: platí novější změna z jiného zařízení
       return undefined;
