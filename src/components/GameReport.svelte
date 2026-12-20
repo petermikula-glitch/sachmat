@@ -123,6 +123,10 @@
       <button class="walk" class:primary={!moments.length} onclick={onwalk}>▶ Projít partii s trenérem</button>
       <p class="muted small">Tah po tahu ti vysvětlím, co se v partii dělo, a u slabších tahů ukážu lepší.</p>
     {/if}
+  {:else}
+    <!-- partie skončila dřív, než trenér stihl ohodnotit jediný tah (např. vzdání hned po návratu k partii) -->
+    <h2>Hodnocení partie</h2>
+    <p class="muted">Není co hodnotit – v téhle partii není ohodnocený žádný tvůj tah.</p>
   {/if}
 </section>
 

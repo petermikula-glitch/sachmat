@@ -581,9 +581,11 @@
       return;
     }
     afterReview(outcome);
+    // bez jediného ohodnoceného tahu není na co odkazovat (karta hodnocení to řekne sama)
+    const reviewed = game.reviews.some((r) => r);
     say(
       'info',
-      [result, ...(ratingNote ? [ratingNote] : []), 'Hodnocení partie najdeš pod šachovnicí – můžeš si ji projít s trenérem.'],
+      [result, ...(ratingNote ? [ratingNote] : []), ...(reviewed ? ['Hodnocení partie najdeš pod šachovnicí – můžeš si ji projít s trenérem.'] : [])],
       'Konec partie',
       undefined,
       true,

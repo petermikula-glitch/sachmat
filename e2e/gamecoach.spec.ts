@@ -464,6 +464,29 @@ test('vzdání partie s trenérem: výsledek, statistiky, archiv, hodnocení; no
   expect(await state.settings(page)).toMatchObject({ color: 'b' });
 });
 
+test('vzdání bez jediného ohodnoceného tahu: karta hodnocení řekne, že není co hodnotit', async ({ page }) => {
+  // rozehraná partie bez rozborů (uložená tak, jak zůstane, když trenér žádný tah ohodnotit nestihl)
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
+  const report = page.locator('.report');
+  await expect(report.locator('h2')).toHaveText('Hodnocení partie');
+  await expect(report).toContainText('Není co hodnotit');
+  // žádná přesnost, řádky kategorií ani průchod s trenérem – není z čeho
+  await expect(report.locator('.acc')).toHaveCount(0);
+  await expect(report.locator('.rows')).toHaveCount(0);
+  await expect(report.getByRole('button')).toHaveCount(0);
+  // závěrečná rada neodkazuje na hodnocení, které není
+  const last = feed(page).locator('.msg').first();
+  await expect(last.locator('h3')).toHaveText('Konec partie');
+  await expect(last).toContainText('Vzdal ses.');
+  await expect(last).not.toContainText('Hodnocení partie najdeš');
+  // partie se i tak započítá; přesnost se bez ohodnocených tahů nepočítá
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, accuracyGames: 0 });
+});
+
 test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statistik', async ({ page }) => {
   await seed(page, { 'sachmat.settings': { ...QUIET, guard: 'blunder' }, 'sachmat.game': saved(QUIET_MOVES) });
   await open(page, 'hra');
