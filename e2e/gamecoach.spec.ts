@@ -35,6 +35,20 @@ const tool = (page: Page, name: string | RegExp) => page.locator('.toolbar').get
 /** označená pole na šachovnici (nepoužité prvky chessground jen schovává, proto jen viditelná) */
 const marked = (page: Page) => page.locator('cg-board square.marked:visible');
 
+/**
+ * Zdrží knihu zahájení, ze které „lidský“ soupeř vybírá tah: soupeř netáhne, dokud test knihu nepustí
+ * (vrácenou funkcí). Volej před otevřením stránky.
+ */
+async function holdBook(page: Page): Promise<() => void> {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route('**/data/book/*.json', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return release;
+}
+
 /** Ťukne na pole šachovnice (odpověď na otázku trenéra). */
 async function tap(page: Page, square: string) {
   const [x, y] = await squareCenter(page, square);
@@ -450,6 +464,29 @@ test('vzdání partie s trenérem: výsledek, statistiky, archiv, hodnocení; no
   expect(await state.settings(page)).toMatchObject({ color: 'b' });
 });
 
+test('vzdání bez jediného ohodnoceného tahu: karta hodnocení řekne, že není co hodnotit', async ({ page }) => {
+  // rozehraná partie bez rozborů (uložená tak, jak zůstane, když trenér žádný tah ohodnotit nestihl)
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
+  const report = page.locator('.report');
+  await expect(report.locator('h2')).toHaveText('Hodnocení partie');
+  await expect(report).toContainText('Není co hodnotit');
+  // žádná přesnost, řádky kategorií ani průchod s trenérem – není z čeho
+  await expect(report.locator('.acc')).toHaveCount(0);
+  await expect(report.locator('.rows')).toHaveCount(0);
+  await expect(report.getByRole('button')).toHaveCount(0);
+  // závěrečná rada neodkazuje na hodnocení, které není
+  const last = feed(page).locator('.msg').first();
+  await expect(last.locator('h3')).toHaveText('Konec partie');
+  await expect(last).toContainText('Vzdal ses.');
+  await expect(last).not.toContainText('Hodnocení partie najdeš');
+  // partie se i tak započítá; přesnost se bez ohodnocených tahů nepočítá
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, accuracyGames: 0 });
+});
+
 test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statistik', async ({ page }) => {
   await seed(page, { 'sachmat.settings': { ...QUIET, guard: 'blunder' }, 'sachmat.game': saved(QUIET_MOVES) });
   await open(page, 'hra');
@@ -486,6 +523,39 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   expect(await state.settings(page)).toMatchObject({ level: 4, opponentStyle: 'human', gameMode: 'coach', guard: 'mistake' });
   expect((await state.stats(page))?.games ?? 0).toBe(0);
   expect(await state.archive(page)).toHaveLength(0);
+});
+
+test('nová partie, zatímco soupeř vybírá tah: rozběhnuté hledání do nové partie netáhne', async ({ page }) => {
+  test.slow();
+  const release = await holdBook(page);
+  await seed(page, { 'sachmat.settings': { ...QUIET, color: 'b', opponentStyle: 'human' } });
+  await open(page, 'hra');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  // 1. partie černými: soupeř (bílý) hledá první tah v knize zahájení, která se „stahuje“
+  const searching = page.waitForRequest('**/data/book/*.json');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await searching;
+  await expect(status(page)).toContainText('Soupeř přemýšlí');
+  // 2. partie bílými ze stejné (výchozí) pozice: na tahu jsem já
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await dialog.getByRole('radio', { name: 'Bílé' }).check();
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  // hledání z první partie doběhne až teď – jeho tah (za bílého!) se musí zahodit
+  const loaded = page.waitForResponse('**/data/book/*.json');
+  release();
+  await (await loaded).finished();
+  await page.waitForTimeout(700);
+  expect(await game(page)).toMatchObject({ myColor: 'w', moves: [], result: null });
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  expect(await pieceAt(page, 'e2')).toContain('white pawn');
+  // nová partie běží normálně dál: můj tah a odpověď soupeře
+  await clickMove(page, 'e2', 'e4');
+  const g = await waitForMoves(page, 2);
+  expect(g.moves[0]).toBe('e2e4');
+  expect(g.moves).toHaveLength(2);
+  expect(g.reviews[0]).toMatchObject({ uci: 'e2e4' });
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).', { timeout: 20_000 });
 });
 
 test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovnání s rozborem', async ({ page }) => {
@@ -631,7 +701,7 @@ test('vyskakovací rady na telefonu: úvodní rada, hodnocení chyby s „Ukáza
   await expect(pop.locator('h3')).toContainText('Dxe5+ –');
   // za tah přišly dvě rady: hodnocení a tip k zahájení (dáma táhla podruhé)
   await expect(pop.locator('.count')).toHaveText('1/2');
-  // „Ukázat tah“ přepne šachovnici na pozici po tahu a zpět (až když soupeř odpověděl – do té doby je to poslední pozice)
+  // „Ukázat tah“ přepne šachovnici na pozici po tahu a zpět (tady až po odpovědi soupeře; před ní viz další test)
   await waitForMoves(page, BLUNDER_MOVES.length + 2);
   const show = pop.getByRole('button', { name: 'Ukázat tah' });
   await show.click();
@@ -664,6 +734,34 @@ test('vyskakovací rady na telefonu: úvodní rada, hodnocení chyby s „Ukáza
   await expect(feed(page).locator('.msg')).toHaveCount(1);
 });
 
+test('vyskakovací rada: „Ukázat tah“ ukáže tah i dřív, než soupeř odpoví', async ({ page }) => {
+  test.slow();
+  const release = await holdBook(page);
+  await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true }, 'sachmat.game': saved(BLUNDER_MOVES, { style: 'human' }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const n = BLUNDER_MOVES.length + 1;
+  const pop = page.locator('.coach-pop');
+  await clickMove(page, 'h5', 'e5');
+  await expect(pop.locator('h3')).toContainText('Dxe5+ –', { timeout: 45_000 });
+  // soupeř ještě neodpověděl (kniha zahájení se „stahuje“): rada patří k poslednímu tahu partie
+  expect((await game(page)).moves).toHaveLength(n);
+  await pop.getByRole('button', { name: 'Ukázat tah' }).click();
+  await expect(pop.getByRole('button', { name: 'Zpět do hry' })).toHaveAttribute('aria-pressed', 'true');
+  // šachovnice se přepne na prohlížení tahu: stavový řádek, šipky z rozboru a rozbor vedle šachovnice
+  await expect(status(page)).toContainText(`Prohlížíš tah ${n}.`);
+  await expect.poll(async () => (await arrows(page)).length).toBeGreaterThan(0);
+  await expect(page.locator('.side > article.msg.warn')).toContainText('Dxe5+');
+  // odpověď soupeře prohlížení neruší – zpět do hry vrací až tlačítko
+  release();
+  await waitForMoves(page, n + 1);
+  await expect(status(page)).toContainText(`Prohlížíš tah ${n}.`);
+  expect(await pieceAt(page, 'e5')).toContain('white queen');
+  await pop.getByRole('button', { name: 'Zpět do hry' }).click();
+  await expect(status(page)).not.toContainText('Prohlížíš tah');
+  await expect(pop.getByRole('button', { name: 'Ukázat tah' })).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hrozí?“', async ({ page }) => {
   test.slow();
   await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true, threatPrompt: true }, 'sachmat.game': saved(FORCED_MOVES, { startFen: FORCED_FEN }) });
@@ -683,9 +781,11 @@ test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hro
   await expect(feed(page).locator('.msg')).toHaveCount(2);
 });
 
-test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s trenérem z dané pozice', async ({ page }) => {
+test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s trenérem z dané pozice, výchozí nastavení se nemění', async ({ page }) => {
   test.slow();
-  await seed(page, { 'sachmat.settings': { ...QUIET, opponentStyle: 'engine' }, 'sachmat.game': saved(BLUNDER_MOVES) });
+  // výchozí pro nové partie: bílé, naostro s hodinami – partie z pozice na to nesmí sáhnout
+  const defaults = { color: 'w', level: 2, opponentStyle: 'engine', gameMode: 'real', realClock: '5+3' };
+  await seed(page, { 'sachmat.settings': { ...QUIET, ...defaults }, 'sachmat.game': saved(BLUNDER_MOVES) });
   await open(page, 'hra');
   await boardReady(page);
   await clickMove(page, 'h5', 'e5');
@@ -696,12 +796,22 @@ test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s tr
   await expect.poll(async () => (await game(page)).moves.length).toBe(0);
   const g = await game(page);
   expect(g.startFen).toContain(' b ');
+  // vždy s trenérem (bez hodin), i když je v okně nové partie zvoleno „naostro“
   expect(g).toMatchObject({ myColor: 'b', mode: 'coach', result: null, moves: [] });
+  expect(g.clock).toBeUndefined();
   expect(await flipped(page)).toBe(true);
   await expect(status(page)).toContainText('Jsi na tahu (černý).');
+  await expect(page.locator('.clocks')).toHaveCount(0);
+  await expect(page.locator('.toolbar button')).toHaveCount(6);
   await expect(feed(page).locator('.msg')).toHaveCount(1);
-  // výchozí barva pro další partie se tím nemění… (nastavení se ale ukládá s barvou z okna)
-  expect((await state.settings(page)).color).toBe('b');
+  await expect(feed(page).locator('.msg h3')).toHaveText('Partie s trenérem');
+  // uložené výchozí nastavení zůstává, jak bylo…
+  expect(await state.settings(page)).toMatchObject(defaults);
+  // …a okno nové partie dál nabízí výchozí volby, ne barvu a režim partie z pozice
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog.locator('label.mode.sel')).toContainText('Naostro');
+  await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeChecked();
 });
 
 test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a hraje se s trenérem', async ({ page }) => {
@@ -716,6 +826,7 @@ test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a h
   expect(g.result).toBeNull();
   // výchozí režim v nastavení zůstává „naostro“
   expect((await state.settings(page)).gameMode).toBe('real');
+  expect((await state.settings(page)).color).toBe('w');
   await expect(page.locator('.toolbar button')).toHaveCount(6);
   expect(await text(page, '.feed')).toContain('Partie s trenérem');
 });

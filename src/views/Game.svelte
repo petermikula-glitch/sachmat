@@ -222,7 +222,8 @@
       viewPly = null;
       popupView = false;
     } else {
-      selectPly(popup.ply);
+      // přímo daný půltah: selectPly by u posledního tahu (soupeř ještě neodpověděl) šachovnici nechalo „ve hře“
+      viewPly = popup.ply;
       popupView = true;
     }
   }
@@ -378,9 +379,19 @@
   }
 
   async function engineMove(fenNow: string) {
+    // hledání tahu patří partii, ve které začalo: když hráč mezitím založí novou, výsledek se zahodí
+    // (ve stejné pozici – typicky výchozí – by jinak soupeř táhl do nové partie, třeba i za hráče)
+    const no = gameNo;
     busy = 'engine';
     try {
-      const [a] = await Promise.all([opponentMove(() => game, fenNow, maiaDown), new Promise((r) => setTimeout(r, 350))]);
+      const [a] = await Promise.all([
+        opponentMove(game, fenNow, (note) => {
+          if (no === gameNo) maiaDown(note);
+        }),
+        new Promise((r) => setTimeout(r, 350)),
+      ]);
+      // nová partie má vlastní stav (kdo počítá, běžící motor) – staré hledání na něj nesahá
+      if (no !== gameNo) return;
       engineDown = false;
       // partie mezitím skončila (vzdání, čas) → soupeř už netáhne
       if (destroyed || game.result || !a.bestmove || liveFen !== fenNow) {
@@ -406,6 +417,7 @@
       analyseBefore();
       if (settings.threatPrompt || settings.askWhy) maybePromptThreat();
     } catch (e) {
+      if (no !== gameNo) return;
       busy = 'none';
       if ((e as Error).message === ENGINE_UNAVAILABLE || engine.unavailable) engineDown = true;
       else if ((e as Error).message !== 'zrušeno') console.error(e);
@@ -580,9 +592,11 @@
       return;
     }
     afterReview(outcome);
+    // bez jediného ohodnoceného tahu není na co odkazovat (karta hodnocení to řekne sama)
+    const reviewed = game.reviews.some((r) => r);
     say(
       'info',
-      [result, ...(ratingNote ? [ratingNote] : []), 'Hodnocení partie najdeš pod šachovnicí – můžeš si ji projít s trenérem.'],
+      [result, ...(ratingNote ? [ratingNote] : []), ...(reviewed ? ['Hodnocení partie najdeš pod šachovnicí – můžeš si ji projít s trenérem.'] : [])],
       'Konec partie',
       undefined,
       true,
@@ -796,10 +810,11 @@
   }
 
   function startNew(fenStart = START, fromPosition = false) {
-    // pozice z knížky či cvičení se hraje vždy s trenérem a nemění výchozí nastavení
+    // pozice (z knížky, cvičení, Editoru i „Zahrát si tuto pozici znovu“) se hraje vždy s trenérem a za stranu,
+    // která je v ní na tahu; nemění výchozí nastavení ani volby v okně nové partie
     const mode = fromPosition ? 'coach' : newMode;
     engine.newGame();
-    const color = newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
+    const color = fromPosition ? (fenStart.split(' ')[1] as 'w' | 'b') : newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
     if (!fromPosition) {
       settings.color = newColor;
       settings.level = newLevel;
@@ -872,9 +887,7 @@
 
   function playFromHere() {
     if (viewPly === null) return;
-    const f = positions.fens[viewPly];
-    newColor = f.split(' ')[1] as 'w' | 'b';
-    startNew(f);
+    startNew(positions.fens[viewPly], true);
   }
 
   onMount(() => {
@@ -896,7 +909,6 @@
             : 'Máš rozehranou partii. Zahrát si tuto pozici a rozehranou partii zahodit?',
         )
       ) {
-        newColor = f.split(' ')[1] as 'w' | 'b';
         startNew(f, true);
         if (note) say('tip', note.lines, note.title ?? 'Plán', undefined, true);
         return;
