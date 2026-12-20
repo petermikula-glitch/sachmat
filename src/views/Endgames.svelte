@@ -5,7 +5,8 @@
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { engine } from '../lib/engine';
-  import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
+  import { cz, parseUci, tryMove } from '../lib/chessutil';
+  import { BAND, scoreFor } from '../lib/winband';
   import { sound } from '../lib/sound';
   import { ENDGAMES } from '../content/endgames';
   import { endgameProgress, recordEndgame } from '../lib/training.svelte';
@@ -102,13 +103,13 @@
       return true;
     }
     // databáze koncovek má přednost před odhadem motoru
-    const winning = tb ? tb === 'win' : scoreForMe !== null && scoreForMe >= 90;
+    const winning = tb ? tb === 'win' : scoreForMe !== null && scoreForMe >= BAND.won;
     if ((eg.goal === 'promote' || eg.goal === 'win') && promotedNow && winning) {
       end(true, 'Pěšec se proměnil a výhra je jistá. Výborně!');
       return true;
     }
     if (eg.goal === 'draw') {
-      if (tb ? tb === 'loss' : scoreForMe !== null && scoreForMe <= 8) {
+      if (tb ? tb === 'loss' : scoreForMe !== null && scoreForMe <= BAND.lost) {
         end(false, `Pozice je teď ${tb ? 'podle databáze koncovek ' : ''}prohraná. Podívej se na ${ideaRef} a zkus to znovu.`);
         return true;
       }
@@ -156,18 +157,17 @@
       if (fens.length !== base) return;
       const tb = tbSide ? forPlayer(tbSide, r.chess.turn(), myColor) : null;
       exact = !!tb;
-      const line = a.lines[0];
-      const score = line ? winPct(line.score, myColor) : 50;
+      const score = scoreFor(a, myColor) ?? 50;
       const promotedNow = !!r.move.promotion;
       warning = '';
       if (judge(r.chess, promotedNow, score, tb)) return;
       if (warning) {
         /* judge prodloužil limit a nechal vlastní hlášku */
-      } else if (eg.goal !== 'draw' && (tb ? tb !== 'win' : score < 75))
+      } else if (eg.goal !== 'draw' && (tb ? tb !== 'win' : score < BAND.winning))
         warning = tb
           ? `Pozor, výhra utekla – podle databáze koncovek je to teď ${tb === 'draw' ? 'remíza' : 'prohra'}. Vrať tah a zkus jinou cestu.`
           : 'Pozor, výhra utekla – vrať tah a zkus jinou cestu.';
-      else if (eg.goal === 'draw' && !tb && score < 25) warning = 'Pozor, pozice se kazí – zvaž vrácení tahu.';
+      else if (eg.goal === 'draw' && !tb && score < BAND.slipping) warning = 'Pozor, pozice se kazí – zvaž vrácení tahu.';
       if (!a.bestmove) return;
       const e = tryMove(r.chess.fen(), a.bestmove)!;
       fens = [...fens, e.chess.fen()];
