@@ -5,6 +5,8 @@
   import Board from '../components/Board.svelte';
   import NewGameDialog from '../components/NewGameDialog.svelte';
   import GuardDialog from '../components/GuardDialog.svelte';
+  import TaskSheet from '../components/TaskSheet.svelte';
+  import { CoachTasks } from '../lib/coachTasks.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
@@ -31,19 +33,7 @@
   import { positionContext, gameContext } from '../lib/aicoach';
   import EvalGraph from '../components/EvalGraph.svelte';
   import { openingOf, type Opening } from '../lib/openings';
-  import SocraticPanel from '../components/SocraticPanel.svelte';
-  import CoachSheet from '../components/CoachSheet.svelte';
-  import {
-    threatQuiz,
-    threatAnswerOk,
-    moveFacts,
-    whyFeedback,
-    compareReflection,
-    REASONS,
-    type ThreatQuiz,
-    type MoveFacts,
-    type Reason,
-  } from '../lib/why';
+  import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
   import { archiveGame } from '../lib/archive.svelte';
@@ -151,13 +141,7 @@
   let reviewSignal = { cancelled: false };
 
   // ---- úkoly od trenéra: navádění otázkami, „Co hrozí?“, „Proč tento tah?“ ----
-  type Task =
-    | { kind: 'socratic'; fen: string; best: string }
-    | { kind: 'threat'; fen: string; quiz: ThreatQuiz; arrow: Arrow; result?: { ok: boolean; text: string } }
-    | { kind: 'why'; review: MoveReview; facts: MoveFacts; answer?: { ok: boolean; text: string } };
-  let task = $state<Task | null>(null);
-  let picked = $state<string[]>([]);
-  let taskShapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
+  const tasks = new CoachTasks();
   /** kolikrát se trenér v partii zeptal (nejvýš 4×) a u kterého tahu naposledy */
   let asked = 0;
   let lastAskPly = -99;
@@ -165,46 +149,6 @@
   let critical = false;
   let reminded = false;
   const MAX_ASK = 4;
-
-  function tapSquare(sq: string) {
-    if (!task || task.kind === 'why') return;
-    if (task.kind === 'threat' && task.result) return;
-    picked = picked.includes(sq) ? picked.filter((x) => x !== sq) : [...picked, sq];
-    // „Co hrozí?“ – stačí jedno ťuknutí, hned vyhodnotíme
-    if (task.kind === 'threat') answerThreat();
-  }
-
-  function closeTask() {
-    task = null;
-    picked = [];
-    taskShapes = [];
-  }
-
-  function answerThreat(giveUp = false) {
-    if (!task || task.kind !== 'threat') return;
-    const ok = !giveUp && threatAnswerOk(task.quiz, picked);
-    recordThinking('threat', ok);
-    task.result = {
-      ok,
-      text: (ok ? 'Správně, vidíš to! ' : giveUp ? '' : 'Tohle to není. ') + task.quiz.text,
-    };
-    taskShapes = [
-      { orig: task.arrow.orig, dest: task.arrow.dest, brush: 'red' },
-      ...task.quiz.answer.map((s) => ({ orig: s, brush: 'red' })),
-    ];
-  }
-
-  function answerWhy(reason: Reason) {
-    if (!task || task.kind !== 'why' || task.answer) return;
-    const fb = whyFeedback(task.review, reason, task.facts);
-    recordThinking('why', fb.ok);
-    task.answer = fb;
-  }
-
-  function finishWhy() {
-    if (!task || task.kind !== 'why') return;
-    closeTask();
-  }
 
   function revealSocratic(uci: string) {
     const m = parseUci(uci);
@@ -369,7 +313,7 @@
 
   async function onUserMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
     if (!myTurn) return;
-    if (task?.kind === 'threat') closeTask();
+    if (tasks.task?.kind === 'threat') tasks.close();
     const fenBefore = liveFen;
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fenBefore, uci);
@@ -416,7 +360,7 @@
         if (facts) {
           clearPopups();
           // otázka zůstane otevřená, ale soupeř mezitím normálně táhne
-          task = { kind: 'why', review, facts };
+          tasks.task = { kind: 'why', review, facts };
         }
       }
       critical = false;
@@ -538,15 +482,15 @@
       const afterMyError = !!myLast && (myLast.cls === 'inaccuracy' || myLast.cls === 'mistake' || myLast.cls === 'blunder');
       const canAsk =
         settings.askWhy && !afterMyError && asked < MAX_ASK && game.moves.length >= 8 && game.moves.length - lastAskPly >= 6;
-      if (t.arrow && canAsk && !task) {
+      if (t.arrow && canAsk && !tasks.task) {
         const quiz = threatQuiz(fenNow, `${t.arrow.orig}${t.arrow.dest}`);
         if (quiz) {
           asked++;
           lastAskPly = game.moves.length;
           critical = true;
           clearPopups();
-          picked = [];
-          task = { kind: 'threat', fen: fenNow, quiz, arrow: t.arrow };
+          tasks.picked = [];
+          tasks.task = { kind: 'threat', fen: fenNow, quiz, arrow: t.arrow };
           return;
         }
       }
@@ -612,10 +556,10 @@
     busy = 'coach';
     try {
       const a = await getBefore(liveFen);
-      if (settings.socraticHints && a.bestmove && !task && hintLevel === 0) {
-        picked = [];
-        taskShapes = [];
-        task = { kind: 'socratic', fen: liveFen, best: a.bestmove };
+      if (settings.socraticHints && a.bestmove && !tasks.task && hintLevel === 0) {
+        tasks.picked = [];
+        tasks.shapes = [];
+        tasks.task = { kind: 'socratic', fen: liveFen, best: a.bestmove };
         busy = 'none';
         return;
       }
@@ -681,7 +625,7 @@
       bumpDay('games');
     }
     save();
-    closeTask();
+    tasks.close();
     if (game.mode === 'real' && !game.reviewed) {
       say('info', [result, ...(ratingNote ? [ratingNote] : []), 'Teď partii rozeberu tah po tahu – hodnocení najdeš pod šachovnicí.'], 'Konec partie', undefined, true);
       void runFullReview();
@@ -957,7 +901,7 @@
     liveScore = null;
     threatReady = null;
     opening = null;
-    closeTask();
+    tasks.close();
     reflect = null;
     asked = 0;
     lastAskPly = -99;
@@ -1181,12 +1125,12 @@
         <Board
           {fen}
           {orientation}
-          movable={viewPly === null && myTurn && !(task && task.kind !== 'threat') && !(task?.kind === 'threat' && !task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
+          movable={viewPly === null && myTurn && !(tasks.task && tasks.task.kind !== 'threat') && !(tasks.task?.kind === 'threat' && !tasks.task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
           lastMove={positions.lasts[ply]}
-          shapes={task ? taskShapes : shapes}
-          marked={task ? picked : marked}
+          shapes={tasks.task ? tasks.shapes : shapes}
+          marked={tasks.task ? tasks.picked : marked}
           onmove={onUserMove}
-          onselect={tapSquare}
+          onselect={(sq) => tasks.tap(sq)}
           onswipe={(d) => step(d)}
         />
       </div>
@@ -1208,7 +1152,7 @@
         <strong>{game.result}</strong>
       {:else if viewPly !== null}
         Prohlížíš tah {viewPly}. <button class="link" onclick={() => (viewPly = null)}>Zpět do hry</button>
-      {:else if task?.kind === 'why'}
+      {:else if tasks.task?.kind === 'why'}
         Odpověz trenérovi pod šachovnicí.
       {:else if busy === 'coach'}
         <span class="dot"></span> Trenér se dívá na tah…
@@ -1342,7 +1286,7 @@
   </div>
 </section>
 
-{#if popup && !guard && !showNew && !reflect && !task}
+{#if popup && !guard && !showNew && !reflect && !tasks.task}
   {#key popup.id}
     <CoachPopup
       kind={popup.kind}
@@ -1361,36 +1305,8 @@
   {/key}
 {/if}
 
-{#if task && !guard && !showNew}
-  <CoachSheet
-    title={task.kind === 'socratic' ? 'Naveď mě' : task.kind === 'threat' ? 'Co ti hrozí?' : 'Proč tento tah?'}
-    anchor=".game .board-row"
-  >
-    {#if task.kind === 'socratic'}
-      <SocraticPanel plain fen={task.fen} best={task.best} bind:picked bind:shapes={taskShapes} onclose={closeTask} onreveal={revealSocratic} />
-    {:else if task.kind === 'threat'}
-      {#if !task.result}
-        <p>Soupeř zahrál <strong>{positions.sans[positions.sans.length - 1]}</strong>. Co ti teď hrozí? Ťukni na ohroženou figuru nebo na pole, kam soupeř chce táhnout.</p>
-        <div class="row">
-          <button onclick={() => answerThreat(true)}>Nevím</button>
-        </div>
-      {:else}
-        <p class={task.result.ok ? 'good-text' : 'bad-text'}>{task.result.text}</p>
-        <p class="muted small">Teď najdi tah, který hrozbu řeší – nebo něco ještě silnějšího.</p>
-        <div class="row"><button class="primary" onclick={closeTask}>Jdu táhnout</button></div>
-      {/if}
-    {:else}
-      {#if !task.answer}
-        <p>Kritická chvíle. Proč jsi zahrál <strong>{task.review.san}</strong>?</p>
-        <div class="reasons">
-          {#each REASONS as r}<button onclick={() => answerWhy(r.id)}>{r.label}</button>{/each}
-        </div>
-      {:else}
-        <p class={task.answer.ok ? 'good-text' : 'bad-text'}>{task.answer.text}</p>
-        <div class="row"><button class="primary" onclick={finishWhy}>Pokračovat</button></div>
-      {/if}
-    {/if}
-  </CoachSheet>
+{#if tasks.task && !guard && !showNew}
+  <TaskSheet {tasks} task={tasks.task} anchor=".game .board-row" lastSan={positions.sans[positions.sans.length - 1]} onreveal={revealSocratic} />
 {/if}
 
 {#if reflect && !showNew}
@@ -1772,14 +1688,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .reasons {
-    display: grid;
-    gap: 0.35rem;
-  }
-  .reasons button {
-    text-align: left;
-    justify-content: flex-start;
   }
   .row {
     display: flex;
