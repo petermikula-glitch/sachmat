@@ -188,6 +188,22 @@ export function legalPolicy(fen: string, logits: ArrayLike<number>): MoveProb[] 
   return out.sort((a, b) => b.p - a.p);
 }
 
+/** Výpočet sítě: vstup (viz encodeHistory) a rating hráče na tahu a jeho soupeře → 4352 logitů. */
+export type Infer = (input: Float32Array, elo: number, oppElo: number) => Promise<ArrayLike<number>>;
+
+/**
+ * Jak často který tah v pozici hrají lidé dané síly: legální tah (UCI) → pravděpodobnost, bez losování.
+ * Pozice je ta po odehrání `moves` z `startFen`; předchozí pozice partie jdou do sítě jako historie.
+ * Klíče jsou seřazené od nejčastějšího tahu, součet je 1; pozice bez legálního tahu → prázdný objekt.
+ * Nelegální tah v zápisu → výjimka.
+ */
+export async function gameMoveProbs(startFen: string, moves: string[], elo: number, infer: Infer): Promise<Record<string, number>> {
+  const fens = gameFens(startFen, moves);
+  const rating = eloInput(elo);
+  const logits = await infer(encodeHistory(fens), rating, rating);
+  return Object.fromEntries(legalPolicy(fens[fens.length - 1], logits).map((m) => [m.uci, m.p]));
+}
+
 export interface Sampling {
   /** 0 = vždy nejpravděpodobnější tah; 1 = přesně podle sítě; mezi tím se potlačují málo pravděpodobné tahy */
   temperature: number;

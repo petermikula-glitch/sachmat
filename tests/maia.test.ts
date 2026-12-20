@@ -22,9 +22,11 @@ import {
   legalMoves,
   legalPolicy,
   sampleMove,
+  gameMoveProbs,
+  type Infer,
   type MoveProb,
 } from '../src/lib/maiaCodec';
-import { MAIA_MODEL, MAIA_SAMPLING } from '../src/lib/maia';
+import { MAIA_MODEL, MAIA_SAMPLING, MaiaError, maiaLocal, maiaMoveProbs, maiaState } from '../src/lib/maia';
 
 interface RefPosition {
   name: string;
@@ -210,6 +212,47 @@ describe('legální tahy a výběr', () => {
   });
 });
 
+describe('pravděpodobnosti tahů bez losování (gameMoveProbs, maiaMoveProbs)', () => {
+  const START = new Chess().fen();
+
+  it('síť dostane pozici po odehraných tazích s historií a oříznutý rating; vrací jen legální tahy od nejčastějšího', async () => {
+    const seen: { input: Float32Array; elo: number; oppElo: number }[] = [];
+    const logits = new Float32Array(POLICY_SIZE).fill(40); // nelegální tahy mají obří hodnotu
+    const moves = ['e2e4', 'e7e5', 'g1f3'];
+    const fen = gameFens(START, moves).at(-1)!;
+    for (const m of legalMoves(fen)) logits[m.index] = 0;
+    logits[moveIndex('b8c6', 'b')] = 3;
+    logits[moveIndex('g8f6', 'b')] = 2;
+    const infer: Infer = async (input, elo, oppElo) => {
+      seen.push({ input, elo, oppElo });
+      return logits;
+    };
+    const probs = await gameMoveProbs(START, moves, 100, infer);
+    expect(seen.length).toBe(1);
+    expect(seen[0].input).toEqual(encodeHistory(gameFens(START, moves)));
+    expect(seen[0].input).not.toEqual(encodeHistory([fen]));
+    expect(seen[0]).toMatchObject({ elo: ELO_MIN, oppElo: ELO_MIN });
+    expect(Object.keys(probs).sort()).toEqual(legalMoves(fen).map((m) => m.uci).sort());
+    expect(Object.keys(probs).slice(0, 2)).toEqual(['b8c6', 'g8f6']);
+    expect(Object.values(probs).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+    expect(probs.b8c6 / probs.g8f6).toBeCloseTo(Math.E, 4);
+    // proměna má vlastní tah pro každou figuru, mat nemá žádný tah, nelegální zápis se odmítne
+    const promo = await gameMoveProbs('8/4P1k1/8/8/8/8/8/4K3 w - - 0 1', [], 1500, async () => new Float32Array(POLICY_SIZE));
+    expect(Object.keys(promo)).toEqual(expect.arrayContaining(['e7e8q', 'e7e8r', 'e7e8b', 'e7e8n']));
+    expect(await gameMoveProbs(START, ['f2f3', 'e7e5', 'g2g4', 'd8h4'], 1500, infer)).toEqual({});
+    await expect(gameMoveProbs(START, ['e2e5'], 1500, infer)).rejects.toThrow();
+  });
+
+  it('bez načteného modelu se nic nepočítá, nenačítá ani nestahuje', async () => {
+    expect(maiaState().status).toBe('idle');
+    expect(await maiaLocal()).toBe(false);
+    const err = await maiaMoveProbs(START, ['e2e4'], 1500).catch((e) => e);
+    expect(err).toBeInstanceOf(MaiaError);
+    expect((err as MaiaError).reason).toBe('missing');
+    expect(maiaState().status).toBe('idle');
+  });
+});
+
 describe('model v běhovém prostředí ONNX (WebAssembly)', () => {
   type Session = { run: (feeds: Record<string, unknown>) => Promise<Record<string, { data: Float32Array }>>; inputNames: readonly string[] };
   let ort: typeof import('onnxruntime-web/wasm');
@@ -258,6 +301,36 @@ describe('model v běhovém prostředí ONNX (WebAssembly)', () => {
         }
       }
     expect(worst).toBeLessThan(0.005);
+  });
+
+  it('gameMoveProbs: pravděpodobnosti legálních tahů sedí s původním modelem a berou v úvahu historii partie', async () => {
+    const infer: Infer = async (input, elo, oppElo) =>
+      (
+        await session.run({
+          history: new ort.Tensor('float32', input, [1, 64, 96]),
+          elo_self: new ort.Tensor('float32', Float32Array.of(elo), [1]),
+          elo_oppo: new ort.Tensor('float32', Float32Array.of(oppElo), [1]),
+        })
+      ).logits_move.data;
+    let withHistory = 0;
+    let historyMatters = 0;
+    for (const p of ref.positions)
+      for (const elo of [1100, 1900]) {
+        const probs = await gameMoveProbs(p.startFen, p.moves, elo, infer);
+        expect(Object.keys(probs).sort(), p.name).toEqual(Object.keys(p.legal).sort());
+        const values = Object.values(probs);
+        expect(values.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 5);
+        expect(values, p.name).toEqual([...values].sort((a, b) => b - a));
+        for (const [uci, prob] of p.policy[String(elo)]) expect(Math.abs(probs[uci] - prob), `${p.name} (${elo}) ${uci}`).toBeLessThan(0.005);
+        if (!p.moves.length) continue;
+        // stejná pozice bez předchozích tahů: síť dostane jiný vstup a odhad se (aspoň někde) liší
+        withHistory++;
+        const alone = await gameMoveProbs(gameFens(p.startFen, p.moves).at(-1)!, [], elo, infer);
+        expect(Object.keys(alone).sort()).toEqual(Object.keys(probs).sort());
+        if (Object.keys(probs).some((uci) => Math.abs(probs[uci] - alone[uci]) > 0.01)) historyMatters++;
+      }
+    expect(withHistory).toBeGreaterThan(4);
+    expect(historyMatters).toBeGreaterThan(withHistory / 2);
   });
 
   it('hraje rozumně a liší se podle síly', async () => {

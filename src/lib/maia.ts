@@ -7,8 +7,14 @@
 // worker se ukončí a tah zahraje běžný „lidský“ soupeř (to už řeší volající, viz Game.svelte).
 //
 // Model: public/maia/maia3-5m-history-w16.onnx (původ, licence a kontrolní součty v public/maia/NOTICE.md).
-import { encodeHistory, eloInput, gameFens, legalPolicy, sampleMove, type MoveProb, type Sampling } from './maiaCodec';
+//
+// Stejná síť umí říct i to, jak často lidé dané síly hrají který tah (maiaMoveProbs) – z toho je v rozboru
+// partie věta „Jak častá je tahle chyba u hráčů tvé úrovně?“. Ani ta sama nic nestahuje: počítá, jen když
+// je model načtený; jestli ho zařízení už má uložený, řekne maiaLocal().
+import { encodeHistory, eloInput, gameFens, gameMoveProbs, legalPolicy, sampleMove, type MoveProb, type Sampling } from './maiaCodec';
 import type { LoadRequest, MaiaReply, RunRequest } from './maia.worker';
+// adresa běhového prostředí (stejný soubor načítá worker) – jen kvůli dotazu do mezipaměti v maiaLocal()
+import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 
 /** model sítě: soubor, velikost a kontrolní součet (hlídá se po stažení i v testech) */
 export const MAIA_MODEL: Omit<LoadRequest, 'type'> = {
@@ -17,6 +23,9 @@ export const MAIA_MODEL: Omit<LoadRequest, 'type'> = {
   modelSha256: '9f0c6496ac83cf7ae20b323734069ed87943fd766ad6483ca9feb89c1b3ea0b6',
   runtimeBytes: 14_848_852,
 };
+
+/** mezipaměť (Cache Storage) se soubory Maii – stejný název jako v maia.worker.ts, který ji plní */
+const MAIA_CACHE = 'maia-v1';
 
 /** kolik se napoprvé přibližně stáhne (model + zabalené běhové prostředí), v MB – pro text v aplikaci */
 export const MAIA_DOWNLOAD_MB = 14;
@@ -51,10 +60,10 @@ export interface MaiaState {
   error: string | null;
 }
 
-/** Proč Maia tah nezahrála: 'loading' = ještě se načítá, jinak chyba. */
+/** Proč Maia tah nezahrála: 'loading' = ještě se načítá, 'missing' = model není načtený (a nikdo o něj nežádal), jinak chyba. */
 export class MaiaError extends Error {
   constructor(
-    public reason: 'loading' | 'unsupported' | 'failed' | 'timeout',
+    public reason: 'loading' | 'missing' | 'unsupported' | 'failed' | 'timeout',
     message?: string,
   ) {
     super(message ?? reason);
@@ -84,7 +93,9 @@ export const maiaDebug: {
   failures: string[];
   /** poslední načtení: celkem ms, z toho soubory (síť nebo mezipaměť); zbytek je příprava sítě */
   load: { ms: number; filesMs: number; cached: boolean } | null;
-} = { state, picks: [], failures: [], load: null };
+  /** dotazy „jak často se tenhle tah hraje“ (maiaMoveProbs): počet a doba výpočtu sítě posledního a nejdelšího v ms */
+  probs: { calls: number; lastMs: number; maxMs: number };
+} = { state, picks: [], failures: [], load: null, probs: { calls: 0, lastMs: 0, maxMs: 0 } };
 (globalThis as { __sachmatMaia?: typeof maiaDebug }).__sachmatMaia = maiaDebug;
 
 function set(patch: Partial<MaiaState>) {
@@ -127,14 +138,15 @@ function fail(status: 'failed' | 'unsupported', message: string): MaiaError {
 }
 
 /**
- * Načte model a běhové prostředí (z mezipaměti, jinak ze sítě). Volá se, až když si hráč Maiu vybere.
- * Opakované volání vrací totéž načítání; po neúspěchu se nové zkusí nejdřív za půl minuty.
+ * Načte model a běhové prostředí (z mezipaměti, jinak ze sítě). Volá se, až když si hráč Maiu vybere
+ * (nebo o stažení požádá v rozboru partie). Opakované volání vrací totéž načítání; po neúspěchu se nové
+ * zkusí nejdřív za půl minuty – ledaže o něj hráč výslovně požádal (`force`, tlačítko „Zkusit znovu“).
  */
-export function loadMaia(): Promise<void> {
+export function loadMaia(force = false): Promise<void> {
   if (state.status === 'ready' && worker) return Promise.resolve();
   if (loading) return loading;
   if (state.status === 'unsupported') return Promise.reject(new MaiaError('unsupported', state.error ?? undefined));
-  if (state.status === 'failed' && Date.now() - failedAt < RETRY_AFTER_MS)
+  if (state.status === 'failed' && !force && Date.now() - failedAt < RETRY_AFTER_MS)
     return Promise.reject(new MaiaError('failed', state.error ?? undefined));
   if (typeof Worker === 'undefined' || typeof WebAssembly !== 'object')
     return Promise.reject(fail('unsupported', 'prohlížeč neumí Web Worker nebo WebAssembly'));
@@ -216,18 +228,9 @@ function infer(input: Float32Array, elo: number, oppElo: number): Promise<{ logi
   });
 }
 
-/**
- * Rozdělení pravděpodobnosti přes legální tahy pozice podle Maii (od nejpravděpodobnějšího).
- * @param fen aktuální pozice
- * @param elo síla hráče na tahu (rating; ořízne se na rozsah sítě)
- * @param history předchozí pozice partie (FEN, od nejstarší po poslední před `fen`); síť jich využije 7
- * @param oppElo síla soupeře hráče na tahu (výchozí: stejná)
- */
-export async function maiaPolicy(fen: string, elo: number, history: string[] = [], oppElo = elo): Promise<{ policy: MoveProb[]; ms: number }> {
-  // Ještě se stahuje → tento tah nečeká déle než limit, načítání běží dál na pozadí.
-  await timeout(loadMaia(), LOAD_WAIT_MS, () => new MaiaError('loading'));
-  const input = encodeHistory([...history, fen]);
-  const { logits, ms } = await timeout(infer(input, eloInput(elo), eloInput(oppElo)), INFER_TIMEOUT_MS, () => {
+/** Jeden výpočet načtené sítě s hlídáním času (vstup viz encodeHistory, ratingy už oříznuté). */
+async function run(input: Float32Array, elo: number, oppElo: number): Promise<{ logits: Float32Array; ms: number }> {
+  const out = await timeout(infer(input, elo, oppElo), INFER_TIMEOUT_MS, () => {
     // Když výpočet neodpoví, worker je zaseknutý nebo uspaný (iOS na pozadí) → ukončit;
     // příští tah si ho spustí znovu a model vezme z mezipaměti.
     const message = 'výpočet neodpověděl včas';
@@ -242,7 +245,55 @@ export async function maiaPolicy(fen: string, elo: number, history: string[] = [
     return err;
   });
   timeouts = 0;
+  return out;
+}
+
+/**
+ * Rozdělení pravděpodobnosti přes legální tahy pozice podle Maii (od nejpravděpodobnějšího).
+ * @param fen aktuální pozice
+ * @param elo síla hráče na tahu (rating; ořízne se na rozsah sítě)
+ * @param history předchozí pozice partie (FEN, od nejstarší po poslední před `fen`); síť jich využije 7
+ * @param oppElo síla soupeře hráče na tahu (výchozí: stejná)
+ */
+export async function maiaPolicy(fen: string, elo: number, history: string[] = [], oppElo = elo): Promise<{ policy: MoveProb[]; ms: number }> {
+  // Ještě se stahuje → tento tah nečeká déle než limit, načítání běží dál na pozadí.
+  await timeout(loadMaia(), LOAD_WAIT_MS, () => new MaiaError('loading'));
+  const { logits, ms } = await run(encodeHistory([...history, fen]), eloInput(elo), eloInput(oppElo));
   return { policy: legalPolicy(fen, logits), ms };
+}
+
+/**
+ * Má zařízení Maiu u sebe – je načtená, nebo jsou model i běhové prostředí uložené v mezipaměti?
+ * Pak ji loadMaia() připraví bez stahování. Jen se ptá: nic nestahuje ani nenačítá.
+ */
+export async function maiaLocal(): Promise<boolean> {
+  if (state.status === 'ready' && worker) return true;
+  try {
+    // když mezipaměť neexistuje, has() ji na rozdíl od open() nezaloží
+    if (typeof caches === 'undefined' || !(await caches.has(MAIA_CACHE))) return false;
+    const cache = await caches.open(MAIA_CACHE);
+    const hits = await Promise.all([cache.match(MAIA_MODEL.modelUrl), cache.match(wasmUrl)]);
+    return hits.every(Boolean);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Jak často lidé dané síly hrají který tah: legální tah (UCI) → pravděpodobnost podle Maii, od nejčastějšího,
+ * součet 1. Pozice je ta po odehrání `moves` (UCI) z `startFen`; předchozí tahy partie síť bere v úvahu.
+ * Nelosuje se. Sama nic nestahuje ani nenačítá: když model není připravený, odmítne se s MaiaError
+ * ('loading' = právě se načítá, 'missing' = načíst ho musí volající přes loadMaia()).
+ * @param elo síla hráče na tahu i jeho soupeře (rating; ořízne se na rozsah sítě)
+ */
+export async function maiaMoveProbs(startFen: string, moves: string[], elo: number): Promise<Record<string, number>> {
+  if (state.status !== 'ready' || !worker) throw new MaiaError(state.status === 'loading' ? 'loading' : 'missing', 'model není načtený');
+  return gameMoveProbs(startFen, moves, elo, async (input, self, oppo) => {
+    const { logits, ms } = await run(input, self, oppo);
+    const t = maiaDebug.probs;
+    maiaDebug.probs = { calls: t.calls + 1, lastMs: ms, maxMs: Math.max(t.maxMs, ms) };
+    return logits;
+  });
 }
 
 /**
