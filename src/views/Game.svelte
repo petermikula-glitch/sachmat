@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { keepAwake, isTyping } from '../lib/device';
-  import { Chess, type Square } from 'chess.js';
+  import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
@@ -18,7 +18,7 @@
     type MoveReview,
     type Arrow,
   } from '../lib/coach';
-  import { cz, nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
+  import { nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
@@ -55,36 +55,29 @@
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
   import { MAX_MOVE_MS, hastyNudge } from '../lib/tempo';
-
-  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
-  interface SavedGame {
-    startFen: string;
-    moves: string[];
-    myColor: 'w' | 'b';
-    level: number;
-    reviews: (MoveReview | null)[];
-    result: string | null;
-    tips: string[];
-    counted: boolean;
-    /** šance bílého (0–100) po každém tahu – graf partie */
-    evals?: (number | null)[];
-    /** styl soupeře: Stockfish s omezenou silou, nebo „lidský“ */
-    style?: 'engine' | 'human' | 'maia';
-    /** s trenérem (rady, varování), nebo naostro (bez pomoci, rozbor až po partii) */
-    mode?: 'coach' | 'real';
-    outcome?: 'win' | 'loss' | 'draw';
-    /** naostro: rozbor celé partie po skončení je hotový */
-    reviewed?: boolean;
-    /** přesnost a historie partie už jsou zapsané ve statistikách */
-    recorded?: boolean;
-    /** čas posledního uložení (ms) */
-    at?: number;
-    /** naostro na čas: zbývající čas (ms) a přídavek za tah */
-    clock?: { me: number; opp: number; inc: number; label: string };
-    /** čas nad vlastními tahy (ms, podle půltahu; soupeřovy tahy null) */
-    times?: (number | null)[];
-  }
+  import {
+    START,
+    CLOCKS,
+    loadGame,
+    clockFor,
+    fmtClock,
+    buildPositions,
+    movePairs as pairMoves,
+    moveLabel as labelMove,
+    undoTarget,
+    gameOverResult,
+    isRated,
+    ratingDelta,
+    accuracy,
+    seedEvals,
+    finalEval,
+    cpFromWin,
+    archiveOpponent,
+    pgnOpponent,
+    introMessage,
+    type SavedGame,
+    type Outcome,
+  } from '../lib/game';
 
   interface Msg {
     id: number;
@@ -93,15 +86,6 @@
     lines: string[];
     ply?: number;
     action?: 'threat';
-  }
-
-  function loadGame(): SavedGame | null {
-    try {
-      const raw = localStorage.getItem('sachmat.game');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
   }
 
   let game = $state<SavedGame>(
@@ -148,21 +132,10 @@
   const live = $derived(real && !game.result);
 
   // ---------- hodiny (jen naostro) ----------
-  const CLOCKS: { id: string; label: string; min: number; inc: number }[] = [
-    { id: 'none', label: 'Bez hodin', min: 0, inc: 0 },
-    { id: '5+3', label: '5 + 3', min: 5, inc: 3 },
-    { id: '10+5', label: '10 + 5', min: 10, inc: 5 },
-    { id: '15+10', label: '15 + 10', min: 15, inc: 10 },
-    { id: '30+0', label: '30 min', min: 30, inc: 0 },
-  ];
   let newClock = $state(settings.realClock ?? '15+10');
   /** můj zbývající čas v ms (běží jen, když jsem na tahu a aplikace je vidět) */
   let myMs = $state(0);
   let oppMs = $state(0);
-  const fmtClock = (ms: number) => {
-    const t = Math.max(0, Math.ceil(ms / 1000));
-    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  };
   /** průchod dohranou partií s trenérem */
   let walk = $state(false);
   /** naostro: průběh rozboru celé partie [hotovo, celkem] */
@@ -245,11 +218,7 @@
     hintLevel = 3;
   }
 
-  function moveLabel(i: number): string {
-    const startB = game.startFen.split(' ')[1] === 'b';
-    const k = i + (startB ? 1 : 0);
-    return `${Math.floor(k / 2) + 1}.${k % 2 ? '..' : ''} ${positions.sans[i] ?? ''}`;
-  }
+  const moveLabel = (i: number) => labelMove(game.startFen, i, positions.sans[i]);
 
   // ---- sebereflexe po partii ----
   let reflect = $state<{ guess: number | null | undefined; surprise: Surprise | null; note: string; result: ReflectionResult | null } | null>(null);
@@ -271,19 +240,7 @@
   let beforeFen = '';
   let beforePromise: Promise<Analysis> | null = null;
 
-  const positions = $derived.by(() => {
-    const c = new Chess(game.startFen);
-    const fens = [c.fen()];
-    const sans: string[] = [];
-    const lasts: ([string, string] | null)[] = [null];
-    for (const u of game.moves) {
-      const m = c.move(parseUci(u));
-      fens.push(c.fen());
-      sans.push(cz(m.san));
-      lasts.push([m.from, m.to]);
-    }
-    return { fens, sans, lasts, over: c.isGameOver(), chess: c };
-  });
+  const positions = $derived(buildPositions(game.startFen, game.moves));
 
   const ply = $derived(viewPly ?? game.moves.length);
   const fen = $derived(positions.fens[ply]);
@@ -733,29 +690,13 @@
 
   function checkEnd(): boolean {
     // instance s celou historií tahů – jinak by se nepoznalo trojí opakování pozice
-    const c = positions.chess;
-    if (!c.isGameOver()) return false;
-    let result: string;
-    let outcome: 'win' | 'loss' | 'draw';
-    if (c.isCheckmate()) {
-      const loser = c.turn();
-      outcome = loser === game.myColor ? 'loss' : 'win';
-      result = outcome === 'win' ? 'Vyhrál jsi matem!' : 'Prohrál jsi – mat.';
-    } else {
-      outcome = 'draw';
-      result = c.isStalemate()
-        ? 'Remíza – pat.'
-        : c.isThreefoldRepetition()
-          ? 'Remíza – trojí opakování pozice.'
-          : c.isInsufficientMaterial()
-            ? 'Remíza – nedostatek materiálu.'
-            : 'Remíza – 50 tahů bez braní a tahu pěšcem.';
-    }
-    finish(result, outcome);
+    const end = gameOverResult(positions.chess, game.myColor);
+    if (!end) return false;
+    finish(end.result, end.outcome);
     return true;
   }
 
-  function finish(result: string, outcome: 'win' | 'loss' | 'draw') {
+  function finish(result: string, outcome: Outcome) {
     game.result = result;
     game.outcome = outcome;
     if (!game.counted) {
@@ -786,7 +727,7 @@
   }
 
   /** Po rozboru: přesnost, historie partií, (naostro) chyby do opakování, sebereflexe. */
-  function afterReview(outcome: 'win' | 'loss' | 'draw') {
+  function afterReview(outcome: Outcome) {
     if (!game.recorded) {
       game.recorded = true;
       const mine = game.reviews.filter((r): r is MoveReview => !!r);
@@ -823,7 +764,7 @@
       myColor: game.myColor,
       result: game.result,
       outcome: game.outcome ?? 'draw',
-      opponent: `${game.style === 'engine' ? 'Počítač' : game.style === 'maia' ? 'Maia' : 'Lidský soupeř'} · ${LEVELS[game.level]?.label ?? ''}`,
+      opponent: archiveOpponent(game),
       opening: opening?.name,
       reviews: $state.snapshot(game.reviews) as (MoveReview | null)[],
       evals: game.evals ? $state.snapshot(game.evals) : undefined,
@@ -882,13 +823,9 @@
    * Odhad ratingu z partií s trenérem (Elo proti síle soupeře) a případně
    * přizpůsobení síly soupeře. Počítají se jen partie od začátku s aspoň 10 tahy.
    */
-  function updateRating(outcome: 'win' | 'loss' | 'draw'): string {
-    if (game.startFen !== START || game.moves.length < 20) return '';
-    const opp = LEVELS[game.level]?.rating ?? 1200;
-    const score = outcome === 'win' ? 1 : outcome === 'draw' ? 0.5 : 0;
-    const expected = 1 / (1 + Math.pow(10, (opp - stats.gameRating) / 400));
-    const k = stats.games <= 10 ? 60 : 30;
-    const delta = Math.round(k * (score - expected));
+  function updateRating(outcome: Outcome): string {
+    if (!isRated(game)) return '';
+    const delta = ratingDelta(stats.gameRating, LEVELS[game.level]?.rating ?? 1200, outcome, stats.games);
     stats.gameRating = Math.max(400, stats.gameRating + delta);
     // kolik partií se do odhadu opravdu započítalo (krátké partie a partie z pozic se nepočítají)
     stats.ratedGames = (stats.ratedGames ?? Math.max(0, stats.games - 1)) + 1;
@@ -911,22 +848,16 @@
   async function computeEvals() {
     if (evalBusy || game.moves.length < 4) return;
     const fens = positions.fens;
-    const ev: (number | null)[] = game.evals?.length === fens.length ? [...game.evals] : fens.map(() => null);
-    ev[0] ??= 50;
     // hodnocení z rozboru mých tahů už máme
-    game.reviews.forEach((r, i) => {
-      if (r?.scoreAfter && ev[i + 1] === null) ev[i + 1] = winPct(r.scoreAfter, 'w');
-    });
+    const ev = seedEvals(fens.length, game.evals, game.reviews);
     game.evals = ev;
     evalBusy = true;
     const no = gameNo;
     try {
       for (let i = 1; i < fens.length; i++) {
         if (ev[i] !== null) continue;
-        const c = new Chess(fens[i]);
-        if (c.isCheckmate()) ev[i] = c.turn() === 'w' ? 0 : 100;
-        else if (c.isGameOver()) ev[i] = 50;
-        else {
+        ev[i] = finalEval(fens[i]);
+        if (ev[i] === null) {
           const a = await engine.analyse(fens[i], { depth: 10, movetime: 250 });
           const sc = a.lines[0]?.score;
           ev[i] = sc ? winPct(sc, 'w') : 50;
@@ -971,11 +902,6 @@
     if (text) say('tip', [text], 'Trenér si pamatuje', undefined, true);
   });
 
-  function accuracy(list: MoveReview[]): number {
-    if (!list.length) return 0;
-    return Math.round(list.reduce((s, r) => s + r.accuracy, 0) / list.length);
-  }
-
   function summary() {
     const mine = game.reviews.filter((r): r is MoveReview => !!r);
     return {
@@ -998,14 +924,8 @@
     if (busy !== 'none' || guard || game.mode === 'real') return;
     engine.cancelAll();
     // vrátit až po poslední vlastní tah
-    let n = game.moves.length;
-    if (!n) return;
-    const startTurn = game.startFen.split(' ')[1];
-    const colorOf = (i: number) => ((i % 2 === 0) === (startTurn === 'w') ? 'w' : 'b');
-    do {
-      n--;
-    } while (n > 0 && colorOf(n) !== game.myColor);
-    if (colorOf(n) !== game.myColor) return;
+    const n = undoTarget(game.startFen, game.moves.length, game.myColor);
+    if (n === null) return;
     clearPopups();
     game.moves = game.moves.slice(0, n);
     game.reviews = game.reviews.slice(0, n);
@@ -1035,7 +955,7 @@
       settings.realClock = newClock;
       saveSettings();
     }
-    const ck = mode === 'real' ? CLOCKS.find((c) => c.id === newClock && c.min > 0) : undefined;
+    const clock = mode === 'real' ? clockFor(newClock) : undefined;
     reviewSignal.cancelled = true;
     reviewProgress = null;
     reviewFailed = false;
@@ -1052,7 +972,7 @@
       result: null,
       tips: [],
       counted: false,
-      ...(ck ? { clock: { me: ck.min * 60_000, opp: ck.min * 60_000, inc: ck.inc * 1000, label: ck.label } } : {}),
+      ...(clock ? { clock } : {}),
     };
     myMs = game.clock?.me ?? 0;
     oppMs = game.clock?.opp ?? 0;
@@ -1076,26 +996,8 @@
     busy = 'none';
     save();
     showNew = false;
-    const vs = `Hraješ ${color === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[newLevel].label} (${LEVELS[newLevel].elo})${newStyle === 'human' ? ', hraje jako člověk' : newStyle === 'maia' ? ', hraje Maia (zkušební)' : ''}.`;
-    say(
-      'coach',
-      mode === 'real'
-        ? [
-            vs,
-            'Hraješ naostro: žádné nápovědy, varování ani vracení tahů. Hraj s tím, co ses naučil.',
-            'Po partii ti ohodnotím každý tah a můžeš si ji se mnou projít.',
-          ]
-        : [
-            vs,
-            settings.guard !== 'off'
-              ? 'Strážce pozornosti je zapnutý: když uděláš hrubou chybu, zastavím tě a dám ti šanci to opravit.'
-              : 'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
-            'Před každým tahem si projdi: Co chtěl soupeř? Šachy, braní, hrozby – jeho i moje.',
-          ],
-      mode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
-      undefined,
-      true,
-    );
+    const intro = introMessage(game, mode, settings.guard !== 'off');
+    say('coach', intro.lines, intro.title, undefined, true);
     const turnNow = fenStart.split(' ')[1];
     if (turnNow !== color) engineMove(fenStart);
     else if (mode !== 'real') analyseBefore();
@@ -1210,21 +1112,7 @@
     return () => clearTimeout(t);
   });
 
-  const movePairs = $derived.by(() => {
-    const out: { no: number; w?: number; b?: number }[] = [];
-    const startBlack = game.startFen.split(' ')[1] === 'b';
-    const startNo = +game.startFen.split(' ')[5] || 1;
-    positions.sans.forEach((_, i) => {
-      const idx = i + (startBlack ? 1 : 0);
-      const no = startNo + Math.floor(idx / 2);
-      if (idx % 2 === 0) out.push({ no, w: i });
-      else {
-        if (!out.length || out[out.length - 1].no !== no) out.push({ no });
-        out[out.length - 1].b = i;
-      }
-    });
-    return out;
-  });
+  const movePairs = $derived(pairMoves(game.startFen, positions.sans.length));
 
   /** poslední hodnocený vlastní tah – krátce ve stavovém řádku */
   const lastVerdict = $derived.by(() => {
@@ -1252,11 +1140,6 @@
     });
   });
 
-  /** šance bílého (0–100) → přibližné hodnocení v centipěšcích (pro ukazatel z grafu partie) */
-  function cpFromWin(w: number): number {
-    const x = Math.max(-0.999, Math.min(0.999, (w - 50) / 50));
-    return Math.round(-Math.log(2 / (x + 1) - 1) / 0.00368208);
-  }
   const scoreForBar = $derived.by(() => {
     if (live) return undefined;
     const sc = viewReview?.scoreAfter ?? (viewPly === null ? liveScore?.lines[0]?.score : undefined);
@@ -1472,8 +1355,8 @@
         game={() => ({
           startFen: game.startFen,
           moves: game.moves,
-          white: game.myColor === 'w' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : game.style === 'maia' ? 'Maia' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
-          black: game.myColor === 'b' ? 'Já' : `${game.style === 'human' ? 'Lidský soupeř' : game.style === 'maia' ? 'Maia' : 'Stockfish'} (${LEVELS[game.level]?.label ?? ''})`,
+          white: game.myColor === 'w' ? 'Já' : pgnOpponent(game),
+          black: game.myColor === 'b' ? 'Já' : pgnOpponent(game),
           result: pgnResult(game.result, game.myColor),
           event: game.mode === 'real' ? 'Partie naostro' : 'Partie s trenérem',
         })}
