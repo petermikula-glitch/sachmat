@@ -34,6 +34,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `human-share.spec.ts` | „jak častá je tahle chyba u hráčů tvé úrovně“ v rozboru partie: bez stažené sítě jen nabídka a žádné stahování, po přijetí věta s procenty (příště z mezipaměti), odmítnutí platí do zavření aplikace, nepovedené stažení rozbor nerozbije |
 | `own-endgames.spec.ts` | koncovky z vlastních partií: prohledání archivu podle (napodobené) databáze koncovek, karta s nálezem, cvičení v trenažéru a uložení pokusu; prázdný archiv a nedostupná databáze; výběr tématu strategických úloh |
 | `replay-critical.spec.ts` | „Přehraj si zlom znovu“: z hodnocení archivované partie do cvičení v pozici před chybou, cíl podle hodnocení, odpověď soupeře, verdikt, zápis pokusu a „zvládnuto 2×“; signál „Tady se rozhoduje“ v partii s trenérem (vypnutý v nastavení, stažený u hráče, který rozhodující chvíle zvládá, nikdy naostro) |
+| `explain-openings.spec.ts` | vysvětlení úlohy z Lichess slovy po ukázání řešení (klikací pole); „Co hrají hráči tvé úrovně“ (napodobená kniha): odpovědi s procenty, nepokrytá odpověď otevře editor varianty, past s odpovědí; bez připojení hláška a nový pokus |
 
 Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
 
