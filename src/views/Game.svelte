@@ -799,10 +799,11 @@
   }
 
   function startNew(fenStart = START, fromPosition = false) {
-    // pozice z knížky či cvičení se hraje vždy s trenérem a nemění výchozí nastavení
+    // pozice (z knížky, cvičení, Editoru i „Zahrát si tuto pozici znovu“) se hraje vždy s trenérem a za stranu,
+    // která je v ní na tahu; nemění výchozí nastavení ani volby v okně nové partie
     const mode = fromPosition ? 'coach' : newMode;
     engine.newGame();
-    const color = newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
+    const color = fromPosition ? (fenStart.split(' ')[1] as 'w' | 'b') : newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
     if (!fromPosition) {
       settings.color = newColor;
       settings.level = newLevel;
@@ -875,9 +876,7 @@
 
   function playFromHere() {
     if (viewPly === null) return;
-    const f = positions.fens[viewPly];
-    newColor = f.split(' ')[1] as 'w' | 'b';
-    startNew(f);
+    startNew(positions.fens[viewPly], true);
   }
 
   onMount(() => {
@@ -899,7 +898,6 @@
             : 'Máš rozehranou partii. Zahrát si tuto pozici a rozehranou partii zahodit?',
         )
       ) {
-        newColor = f.split(' ')[1] as 'w' | 'b';
         startNew(f, true);
         if (note) say('tip', note.lines, note.title ?? 'Plán', undefined, true);
         return;

@@ -748,9 +748,11 @@ test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hro
   await expect(feed(page).locator('.msg')).toHaveCount(2);
 });
 
-test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s trenérem z dané pozice', async ({ page }) => {
+test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s trenérem z dané pozice, výchozí nastavení se nemění', async ({ page }) => {
   test.slow();
-  await seed(page, { 'sachmat.settings': { ...QUIET, opponentStyle: 'engine' }, 'sachmat.game': saved(BLUNDER_MOVES) });
+  // výchozí pro nové partie: bílé, naostro s hodinami – partie z pozice na to nesmí sáhnout
+  const defaults = { color: 'w', level: 2, opponentStyle: 'engine', gameMode: 'real', realClock: '5+3' };
+  await seed(page, { 'sachmat.settings': { ...QUIET, ...defaults }, 'sachmat.game': saved(BLUNDER_MOVES) });
   await open(page, 'hra');
   await boardReady(page);
   await clickMove(page, 'h5', 'e5');
@@ -761,12 +763,22 @@ test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s tr
   await expect.poll(async () => (await game(page)).moves.length).toBe(0);
   const g = await game(page);
   expect(g.startFen).toContain(' b ');
+  // vždy s trenérem (bez hodin), i když je v okně nové partie zvoleno „naostro“
   expect(g).toMatchObject({ myColor: 'b', mode: 'coach', result: null, moves: [] });
+  expect(g.clock).toBeUndefined();
   expect(await flipped(page)).toBe(true);
   await expect(status(page)).toContainText('Jsi na tahu (černý).');
+  await expect(page.locator('.clocks')).toHaveCount(0);
+  await expect(page.locator('.toolbar button')).toHaveCount(6);
   await expect(feed(page).locator('.msg')).toHaveCount(1);
-  // výchozí barva pro další partie se tím nemění… (nastavení se ale ukládá s barvou z okna)
-  expect((await state.settings(page)).color).toBe('b');
+  await expect(feed(page).locator('.msg h3')).toHaveText('Partie s trenérem');
+  // uložené výchozí nastavení zůstává, jak bylo…
+  expect(await state.settings(page)).toMatchObject(defaults);
+  // …a okno nové partie dál nabízí výchozí volby, ne barvu a režim partie z pozice
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog.locator('label.mode.sel')).toContainText('Naostro');
+  await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeChecked();
 });
 
 test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a hraje se s trenérem', async ({ page }) => {
@@ -781,6 +793,7 @@ test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a h
   expect(g.result).toBeNull();
   // výchozí režim v nastavení zůstává „naostro“
   expect((await state.settings(page)).gameMode).toBe('real');
+  expect((await state.settings(page)).color).toBe('w');
   await expect(page.locator('.toolbar button')).toHaveCount(6);
   expect(await text(page, '.feed')).toContain('Partie s trenérem');
 });
