@@ -125,14 +125,18 @@ export interface LichessClockGame {
   clocks?: unknown;
   clock?: { initial?: unknown; increment?: unknown } | null;
   pgn?: string;
+  /** `berserk: true` = hráč si v turnaji půlil čas a vzdal se přídavku */
+  players?: { white?: { berserk?: unknown } | null; black?: { berserk?: unknown } | null } | null;
 }
 
 /**
  * Časy vlastních tahů partie z Lichess. Bere pole `clocks` (setiny vteřiny), jinak komentáře `[%clk]` v PGN.
- * Korespondenční partie a partie bez hodin vrací undefined.
+ * Korespondenční partie a partie bez hodin vrací undefined – stejně jako partie, kde hráč zvolil „berserk“
+ * (jeho hodiny pak neodpovídají tempu partie a časy by vyšly špatně).
  */
 export function lichessTimes(g: LichessClockGame, plies: number, myColor: 'w' | 'b', first: 'w' | 'b' = 'w'): (number | null)[] | undefined {
   if (!g || g.speed === 'correspondence') return undefined;
+  if (g.players?.[myColor === 'w' ? 'white' : 'black']?.berserk) return undefined;
   let tc: TimeControl | null = null;
   const c = g.clock;
   if (c && typeof c.initial === 'number' && c.initial >= 0 && Number.isFinite(c.initial)) {

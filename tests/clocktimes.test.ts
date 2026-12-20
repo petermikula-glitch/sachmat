@@ -121,6 +121,13 @@ describe('Lichess', () => {
     expect(lichessTimes({}, PLIES, 'w')).toBeUndefined();
     expect(lichessTimes(null as never, PLIES, 'w')).toBeUndefined();
   });
+  it('berserk (poloviční čas bez přídavku) časy hráče znehodnotí – raději žádné', () => {
+    const g = lichessGame();
+    const berserk = { ...g, players: { ...g.players, white: { ...g.players.white, berserk: true } } };
+    expect(lichessTimes(berserk, PLIES, 'w')).toBeUndefined();
+    // soupeřův berserk se mých časů netýká
+    expect(lichessTimes(berserk, PLIES, 'b')).toEqual(interleave(BLACK, false));
+  });
   it('neúplné nebo poškozené údaje nevadí', () => {
     const g = lichessGame();
     // kratší pole: změřené jsou jen tahy, ke kterým údaj je
