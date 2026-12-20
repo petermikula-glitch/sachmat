@@ -4,6 +4,7 @@
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import NewGameDialog from '../components/NewGameDialog.svelte';
+  import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
@@ -37,14 +38,10 @@
     moveFacts,
     whyFeedback,
     compareReflection,
-    turningPoint,
     REASONS,
-    SURPRISES,
     type ThreatQuiz,
     type MoveFacts,
     type Reason,
-    type Surprise,
-    type ReflectionResult,
   } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
@@ -218,7 +215,7 @@
   const moveLabel = (i: number) => labelMove(game.startFen, i, positions.sans[i]);
 
   // ---- sebereflexe po partii ----
-  let reflect = $state<{ guess: number | null | undefined; surprise: Surprise | null; note: string; result: ReflectionResult | null } | null>(null);
+  let reflect = $state<Reflection | null>(null);
 
   function submitReflection() {
     if (!reflect || reflect.guess === undefined) return;
@@ -1397,50 +1394,15 @@
 {/if}
 
 {#if reflect && !showNew}
-  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="refl-h" use:modal>
-    <div class="dialog reflect">
-      <h2 id="refl-h">Nejdřív ty, pak engine</h2>
-      {#if !reflect.result}
-        <p class="muted">Než se podíváš na rozbor: jak jsi partii viděl ty? Tak pracují silní hráči – nejdřív vlastní rozbor.</p>
-        <h3>1. Kde byl podle tebe zlom partie?</h3>
-        <div class="pick moves-pick">
-          {#each myMoveIdx as i}
-            <button class:sel={reflect.guess === i} aria-pressed={reflect.guess === i} onclick={() => reflect && (reflect.guess = i)}>{moveLabel(i)}</button>
-          {/each}
-          <button class:sel={reflect.guess === null} aria-pressed={reflect.guess === null} onclick={() => reflect && (reflect.guess = null)}>Žádný zlom</button>
-        </div>
-        <h3>2. Co tě u soupeře nejvíc překvapilo?</h3>
-        <div class="pick">
-          {#each SURPRISES as o}
-            <button class:sel={reflect.surprise === o.id} aria-pressed={reflect.surprise === o.id} onclick={() => reflect && (reflect.surprise = o.id)}>{o.label}</button>
-          {/each}
-        </div>
-        <label class="field">
-          <span>3. Co si z partie odnáším <span class="muted">(nepovinné, uloží se do deníku)</span></span>
-          <textarea bind:value={reflect.note} rows="2" maxlength="280" placeholder="např. Před výměnou dám se podívám na šachy soupeře."></textarea>
-        </label>
-        <div class="row">
-          <button class="primary" disabled={reflect.guess === undefined} onclick={submitReflection}>Porovnat s rozborem</button>
-          <button class="link" onclick={() => (reflect = null)}>Přeskočit</button>
-        </div>
-      {:else}
-        {#each reflect.result.lines as l}<CoachText text={l} />{/each}
-        <div class="row">
-          {#if turningPoint(game.reviews)}
-            <button
-              class="primary"
-              onclick={() => {
-                const tp = turningPoint(game.reviews);
-                reflect = null;
-                if (tp) selectPly(tp.index + 1);
-              }}>Ukázat zlom</button
-            >
-          {/if}
-          <button onclick={() => (reflect = null)}>Zavřít</button>
-        </div>
-      {/if}
-    </div>
-  </div>
+  <ReflectDialog
+    bind:form={reflect}
+    moves={myMoveIdx}
+    label={moveLabel}
+    reviews={game.reviews}
+    onsubmit={submitReflection}
+    onclose={() => (reflect = null)}
+    onshow={selectPly}
+  />
 {/if}
 
 {#if guard}
@@ -1696,11 +1658,6 @@
     background: var(--accent);
     color: var(--on-accent, #fff);
   }
-  .field {
-    display: grid;
-    gap: 0.35rem;
-    margin-bottom: 0.9rem;
-  }
   .turn {
     white-space: nowrap;
   }
@@ -1858,46 +1815,6 @@
   .reasons button {
     text-align: left;
     justify-content: flex-start;
-  }
-  .reflect {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .reflect h3 {
-    margin: 0.3rem 0 0;
-    font-size: 0.98rem;
-  }
-  .pick {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-  .moves-pick {
-    max-height: 9.5rem;
-    overflow-y: auto;
-  }
-  .pick button {
-    min-block-size: 2.2rem;
-    padding: 0.25rem 0.6rem;
-    font-size: 0.9rem;
-  }
-  .pick button.sel {
-    background: var(--accent-2);
-    color: var(--bg);
-    border-color: var(--accent-2);
-  }
-  .reflect textarea {
-    width: 100%;
-    font: inherit;
-    padding: 0.45rem 0.6rem;
-    border-radius: 10px;
-    border: 1px solid var(--panel-2);
-    background: var(--bg);
-    color: var(--text);
-  }
-  .reflect .field {
-    display: grid;
-    gap: 0.3rem;
   }
   .row {
     display: flex;
