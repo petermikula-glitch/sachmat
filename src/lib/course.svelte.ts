@@ -1,5 +1,6 @@
 // Stav kurzu: lekce (rozpracovaná / splněná), výsledky testů, vstupní diagnostika a odemykání.
 import { persist, today } from './store.svelte';
+import { applyReview } from './teacher';
 import type { CourseState } from './courseutil';
 export * from './courseutil';
 
@@ -28,6 +29,16 @@ export function addPractice(id: string) {
   course.lessons[id].practice++;
   course.active = today();
   saveCourse();
+}
+
+/** Zapíše výsledek opakování splněné lekce; vrací true, když bylo úspěšné. */
+export function recordReview(id: string, solved: number, count: number): boolean {
+  const st = course.lessons[id];
+  if (!st) return false;
+  const ok = applyReview(st, solved, today(), count);
+  course.active = today();
+  saveCourse();
+  return ok;
 }
 
 /** Zapíše výsledek testu; vrací true, když je test splněný. */

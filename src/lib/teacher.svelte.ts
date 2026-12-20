@@ -1,0 +1,195 @@
+// Úložiště učitele: moje zásady, míra pomoci a měsíční plán (logika je v ./teacher).
+import { persist, settings, saveSettings, today } from './store.svelte';
+import { history, kindTotals, kindDays, themeDays } from './training.svelte';
+import { hasPlayedDate } from './played';
+import { course } from './course.svelte';
+import { AREAS, weakestAreas } from './courseutil';
+import { FILTERS } from '../content/themes';
+import { KIND_FILTER } from './plan';
+import { fastShare } from './tempo';
+import {
+  HELP_LEVELS,
+  MAX_HELP,
+  helpDecision,
+  helpLevelOf,
+  readyForReal,
+  suggestRules,
+  transferRows,
+  suggestCycle,
+  areaPct,
+  blundersPerGame,
+  cycleVerdict,
+  type Cycle,
+  type TransferRow,
+  type RuleId,
+} from './teacher';
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+// ---------- moje zásady (stav je v ./rules.svelte, aby ho mohla číst historie partií) ----------
+
+/** Návrh zásad z posledních tří měsíců partií. */
+export function suggestedRules(): RuleId[] {
+  const haste = fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20));
+  return suggestRules(kindTotals(3), haste?.pct ?? null, 6);
+}
+
+// ---------- projevuje se trénink v partiích? ----------
+
+/** Srovnání posledních 30 dní s předchozími 30 (jen partie se známým dnem hraní). */
+export function transferNow(t = today()): TransferRow[] {
+  return transferRows(kindDays, history.filter(hasPlayedDate).map((g) => g.date), themeDays, t);
+}
+
+// ---------- míra pomoci ----------
+
+export interface HelpState {
+  /** automaticky ubírat pomoc podle výsledků */
+  auto: boolean;
+  /** den poslední změny úrovně (od něj se počítají partie) */
+  since: string | null;
+  /** poslední změna, kterou hráč ještě neviděl */
+  notice: { date: string; from: number; to: number; kind: 'down' | 'up' | 'real' } | null;
+  /** čas poslední změny (ISO) – synchronizace bere novější */
+  at?: string;
+}
+export const help = $state<HelpState>(load('sachmat.help', { auto: true, since: null, notice: null }));
+function saveHelp() {
+  help.at = new Date().toISOString();
+  persist('sachmat.help', help);
+}
+
+export function currentHelpLevel(): number {
+  return helpLevelOf({ guard: settings.guard, evalBar: settings.evalBar, threatPrompt: settings.threatPrompt });
+}
+
+/** Nastaví úroveň pomoci (mění nastavení partie s trenérem). */
+export function setHelpLevel(level: number, by: 'auto' | 'manual' = 'manual') {
+  const l = HELP_LEVELS[Math.max(0, Math.min(MAX_HELP, level))];
+  settings.guard = l.settings.guard;
+  settings.evalBar = l.settings.evalBar;
+  settings.threatPrompt = l.settings.threatPrompt;
+  saveSettings();
+  help.since = today();
+  if (by === 'manual') help.notice = null;
+  saveHelp();
+}
+
+export function setHelpAuto(on: boolean) {
+  help.auto = on;
+  saveHelp();
+}
+
+/**
+ * Učitel se podívá na posledních pět partií s trenérem: když šly bez hrubých chyb, ubere pomoc
+ * (a dá vědět, s možností vrátit); když se hrubé chyby hromadí, navrhne pomoc vrátit (nemění sám).
+ * Volá se při otevření úvodní obrazovky.
+ */
+export function evaluateHelp(): void {
+  if (!help.auto) return;
+  // poprvé (po aktualizaci): počítají se až partie odehrané od teď, nastavení se hned nemění
+  if (!help.since) {
+    help.since = today();
+    saveHelp();
+    return;
+  }
+  const level = currentHelpLevel();
+  const decision = helpDecision(history, help.since, level);
+  if (decision === 'down') {
+    setHelpLevel(level + 1, 'auto');
+    help.notice = { date: today(), from: level, to: level + 1, kind: 'down' };
+    saveHelp();
+  } else if (decision === 'up' && help.notice?.kind !== 'up') {
+    help.notice = { date: today(), from: level, to: level - 1, kind: 'up' };
+    saveHelp();
+  } else if (readyForReal(history, help.since, level) && help.notice?.kind !== 'real') {
+    help.notice = { date: today(), from: level, to: level, kind: 'real' };
+    saveHelp();
+  }
+}
+
+export function dismissHelpNotice() {
+  help.notice = null;
+  saveHelp();
+}
+
+/** Vrátí změnu z upozornění (o úroveň zpět). */
+export function undoHelpNotice() {
+  const n = help.notice;
+  if (!n) return;
+  if (n.kind === 'down') setHelpLevel(n.from, 'manual');
+  else if (n.kind === 'up') setHelpLevel(n.to, 'manual');
+  help.notice = null;
+  saveHelp();
+}
+
+// ---------- měsíční plán ----------
+
+export interface CycleState {
+  current: Cycle | null;
+  past: Cycle[];
+  /** čas poslední změny (ISO) – synchronizace bere běžící plán z novější strany */
+  at?: string;
+}
+export const cycle = $state<CycleState>(load('sachmat.cycle', { current: null, past: [] }));
+export function saveCycle() {
+  cycle.at = new Date().toISOString();
+  persist('sachmat.cycle', cycle);
+}
+export function startCycle(c: Omit<Cycle, 'start'>) {
+  if (cycle.current && !cycle.current.closed) cycle.past = [...cycle.past, { ...cycle.current, closed: today() }].slice(-12);
+  cycle.current = { ...c, start: today() };
+  saveCycle();
+}
+export function closeCycle(result: Cycle['result']) {
+  if (!cycle.current) return;
+  const done: Cycle = { ...cycle.current, closed: today(), result };
+  cycle.past = [...cycle.past, done].slice(-12);
+  cycle.current = null;
+  saveCycle();
+  return done;
+}
+export function cancelCycle() {
+  cycle.current = null;
+  saveCycle();
+}
+
+/** Návrh zaměření na další měsíc (z posledního testu, jinak z partií). */
+export function proposeCycle() {
+  const d = course.diagnosis;
+  return suggestCycle(
+    d,
+    d ? weakestAreas(d) : [],
+    kindTotals(3).find((k) => k.kind !== 'pozicni'),
+    KIND_FILTER,
+    FILTERS,
+    (a) => (AREAS.find((x) => x.id === a)?.label ?? a).split(' (')[0],
+  );
+}
+
+/** Začne měsíční plán podle návrhu; výchozí stav = výsledek oblasti v posledním testu a hrubé chyby v partiích. */
+export function beginProposedCycle(): boolean {
+  const p = proposeCycle();
+  if (!p) return false;
+  startCycle({ ...p, base: { testPct: p.area ? areaPct(course.diagnosis, p.area) : null, perGame: blundersPerGame(history.filter(hasPlayedDate)) } });
+  return true;
+}
+
+/**
+ * Po dokončeném testu: když běží měsíční plán aspoň tři týdny, uzavře ho výsledkem testu a vrátí shrnutí.
+ * Volá se z obrazovky testu.
+ */
+export function closeCycleWithTest(): { verdict: string; cycle: Cycle } | null {
+  const c = cycle.current;
+  if (!c || c.closed) return null;
+  if (Math.round((Date.parse(today()) - Date.parse(c.start)) / 86_400_000) < 21) return null;
+  const done = closeCycle({ testPct: c.area ? areaPct(course.diagnosis, c.area) : null, perGame: blundersPerGame(history.filter(hasPlayedDate)) });
+  return done ? { verdict: cycleVerdict(done), cycle: done } : null;
+}

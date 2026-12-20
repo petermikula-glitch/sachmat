@@ -63,6 +63,7 @@
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
     FullLine: () => import('./views/FullLine.svelte'),
+    Rules: () => import('./views/Rules.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
@@ -139,6 +140,8 @@
           <Lazy load={V.ChangedDrill} />
         {:else if parts[1] === 'datel'}
           <Lazy load={V.Woodpecker} />
+        {:else if parts[1] === 'zasady'}
+          <Lazy load={V.Rules} />
         {:else}
           <Training />
         {/if}
@@ -146,7 +149,7 @@
         {#if parts[1] === 'test'}
           <Lazy load={V.Diagnostic} />
         {:else}
-          {#key parts[1]}<Lazy load={V.Course} props={{ id: parts[1] }} />{/key}
+          {#key parts[1] + (parts[2] ?? '')}<Lazy load={V.Course} props={{ id: parts[1], sub: parts[2] }} />{/key}
         {/if}
       {:else if section === 'partie'}
         {#key parts[1]}<Lazy load={V.Archive} props={{ id: parts[1] }} />{/key}

@@ -8,6 +8,8 @@ import { persist, today, bumpDay } from './store.svelte';
 import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
 import { applyPlayedDates, insertByDate } from './played';
 import { archive } from './archive.svelte';
+import { rules } from './rules.svelte';
+import { brokenRules } from './teacher';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -224,6 +226,11 @@ export interface GameRecord {
   fastErr?: number;
   /** průměrný čas na tah (ms) */
   avgMs?: number;
+  /** Moje zásady platné během partie a které z nich partie porušila */
+  rules?: string[];
+  rulesBroken?: string[];
+  /** partie s trenérem: kolikrát Strážce zastavil chybný tah */
+  guarded?: number;
 }
 
 export const history = $state<GameRecord[]>(load('sachmat.history', []));
@@ -241,7 +248,10 @@ export function addGameRecord(
   if (mine.length < 5) return;
   if (rec.key && history.some((h) => h.key === rec.key)) return;
   const tempo = tempoStats(reviews, times);
+  // zásady se hodnotí jen u partií hraných v aplikaci (ne u partií hraných jinde)
+  const active = rec.source !== 'import' && rules.active.length ? [...rules.active] : null;
   insertByDate(history, {
+    ...(active ? { rules: active, rulesBroken: brokenRules(active, reviews, times) } : {}),
     date: today(),
     at: Date.now(),
     ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs } : {}),
@@ -272,6 +282,9 @@ setPlayedDates(new Map(archive.filter((g) => g.source === 'vlastni').map((g) => 
 
 export const themeStats = $state<Record<string, { ok: number; fail: number }>>(load('sachmat.themeStats', {}));
 
+/** den → téma → počet úloh (posledních 60 dní) – podle toho se měří, jestli se trénink projevuje v partiích */
+export const themeDays = $state<Record<string, Record<string, number>>>(load('sachmat.themeDays', {}));
+
 export function recordThemes(tags: string[], win: boolean) {
   for (const t of tags) {
     themeStats[t] ??= { ok: 0, fail: 0 };
@@ -280,6 +293,12 @@ export function recordThemes(tags: string[], win: boolean) {
     else s.fail++;
   }
   persist('sachmat.themeStats', themeStats);
+  const d = today();
+  const day = (themeDays[d] ??= {});
+  for (const t of tags) day[t] = (day[t] ?? 0) + 1;
+  const old = addDays(d, -60);
+  for (const k of Object.keys(themeDays)) if (k < old) delete themeDays[k];
+  persist('sachmat.themeDays', themeDays);
 }
 
 // ---------- Cvičení Strážce a koncovky ----------

@@ -3,6 +3,7 @@
   import MiniChart from '../components/MiniChart.svelte';
   import WeekReport from '../components/WeekReport.svelte';
   import WeekCard from '../components/WeekCard.svelte';
+  import TeacherCards from '../components/TeacherCards.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { fastShare, FAST_MS } from '../lib/tempo';
@@ -204,6 +205,8 @@
       {/if}
     </div>
   {/if}
+
+  <TeacherCards />
 
   <div class="card">
     <h2>V číslech</h2>

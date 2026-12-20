@@ -7,6 +7,21 @@ import { fastShare } from './tempo';
 import { buildPlan, type PlanStep } from './plan';
 import { course, currentLesson } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
+import { dueReviews, stuckKind, cycleWeek } from './teacher';
+import { cycle, transferNow } from './teacher.svelte';
+
+/** Lekce k zopakování: první na řadě, nebo ta, která se dnes už opakovala. */
+function lessonReviewInput(t: string) {
+  const title = (id: string) => LESSONS.find((x) => x.id === id)?.title ?? id;
+  for (const [id, s] of Object.entries(course.lessons)) if (s.reviews?.includes(t) || s.reviewFail === t) return { id, title: title(id), done: true };
+  const due = dueReviews(course.lessons, t).find((d) => LESSONS.some((x) => x.id === d.id));
+  return due ? { id: due.id, title: title(due.id), done: false } : undefined;
+}
+
+function stuckInput(t: string) {
+  const r = stuckKind(transferNow(t));
+  return r ? { kind: r.kind, trained: r.trained } : undefined;
+}
 
 /** Kroky dnešního plánu. Volej uvnitř $derived – čte reaktivní úložiště. */
 export function todaySteps(): PlanStep[] {
@@ -33,6 +48,9 @@ export function todaySteps(): PlanStep[] {
     puzzleRating: stats.puzzleRating,
     lesson,
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
+    lessonReview: lessonReviewInput(t),
+    stuck: stuckInput(t),
+    cycle: cycle.current && !cycle.current.closed ? { focus: cycle.current.focus, label: cycle.current.label, week: cycleWeek(cycle.current, t) } : undefined,
     dayIndex: Math.floor(new Date(t + 'T12:00:00').getTime() / 86_400_000),
   });
 }

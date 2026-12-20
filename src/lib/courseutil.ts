@@ -19,6 +19,10 @@ export interface LessonState {
   tries: number;
   best?: number;
   passedAt?: string;
+  /** dny úspěšných opakování lekce (3, 10 a 30 dní po splnění) */
+  reviews?: string[];
+  /** den posledního neúspěšného opakování */
+  reviewFail?: string;
 }
 
 export interface CourseState {

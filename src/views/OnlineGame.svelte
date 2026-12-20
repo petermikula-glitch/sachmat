@@ -844,7 +844,7 @@
       {#if game.status === 'finished'}
         <div class="card">
           {#if summary && reviews}
-            {#if !walk}<GameReport {reviews} times={onlineTimes(game.id)} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
+            {#if !walk}<GameReport withRules {reviews} times={onlineTimes(game.id)} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}
               <p class="muted">
                 {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do

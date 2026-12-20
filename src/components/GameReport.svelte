@@ -2,6 +2,8 @@
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
   import KeyMoments from './KeyMoments.svelte';
   import { tempoStats, tempoSentence, secText } from '../lib/tempo';
+  import { rules } from '../lib/rules.svelte';
+  import { brokenRules, ruleById } from '../lib/teacher';
 
   let {
     reviews,
@@ -11,7 +13,10 @@
     failed = false,
     onretry,
     onpick,
+    withRules = false,
   }: {
+    /** ukázat, jestli partie dodržela Moje zásady (jen u právě dohrané partie) */
+    withRules?: boolean;
     /** ťuknutí na řádek hodnocení: ukázat (další) tah této kategorie v partii */
     onpick?: (ply: number) => void;
     /** rozbor se nepovedl (např. se nenačetl šachový motor) */
@@ -62,6 +67,7 @@
     lastPick = { key, i };
     onpick(list[i].ply);
   }
+  const broken = $derived(withRules && rules.active.length ? brokenRules(rules.active, reviews, times) : null);
   const verdict = $derived(
     acc >= 90
       ? 'Výborně odehraná partie.'
@@ -113,6 +119,17 @@
         <span>Průměrně {secText(tempo.avgMs)} na tah.{#if tempoText}{' '}{tempoText}{/if}</span>
       </p>
     {/if}
+    {#if broken}
+      <div class="rules-check">
+        <strong>Tvoje zásady a tahle partie</strong>
+        <ul>
+          {#each rules.active as id (id)}
+            {@const ok = !broken.includes(id as never)}
+            <li class:bad={!ok}><span aria-hidden="true">{ok ? '✓' : '✗'}</span> {ruleById(id)?.short ?? id}{ok ? '' : ' – tady to ujelo'}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     {#if moments.length}
       <button class="primary walk" onclick={() => (showMoments = true)}>
         🧩 Najdi lepší tah – {moments.length === 1 ? '1 klíčový moment' : `${moments.length} klíčové momenty`}
@@ -135,6 +152,28 @@
 {/if}
 
 <style>
+  .rules-check {
+    margin: 0.6rem 0;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.6rem;
+    background: var(--panel-2);
+  }
+  .rules-check ul {
+    list-style: none;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .rules-check li span {
+    display: inline-block;
+    width: 1.1rem;
+    font-weight: 700;
+    color: var(--good, #2e9d57);
+  }
+  .rules-check li.bad span {
+    color: var(--bad, #d0453a);
+  }
   .report h2 {
     margin: 0;
     font-size: 1.15rem;

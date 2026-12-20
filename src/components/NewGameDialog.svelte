@@ -7,6 +7,8 @@
   import { history } from '../lib/training.svelte';
   import { fatigueAdvice } from '../lib/fatigue';
   import { modal } from '../lib/modal';
+  import { rules } from '../lib/rules.svelte';
+  import { ruleById } from '../lib/teacher';
 
   let {
     mode = $bindable(),
@@ -44,6 +46,17 @@
         <p>{tired.text}</p>
         <a class="button" href="#/trenink/chyby">Projít své chyby</a>
       </div>
+    {/if}
+    {#if rules.active.length || rules.custom}
+      <div class="rules" role="note">
+        <strong>Moje zásady pro tuhle partii</strong>
+        <ul>
+          {#each rules.active as id (id)}<li>{ruleById(id)?.text ?? id}</li>{/each}
+          {#if rules.custom}<li>{rules.custom}</li>{/if}
+        </ul>
+      </div>
+    {:else}
+      <p class="muted small rules-hint">Tip: <a href="#/trenink/zasady" onclick={oncancel}>vyber si tři zásady</a>, které si připomeneš před každou partií.</p>
     {/if}
     <fieldset>
       <legend>Jak chceš hrát?</legend>
@@ -180,6 +193,21 @@
     border-radius: 0.7rem;
     border: 1px solid var(--warn, #c98a1b);
     background: color-mix(in srgb, var(--warn, #c98a1b) 12%, transparent);
+  }
+  .rules {
+    margin: 0 0 0.8rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .rules ul {
+    margin: 0.3rem 0 0;
+    padding-left: 1.1rem;
+    line-height: 1.4;
+  }
+  .rules-hint {
+    margin: 0 0 0.6rem;
   }
   .tired p {
     margin: 0.3rem 0 0.6rem;

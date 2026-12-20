@@ -14,6 +14,7 @@
   import { own } from '../lib/ownEndgames.svelte';
   import { todaySteps } from '../lib/todayPlan.svelte';
   import { PUZZLE_TOTAL_TEXT } from '../content/puzzles';
+  import { rules } from '../lib/rules.svelte';
 
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const drillToday = $derived(drill.days[today()]);
@@ -114,6 +115,7 @@
   const LINKS: Tile[] = [
     { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
     { href: '#/trenink/import', icon: 'upload', title: 'Přidat partii', sub: 'z Lichess, Chess.com nebo vlastní zápis' },
+    { href: '#/trenink/zasady', icon: 'list', title: 'Moje zásady', sub: rules.active.length ? `${rules.active.length} vybrané – připomenou se před partií` : 'tři pravidla na každou partii' },
     { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
     { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy a slabiny' },
     { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'rozbor motorem' },

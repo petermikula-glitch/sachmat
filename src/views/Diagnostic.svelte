@@ -5,6 +5,7 @@
   import { loadPositions, pickFresh, type EvalPosition } from '../content/positions';
   import { LEVELS } from '../content/curriculum';
   import { AREAS, course, saveCourse, diagnosticPuzzles, diagnose, weakestAreas, type Area, type Diagnosis } from '../lib/course.svelte';
+  import { cycle, proposeCycle, beginProposedCycle, closeCycleWithTest } from '../lib/teacher.svelte';
   import { addDiagnosis, diagHistoryOf, compareDiagnoses, daysSinceDiagnosis, RETEST_DAYS } from '../lib/courseutil';
   import MiniChart from '../components/MiniChart.svelte';
   import { seeded } from '../lib/drills.svelte';
@@ -21,6 +22,9 @@
   let evalOk = 0;
   let evalN = 0;
   let result = $state<Diagnosis | null>(null);
+  /** měsíční plán: shrnutí uzavřeného cyklu po kontrolním testu */
+  let cycleDone = $state<string | null>(null);
+  let cycleStarted = $state(false);
 
   // rozdělaný test se ukládá po každé otázce (trvá 15–20 minut)
   interface Saved {
@@ -96,6 +100,8 @@
     addDiagnosis(course, d);
     course.active = d.date;
     saveCourse();
+    cycleDone = closeCycleWithTest()?.verdict ?? null;
+    cycleStarted = false;
     // nováček bez historie úloh: rating úloh nastavíme podle diagnostiky
     if (stats.puzzlesSolved + stats.puzzlesFailed < 30) {
       stats.puzzleRating = d.rating;
@@ -186,6 +192,27 @@
         {#if weakestAreas(result).length}
           <p class="muted small">Nejvíc ti zatím chybí: {weakestAreas(result).map((a) => areaLabel(a).split(' (')[0].toLowerCase()).join(', ')}. Na tyhle oblasti se zaměří i denní plán.</p>
         {/if}
+        {#if cycleDone}
+          <div class="cycle-box">
+            <strong>Měsíční plán je uzavřený</strong>
+            <p class="small">{cycleDone}</p>
+          </div>
+        {/if}
+        {#if cycleStarted && cycle.current}
+          <div class="cycle-box">
+            <strong>Měsíční plán: {cycle.current.label}</strong>
+            <p class="small">{cycle.current.why} Čtyři týdny bude denní plán dávat úlohy hlavně na tohle; na konci kontrolní test ukáže, jestli to zabralo.</p>
+          </div>
+        {:else if !cycle.current || cycle.current.closed}
+          {@const p = proposeCycle()}
+          {#if p}
+            <div class="cycle-box">
+              <strong>Chceš měsíc trénovat jedno zaměření?</strong>
+              <p class="small">Návrh: <strong>{p.label}</strong>. {p.why} Čtyři týdny s jasným cílem a na konci kontrolní test.</p>
+              <button class="primary" onclick={() => (cycleStarted = beginProposedCycle())}>Začít měsíční plán</button>
+            </div>
+          {/if}
+        {/if}
         <div class="row"><a class="button primary" href="#/kurz">Pokračovat do kurzu →</a></div>
       </div>
     {:else}
@@ -227,6 +254,17 @@
 {/if}
 
 <style>
+  .cycle-box {
+    margin: 0.8rem 0;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .cycle-box p {
+    margin: 0.3rem 0 0.5rem;
+    line-height: 1.4;
+  }
   .areas {
     list-style: none;
     padding: 0;

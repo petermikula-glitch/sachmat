@@ -294,6 +294,7 @@
       if (guarded && !r.chess.isCheckmate()) {
         // i chyba, kterou strážce zachytil, ukazuje slepé místo – vrátí se jako úloha
         addMistake(review, 'hra', 'partie s trenérem');
+        game.guarded = (game.guarded ?? 0) + 1;
         busy = 'none';
         clearPopups();
         guard = { review, step: 0 };
@@ -618,7 +619,7 @@
       }
       addGameRecord(
         game.reviews,
-        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' },
+        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach', ...(game.guarded ? { guarded: game.guarded } : {}) },
         game.times ? $state.snapshot(game.times) : undefined,
       );
       saveToArchive();
@@ -1066,7 +1067,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} times={game.times} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport withRules reviews={game.reviews} times={game.times} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}

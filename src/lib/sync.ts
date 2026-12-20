@@ -137,6 +137,7 @@ export const COUNTER_KEYS = new Set([
   'sachmat.jetu',
   'sachmat.fullline',
   'sachmat.changed',
+  'sachmat.themeDays',
 ]);
 /** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
 const NOT_COUNTER = /best|rating|streak|record|max/i;
@@ -226,6 +227,11 @@ function mergeCourse(a: Json, b: Json): Json {
     out.practice = Math.max(num(x.practice), num(y.practice));
     out.tries = Math.max(num(x.tries), num(y.tries));
     if (typeof x.best === 'number' || typeof y.best === 'number') out.best = Math.max(num(x.best), num(y.best));
+    // opakování lekce: sjednocení dnů; neúspěch platí ten pozdější
+    const reviews = [...new Set([...(Array.isArray(x.reviews) ? x.reviews : []), ...(Array.isArray(y.reviews) ? y.reviews : [])].filter((d) => typeof d === 'string'))].sort();
+    if (reviews.length) out.reviews = reviews;
+    const fails = [str(x.reviewFail), str(y.reviewFail)].filter(Boolean).sort();
+    if (fails.length) out.reviewFail = fails.at(-1);
     // datum splnění: to dřívější
     const dates = [str(x.passedAt), str(y.passedAt)].filter(Boolean).sort();
     if (passed && dates.length) out.passedAt = dates[0];
@@ -518,7 +524,28 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.changed':
     case 'sachmat.jetu':
     case 'sachmat.fullline':
+    case 'sachmat.themeDays':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
+    case 'sachmat.rules':
+      // moje zásady: platí později upravený výběr
+      return isObj(a) && isObj(b) ? (str(b.at) > str(a.at) ? b : a) : undefined;
+    case 'sachmat.help':
+      // míra pomoci: platí pozdější změna
+      return isObj(a) && isObj(b) ? ((str(b.at) || str(b.since)) > (str(a.at) || str(a.since)) ? b : a) : undefined;
+    case 'sachmat.cycle': {
+      // měsíční plán: běžící cyklus s pozdějším začátkem; uzavřené cykly se sjednotí podle začátku
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const ca = isObj(a.current) ? a.current : null;
+      const cb = isObj(b.current) ? b.current : null;
+      // běžící plán ze strany s novější změnou (i zrušení plánu je změna)
+      const newer = str(b.at) > str(a.at) ? 'b' : str(a.at) > str(b.at) ? 'a' : null;
+      const current = newer === 'b' ? cb : newer === 'a' ? ca : ca && cb ? (str(cb.start) > str(ca.start) ? cb : ca) : (ca ?? cb);
+      const past = new Map<string, Json>();
+      for (const c of [...(Array.isArray(b.past) ? b.past : []), ...(Array.isArray(a.past) ? a.past : [])]) if (isObj(c)) past.set(str(c.start), c);
+      // cyklus uzavřený na jednom zařízení nesmí na druhém dál běžet
+      const cur = current && past.has(str(current.start)) ? null : current;
+      return { current: cur, at: [str(a.at), str(b.at)].sort().at(-1) ?? '', past: [...past.values()].sort((x, y) => str((x as Obj).start).localeCompare(str((y as Obj).start))).slice(-12) };
+    }
     default:
       // nastavení apod.: platí novější změna z jiného zařízení
       return undefined;

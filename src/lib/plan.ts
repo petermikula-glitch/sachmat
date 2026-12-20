@@ -17,6 +17,12 @@ export interface PlanInput {
   haste?: { pct: number; errors: number };
   /** pořadové číslo dne – střídání cvičení, aby plán nebyl každý den stejný */
   dayIndex?: number;
+  /** splněná lekce, kterou je čas zopakovat (nebo dnes už zopakovaná) */
+  lessonReview?: { id: string; title: string; done: boolean };
+  /** slabina, na kterou úlohy nezabírají (hodně úloh na téma, v partiích bez zlepšení) */
+  stuck?: { kind: MistakeKind; trained: number };
+  /** měsíční plán: zaměření (filtr úloh) a týden */
+  cycle?: { focus: string; label: string; week: number };
 }
 
 export interface PlanStep {
@@ -31,7 +37,7 @@ export interface PlanStep {
 }
 
 /** Úloha, kterou doporučit podle typu přehlédnutí. */
-const KIND_FILTER: Partial<Record<MistakeKind, string>> = {
+export const KIND_FILTER: Partial<Record<MistakeKind, string>> = {
   visici: 'pozornost',
   vidlicka: 'vidlicka',
   sach: 'odtazeni',
@@ -91,6 +97,19 @@ export function buildPlan(p: PlanInput): PlanStep[] {
     });
   }
 
+  // 1a) opakování splněné lekce (3, 10 a 30 dní po splnění) – bez opakování se probrané zapomíná
+  if (p.lessonReview) {
+    steps.push({
+      id: 'opakovani',
+      label: `Zopakuj lekci: ${p.lessonReview.title}`,
+      why: 'Tři krátké úlohy na lekci, kterou už máš za sebou – ať probrané nezapadne.',
+      minutes: 3,
+      href: `#/kurz/${p.lessonReview.id}/opakovani`,
+      done: p.lessonReview.done ? 1 : 0,
+      goal: 1,
+    });
+  }
+
   // 1b) kurz – lekce, na které hráč právě je
   if (p.lesson) {
     steps.push({
@@ -118,6 +137,11 @@ export function buildPlan(p: PlanInput): PlanStep[] {
     filterId = weak.id;
     why = `Tvoje nejslabší téma úloh – úspěšnost ${Math.round(weak.rate * 100)} %.`;
   }
+  // měsíční plán má přednost: celý měsíc jedno zaměření
+  if (p.cycle && p.cycle.week <= 4 && FILTERS.some((x) => x.id === p.cycle!.focus)) {
+    filterId = p.cycle.focus;
+    why = `Měsíční plán, týden ${p.cycle.week} ze 4: zaměření ${p.cycle.label.toLowerCase()}.`;
+  }
   const f = FILTERS.find((x) => x.id === filterId)!;
   steps.push({
     id: 'ulohy',
@@ -130,7 +154,18 @@ export function buildPlan(p: PlanInput): PlanStep[] {
   });
 
   // 3) návyk – cvičení podle typu přehlédnutí
-  if (topKind?.kind === 'prilezitost' || topKind?.kind === 'prehlednuty-mat') {
+  if (p.stuck) {
+    // úlohy na tohle téma už jdou, v partiích se ale chyba neztrácí: je potřeba ji hlídat během hry
+    steps.push({
+      id: 'strazce',
+      label: (p.dayIndex ?? 0) % 2 ? 'Co se změnilo? – jedno kolo' : 'Je tu vůbec něco? – jedno kolo',
+      why: `Úloh na tohle téma máš za měsíc ${p.stuck.trained}, a v partiích pořád ${KIND_TEXT[p.stuck.kind]}. Teď je potřeba to hlídat během hry, ne v úlohách.`,
+      minutes: 4,
+      href: (p.dayIndex ?? 0) % 2 ? '#/trenink/zmena' : '#/trenink/jetu',
+      done: Math.min((p.dayIndex ?? 0) % 2 ? 8 : GUARD_GOAL, p.today.guard),
+      goal: (p.dayIndex ?? 0) % 2 ? 8 : GUARD_GOAL,
+    });
+  } else if (topKind?.kind === 'prilezitost' || topKind?.kind === 'prehlednuty-mat') {
     steps.push({
       id: 'cviceni',
       label: 'Kandidátní tahy',
