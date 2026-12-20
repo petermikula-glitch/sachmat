@@ -194,7 +194,7 @@ test('když se síť nepodaří stáhnout, řekne to srozumitelně a rozbor fung
   const card = page.locator('article.msg');
   const share = card.locator('.human-share');
   await share.getByRole('button', { name: /Stáhnout Maiu/ }).click();
-  await expect(share).toContainText('Maiu se nepodařilo načíst (jsi připojený?)', { timeout: 60_000 });
+  await expect(share).toContainText('Maiu se nepodařilo stáhnout (jsi připojený?)', { timeout: 60_000 });
   await expect(share.getByRole('button', { name: 'Zkusit znovu' })).toBeVisible();
   expect((await maia(page))?.state.status).toBe('failed');
 
@@ -202,14 +202,14 @@ test('když se síť nepodaří stáhnout, řekne to srozumitelně a rozbor fung
   await expect(card).toContainText('Dáma byla návnada');
   await showMove(page, 'g6');
   await expect(card).toContainText('Tenhle tah nic neřeší.');
-  await expect(share).toContainText('Maiu se nepodařilo načíst');
+  await expect(share).toContainText('Maiu se nepodařilo stáhnout');
   await showMove(page, 'Sg4');
   await expect(card).toContainText('Vazba na jezdce.');
   await page.getByRole('button', { name: /Projít partii s trenérem/ }).click();
   const walk = page.locator('section.walk');
   await walk.getByRole('button', { name: /Další chyba/ }).click();
   await expect(walk).toContainText('Tenhle tah nic neřeší.');
-  await expect(walk.locator('.human-share')).toContainText('Maiu se nepodařilo načíst');
+  await expect(walk.locator('.human-share')).toContainText('Maiu se nepodařilo stáhnout');
 
   // připojení je zpět → „Zkusit znovu“ stáhne síť hned (bez čekání na další pokus)
   await context.unroute('**/maia/**');

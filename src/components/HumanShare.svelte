@@ -5,6 +5,7 @@
   //
   // Použití (stačí partie a rozbor zobrazeného tahu):
   //   <HumanShare startFen={game.startFen} moves={game.moves} review={viewReview} />
+  import { maiaFailText } from '../lib/maiaFail';
   import CoachText from './CoachText.svelte';
   import type { MoveReview } from '../lib/coach';
   import { estimateRating } from '../lib/level';
@@ -95,7 +96,7 @@
     </p>
   {:else if share.phase === 'failed'}
     <p class="human-share ask muted" role="status">
-      <span>Maiu se nepodařilo načíst (jsi připojený?). Rozbor funguje dál i bez ní.</span>
+      <span>{maiaFailText(share.failKind ?? 'net', 'share')}</span>
       <button class="link" onclick={acceptShare}>Zkusit znovu</button>
       <button class="link no" onclick={declineShare}>Teď ne</button>
     </p>

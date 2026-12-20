@@ -1,6 +1,7 @@
 <script lang="ts">
   // Popis soupeře „Maia“ v dialogu nové partie a stav jeho načítání.
   // Zobrazí se, až když si hráč Maiu vybere – teprve tím se začne stahovat model (jednorázově).
+  import { maiaFailKind, maiaFailText } from '../lib/maiaFail';
   import { onMount } from 'svelte';
   import { loadMaia, maiaState, onMaiaState, MAIA_DOWNLOAD_MB } from '../lib/maia';
 
@@ -25,7 +26,7 @@ typických chyb. Zkušební: napoprvé se jednorázově stáhne asi {MAIA_DOWNLO
   {:else if s.status === 'unsupported'}
     Tento prohlížeč Maiu nespustí – hrát bude běžný „lidský“ soupeř.
   {:else if s.status === 'failed'}
-    Nepodařilo se načíst (jsi připojený?) – zatím bude hrát běžný „lidský“ soupeř.
+    {maiaFailText(maiaFailKind(s.error), 'opponent')}
   {/if}
 </span>
 
