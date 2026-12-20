@@ -6,6 +6,7 @@
   import WalkPanel from '../components/WalkPanel.svelte';
   import ShareGame from '../components/ShareGame.svelte';
   import CoachText from '../components/CoachText.svelte';
+  import HumanShare from '../components/HumanShare.svelte';
   import { archive, hydrate, removeArchived, MAX_ARCHIVE, type ArchivedGame } from '../lib/archive.svelte';
   import { CLASS_ICON, CLASS_LABEL } from '../lib/coach';
   import { pending, go } from '../lib/store.svelte';
@@ -178,6 +179,7 @@
           <article class="card msg {review.cls === 'best' || review.cls === 'good' ? 'good' : review.cls === 'ok' ? '' : 'warn'}">
             <h3>{review.san} – {review.only ? 'Skvělý tah!' : CLASS_LABEL[review.cls]}</h3>
             {#each review.lines as l}<CoachText text={l} />{/each}
+            <HumanShare startFen={game.startFen} moves={game.moves} {ply} {review} />
           </article>
         {/if}
         <GameReport reviews={h.reviews} times={game?.times} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
