@@ -11,6 +11,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `session.spec.ts` | úvodní průvodce; lišta „dnešní trénink“: Přeskočit → následující krok, splněný krok → „Další krok“ |
 | `course.spec.ts` | test lekce přes „Ukaž řešení“ a výsledek v seznamu lekcí; pokračování ve vstupním testu; celé kolo „Co se změnilo?“ |
 | `game.spec.ts` | partie naostro na čas (hodiny přežijí obnovení, zápis do historie jen jednou, profil); remíza trojím opakováním; pád praporku |
+| `gamecoach.spec.ts` | partie s trenérem: nová partie a tvar uložené partie, pokračování po obnovení, vracení tahu, nápověda (i otázkami), Strážce pozornosti, „Co hrozí?“ a „Proč tento tah?“, vzdání a zápis do statistik a archivu, nová partie přes rozehranou, sebereflexe a odhad ratingu, klávesnice, vyskakovací rady, hra z pozice |
 | `review.spec.ts` | „skvělý tah“ má v zápisu „!“ a řádek hodnocení na něj skočí |
 | `guard.spec.ts` | Strážce: modrá šipka je v každé pozici „Je to bezpečné?“, i po otočení šachovnice |
 | `book.spec.ts` | kvíz kapitoly (obnovení odpovědí, uložení výsledku, „znovu“); Hádej tah – pokračování |
@@ -24,9 +25,14 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `coach.spec.ts` | **se serverem:** přístupový kód k AI trenérovi (špatný / správný) a otázka k pozici s průběžně vypisovanou odpovědí |
 | `duel.spec.ts` | souboj v úlohách dvou hráčů (pozvání odkazem, přerušení a pokračování, výsledek soupeře až po odevzdání, vítěz); hlášení problému na server |
 | `v014.spec.ts` | čas na tah, rada k přestávce, uspěchané chyby v profilu, kontrolní test, týdenní zpráva trenéra, obsah hlášení problému |
+| `v015.spec.ts` | přestavěný Trénink a úvod, Co je nového, „Zpomal“ v partii; **se serverem:** Zkouška zařízení s odesláním výsledku, poslední známý stav v Online při pomalém serveru |
 | `storage.spec.ts` | velké seznamy se stěhují do IndexedDB; automatická záloha před smazáním dat a obnova z ní |
 | `endgame-tb.spec.ts` | koncovky: verdikt databáze koncovek (napodobené) a záložní posouzení motorem |
+| `import-archive.spec.ts` | import z Lichess a Chess.com s údaji hodin (napodobené odpovědi): čas na tah, uložení do Mých partií, týden podle dne partie, opakovaný import, korespondenční partie bez časů; Moje partie s 60 partiemi: stránky, filtr, hledání, pořadí, odstranění |
+| `archive-sync.spec.ts` | **se serverem:** archiv větší než limit synchronizace – druhé zařízení dostane nejnovější část, první si nechá všechno; odstraněná partie se nevrací |
 | `maia.spec.ts` | zkušební soupeř Maia: tři odpovědi sítě jsou legální, model se podruhé vezme z mezipaměti; nestažený model → náhradní soupeř |
+| `human-share.spec.ts` | „jak častá je tahle chyba u hráčů tvé úrovně“ v rozboru partie: bez stažené sítě jen nabídka a žádné stahování, po přijetí věta s procenty (příště z mezipaměti), odmítnutí platí do zavření aplikace, nepovedené stažení rozbor nerozbije |
+| `own-endgames.spec.ts` | koncovky z vlastních partií: prohledání archivu podle (napodobené) databáze koncovek, karta s nálezem, cvičení v trenažéru a uložení pokusu; prázdný archiv a nedostupná databáze; výběr tématu strategických úloh |
 
 Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
 

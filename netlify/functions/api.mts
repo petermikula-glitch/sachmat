@@ -941,7 +941,7 @@ async function coach(body: Record<string, unknown>, me: Player): Promise<Respons
 // ---------- Synchronizace mezi zařízeními ----------
 
 const SYNC_KEY = /^sachmat\.[A-Za-z]{1,30}$/;
-const SYNC_EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.pushOff', 'sachmat.installHint']);
+const SYNC_EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.pushOff', 'sachmat.installHint', 'sachmat.onlineCache']);
 const SYNC_MAX_VALUE = 1_500_000;
 /** nejvíc klíčů v jednom požadavku a nejvíc různých klíčů jednoho hráče celkem */
 const SYNC_MAX_KEYS = 60;
@@ -1316,6 +1316,13 @@ async function listReports(req: Request) {
 async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
   const method = req.method;
   const body = method === 'POST' ? await req.json().catch(() => ({})) : {};
+
+  // GET /api/ping – probudí databázi (po delší pauze trvá první dotaz i desítky vteřin). Aplikace ho volá
+  // na pozadí hned při startu, aby Online a synchronizace nečekaly, až je hráč otevře.
+  if (parts[0] === 'ping' && method === 'GET') {
+    await db.sql`SELECT 1`;
+    return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } });
+  }
 
   // POST /api/report – hlášení problému z aplikace (bez přihlášení)
   if (parts[0] === 'report' && method === 'POST') return Response.json(await saveReport(body, context.ip), { status: 201 });

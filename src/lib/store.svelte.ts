@@ -41,6 +41,8 @@ export interface Settings {
   coachPopup: boolean;
   /** číslo na ikoně aplikace: chyby čekající na zopakování */
   badgeDue: boolean;
+  /** trenér v partii upozorní na slabší tah zahraný bez rozmyslu */
+  slowNudge?: boolean;
   /** barvy šachovnice */
   boardTheme: BoardTheme;
   /** sada figur */

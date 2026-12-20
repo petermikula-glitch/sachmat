@@ -13,6 +13,10 @@ export interface PlanInput {
   puzzleRating: number;
   /** kurz: lekce, na které hráč je (nebo vstupní test, pokud ho ještě neudělal) */
   lesson?: { id: string; title: string; doneToday: boolean; diagnostic?: boolean };
+  /** podíl chyb zahraných ve spěchu (z posledních partií se změřeným časem), pokud je dost dat */
+  haste?: { pct: number; errors: number };
+  /** pořadové číslo dne – střídání cvičení, aby plán nebyl každý den stejný */
+  dayIndex?: number;
 }
 
 export interface PlanStep {
@@ -145,6 +149,40 @@ export function buildPlan(p: PlanInput): PlanStep[] {
       href: '#/trenink/propocet/sachy',
       done: Math.min(1, p.today.drills),
       goal: 1,
+    });
+  } else if (p.haste && p.haste.pct >= 50 && (p.dayIndex ?? 0) % 2 === 0) {
+    // většina chyb ze spěchu: naučit se zastavit a rozhodnout, jestli v pozici vůbec něco je
+    steps.push({
+      id: 'strazce',
+      label: 'Je tu vůbec něco? – jedno kolo',
+      why: `${p.haste.pct} % chyb v partiích hraješ do pěti vteřin. Tady se učíš zastavit: je v pozici kombinace, nebo ne?`,
+      minutes: 5,
+      href: '#/trenink/jetu',
+      done: Math.min(GUARD_GOAL, p.today.guard),
+      goal: GUARD_GOAL,
+    });
+  } else if (p.haste && p.haste.pct < 25 && (p.dayIndex ?? 0) % 2 === 0) {
+    // chyby i po rozmyslu: nejde o spěch, ale o nedopočítanou variantu
+    const bilance = (p.dayIndex ?? 0) % 4 === 2;
+    steps.push({
+      id: 'cviceni',
+      label: bilance ? 'Spočítej a ohodnoť' : 'Varianta naráz',
+      why: 'Chybuješ i po rozmyslu – nejde o spěch, ale o propočet. Dopočítej variantu až do konce, než sáhneš na figuru.',
+      minutes: 5,
+      href: bilance ? '#/trenink/propocet/bilance' : '#/trenink/propocet/varianta',
+      done: Math.min(1, p.today.drills),
+      goal: 1,
+    });
+  } else if ((p.dayIndex ?? 0) % 3 === 1) {
+    steps.push({
+      id: 'strazce',
+      label: 'Co se změnilo? – jedno kolo',
+      why: 'Po každém tahu soupeře: co je nově napadené a co přestal krýt? Základ proti přehlédnutím.',
+      minutes: 3,
+      href: '#/trenink/zmena',
+      // jedno kolo má osm pozic
+      done: Math.min(8, p.today.guard),
+      goal: 8,
     });
   } else {
     steps.push({

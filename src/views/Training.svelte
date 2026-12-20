@@ -1,6 +1,6 @@
 <script lang="ts">
   import { stats, today } from '../lib/store.svelte';
-  import { mistakes, drill, endgameProgress, themeStats } from '../lib/training.svelte';
+  import { mistakes, drill, endgameProgress, themeStats, history } from '../lib/training.svelte';
   import { ENDGAMES } from '../content/endgames';
   import Icon, { type IconName } from '../components/Icon.svelte';
   import { woodpecker } from '../lib/drills.svelte';
@@ -10,6 +10,9 @@
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
   import { LESSONS } from '../content/curriculum';
   import { weakestTheme } from '../lib/plan';
+  import { fastShare } from '../lib/tempo';
+  import { own } from '../lib/ownEndgames.svelte';
+  import { todaySteps } from '../lib/todayPlan.svelte';
   import { PUZZLE_TOTAL_TEXT } from '../content/puzzles';
 
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
@@ -18,32 +21,8 @@
   const coursePassed = $derived(courseProgress(LESSONS, course).passed);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
   const weak = $derived(weakestTheme(themeStats));
-
-  interface Rec {
-    href: string;
-    icon: IconName;
-    title: string;
-    text: string;
-  }
-  /** tři doporučení na dnes podle toho, co je na řadě */
-  const recs = $derived.by(() => {
-    const out: Rec[] = [];
-    if (due)
-      out.push({ href: '#/trenink/chyby', icon: 'target', title: `Moje chyby – ${due} na řadě`, text: 'Pozice z tvých partií. Oprav, co ti uteklo.' });
-    if (curLesson)
-      out.push({
-        href: '#/kurz',
-        icon: 'cap',
-        title: course.diagnosis ? `Kurz: ${curLesson.title}` : 'Kurz: vstupní test',
-        text: course.diagnosis ? `Lekce ${coursePassed + 1} z ${LESSONS.length}.` : 'Zařadím tě na správnou úroveň.',
-      });
-    if (weak)
-      out.push({ href: `#/ulohy?filtr=${weak.id}`, icon: 'puzzle', title: `Úlohy: ${weak.label}`, text: `Tvoje nejslabší téma (úspěšnost ${Math.round(weak.rate * 100)} %).` });
-    else out.push({ href: '#/ulohy', icon: 'puzzle', title: 'Taktické úlohy', text: `Podle tvého ratingu ${stats.puzzleRating}.` });
-    if (!drillToday)
-      out.push({ href: '#/trenink/strazce', icon: 'shield', title: 'Strážce: je tah bezpečný?', text: '10 rychlých rozhodnutí proti přehlédnutím.' });
-    return out.slice(0, 3);
-  });
+  /** koncovky nalezené ve vlastních partiích, které hráč ještě nezkusil */
+  const ownNew = $derived(own.items.filter((e) => e.tries === 0).length);
 
   interface Tile {
     href: string;
@@ -51,74 +30,147 @@
     title: string;
     sub: string;
   }
-  const GROUPS: { title: string; tiles: () => Tile[] }[] = [
+  /** podíl chyb zahraných ve spěchu – podle něj se v Pozornosti a Propočtu doporučuje cvičení */
+  const haste = $derived(fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
+  const steps = $derived(todaySteps());
+  const planDone = $derived(steps.filter((s) => s.done >= s.goal).length);
+  const nextStep = $derived(steps.find((s) => s.done < s.goal));
+
+  /**
+   * Čtyři skupiny podle toho, co chce hráč zlepšit. V každé je nahoře jedno doporučené cvičení (`pick` = adresa),
+   * další dvě jsou vidět a zbytek je sbalený pod „Další“ – obrazovka zůstane krátká.
+   */
+  const GROUPS: { id: string; title: string; hint: string; pick: () => string; tiles: () => Tile[] }[] = [
     {
-      title: 'Pozornost a taktika',
+      id: 'pozornost',
+      title: 'Pozornost',
+      hint: 'proti přehlédnutím',
+      pick: () => (due ? '#/trenink/chyby' : haste && haste.pct >= 50 ? '#/trenink/jetu' : '#/trenink/strazce'),
       tiles: () => [
         { href: '#/trenink/chyby', icon: 'target', title: 'Moje chyby', sub: due ? `${due} na řadě` : 'z tvých partií' },
         { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
-        { href: '#/trenink/zmena', icon: 'eye', title: 'Co se změnilo?', sub: 'po tahu soupeře' },
         { href: '#/trenink/jetu', icon: 'bolt', title: 'Je tu vůbec něco?', sub: jetuStats.best ? `rekord ${jetuStats.best}/${JETU_ROUNDS}` : 'kombinace, nebo klid?' },
-        { href: '#/ulohy', icon: 'puzzle', title: 'Taktické úlohy', sub: `${PUZZLE_TOTAL_TEXT} · ${stats.puzzleRating}` },
-        { href: '#/trenink/bourka', icon: 'clock', title: 'Bouřka úloh', sub: stats.stormBest ? `rekord ${stats.stormBest}` : '3 minuty naplno' },
-        { href: '#/trenink/propocet', icon: 'brain', title: 'Propočet', sub: 'naslepo, kandidáti' },
+        { href: '#/trenink/zmena', icon: 'eye', title: 'Co se změnilo?', sub: 'po tahu soupeře' },
+      ],
+    },
+    {
+      id: 'propocet',
+      title: 'Taktika a propočet',
+      hint: 'kombinace a varianty',
+      pick: () => (haste && haste.pct < 25 ? '#/trenink/propocet/varianta' : '#/ulohy'),
+      tiles: () => [
+        {
+          href: weak ? `#/ulohy?filtr=${weak.id}` : '#/ulohy',
+          icon: 'puzzle',
+          title: 'Taktické úlohy',
+          sub: weak ? `slabší téma: ${weak.label.split(':')[0].toLowerCase()}` : `${PUZZLE_TOTAL_TEXT} · ${stats.puzzleRating}`,
+        },
         { href: '#/trenink/propocet/varianta', icon: 'check', title: 'Varianta naráz', sub: fullLineStats.best ? `rekord ${fullLineStats.best}/${FULLLINE_ROUNDS}` : 'celý propočet bez nápovědy' },
+        { href: '#/trenink/propocet', icon: 'brain', title: 'Propočet', sub: 'naslepo, kandidáti, bilance' },
+        { href: '#/trenink/bourka', icon: 'clock', title: 'Bouřka úloh', sub: stats.stormBest ? `rekord ${stats.stormBest}` : '3 minuty naplno' },
         { href: '#/trenink/datel', icon: 'repeat', title: 'Woodpecker', sub: woodpecker.set ? `cyklus ${woodpecker.set.cycles.length || 1}` : 'sada dokola' },
       ],
     },
     {
-      title: 'Strategie a zahájení',
+      id: 'strategie',
+      title: 'Strategie',
+      hint: 'plány a struktury',
+      pick: () => (curLesson ? '#/kurz' : '#/trenink/plany'),
       tiles: () => [
-        { href: '#/kurz', icon: 'cap', title: 'Kurz', sub: `${coursePassed} / ${LESSONS.length} lekcí` },
-        { href: '#/trenink/hodnoceni', icon: 'scale', title: 'Hodnocení pozice', sub: 'kdo stojí lépe?' },
+        {
+          href: '#/kurz',
+          icon: 'cap',
+          title: 'Kurz',
+          sub: !course.diagnosis ? 'začni vstupním testem' : curLesson ? `lekce ${coursePassed + 1} z ${LESSONS.length}` : `${coursePassed} / ${LESSONS.length} lekcí`,
+        },
         { href: '#/trenink/plany', icon: 'list', title: 'Nejlepší plán', sub: 'strategické úlohy' },
+        { href: '#/trenink/hodnoceni', icon: 'scale', title: 'Hodnocení pozice', sub: 'kdo stojí lépe?' },
         { href: '#/trenink/typicke', icon: 'compass', title: 'Typické pozice', sub: 'hraj s plánem' },
         { href: '#/trenink/hadej', icon: 'star', title: 'Hádej tah', sub: 'slavné partie' },
-        { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
-        { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: `zvládnuto ${egSolved}/${ENDGAMES.length}` },
-        { href: '#/trenink/technika', icon: 'trophy', title: 'Technika', sub: 'dotáhni výhru' },
       ],
     },
     {
-      title: 'Rozbor',
+      id: 'zahajeni-koncovky',
+      title: 'Zahájení a koncovky',
+      hint: 'začátek a konec partie',
+      pick: () => (egSolved < ENDGAMES.length ? '#/trenink/koncovky' : '#/trenink/repertoar'),
       tiles: () => [
-        { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
-        { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
-        { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy, slabiny' },
-        { href: '#/trenink/import', icon: 'upload', title: 'Partie z Lichess', sub: 'i Chess.com' },
-        { href: '#/trenink/import/vlastni', icon: 'list', title: 'Vlastní partie', sub: 'zápis z turnaje' },
-        { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'analýza enginem' },
+        { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
+        { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: ownNew ? `${ownNew} z tvých partií · ${egSolved}/${ENDGAMES.length}` : `zvládnuto ${egSolved}/${ENDGAMES.length}` },
+        { href: '#/trenink/technika', icon: 'trophy', title: 'Technika', sub: 'dotáhni výhru' },
       ],
     },
+  ];
+  /** kolik dlaždic je ve skupině vidět bez rozbalení (doporučená je vždy první) */
+  const SHOWN = 2;
+  const ordered = (g: (typeof GROUPS)[number]) => {
+    const tiles = g.tiles();
+    const pick = g.pick().split('?')[0];
+    const i = tiles.findIndex((t) => t.href.split('?')[0] === pick);
+    return i > 0 ? [tiles[i], ...tiles.slice(0, i), ...tiles.slice(i + 1)] : tiles;
+  };
+
+  /** rozbor a partie: řádky, ne dlaždice – chodí se sem méně často */
+  const LINKS: Tile[] = [
+    { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
+    { href: '#/trenink/import', icon: 'upload', title: 'Přidat partii', sub: 'z Lichess, Chess.com nebo vlastní zápis' },
+    { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
+    { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy a slabiny' },
+    { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'rozbor motorem' },
   ];
 </script>
 
 <section class="narrow">
   <h1>Trénink</h1>
 
-  <h2 class="sec">Na dnes doporučuji</h2>
-  <nav class="recs" aria-label="Doporučeno na dnes">
-    {#each recs as r}
-      <a class="rec card" href={r.href}>
-        <span class="ico"><Icon name={r.icon} size={26} /></span>
-        <span class="txt"><strong>{r.title}</strong><span class="muted">{r.text}</span></span>
+  <a class="card today" href={nextStep ? nextStep.href : '#/'}>
+    <span class="ico"><Icon name="bolt" size={26} /></span>
+    <span class="txt">
+      <strong>{nextStep ? `Na řadě: ${nextStep.label}` : 'Dnešní plán je splněný 🎉'}</strong>
+      <span class="muted">Dnešní plán: {planDone} z {steps.length} kroků hotovo.</span>
+    </span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
+
+  {#each GROUPS as g (g.id)}
+    {@const tiles = ordered(g)}
+    <h2 class="sec">{g.title} <span class="muted hint">{g.hint}</span></h2>
+    <nav class="tiles" aria-label={g.title}>
+      {#each tiles.slice(0, SHOWN) as t, i}
+        <a class="tile card" class:pick={i === 0} href={t.href}>
+          <span class="ico"><Icon name={t.icon} size={22} /></span>
+          <strong>{t.title}</strong>
+          <span class="muted sub">{t.sub}</span>
+          {#if i === 0}<span class="chip rec-chip">doporučuji</span>{/if}
+        </a>
+      {/each}
+    </nav>
+    {#if tiles.length > SHOWN}
+      <details class="rest">
+        <summary>Další ({tiles.length - SHOWN})</summary>
+        <nav class="tiles" aria-label="{g.title} – další cvičení">
+          {#each tiles.slice(SHOWN) as t}
+            <a class="tile card" href={t.href}>
+              <span class="ico"><Icon name={t.icon} size={22} /></span>
+              <strong>{t.title}</strong>
+              <span class="muted sub">{t.sub}</span>
+            </a>
+          {/each}
+        </nav>
+      </details>
+    {/if}
+  {/each}
+
+  <h2 class="sec">Partie a rozbor</h2>
+  <nav class="links card" aria-label="Partie a rozbor">
+    {#each LINKS as l}
+      <a href={l.href}>
+        <span class="ico"><Icon name={l.icon} size={20} /></span>
+        <span class="txt"><strong>{l.title}</strong><span class="muted small">{l.sub}</span></span>
         <span class="go" aria-hidden="true">→</span>
       </a>
     {/each}
   </nav>
-
-  {#each GROUPS as g}
-    <h2 class="sec">{g.title}</h2>
-    <nav class="tiles" aria-label={g.title}>
-      {#each g.tiles() as t}
-        <a class="tile card" href={t.href}>
-          <span class="ico"><Icon name={t.icon} size={22} /></span>
-          <strong>{t.title}</strong>
-          <span class="muted sub">{t.sub}</span>
-        </a>
-      {/each}
-    </nav>
-  {/each}
 </section>
 
 <style>
@@ -126,11 +178,7 @@
     max-width: 44rem;
     margin: 0 auto;
   }
-  .recs {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .rec {
+  .today {
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
@@ -139,7 +187,8 @@
     color: inherit;
     border-color: var(--accent);
   }
-  .rec .txt {
+  .today .txt,
+  .links .txt {
     display: grid;
     gap: 0.1rem;
   }
@@ -153,12 +202,21 @@
     gap: 0.5rem;
   }
   .tile {
+    position: relative;
     display: grid;
     gap: 0.15rem;
     align-content: start;
     padding: 0.7rem 0.8rem;
     text-decoration: none;
     color: inherit;
+  }
+  .tile.pick {
+    border-color: var(--accent);
+  }
+  .rec-chip {
+    justify-self: start;
+    margin-top: 0.25rem;
+    font-size: 0.7rem;
   }
   .tile strong {
     font-size: 0.98rem;
@@ -173,7 +231,41 @@
   }
   .sec {
     font-size: 1rem;
+    color: var(--text);
+    margin: 1.2rem 0 0.5rem;
+  }
+  .hint {
+    font-weight: 400;
+    font-size: 0.85rem;
+    margin-left: 0.3rem;
+  }
+  .rest {
+    margin-top: 0.4rem;
+  }
+  .rest > summary {
+    cursor: pointer;
     color: var(--muted);
-    margin: 1.1rem 0 0.5rem;
+    font-weight: 600;
+    padding: 0.55rem 0.2rem;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .links {
+    display: grid;
+    padding: 0.2rem 0.9rem;
+  }
+  .links a {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0;
+    min-height: 44px;
+    text-decoration: none;
+    color: inherit;
+    border-bottom: 1px solid var(--line);
+  }
+  .links a:last-child {
+    border-bottom: 0;
   }
 </style>

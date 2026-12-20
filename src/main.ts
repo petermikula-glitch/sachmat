@@ -2,7 +2,7 @@ import { mount } from 'svelte';
 import '@fontsource-variable/fraunces/wght.css';
 import './app.css';
 import { initPwa } from './lib/pwa.svelte';
-import { initPush } from './lib/online';
+import { initPush, warmUp } from './lib/online';
 import { initialSync, startAutoSync, mergeValue } from './lib/sync';
 import { kvInit, kvFlush, autoSnapshot } from './lib/kv';
 import { watchErrors } from './lib/report';
@@ -10,6 +10,8 @@ import { watchErrors } from './lib/report';
 watchErrors();
 initPwa();
 initPush();
+// server a databáze se po pauze probouzejí dlouho – šťouchneme do nich hned, na pozadí
+warmUp();
 // ať prohlížeč (hlavně Safari) data aplikace nemaže
 navigator.storage?.persist?.().catch(() => {});
 

@@ -6,6 +6,7 @@ import type { MoveReview } from './coach';
 import { addMistakes, addGameRecord } from './training.svelte';
 import { logOpening } from './openingLog.svelte';
 import { archiveGame } from './archive.svelte';
+import { today } from './store.svelte';
 
 export interface OutsideGame {
   /** jednoznačný klíč partie – do historie se započítá jen jednou */
@@ -18,10 +19,23 @@ export interface OutsideGame {
   label: string;
   /** odkud chyba je – popisek v Mých chybách („Lichess proti Petrovi“) */
   from: string;
-  /** den partie YYYY-MM-DD (výchozí dnes) */
+  /** den, kdy se partie hrála, YYYY-MM-DD (výchozí dnes) – podle něj se počítá do týdenních čísel */
   date?: string;
+  /** čas dohrání (ms), když je známý (Lichess, Chess.com) */
+  playedAt?: number;
+  /** čas nad vlastními tahy (ms podle půltahu, soupeřovy tahy null) – z hodin partie, když je server posílá */
+  times?: (number | null)[];
   /** uložit i do archivu Moje partie */
-  archive?: { id: string; opponent: string; opening?: string };
+  archive?: {
+    id: string;
+    opponent: string;
+    opening?: string;
+    /** výchozí 'vlastni' (zadaná ručně); 'import' = stažená z Lichess / Chess.com */
+    source?: 'vlastni' | 'import';
+    site?: string;
+    url?: string;
+    oppRating?: number;
+  };
 }
 
 export interface OutsideReview {
@@ -40,13 +54,20 @@ export async function reviewOutsideGame(
   signal?: { cancelled: boolean },
 ): Promise<OutsideReview> {
   const { reviews, evals } = await reviewGameFull(g.startFen, g.moves, g.myColor, onProgress, signal);
-  const saved = addMistakes(reviews, 'import', g.from);
-  addGameRecord(reviews, { source: 'import', outcome: g.outcome, label: g.label, key: g.key });
+  const date = g.date ?? today();
+  const saved = addMistakes(reviews, 'import', g.from, date);
+  // do historie se zapíše den, kdy se partie hrála (ne den rozboru); čas dohrání jen když je známý
+  addGameRecord(reviews, { source: 'import', outcome: g.outcome, label: g.label, key: g.key, date, dated: true, at: g.playedAt }, g.times);
   logOpening(g.startFen, g.moves, g.myColor, g.date);
   if (g.archive) {
     archiveGame({
       id: g.archive.id,
-      source: 'vlastni',
+      source: g.archive.source ?? 'vlastni',
+      site: g.archive.site,
+      url: g.archive.url,
+      oppRating: g.archive.oppRating,
+      playedAt: g.playedAt,
+      times: g.times,
       date: g.date,
       startFen: g.startFen,
       moves: [...g.moves],

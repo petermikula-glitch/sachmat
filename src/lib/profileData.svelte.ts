@@ -82,7 +82,8 @@ export function playerName(): string {
 /** první den, kdy hráč v aplikaci trénoval */
 export function firstDay(): string | null {
   const days = Object.keys(stats.days).sort();
-  const h = history[0]?.date;
+  // partie hrané jinde (import) můžou být starší než první trénink v aplikaci
+  const h = history.find((g) => g.source !== 'import')?.date;
   const first = [days[0], h].filter(Boolean).sort()[0];
   return first ?? null;
 }

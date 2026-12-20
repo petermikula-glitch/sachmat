@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
+  import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
   import { go } from '../lib/store.svelte';
   import OnlineGameView from './OnlineGame.svelte';
@@ -10,8 +10,12 @@
 
   let me = $state(identity());
   let name = $state(identity()?.name ?? '');
-  let games = $state<OnlineGame[]>([]);
+  // poslední známý stav se ukáže hned; server ho přepíše, jakmile odpoví (po delší pauze mu to chvíli trvá)
+  const cached = identity() ? readOnlineCache() : null;
+  let games = $state<OnlineGame[]>(cached?.games ?? []);
   let loading = $state(false);
+  /** kdy byl zobrazený stav naposledy potvrzený serverem (null = čerstvý) */
+  let staleSince = $state<number | null>(cached?.at ?? null);
   let error = $state('');
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
@@ -22,15 +26,16 @@
   let busy = $state(false);
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
-  let friends = $state<Friend[]>([]);
-  let meRating = $state<{ rating: number; ratedGames: number } | null>(null);
+  let friends = $state<Friend[]>(cached?.friends ?? []);
+  let meRating = $state<{ rating: number; ratedGames: number } | null>(cached?.me ?? null);
   /** komu posíláme výzvu (id hráče) */
   let challengeTo = $state<string | null>(null);
   /** formát: jedna partie, zápas na více partií, turnaj */
   let newKind = $state<'game' | 'match' | 'tournament'>('game');
   let matchCount = $state(3);
   let tourName = $state('');
-  let events = $state<OnlineEvent[]>([]);
+  let events = $state<OnlineEvent[]>(cached?.events ?? []);
+  const saveCache = () => writeOnlineCache({ games: $state.snapshot(games), friends: $state.snapshot(friends), events: $state.snapshot(events), me: $state.snapshot(meRating) });
 
   async function saveName() {
     if (!name.trim()) return;
@@ -53,15 +58,18 @@
       games = await api.myGames();
       updateBadge(games);
       error = '';
+      staleSince = null;
+      saveCache();
       api
         .events()
-        .then((e) => (events = e))
+        .then((e) => ((events = e), saveCache()))
         .catch(() => {});
       api
         .friends()
         .then((f) => {
           friends = f.friends;
           meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames };
+          saveCache();
         })
         .catch(() => {});
     } catch (e) {
@@ -431,6 +439,9 @@
         Moje partie
         {#if waitingTurn.length}<span class="chip turn">na tahu: {waitingTurn.length}</span>{/if}
       </h2>
+      {#if staleSince && loading}
+        <p class="muted small" role="status">Ukazuji stav z {new Date(staleSince).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}, načítám aktuální…</p>
+      {/if}
       {#if loading && !games.length}
         <p class="muted">Načítám…</p>
       {:else if !listed.length}

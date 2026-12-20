@@ -74,13 +74,13 @@ export function reportDetail(): Record<string, unknown> {
 }
 
 /** Odešle hlášení. Vrací text pro hráče; při neúspěchu vyhodí chybu s českou zprávou. */
-export async function sendReport(message: string, route: string): Promise<void> {
+export async function sendReport(message: string, route: string, extra?: Record<string, unknown>): Promise<void> {
   let res: Response;
   try {
     res = await fetch('/api/report', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message, route, version: __APP_VERSION__, detail: reportDetail() }),
+      body: JSON.stringify({ message, route, version: __APP_VERSION__, detail: { ...reportDetail(), ...(extra ?? {}) } }),
     });
   } catch {
     throw new Error('Bez připojení se hlášení neodešle. Text ti tu zůstane – zkus to, až budeš online.');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tempoStats, tempoSentence, fastShare, secText, FAST_MS } from '../src/lib/tempo';
+import { tempoStats, tempoSentence, fastShare, secText, FAST_MS, hastyNudge, HASTY_MAX } from '../src/lib/tempo';
 import { fatigueAdvice, lastSession } from '../src/lib/fatigue';
 
 const R = (cls: string) => ({ cls });
@@ -75,5 +75,20 @@ describe('hlídání únavy', () => {
   it('sezení končí delší pauzou', () => {
     const s = lastSession([g(300, 'loss'), g(60, 'loss'), g(20, 'win'), g(2, 'win')], now);
     expect(s.length).toBe(3);
+  });
+});
+
+describe('„Zpomal“ během partie', () => {
+  it('ozve se jen u slabšího tahu zahraného do tří vteřin, po zahájení a nejvýš třikrát', () => {
+    expect(hastyNudge('mistake', 1800, 12, 0)).toContain('1,8 s');
+    expect(hastyNudge('blunder', 900, 20, 1)).toContain('Zase rychlý tah');
+    expect(hastyNudge('inaccuracy', 2500, 9, 2)).not.toBeNull();
+    expect(hastyNudge('mistake', 1800, 12, HASTY_MAX)).toBeNull();
+    expect(hastyNudge('mistake', 3000, 12, 0)).toBeNull();
+    expect(hastyNudge('best', 500, 12, 0)).toBeNull();
+    expect(hastyNudge('good', 500, 12, 0)).toBeNull();
+    expect(hastyNudge('mistake', 500, 4, 0)).toBeNull();
+    expect(hastyNudge('mistake', null, 12, 0)).toBeNull();
+    expect(hastyNudge('mistake', undefined, 12, 0)).toBeNull();
   });
 });

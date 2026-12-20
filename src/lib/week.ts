@@ -1,19 +1,32 @@
 // Týdenní shrnutí a cíl: co jsem tento týden odtrénoval, jak to vypadá proti minulému týdnu
 // a jeden malý cíl na tento týden. Čistá logika (data dodá karta).
+import { hasPlayedDate } from './played';
 
 export interface WeekGame {
+  /** den, kdy se partie hrála */
   date: string;
   blunders: number;
   accuracy: number;
+  /** 'import' = partie hraná jinde (Lichess, Chess.com, vlastní zápis) */
   source: 'hra' | 'online' | 'import';
   mode?: 'coach' | 'real';
+  /** u partie hrané jinde: den partie je známý (jinak je v `date` den rozboru a partie se nepočítá) */
+  dated?: boolean;
+}
+
+/**
+ * Partie, které se v daném týdnu opravdu hrály: z aplikace i odjinud (Lichess, Chess.com, vlastní zápis).
+ * Rozhoduje den partie, ne den rozboru – hromadně importované staré partie tak patří do svých týdnů.
+ */
+export function gamesPlayed<T extends WeekGame>(history: T[], from: string, to: string): T[] {
+  return history.filter((g) => g.date >= from && g.date <= to && hasPlayedDate(g));
 }
 
 export interface WeekStats {
   /** dny, kdy hráč něco odtrénoval */
   days: number;
   games: number;
-  /** partie bez pomoci: naostro a online */
+  /** partie bez pomoci: naostro, online a partie hrané jinde */
   real: number;
   /** průměr hrubých chyb na partii (null bez partií) */
   blunders: number | null;
@@ -48,7 +61,7 @@ export const prevWeek = (date: string) => weekRange(add(weekRange(date).from, -1
 type Day = { puzzles?: number; games?: number; drills?: number; reading?: number; mistakes?: number };
 
 export function weekStats(history: WeekGame[], days: Record<string, Day>, from: string, to: string): WeekStats {
-  const games = history.filter((g) => g.date >= from && g.date <= to && g.source !== 'import');
+  const games = gamesPlayed(history, from, to);
   let active = 0;
   let puzzles = 0;
   for (const [d, v] of Object.entries(days)) {
@@ -62,7 +75,7 @@ export function weekStats(history: WeekGame[], days: Record<string, Day>, from: 
   return {
     days: active,
     games: games.length,
-    real: games.filter((g) => g.mode === 'real' || g.source === 'online').length,
+    real: games.filter((g) => g.mode === 'real' || g.source === 'online' || g.source === 'import').length,
     blunders: b === null ? null : Math.round(b * 10) / 10,
     accuracy: a === null ? null : Math.round(a),
     puzzles,

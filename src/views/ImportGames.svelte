@@ -8,7 +8,13 @@
   import { engine } from '../lib/engine';
   import { reviewOutsideGame } from '../lib/importReview';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
-  import { history } from '../lib/training.svelte';
+  import { history, setPlayedDates } from '../lib/training.svelte';
+  import { archive } from '../lib/archive.svelte';
+  import { lichessTimes, chesscomTimes } from '../lib/clocktimes';
+  import { localDay } from '../lib/played';
+  import { tempoStats, tempoSentence } from '../lib/tempo';
+  import { openingOf } from '../lib/openings';
+  import { replay, START_FEN } from '../lib/owngame';
   import AiCoach from '../components/AiCoach.svelte';
   import OwnGame from '../components/OwnGame.svelte';
   import { gameContext, positionContext } from '../lib/aicoach';
@@ -35,6 +41,11 @@
     moves: string[];
     /** čas partie (ms) */
     ts: number;
+    /** čas dohrání (ms), když ho server uvádí */
+    end?: number;
+    /** čas nad vlastními tahy (ms podle půltahu) z hodin partie; korespondenční partie a partie bez hodin ho nemají */
+    times?: (number | null)[];
+    oppRating?: number;
   }
 
   const saved = (() => {
@@ -62,6 +73,10 @@
     return c.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
   }
 
+  const turnOf = (fen: string) => (fen.split(' ')[1] === 'b' ? 'b' : 'w');
+  /** id v archivu Moje partie: stálé pro tutéž partii (opakovaný import ji jen aktualizuje), bezpečné v adrese */
+  const archiveId = (g: Imported) => g.key.replace(/[^A-Za-z0-9_-]+/g, '-');
+
   function parse(pgn: string): { startFen: string; moves: string[] } | null {
     try {
       const c = new Chess();
@@ -76,7 +91,7 @@
 
   async function loadLichess(name: string): Promise<Imported[]> {
     const res = await fetch(
-      `https://lichess.org/api/games/user/${encodeURIComponent(name)}?max=20&pgnInJson=true&perfType=bullet,blitz,rapid,classical,correspondence`,
+      `https://lichess.org/api/games/user/${encodeURIComponent(name)}?max=20&pgnInJson=true&clocks=true&perfType=bullet,blitz,rapid,classical,correspondence`,
       { headers: { Accept: 'application/x-ndjson' } },
     );
     if (res.status === 404) throw new Error('Hráč na Lichess nenalezen.');
@@ -93,6 +108,7 @@
       const w = g.players?.white?.user?.name ?? 'Anonym';
       const b = g.players?.black?.user?.name ?? 'Anonym';
       const myColor = w.toLowerCase() === name.toLowerCase() ? 'w' : 'b';
+      const oppRating = g.players?.[myColor === 'w' ? 'black' : 'white']?.rating;
       out.push({
         key: `import-lichess-${g.id}`,
         platform: 'lichess',
@@ -104,6 +120,9 @@
         myColor,
         result: g.winner ? (g.winner === (myColor === 'w' ? 'white' : 'black') ? 'výhra' : 'prohra') : 'remíza',
         speed: g.speed ?? '',
+        end: g.lastMoveAt ?? g.createdAt ?? undefined,
+        times: lichessTimes(g, p.moves.length, myColor, turnOf(p.startFen)),
+        oppRating: typeof oppRating === 'number' ? oppRating : undefined,
         ...p,
       });
     }
@@ -127,6 +146,7 @@
         if (!p) continue;
         const me = g.white?.username?.toLowerCase() === name.toLowerCase() ? 'w' : 'b';
         const myRes = (me === 'w' ? g.white : g.black)?.result;
+        const oppRating = (me === 'w' ? g.black : g.white)?.rating;
         const drawn = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(myRes);
         out.push({
           key: `import-chesscom-${g.uuid ?? g.url}`,
@@ -139,6 +159,9 @@
           myColor: me,
           result: myRes === 'win' ? 'výhra' : drawn ? 'remíza' : 'prohra',
           speed: g.time_class ?? '',
+          end: g.end_time ? g.end_time * 1000 : undefined,
+          times: chesscomTimes(g, p.moves.length, me, turnOf(p.startFen)),
+          oppRating: typeof oppRating === 'number' ? oppRating : undefined,
           ...p,
         });
         if (out.length >= 20) break;
@@ -158,6 +181,8 @@
     try {
       games = platform === 'lichess' ? await loadLichess(name) : await loadChessCom(name);
       if (!games.length) error = 'Nenašel jsem žádné standardní partie.';
+      // partie rozebrané ve starší verzi mají v historii den rozboru – teď známe den, kdy se hrály
+      setPlayedDates(new Map(games.filter((g) => g.ts > 0).map((g) => [g.key, { date: localDay(g.ts), at: g.end ?? g.ts }])));
       // počet nových partií (karta na úvodní obrazovce) hned odpovídá tomu, co je vidět tady
       saveImportState({ fresh: games.filter(isNew).length, lastCheck: today() });
     } catch (e) {
@@ -174,6 +199,8 @@
     progress = [0, 1];
     try {
       const opp = g.myColor === 'w' ? g.black : g.white;
+      const site = g.platform === 'lichess' ? 'Lichess' : 'Chess.com';
+      const op = g.startFen === START_FEN ? await openingOf(replay(g.startFen, g.moves).fens).catch(() => null) : null;
       const res = await reviewOutsideGame(
         {
           key: g.key,
@@ -182,8 +209,12 @@
           myColor: g.myColor,
           outcome: g.result === 'výhra' ? 'win' : g.result === 'prohra' ? 'loss' : 'draw',
           label: `proti ${opp}`,
-          from: `${g.platform === 'lichess' ? 'Lichess' : 'Chess.com'} proti ${opp}`,
-          date: new Date(g.ts || Date.now()).toISOString().slice(0, 10),
+          from: `${site} proti ${opp}`,
+          // den, kdy se partie hrála (místní čas) – podle něj se počítá do týdenních čísel
+          date: localDay(g.ts || Date.now()),
+          playedAt: g.end ?? (g.ts || undefined),
+          times: g.times,
+          archive: { id: archiveId(g), source: 'import', site, url: g.url, opponent: opp, oppRating: g.oppRating, opening: op?.name },
         },
         (d, t) => (progress = [d, t]),
       );
@@ -227,7 +258,7 @@
     if (!stopped) {
       selected = null;
       reviews = null;
-      batchMsg = `Rozebráno ${n} ${n === 1 ? 'partie' : n < 5 ? 'partie' : 'partií'}. Chyby najdeš v Mých chybách, zahájení v přehledu repertoáru.`;
+      batchMsg = `Rozebráno ${n} ${n === 1 ? 'partie' : n < 5 ? 'partie' : 'partií'}. Chyby najdeš v Mých chybách, zahájení v přehledu repertoáru, celé partie v Mých partiích.`;
     }
   }
 
@@ -252,6 +283,9 @@
       inacc: mine.filter((r) => r.cls === 'inaccuracy').length,
     };
   });
+  /** kolik chyb vzniklo ze spěchu – jen když partie nese údaje hodin */
+  const tempoText = $derived(selected && reviews ? tempoSentence(tempoStats(reviews, selected.times)) : null);
+  const stored = $derived(selected && reviews ? archive.some((a) => a.id === archiveId(selected!)) : false);
   const moveNo = (r: MoveReview) => `${Math.ceil(r.ply / 2)}.${r.ply % 2 === 0 ? '..' : ''}`;
 
   onDestroy(() => engine.cancelAll());
@@ -269,8 +303,8 @@
   <section class="narrow">
     <h1>Moje partie z internetu</h1>
     <p>
-      Hraješ i na Lichess nebo Chess.com? Načti své poslední partie, trenér je rozebere a chyby se uloží do
-      <a href="#/trenink/chyby">Mých chyb</a>. Nic se nikam neposílá – partie si stáhne přímo tvůj telefon.
+      Hraješ i na Lichess nebo Chess.com? Načti své poslední partie, trenér je rozebere, chyby se uloží do
+      <a href="#/trenink/chyby">Mých chyb</a> a celé partie do <a href="#/partie">Mých partií</a>. Nic se nikam neposílá – partie si stáhne přímo tvůj telefon.
     </p>
     <form
       class="card"
@@ -339,7 +373,9 @@
             Přesnost <strong>{summary.acc} %</strong> · hrubé chyby {summary.blund} · chyby {summary.mist} · nepřesnosti
             {summary.inacc}
           </p>
+          {#if tempoText}<p class="small">⏱ {tempoText}</p>{/if}
           {#if savedCount}<p class="good-text small">{savedCount} {savedCount === 1 ? 'pozice se uložila' : 'pozic se uložilo'} do Mých chyb.</p>{/if}
+          {#if stored}<p class="small"><a href="#/partie/{archiveId(selected)}">Projít celou partii s trenérem</a> <span class="muted">(je uložená v Mých partiích)</span></p>{/if}
         {/if}
       </div>
       {#if focus}

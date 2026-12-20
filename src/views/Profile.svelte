@@ -148,7 +148,7 @@
 
   <WeekCard />
 
-  <WeekReport auto />
+  <WeekReport auto seen />
 
   <div class="card">
     <h2>Dovednosti</h2>

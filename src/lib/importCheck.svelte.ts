@@ -1,7 +1,8 @@
 // Napojení na Lichess / Chess.com: jednou denně se podívá, jestli má hráč nové partie k rozboru.
 // Volá veřejná API přímo z prohlížeče (stejně jako obrazovka importu); nic se neposílá na náš server.
 import { today } from './store.svelte';
-import { history } from './training.svelte';
+import { history, setPlayedDates } from './training.svelte';
+import { localDay } from './played';
 
 export interface ImportState {
   platform?: 'lichess' | 'chesscom';
@@ -79,6 +80,8 @@ export function checkNewGames(force = false): Promise<number> {
     try {
       const done = new Set(history.map((h) => h.key));
       const list = await recentKeys(importState);
+      // partie rozebrané ve starší verzi mají v historii den rozboru – tady je den, kdy se hrály
+      setPlayedDates(new Map(list.filter((g) => g.ts > 0).map((g) => [g.key, { date: localDay(g.ts), at: g.ts }])));
       const fresh = list.filter((g) => g.ts >= (importState.since ?? 0) && !done.has(g.key)).length;
       saveImportState({ fresh, lastCheck: today() });
       return fresh;

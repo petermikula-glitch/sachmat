@@ -160,9 +160,8 @@ test('pád praporku: když mi dojde čas, partie končí prohrou', async ({ page
   expect((await ls(page, 'sachmat.stats')).losses).toBe(1);
 });
 
-// Známá chyba aplikace: po pádu praporku se do uložené partie zapíše čas z předposledního tiknutí hodin
-// (např. 250 ms místo 0), takže po obnovení stránky hodiny prohrané partie ukazují „Ty 0:01“.
-// Až se opraví, změň test.fixme na test.
+// Regrese (opraveno ve v0.13): po pádu praporku se do uložené partie zapsal čas z předposledního tiknutí hodin
+// (např. 250 ms místo 0), takže po obnovení stránky hodiny prohrané partie ukazovaly „Ty 0:01“.
 test('po pádu praporku ukazují hodiny 0:00 i po obnovení stránky', async ({ page }) => {
   await seed(page, {
     'sachmat.settings': SETTINGS,

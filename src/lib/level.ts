@@ -1,5 +1,6 @@
 // Profil hráče: odhad úrovně, šest dovedností (0–100) a vývoj v čase.
 // Čistá logika bez přístupu k úložišti – data dodá obrazovka Profil.
+import { hasPlayedDate } from './played';
 
 export interface LevelGame {
   date: string;
@@ -9,6 +10,8 @@ export interface LevelGame {
   moves: number;
   source: 'hra' | 'online' | 'import';
   mode?: 'coach' | 'real';
+  /** u partie hrané jinde: `date` je den partie (jinak den rozboru – do vývoje v čase se nepočítá) */
+  dated?: boolean;
 }
 
 export interface LevelInput {
@@ -257,8 +260,10 @@ export function trends(p: LevelInput, log: Record<string, Snapshot>): Trend[] {
   const out: Trend[] = [];
   const d30 = addDays(p.today, -30);
   const d60 = addDays(p.today, -60);
-  const cur = p.history.filter((g) => g.date > d30);
-  const prev = p.history.filter((g) => g.date > d60 && g.date <= d30);
+  // jen partie se známým dnem, kdy se hrály (starší importy mají den rozboru a období by zkreslily)
+  const played = p.history.filter(hasPlayedDate);
+  const cur = played.filter((g) => g.date > d30);
+  const prev = played.filter((g) => g.date > d60 && g.date <= d30);
   const sign = (delta: number, eps: number): 1 | 0 | -1 => (delta > eps ? 1 : delta < -eps ? -1 : 0);
   if (cur.length >= 2 && prev.length >= 2) {
     const b0 = avg(prev.map((g) => g.blunders));

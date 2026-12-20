@@ -35,6 +35,8 @@
     Settings: () => import('./views/Settings.svelte'),
     Report: () => import('./views/Report.svelte'),
     Duel: () => import('./views/Duel.svelte'),
+    WhatsNew: () => import('./views/WhatsNew.svelte'),
+    DeviceCheck: () => import('./views/DeviceCheck.svelte'),
     Online: () => import('./views/Online.svelte'),
     Mistakes: () => import('./views/Mistakes.svelte'),
     GuardDrill: () => import('./views/GuardDrill.svelte'),
@@ -65,7 +67,7 @@
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'problem' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
+  const navKey = $derived(section === 'problem' || section === 'novinky' || section === 'zarizeni' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -81,7 +83,7 @@
   <main>
     {#if updateState.justUpdated}
       <div class="toast" role="status">
-        {updateState.justUpdated}
+        <span>{updateState.justUpdated} <a href="#/novinky" onclick={() => (updateState.justUpdated = '')}>Co je nového →</a></span>
         <button class="link" onclick={() => (updateState.justUpdated = '')}>OK</button>
       </div>
     {/if}
@@ -120,7 +122,7 @@
         {:else if parts[1] === 'bourka'}
           <Lazy load={V.Storm} />
         {:else if parts[1] === 'plany'}
-          <Lazy load={V.PlanPuzzles} />
+          <Lazy load={V.PlanPuzzles} props={{ theme: parts[2] }} />
         {:else if parts[1] === 'typicke'}
           <Lazy load={V.Typical} />
         {:else if parts[1] === 'repertoar'}
@@ -172,6 +174,10 @@
         <Lazy load={V.Settings} />
       {:else if section === 'problem'}
         <Lazy load={V.Report} />
+      {:else if section === 'novinky'}
+        <Lazy load={V.WhatsNew} />
+      {:else if section === 'zarizeni'}
+        <Lazy load={V.DeviceCheck} />
       {:else}
         <Home />
       {/if}

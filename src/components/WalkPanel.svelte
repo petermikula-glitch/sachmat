@@ -1,5 +1,7 @@
 <script lang="ts">
   import CoachText from './CoachText.svelte';
+  import HumanShare from './HumanShare.svelte';
+  import { sansToUci } from '../lib/humanShare';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
 
   let {
@@ -29,6 +31,8 @@
   const total = $derived(sans.length);
   const i = $derived(ply - 1);
   const r = $derived(i >= 0 ? reviews[i] : null);
+  /** tahy partie v UCI (panel dostává jen zápis) – pro větu „jak častá je tahle chyba“ */
+  const uciMoves = $derived(sansToUci(startFen, sans));
   const startBlack = $derived(startFen.split(' ')[1] === 'b');
   const startNo = $derived(+startFen.split(' ')[5] || 1);
   /** barva, která hrála tah s indexem k */
@@ -95,6 +99,7 @@
     {#if isError(r) && r.bestLine.length > 1}
       <p class="muted small">Nejlepší pokračování: <CoachText tag="span" text={r.bestLine.join(' ')} /></p>
     {/if}
+    <HumanShare {startFen} moves={uciMoves} {ply} review={r} />
   {:else}
     <h3 class="cls opp"><span>{label(i)}</span><span class="chip">tah soupeře</span></h3>
     <p>{oppNote ?? 'Soupeř táhl. Co tím chce? Podívej se na jeho šachy, braní a hrozby.'}</p>

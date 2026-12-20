@@ -1,0 +1,188 @@
+<script lang="ts">
+  // Okno nové partie s počítačem: režim (s trenérem / naostro), barva, síla a styl soupeře, hodiny.
+  // Volby drží obrazovka partie (přežijí zavření okna); okno je jen ukazuje a mění.
+  import { LEVELS } from '../lib/engine';
+  import { CLOCKS, type GameMode, type OpponentStyle } from '../lib/game';
+  import { settings, saveSettings } from '../lib/store.svelte';
+  import { history } from '../lib/training.svelte';
+  import { fatigueAdvice } from '../lib/fatigue';
+  import { modal } from '../lib/modal';
+
+  let {
+    mode = $bindable(),
+    color = $bindable(),
+    level = $bindable(),
+    style = $bindable(),
+    clock = $bindable(),
+    canCancel,
+    onstart,
+    oncancel,
+  }: {
+    mode: GameMode;
+    color: 'w' | 'b' | 'random';
+    /** index do LEVELS */
+    level: number;
+    style: OpponentStyle;
+    /** id z CLOCKS (jen naostro) */
+    clock: string;
+    /** je co nechat rozehrané → okno jde zavřít bez nové partie */
+    canCancel: boolean;
+    onstart: () => void;
+    oncancel: () => void;
+  } = $props();
+
+  /** rada k přestávce (série proher, klesající přesnost) – počítá se při otevření okna */
+  const tired = $derived(fatigueAdvice(history, Date.now(), new Date().getHours()));
+</script>
+
+<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
+  <div class="dialog">
+    <h2 id="new-title">Nová partie</h2>
+    {#if tired}
+      <div class="tired" role="note">
+        <strong>☕ Chvilku počkej</strong>
+        <p>{tired.text}</p>
+        <a class="button" href="#/trenink/chyby">Projít své chyby</a>
+      </div>
+    {/if}
+    <fieldset>
+      <legend>Jak chceš hrát?</legend>
+      <div class="modes">
+        <label class="mode" class:sel={mode === 'coach'}>
+          <input type="radio" bind:group={mode} value="coach" />
+          <strong>🎓 S trenérem</strong>
+          <span class="muted small">Nápovědy, „Co hrozí?“, varování před chybou a komentář ke každému tahu.</span>
+        </label>
+        <label class="mode" class:sel={mode === 'real'}>
+          <input type="radio" bind:group={mode} value="real" />
+          <strong>⚔️ Naostro</strong>
+          <span class="muted small">Bez rad a vracení tahů. Po partii hodnocení všech tahů a průchod s trenérem.</span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Hraju za</legend>
+      <div class="seg">
+        <label><input type="radio" bind:group={color} value="w" /> Bílé</label>
+        <label><input type="radio" bind:group={color} value="b" /> Černé</label>
+        <label><input type="radio" bind:group={color} value="random" /> Náhodně</label>
+      </div>
+    </fieldset>
+    <label class="field">
+      Síla soupeře: <strong>{LEVELS[level].label}</strong> <span class="muted">({LEVELS[level].elo})</span>
+      <input type="range" min="0" max={LEVELS.length - 1} bind:value={level} />
+    </label>
+    <fieldset>
+      <legend>Styl soupeře</legend>
+      <div class="seg">
+        <label><input type="radio" bind:group={style} value="human" /> Jako člověk</label>
+        <label><input type="radio" bind:group={style} value="engine" /> Počítač</label>
+        <label><input type="radio" bind:group={style} value="maia" /> Maia (zkušební)</label>
+      </div>
+      <p class="muted small hint">
+        {#if style === 'maia'}{#await import('./MaiaHint.svelte') then m}<m.default />{/await}{:else}{style === 'human'
+          ? 'Zahájení hraje podle statistik partií hráčů té síly na Lichess a chybuje jako člověk – bere zpět, přehlédne tichý tah.'
+          : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}{/if}
+      </p>
+    </fieldset>
+    {#if mode === 'real'}
+      <fieldset>
+        <legend>Hodiny</legend>
+        <div class="seg">
+          {#each CLOCKS as c}
+            <label><input type="radio" bind:group={clock} value={c.id} /> {c.label}</label>
+          {/each}
+        </div>
+        <p class="muted small hint">Minuty na partii + sekundy za každý tah. Čas běží jen tobě na tahu; když aplikaci opustíš, hodiny se zastaví.</p>
+      </fieldset>
+    {/if}
+    {#if mode === 'coach'}
+    <label class="field">
+      Strážce pozornosti
+      <select bind:value={settings.guard} onchange={saveSettings}>
+        <option value="blunder">Zastavit mě u hrubých chyb</option>
+        <option value="mistake">Zastavit mě i u chyb</option>
+        <option value="off">Vypnuto</option>
+      </select>
+    </label>
+    {/if}
+    <div class="row">
+      <button class="primary start" onclick={onstart}>Začít</button>
+      {#if canCancel}<button onclick={oncancel}>Zrušit</button>{/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0 0 0.75rem;
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .mode {
+    position: relative;
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    padding: 0.6rem 0.7rem;
+    border: 2px solid var(--panel-2);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    cursor: pointer;
+  }
+  .mode.sel {
+    border-color: var(--accent);
+  }
+  .mode input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mode:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .row .start {
+    flex: 1 1 8rem;
+  }
+  .seg {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .seg label {
+    background: var(--panel-2);
+    padding: 0 0.8rem;
+    border-radius: 999px;
+    gap: 0.35rem;
+  }
+  .field {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+  }
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .tired {
+    margin: 0 0 0.8rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--warn, #c98a1b);
+    background: color-mix(in srgb, var(--warn, #c98a1b) 12%, transparent);
+  }
+  .tired p {
+    margin: 0.3rem 0 0.6rem;
+    line-height: 1.4;
+  }
+</style>

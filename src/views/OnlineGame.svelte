@@ -30,6 +30,7 @@
   import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord } from '../lib/training.svelte';
   import { archiveGame } from '../lib/archive.svelte';
+  import HumanShare from '../components/HumanShare.svelte';
   import { recordOnlineTime, onlineTimes } from '../lib/onlineTimes';
   import { logOpening } from '../lib/openingLog.svelte';
   import AiCoach from '../components/AiCoach.svelte';
@@ -827,6 +828,7 @@
         <article class="card review {viewReview.cls}">
           <h3>{viewReview.san} – {CLASS_LABEL[viewReview.cls]}</h3>
           {#each viewReview.lines as l}<CoachText text={l} />{/each}
+          <HumanShare startFen={game.startFen} moves={game.moves} review={viewReview} />
         </article>
       {/if}
 
