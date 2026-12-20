@@ -1,0 +1,721 @@
+// Partie s trenérem (obrazovka Hra): chování, které dosud žádný test nehlídal – vracení tahů, nápověda,
+// Strážce pozornosti, „Co hrozí?“ a „Proč tento tah?“, vzdání, nová partie přes rozehranou, sebereflexe,
+// klávesnice, vyskakovací rady a pokračování po obnovení stránky. Testy popisují stávající chování (pojistka
+// pro úpravy obrazovky), proto hlídají i tvar uložené partie (sachmat.game).
+import { test, expect, seed, open, ls, state, text, game, boardReady, boardInView, clickMove, squareCenter, pieceAt, arrows, flipped, waitForMoves, waitForResult, START_FEN } from './helpers';
+import type { Page } from '@playwright/test';
+
+/** rady ve feedu pod šachovnicí (bez vyskakovacích oken), strážce a otázky vypnuté – každý test si zapne, co zkouší */
+const QUIET = { onboarded: true, color: 'w', coachPopup: false, guard: 'off', askWhy: false, threatPrompt: false, reflect: false };
+
+const saved = (moves: string[], extra: Record<string, unknown> = {}) => ({
+  startFen: START_FEN, moves, myColor: 'w', level: 2, reviews: moves.map(() => null), result: null, tips: [], counted: false, mode: 'coach', style: 'engine',
+  ...extra,
+});
+
+// 1.e4 e5 2.Jf3 Jc6 3.Sc4 Sc5 4.d3 d6 – klidná pozice, bílý na tahu
+const QUIET_MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'd2d3', 'd7d6'];
+// 1.e4 e5 2.Dh5 Jc6 3.Sc4 g6 – bílý na tahu; 4.Dxe5+?? ztrácí dámu za pěšce
+const BLUNDER_MOVES = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g7g6'];
+// Pozice s vynucenou odpovědí soupeře: po Jf7+ má černý jediný tah Kg8 a hrozí Kxf7 (jezdec nemá krytí).
+const FORCED_FEN = '1r5k/6pp/8/4N3/8/7P/1PP2PP1/6K1 w - - 0 1';
+const FORCED_MOVES = ['g1h2', 'b8a8', 'h2g1', 'a8b8', 'g1h2', 'b8a8', 'e5f7'];
+
+// 1.e4 e5 2.Jf3 Jc6 3.Sc4 Sc5 4.d3 d6 5.Jc3 Jf6 6.Sg5 h6 7.Sh4 Se6 8.Sb3 a6 9.Dd2 Dd7 10.h3 Vd8
+const LONG_MOVES = [...QUIET_MOVES, 'b1c3', 'g8f6', 'c1g5', 'h7h6', 'g5h4', 'c8e6', 'c4b3', 'a7a6', 'd1d2', 'd8d7', 'h2h3', 'a8d8'];
+
+/** hodnocení vlastního tahu tak, jak ho ukládá partie (jen to, co obrazovka potřebuje) */
+const review = (ply: number, uci: string, san: string, cls = 'best') => ({
+  ply, uci, san, fenBefore: START_FEN, fenAfter: START_FEN, cls, drop: 0, accuracy: 98, bestUci: uci, bestSan: san, bestLine: [san], title: 'Nejlepší tah', lines: ['Paráda.'], arrows: [],
+});
+
+const feed = (page: Page) => page.locator('.feed');
+const status = (page: Page) => page.locator('.status');
+const tool = (page: Page, name: string | RegExp) => page.locator('.toolbar').getByRole('button', { name });
+/** označená pole na šachovnici (nepoužité prvky chessground jen schovává, proto jen viditelná) */
+const marked = (page: Page) => page.locator('cg-board square.marked:visible');
+
+/** Ťukne na pole šachovnice (odpověď na otázku trenéra). */
+async function tap(page: Page, square: string) {
+  const [x, y] = await squareCenter(page, square);
+  await page.mouse.click(x, y);
+}
+
+test('nová partie s trenérem: úvodní rada, hodnocení tahu, tvar uložené partie a pokračování po obnovení', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, level: 2 } });
+  await open(page, 'hra');
+  // bez uložené partie se rovnou nabídne nová a nejde zrušit
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Zrušit' })).toHaveCount(0);
+  await expect(dialog.locator('label.mode.sel')).toContainText('S trenérem');
+  await expect(dialog.locator('select')).toHaveValue('off');
+  await expect(dialog).not.toContainText('Hodiny');
+  await dialog.locator('label', { hasText: 'Počítač' }).click();
+  await expect(dialog).toContainText('Stockfish s omezenou silou');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await boardReady(page);
+
+  let g = await game(page);
+  expect(Object.keys(g).sort()).toEqual(['at', 'counted', 'level', 'mode', 'moves', 'myColor', 'result', 'reviews', 'startFen', 'style', 'tips']);
+  expect(g).toMatchObject({ startFen: START_FEN, moves: [], myColor: 'w', level: 2, style: 'engine', mode: 'coach', reviews: [], result: null, tips: [], counted: false });
+  expect(await state.settings(page)).toMatchObject({ color: 'w', level: 2, opponentStyle: 'engine', gameMode: 'coach', realClock: '15+10' });
+  await expect(feed(page).locator('.msg.coach h3')).toHaveText('Partie s trenérem');
+  await expect(feed(page)).toContainText('Hraješ bílými proti soupeři:');
+  await expect(feed(page)).toContainText('Strážce pozornosti je vypnutý');
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  await expect(page.locator('.toolbar button')).toHaveCount(6);
+  await expect(page.locator('.clocks')).toHaveCount(0);
+  await expect(tool(page, 'Zpět')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Vzdát' })).toHaveCount(0);
+
+  await page.waitForTimeout(600);
+  await clickMove(page, 'e2', 'e4');
+  g = await waitForMoves(page, 2);
+  expect(Object.keys(g).sort()).toEqual(['at', 'counted', 'level', 'mode', 'moves', 'myColor', 'result', 'reviews', 'startFen', 'style', 'times', 'tips']);
+  expect(g.moves[0]).toBe('e2e4');
+  expect(g.reviews).toHaveLength(2);
+  expect(g.reviews[1]).toBeNull();
+  expect(g.reviews[0]).toMatchObject({ ply: 1, uci: 'e2e4', san: 'e4', fenBefore: START_FEN });
+  for (const k of ['cls', 'accuracy', 'title', 'lines', 'arrows', 'bestUci', 'bestSan', 'bestLine', 'fenAfter']) expect(g.reviews[0]).toHaveProperty(k);
+  expect(g.times).toHaveLength(1);
+  expect(g.times[0]).toBeGreaterThan(400);
+  await expect(page.locator('.moves .mv')).toHaveCount(2);
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Vzdát' })).toBeVisible();
+
+  // obnovení stránky: partie pokračuje, rady z feedu se neukládají
+  await page.reload();
+  await boardReady(page);
+  await expect(page.getByRole('dialog', { name: 'Nová partie' })).toHaveCount(0);
+  await expect(page.locator('.moves .mv')).toHaveCount(2);
+  await expect(feed(page).locator('.msg')).toHaveCount(0);
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  await expect.poll(() => pieceAt(page, 'e4')).toContain('white pawn');
+  await clickMove(page, 'd2', 'd3');
+  g = await waitForMoves(page, 4);
+  expect(g.reviews[2]).toMatchObject({ ply: 3, uci: 'd2d3' });
+  expect(g.times).toHaveLength(3);
+  expect(g.times[1]).toBeNull();
+  expect(typeof g.times[2]).toBe('number');
+  // rozehraná partie se do statistik ani do historie nepočítá
+  expect((await state.stats(page))?.games ?? 0).toBe(0);
+  expect(await state.history(page)).toHaveLength(0);
+});
+
+test('vrácení tahu: tlačítkem i klávesou U, vždy až po vlastní tah', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES.slice(0, 4)) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await expect(page.locator('.moves .mv')).toHaveCount(4);
+  await tool(page, 'Zpět').click();
+  await expect(page.locator('.moves .mv')).toHaveCount(2);
+  let g = await game(page);
+  expect(g.moves).toEqual(['e2e4', 'e7e5']);
+  expect(g.reviews).toEqual([null, null]);
+  expect(g.result).toBeNull();
+  await expect(feed(page).locator('.msg').first()).toContainText('Tah vrácen. Zkus to znovu.');
+  await expect.poll(() => pieceAt(page, 'g1')).toContain('white knight');
+
+  await page.keyboard.press('u');
+  await expect(page.locator('.moves')).toHaveCount(0);
+  g = await game(page);
+  expect(g.moves).toEqual([]);
+  await expect(feed(page).locator('.msg')).toHaveCount(2);
+  await expect(tool(page, 'Zpět')).toBeDisabled();
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+});
+
+test('vrácení tahu, když hraju černými: zůstane první tah soupeře', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(['e2e4', 'e7e5', 'g1f3'], { myColor: 'b' }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  expect(await flipped(page)).toBe(true);
+  // na tahu jsem já (černý) – vrací se můj poslední tah i odpověď soupeře
+  await tool(page, 'Zpět').click();
+  await expect.poll(async () => (await game(page)).moves).toEqual(['e2e4']);
+  await expect(status(page)).toContainText('Jsi na tahu (černý).');
+  // dál už není co vracet: první tah partie zahrál soupeř
+  await tool(page, 'Zpět').click();
+  expect((await game(page)).moves).toEqual(['e2e4']);
+  await expect(feed(page).locator('.msg')).toHaveCount(1);
+});
+
+test('nápověda ve dvou stupních: nejdřív myšlenka a figura, pak tah šipkou; po tahu se vynuluje', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await expect(tool(page, 'Nápověda')).toBeEnabled();
+  await tool(page, 'Nápověda').click();
+  const first = feed(page).locator('.msg').first();
+  await expect(first.locator('h3')).toHaveText('Nápověda', { timeout: 30_000 });
+  await expect(first).toContainText('Táhni figurou na');
+  await expect(marked(page)).toHaveCount(1);
+  expect(await arrows(page)).toHaveLength(0);
+  await expect(tool(page, 'Ukaž tah')).toBeVisible();
+
+  await tool(page, 'Ukaž tah').click();
+  await expect(first.locator('h3')).toHaveText('Nejlepší tah');
+  await expect(first).toContainText('Nejlepší tah:');
+  await expect(marked(page)).toHaveCount(0);
+  const green = await arrows(page, 'green');
+  expect(green).toHaveLength(1);
+  await expect(feed(page).locator('.msg')).toHaveCount(2);
+
+  // zahraju doporučený tah: šipka zmizí, tlačítko je zase „Nápověda“
+  await boardInView(page);
+  await clickMove(page, green[0].orig, green[0].dest!);
+  const g = await waitForMoves(page, QUIET_MOVES.length + 2);
+  expect(g.moves[QUIET_MOVES.length]).toBe(green[0].orig + green[0].dest);
+  await expect(tool(page, 'Nápověda')).toBeVisible();
+  expect(await arrows(page, 'green')).toHaveLength(0);
+});
+
+test('nápověda otázkami („Naveď mě“): panel pod šachovnicí, zavření a ukázání tahu', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, socraticHints: true }, 'sachmat.game': saved(QUIET_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await tool(page, 'Nápověda').click();
+  const sheet = page.getByRole('region', { name: 'Naveď mě' });
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.locator('.socratic .q')).toContainText('1/');
+  await expect(feed(page).locator('.msg')).toHaveCount(0);
+  // během otázek se netáhne: ťuknutí na pole je odpověď
+  await tap(page, 'e4');
+  await expect(sheet).toContainText('Vybráno: e4');
+  await expect(marked(page)).toHaveCount(1);
+  expect((await game(page)).moves).toHaveLength(QUIET_MOVES.length);
+  await sheet.getByRole('button', { name: 'Zavřít' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(marked(page)).toHaveCount(0);
+  await expect(tool(page, 'Nápověda')).toBeVisible();
+
+  // znovu a projít až k tahu: „Nevím“ → další otázka … → „Ukaž tah“ nakreslí zelenou šipku
+  await tool(page, 'Nápověda').click();
+  await expect(sheet).toBeVisible();
+  for (let k = 0; k < 8; k++) {
+    await sheet.getByRole('button', { name: 'Nevím' }).click();
+    const show = sheet.getByRole('button', { name: 'Ukaž tah' });
+    if (await show.isVisible().catch(() => false)) {
+      await show.click();
+      break;
+    }
+    await sheet.getByRole('button', { name: 'Další otázka' }).click();
+  }
+  await expect.poll(async () => (await arrows(page, 'green')).length).toBe(1);
+  await expect(tool(page, 'Ukaž tah')).toBeVisible();
+});
+
+test('Strážce pozornosti: zastaví hrubou chybu, tah jde vrátit, nebo zahrát přesto', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, guard: 'blunder' }, 'sachmat.game': saved(BLUNDER_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await clickMove(page, 'h5', 'e5');
+  const dialog = page.getByRole('dialog', { name: /Zastav se/ });
+  await expect(dialog).toBeVisible({ timeout: 45_000 });
+  await expect(dialog).toContainText('Tah Dxe5+ je hrubá chyba.');
+  await expect(dialog).toContainText('Podívej se na pozici očima soupeře');
+  // tah na šachovnici stojí, ale uložený ještě není; chyba už je v Mých chybách
+  await expect.poll(() => pieceAt(page, 'e5')).toContain('white queen');
+  expect((await game(page)).moves).toHaveLength(BLUNDER_MOVES.length);
+  expect(await state.mistakes(page)).toHaveLength(1);
+  await dialog.getByRole('button', { name: /Nevidím to/ }).click();
+  await expect(dialog).not.toContainText('Podívej se na pozici očima soupeře');
+  await expect(dialog.locator('p')).not.toHaveCount(1);
+  // klávesové zkratky jsou během okna Strážce vypnuté
+  await page.keyboard.press('f');
+  expect(await flipped(page)).toBe(false);
+
+  await dialog.getByRole('button', { name: 'Vrátit tah a přemýšlet' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => pieceAt(page, 'h5')).toContain('white queen');
+  await expect(feed(page).locator('.msg').first()).toContainText('Tah vrácen');
+  await expect(feed(page).locator('.msg').first()).toContainText('Dobře, že ses zastavil');
+  let g = await game(page);
+  expect(g.moves).toEqual(BLUNDER_MOVES);
+  expect((await state.stats(page)).blundersSaved).toBe(1);
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+
+  // podruhé stejný tah → „Hrát přesto“: tah platí, je ohodnocený a soupeř odpoví
+  await boardInView(page);
+  await clickMove(page, 'h5', 'e5');
+  await expect(dialog).toBeVisible({ timeout: 45_000 });
+  await dialog.getByRole('button', { name: 'Hrát přesto' }).click();
+  await expect(dialog).toHaveCount(0);
+  g = await waitForMoves(page, BLUNDER_MOVES.length + 2);
+  expect(g.moves[BLUNDER_MOVES.length]).toBe('h5e5');
+  expect(g.reviews[BLUNDER_MOVES.length]).toMatchObject({ cls: 'blunder', san: 'Dxe5+' });
+  await expect(page.locator('.moves .mv.blunder')).toHaveCount(1);
+  await expect(feed(page).locator('.msg.warn h3').first()).toContainText('Dxe5+ –');
+  expect((await state.stats(page)).blundersSaved).toBe(1);
+  expect(await state.mistakes(page)).toHaveLength(1);
+});
+
+test('Strážce vypnutý: hrubá chyba projde a trenér ji okomentuje; ve stavovém řádku je poslední verdikt', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(BLUNDER_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await clickMove(page, 'h5', 'e5');
+  const g = await waitForMoves(page, BLUNDER_MOVES.length + 2);
+  expect(g.reviews[BLUNDER_MOVES.length].cls).toBe('blunder');
+  await expect(page.getByRole('dialog', { name: /Zastav se/ })).toHaveCount(0);
+  await expect(feed(page).locator('.msg.warn h3').first()).toContainText('Dxe5+ –');
+  // „Ukázat na šachovnici“ skočí na pozici po tahu, „Zpět do hry“ zpátky
+  const verdict = status(page).locator('button.verdict');
+  await expect(verdict).toContainText('Dxe5+', { timeout: 20_000 });
+  await feed(page).locator('.msg.warn').first().getByRole('button', { name: 'Ukázat na šachovnici' }).click();
+  await expect(status(page)).toContainText(`Prohlížíš tah ${BLUNDER_MOVES.length + 1}.`);
+  await expect(page.locator('.moves .mv.active')).toContainText('Dxe5+');
+  // při prohlížení tahu je vidět jeho rozbor s nabídkou zahrát pozici znovu
+  await expect(page.locator('.side > article.msg.warn')).toContainText('Zahrát si tuto pozici znovu');
+  await status(page).getByRole('button', { name: 'Zpět do hry' }).click();
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  await verdict.click();
+  await expect(status(page)).toContainText(`Prohlížíš tah ${BLUNDER_MOVES.length + 1}.`);
+});
+
+test('„Co hrozí?“: tlačítko ukáže hrozbu šipkou a slovy', async ({ page }) => {
+  test.slow();
+  const moves = [...FORCED_MOVES, 'h8g8'];
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(moves, { startFen: FORCED_FEN }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await expect(tool(page, 'Co hrozí?')).toBeEnabled();
+  await expect(tool(page, 'Co hrozí?')).not.toHaveClass(/pulse/);
+  await tool(page, 'Co hrozí?').click();
+  const first = feed(page).locator('.msg').first();
+  await expect(first.locator('h3')).toHaveText('Co hrozí', { timeout: 30_000 });
+  await expect(first).toHaveClass(/warn/);
+  expect(await arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+});
+
+test('upozornění „Pozor, dívej se!“ po tahu soupeře: tlačítko Co hrozí? bliká a odpověď je připravená', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, threatPrompt: true }, 'sachmat.game': saved(FORCED_MOVES, { startFen: FORCED_FEN }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  // soupeř má jediný tah (Kg8); po něm trenér upozorní, že něco hrozí
+  const g = await waitForMoves(page, FORCED_MOVES.length + 1);
+  expect(g.moves.at(-1)).toBe('h8g8');
+  const first = feed(page).locator('.msg').first();
+  await expect(first.locator('h3')).toHaveText('Pozor, dívej se!', { timeout: 30_000 });
+  await expect(first).toContainText('Soupeř něco chystá.');
+  await expect(tool(page, 'Co hrozí?')).toHaveClass(/pulse/);
+  expect(await arrows(page)).toHaveLength(0);
+  await tool(page, 'Co hrozí?').click();
+  await expect(first.locator('h3')).toHaveText('Co hrozí');
+  await expect(tool(page, 'Co hrozí?')).not.toHaveClass(/pulse/);
+  expect(await arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+});
+
+test('otázky trenéra v kritické chvíli: „Co ti hrozí?“ ťuknutím na pole a po tahu „Proč tento tah?“', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, askWhy: true }, 'sachmat.game': saved(FORCED_MOVES, { startFen: FORCED_FEN }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const threat = page.getByRole('region', { name: 'Co ti hrozí?' });
+  await expect(threat).toBeVisible({ timeout: 45_000 });
+  await expect(threat).toContainText('Soupeř zahrál Kg8. Co ti teď hrozí?');
+  expect((await game(page)).moves.at(-1)).toBe('h8g8');
+  // ťuknutí na ohroženého jezdce je správná odpověď; hrozba se nakreslí červeně
+  await tap(page, 'f7');
+  await expect(threat.locator('.good-text')).toContainText('Správně, vidíš to! Soupeř hrozí sebrat jezdce na f7.');
+  expect(await arrows(page, 'red')).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  expect(await ls(page, 'sachmat.thinking')).toMatchObject({ threatAsked: 1, threatOk: 1 });
+  await threat.getByRole('button', { name: 'Jdu táhnout' }).click();
+  await expect(threat).toHaveCount(0);
+  expect(await arrows(page)).toHaveLength(0);
+
+  // po tahu v kritické chvíli se trenér zeptá proč; soupeř mezitím táhne dál
+  await boardInView(page);
+  await clickMove(page, 'f7', 'd6');
+  const why = page.getByRole('region', { name: 'Proč tento tah?' });
+  await expect(why).toBeVisible({ timeout: 45_000 });
+  await expect(why).toContainText('Kritická chvíle. Proč jsi zahrál Jd6?');
+  await expect(why.locator('.reasons button')).toHaveCount(5);
+  await waitForMoves(page, FORCED_MOVES.length + 3);
+  await expect(status(page)).toContainText('Odpověz trenérovi pod šachovnicí.');
+  await why.locator('.reasons button', { hasText: 'Bráním se' }).click();
+  await expect(why.locator('.good-text, .bad-text')).toBeVisible();
+  await expect(why.locator('.reasons')).toHaveCount(0);
+  expect(await ls(page, 'sachmat.thinking')).toMatchObject({ threatAsked: 1, whyAsked: 1 });
+  await why.getByRole('button', { name: 'Pokračovat' }).click();
+  await expect(why).toHaveCount(0);
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).', { timeout: 20_000 });
+});
+
+test('„Co ti hrozí?“ – špatná odpověď: trenér hrozbu ukáže a tah se dá zahrát i bez zavření panelu', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, askWhy: true }, 'sachmat.game': saved(FORCED_MOVES, { startFen: FORCED_FEN }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const threat = page.getByRole('region', { name: 'Co ti hrozí?' });
+  await expect(threat).toBeVisible({ timeout: 45_000 });
+  // dokud není odpověď, netáhne se: ťuknutí na pole je odpověď (tady špatná)
+  await tap(page, 'b2');
+  await expect(threat.locator('.bad-text')).toHaveText('Tohle to není. Soupeř hrozí sebrat jezdce na f7.');
+  expect(await arrows(page, 'red')).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  // další ťuknutí už odpověď nemění
+  await tap(page, 'f7');
+  await expect(threat.locator('.bad-text')).toBeVisible();
+  await tap(page, 'f7');
+  expect((await game(page)).moves).toHaveLength(FORCED_MOVES.length + 1);
+  expect(await ls(page, 'sachmat.thinking')).toMatchObject({ threatAsked: 1, threatOk: 0 });
+  // po odpovědi se táhne normálně – panel se tahem zavře sám
+  await boardInView(page);
+  await clickMove(page, 'f7', 'd6');
+  await expect(threat).toHaveCount(0);
+  const g = await waitForMoves(page, FORCED_MOVES.length + 3);
+  expect(g.moves[FORCED_MOVES.length + 1]).toBe('f7d6');
+});
+
+test('vzdání partie s trenérem: výsledek, statistiky, archiv, hodnocení; nová partie přes dohranou', async ({ page }) => {
+  test.slow();
+  // 10 půltahů: kratší partie se do archivu neukládají; pět ohodnocených vlastních tahů: od tolika se počítá přesnost
+  const moves = [...QUIET_MOVES, 'b1c3', 'g8f6'];
+  const sans = ['e4', 'Jf3', 'Sc4', 'd3', 'Jc3'];
+  const reviews = moves.map((uci, i) => (i % 2 === 0 ? review(i + 1, uci, sans[i / 2]) : null));
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(moves, { reviews }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
+  await expect(status(page)).toContainText('Vzdal ses.');
+  await expect(page.getByRole('button', { name: 'Vzdát' })).toHaveCount(0);
+  const first = feed(page).locator('.msg').first();
+  await expect(first.locator('h3')).toHaveText('Konec partie');
+  await expect(first).toContainText('Hodnocení partie najdeš pod šachovnicí');
+  await expect(page.locator('.report h2')).toHaveText('Hodnocení partie');
+  let g = await game(page);
+  expect(g).toMatchObject({ result: 'Vzdal ses.', outcome: 'loss', counted: true, recorded: true });
+  expect(g.reviewed).toBeUndefined();
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, wins: 0, draws: 0, accuracyGames: 1, accuracySum: 98 });
+  const history = await state.history(page);
+  expect(history).toHaveLength(1);
+  expect(history[0]).toMatchObject({ source: 'hra', mode: 'coach', outcome: 'loss', accuracy: 98, moves: 5, label: 'Úroveň 3' });
+  // krátká partie (méně než 10 tahů každého) odhad ratingu nemění
+  expect((await state.stats(page)).gameRating).toBe(1000);
+  const archive = await state.archive(page);
+  expect(archive).toHaveLength(1);
+  expect(archive[0]).toMatchObject({ source: 'hra', mode: 'coach', myColor: 'w', result: 'Vzdal ses.', outcome: 'loss', moves, accuracy: 98 });
+  expect(archive[0].opponent).toMatch(/^Počítač · /);
+  // graf partie se dopočítá a uloží k partii
+  await expect.poll(async () => ((await game(page)).evals ?? []).filter((v: unknown) => typeof v === 'number').length, { timeout: 60_000 }).toBe(moves.length + 1);
+  await expect(page.locator('.side svg').first()).toBeVisible();
+  // po dohrané partii je vracení tahu pořád možné (partie se tím znovu otevře)
+  await expect(tool(page, 'Zpět')).toBeEnabled();
+
+  // průchod partií s trenérem a jeho ukončení
+  await page.locator('.report button', { hasText: 'Projít partii' }).click();
+  await expect(page.locator('.walk').first()).toContainText(`tah 0 / ${moves.length}`);
+  await expect(page.locator('.report')).toHaveCount(0);
+  await page.locator('.walk').getByRole('button', { name: 'Ukončit' }).click();
+  await expect(page.locator('.report')).toBeVisible();
+
+  // nová partie: okno jde zrušit (tlačítkem i klávesou Esc), dohraná partie zůstává
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect((await game(page)).result).toBe('Vzdal ses.');
+
+  // černými: soupeř táhne první, šachovnice je otočená, statistiky se nezmění
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await dialog.locator('.seg label', { hasText: 'Černé' }).click();
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  g = await waitForMoves(page, 1);
+  // styl soupeře se bere z nastavení (výchozí „jako člověk“), ne z minulé partie
+  expect(g).toMatchObject({ myColor: 'b', result: null, counted: false, mode: 'coach', style: 'human' });
+  expect(g.outcome).toBeUndefined();
+  expect(g.recorded).toBeUndefined();
+  expect(await flipped(page)).toBe(true);
+  await expect(page.locator('.report')).toHaveCount(0);
+  await expect(feed(page).locator('.msg').last()).toContainText('Hraješ černými proti soupeři:');
+  await expect(status(page)).toContainText('Jsi na tahu (černý).', { timeout: 20_000 });
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, accuracyGames: 1 });
+  expect(await state.archive(page)).toHaveLength(1);
+  expect(await state.history(page)).toHaveLength(1);
+  expect(await state.settings(page)).toMatchObject({ color: 'b' });
+});
+
+test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statistik', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, guard: 'blunder' }, 'sachmat.game': saved(QUIET_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog.getByRole('button', { name: 'Zrušit' })).toBeVisible();
+  // volby okna: styl soupeře mění popisek, naostro nabídne hodiny a skryje Strážce
+  await expect(dialog.locator('select')).toHaveValue('blunder');
+  await dialog.locator('label', { hasText: 'Jako člověk' }).click();
+  await expect(dialog).toContainText('chybuje jako člověk');
+  await dialog.locator('label.mode', { hasText: 'Naostro' }).click();
+  await expect(dialog).toContainText('Hodiny');
+  await expect(dialog.locator('select')).toHaveCount(0);
+  await dialog.locator('label.mode').first().click();
+  await expect(dialog).not.toContainText('Hodiny');
+  await dialog.locator('select').selectOption('mistake');
+  expect((await state.settings(page)).guard).toBe('mistake');
+  await dialog.locator('input[type=range]').fill('4');
+  // zrušení okna volby nezahodí – při dalším otevření jsou tam, uložené nastavení se ale nemění
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+  expect((await state.settings(page)).level ?? 2).not.toBe(4);
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(dialog.locator('input[type=range]')).toHaveValue('4');
+  await expect(dialog.locator('label', { hasText: 'Jako člověk' }).locator('input')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  const g = await game(page);
+  expect(g).toMatchObject({ moves: [], myColor: 'w', level: 4, style: 'human', mode: 'coach', result: null, counted: false });
+  await expect(page.locator('.moves')).toHaveCount(0);
+  await expect(feed(page).locator('.msg')).toHaveCount(1);
+  await expect(feed(page)).toContainText(', hraje jako člověk.');
+  await expect(feed(page)).toContainText('Strážce pozornosti je zapnutý');
+  expect(await state.settings(page)).toMatchObject({ level: 4, opponentStyle: 'human', gameMode: 'coach', guard: 'mistake' });
+  expect((await state.stats(page))?.games ?? 0).toBe(0);
+  expect(await state.archive(page)).toHaveLength(0);
+});
+
+test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovnání s rozborem', async ({ page }) => {
+  test.slow();
+  // 20 půltahů: od 8 vlastních tahů se trenér ptá na zlom, od 10 tahů se partie počítá do odhadu ratingu
+  const moves = LONG_MOVES;
+  await seed(page, { 'sachmat.settings': { ...QUIET, reflect: true, adaptive: true }, 'sachmat.game': saved(moves, { mode: 'real' }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await expect(status(page).locator('.real-chip')).toHaveText('naostro');
+  await expect(page.locator('.toolbar button')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
+  await expect(feed(page).locator('.msg').first()).toContainText('Teď partii rozeberu tah po tahu');
+  // prohra s úrovní 3 (≈ 1100) při odhadu 1000: −22; přizpůsobení síly sníží příštího soupeře o úroveň
+  await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2 (≈ 900).');
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
+  expect((await state.settings(page)).level).toBe(1);
+  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });
+  await expect(dialog).toBeVisible({ timeout: 120_000 });
+  const g = await game(page);
+  expect(g).toMatchObject({ reviewed: true, recorded: true, counted: true, outcome: 'loss' });
+  expect(g.reviews.filter((r: unknown) => r)).toHaveLength(10);
+  expect(g.level).toBe(2);
+  expect(g.evals).toHaveLength(moves.length + 1);
+  // nabídka tahů: deset vlastních + „Žádný zlom“; bez výběru nejde porovnat
+  const picks = dialog.locator('.moves-pick button');
+  await expect(picks).toHaveCount(11);
+  await expect(picks.first()).toHaveText('1. e4');
+  await expect(picks.nth(7)).toHaveText('8. Sb3');
+  const compare = dialog.getByRole('button', { name: 'Porovnat s rozborem' });
+  await expect(compare).toBeDisabled();
+  // během sebereflexe klávesové zkratky nefungují
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.moves .mv.active')).toHaveText(/Vd8/);
+  await picks.nth(2).click();
+  await expect(picks.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Žádný zlom' }).click();
+  await expect(picks.nth(2)).toHaveAttribute('aria-pressed', 'false');
+  await dialog.locator('.pick:not(.moves-pick) button').first().click();
+  await dialog.locator('textarea').fill('Příště si dám pozor na čas.');
+  await compare.click();
+  await expect(dialog.locator('textarea')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Zavřít' })).toBeVisible();
+  const journal = await state.journal(page);
+  expect(journal).toHaveLength(1);
+  expect(journal[0]).toMatchObject({ text: 'Příště si dám pozor na čas.', source: 'partie' });
+  expect(await ls(page, 'sachmat.thinking')).toMatchObject({ reflections: 1 });
+  await dialog.getByRole('button', { name: 'Zavřít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Tvůj rozbor vs. engine');
+  // v okně nové partie je už snížená síla soupeře
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(page.getByRole('dialog', { name: 'Nová partie' }).locator('input[type=range]')).toHaveValue('1');
+  // po obnovení stránky se sebereflexe znovu nenabízí a partie se nezapočítá podruhé
+  await page.reload();
+  await expect(page.locator('.report h2', { hasText: 'Hodnocení partie' })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toHaveCount(0);
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1, accuracyGames: 1 });
+  expect(await state.history(page)).toHaveLength(1);
+  expect(await state.archive(page)).toHaveLength(1);
+});
+
+test('sebereflexi jde přeskočit', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, reflect: true }, 'sachmat.game': saved(LONG_MOVES, { mode: 'real', result: 'Vzdal ses.', outcome: 'loss', counted: true }) });
+  await open(page, 'hra');
+  // dohraná, ale nerozebraná partie naostro: rozbor se po otevření dokončí sám
+  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });
+  await expect(dialog).toBeVisible({ timeout: 120_000 });
+  await dialog.getByRole('button', { name: 'Přeskočit' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await state.journal(page)).toHaveLength(0);
+  expect(await ls(page, 'sachmat.thinking')).toBeNull();
+  await expect(page.locator('.report h2', { hasText: 'Hodnocení partie' })).toBeVisible();
+  expect(await state.history(page)).toHaveLength(1);
+});
+
+test('klávesnice: šipky, Home/End, Esc, otočení, nápověda, hrozba a vrácení tahu', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const n = QUIET_MOVES.length;
+  await page.keyboard.press('ArrowLeft');
+  await expect(status(page)).toContainText(`Prohlížíš tah ${n - 1}.`);
+  await expect(page.locator('.moves .mv.active')).toHaveText(/d3/);
+  // při prohlížení se netáhne a nápověda je vypnutá
+  await expect(tool(page, 'Nápověda')).toBeDisabled();
+  await clickMove(page, 'b1', 'c3');
+  expect((await game(page)).moves).toHaveLength(n);
+  await page.keyboard.press('ArrowRight');
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  await expect(page.locator('.moves .mv.active')).toHaveText(/d6/);
+  await page.keyboard.press('ArrowRight');
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  await page.keyboard.press('Home');
+  await expect(status(page)).toContainText('Prohlížíš tah 0.');
+  await expect(page.locator('.moves .mv.active')).toHaveCount(0);
+  await expect.poll(() => pieceAt(page, 'e2')).toContain('white pawn');
+  await page.keyboard.press('End');
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Escape');
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  // tlačítka ◀ ▶ dělají totéž co šipky
+  await page.getByRole('button', { name: 'Předchozí tah' }).click();
+  await expect(status(page)).toContainText(`Prohlížíš tah ${n - 1}.`);
+  await page.getByRole('button', { name: 'Další tah' }).click();
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  // ťuknutí na tah v zápisu
+  await page.locator('.moves .mv').nth(2).click();
+  await expect(status(page)).toContainText('Prohlížíš tah 3.');
+  await page.keyboard.press('End');
+
+  await page.keyboard.press('f');
+  expect(await flipped(page)).toBe(true);
+  await page.keyboard.press('F');
+  expect(await flipped(page)).toBe(false);
+  await tool(page, 'Otočit').click();
+  expect(await flipped(page)).toBe(true);
+  await tool(page, 'Otočit').click();
+
+  await page.keyboard.press('h');
+  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Nápověda', { timeout: 30_000 });
+  await page.keyboard.press('t');
+  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Co hrozí', { timeout: 30_000 });
+  await page.keyboard.press('u');
+  await expect.poll(async () => (await game(page)).moves.length).toBe(n - 2);
+  await expect(feed(page).locator('.msg').first()).toContainText('Tah vrácen.');
+});
+
+test('vyskakovací rady na telefonu: úvodní rada, hodnocení chyby s „Ukázat tah“ a zavření', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true }, 'sachmat.game': saved(BLUNDER_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const pop = page.locator('.coach-pop');
+  await expect(pop).toHaveCount(0);
+  await clickMove(page, 'h5', 'e5');
+  await expect(pop).toBeVisible({ timeout: 45_000 });
+  await expect(pop).toHaveClass(/warn/);
+  await expect(pop.locator('h3')).toContainText('Dxe5+ –');
+  // za tah přišly dvě rady: hodnocení a tip k zahájení (dáma táhla podruhé)
+  await expect(pop.locator('.count')).toHaveText('1/2');
+  // „Ukázat tah“ přepne šachovnici na pozici po tahu a zpět (až když soupeř odpověděl – do té doby je to poslední pozice)
+  await waitForMoves(page, BLUNDER_MOVES.length + 2);
+  const show = pop.getByRole('button', { name: 'Ukázat tah' });
+  await show.click();
+  await expect(status(page)).toContainText(`Prohlížíš tah ${BLUNDER_MOVES.length + 1}.`);
+  const back = pop.getByRole('button', { name: 'Zpět do hry' });
+  await expect(back).toHaveAttribute('aria-pressed', 'true');
+  await back.click();
+  await expect(status(page)).not.toContainText('Prohlížíš tah');
+  await show.click();
+  // další rada při zobrazeném tahu vrátí šachovnici do hry; rady zůstávají ve feedu
+  await pop.getByRole('button', { name: 'Další rada' }).click();
+  await expect(status(page)).not.toContainText('Prohlížíš tah');
+  await expect(pop).toHaveClass(/tip/);
+  await expect(pop.locator('h3')).toContainText('Tip trenéra');
+  await expect(pop.locator('.count')).toHaveText('2/2');
+  await expect(pop.getByRole('button', { name: 'Ukázat tah' })).toHaveCount(0);
+  await pop.getByRole('button', { name: 'Rozumím' }).click();
+  await expect(pop).toHaveCount(0);
+  expect((await game(page)).tips).toEqual(['twice']);
+  await expect(feed(page).locator('.msg.warn h3').first()).toContainText('Dxe5+ –');
+
+  // nová partie: úvodní rada vyskočí až po zavření okna nové partie; Esc ji zavře
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(pop).toBeVisible();
+  await expect(pop.locator('h3')).toContainText('Partie s trenérem');
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await expect(feed(page).locator('.msg')).toHaveCount(1);
+});
+
+test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hrozí?“', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true, threatPrompt: true }, 'sachmat.game': saved(FORCED_MOVES, { startFen: FORCED_FEN }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  const pop = page.locator('.coach-pop');
+  await expect(pop.locator('h3')).toContainText('Pozor, dívej se!', { timeout: 45_000 });
+  await expect(pop).toHaveClass(/info/);
+  await pop.getByRole('button', { name: '⚠️ Co hrozí?' }).click();
+  await expect(pop.locator('h3')).toContainText('Co hrozí');
+  await expect(pop).toHaveClass(/warn/);
+  await expect(pop.getByRole('button', { name: '⚠️ Co hrozí?' })).toHaveCount(0);
+  await expect(pop.locator('.count')).toHaveCount(0);
+  expect(await arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await pop.getByRole('button', { name: 'Rozumím' }).click();
+  await expect(pop).toHaveCount(0);
+  await expect(feed(page).locator('.msg')).toHaveCount(2);
+});
+
+test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s trenérem z dané pozice', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { ...QUIET, opponentStyle: 'engine' }, 'sachmat.game': saved(BLUNDER_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await clickMove(page, 'h5', 'e5');
+  await waitForMoves(page, BLUNDER_MOVES.length + 2);
+  await page.locator('.moves .mv.blunder').click();
+  await page.locator('.side > article.msg').getByRole('button', { name: 'Zahrát si tuto pozici znovu' }).click();
+  // pozice po mém tahu: na tahu je černý → hraju za něj, soupeř (bílý) čeká
+  await expect.poll(async () => (await game(page)).moves.length).toBe(0);
+  const g = await game(page);
+  expect(g.startFen).toContain(' b ');
+  expect(g).toMatchObject({ myColor: 'b', mode: 'coach', result: null, moves: [] });
+  expect(await flipped(page)).toBe(true);
+  await expect(status(page)).toContainText('Jsi na tahu (černý).');
+  await expect(feed(page).locator('.msg')).toHaveCount(1);
+  // výchozí barva pro další partie se tím nemění… (nastavení se ale ukládá s barvou z okna)
+  expect((await state.settings(page)).color).toBe('b');
+});
+
+test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a hraje se s trenérem', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, gameMode: 'real' }, 'sachmat.game': saved(QUIET_MOVES, { mode: 'real' }) });
+  await open(page, 'trenink/editor');
+  await page.getByRole('button', { name: 'Zahrát s trenérem' }).click();
+  await boardReady(page);
+  // potvrzení (confirm) testy přijímají automaticky → nová partie z pozice editoru, vždy s trenérem
+  const g = await game(page);
+  expect(g.mode).toBe('coach');
+  expect(g.moves.length).toBeLessThanOrEqual(1);
+  expect(g.result).toBeNull();
+  // výchozí režim v nastavení zůstává „naostro“
+  expect((await state.settings(page)).gameMode).toBe('real');
+  await expect(page.locator('.toolbar button')).toHaveCount(6);
+  expect(await text(page, '.feed')).toContain('Partie s trenérem');
+});

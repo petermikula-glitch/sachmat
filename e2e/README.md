@@ -11,6 +11,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `session.spec.ts` | úvodní průvodce; lišta „dnešní trénink“: Přeskočit → následující krok, splněný krok → „Další krok“ |
 | `course.spec.ts` | test lekce přes „Ukaž řešení“ a výsledek v seznamu lekcí; pokračování ve vstupním testu; celé kolo „Co se změnilo?“ |
 | `game.spec.ts` | partie naostro na čas (hodiny přežijí obnovení, zápis do historie jen jednou, profil); remíza trojím opakováním; pád praporku |
+| `gamecoach.spec.ts` | partie s trenérem: nová partie a tvar uložené partie, pokračování po obnovení, vracení tahu, nápověda (i otázkami), Strážce pozornosti, „Co hrozí?“ a „Proč tento tah?“, vzdání a zápis do statistik a archivu, nová partie přes rozehranou, sebereflexe a odhad ratingu, klávesnice, vyskakovací rady, hra z pozice |
 | `review.spec.ts` | „skvělý tah“ má v zápisu „!“ a řádek hodnocení na něj skočí |
 | `guard.spec.ts` | Strážce: modrá šipka je v každé pozici „Je to bezpečné?“, i po otočení šachovnice |
 | `book.spec.ts` | kvíz kapitoly (obnovení odpovědí, uložení výsledku, „znovu“); Hádej tah – pokračování |
