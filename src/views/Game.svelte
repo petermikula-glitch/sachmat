@@ -4,6 +4,7 @@
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import NewGameDialog from '../components/NewGameDialog.svelte';
+  import GuardDialog from '../components/GuardDialog.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
@@ -45,7 +46,6 @@
   } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
-  import { modal } from '../lib/modal';
   import { archiveGame } from '../lib/archive.svelte';
   import { logOpening } from '../lib/openingLog.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
@@ -1406,22 +1406,7 @@
 {/if}
 
 {#if guard}
-  <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="guard-title" use:modal>
-    <div class="dialog guard">
-      <h2 id="guard-title">✋ Zastav se!</h2>
-      <p>Tah <strong>{guard.review.san}</strong> je {guard.review.cls === 'blunder' ? 'hrubá chyba' : 'chyba'}.</p>
-      {#if guard.step === 0}
-        <p>Podívej se na pozici očima soupeře: jaký má šach, braní nebo hrozbu?</p>
-        <button class="link" onclick={() => guard && (guard.step = 1)}>Nevidím to – ukaž proč</button>
-      {:else}
-        {#each guard.review.lines as l}<p>{l}</p>{/each}
-      {/if}
-      <div class="row">
-        <button class="primary" onclick={guardTakeBack}>Vrátit tah a přemýšlet</button>
-        <button onclick={guardPlayAnyway}>Hrát přesto</button>
-      </div>
-    </div>
-  </div>
+  <GuardDialog review={guard.review} bind:step={guard.step} ontakeback={guardTakeBack} onplay={guardPlayAnyway} />
 {/if}
 
 {#if showNew}
@@ -1608,9 +1593,6 @@
     display: flex;
     gap: 0.5rem;
   }
-  .guard h2 {
-    color: var(--bad);
-  }
   .engine-down {
     display: flex;
     align-items: center;
@@ -1754,23 +1736,6 @@
     }
     .board-row > :global(.bar) {
       margin: 0 0 0 var(--cpad);
-    }
-  }
-  /* Strážce na telefonu: okno dole, šachovnice zůstane vidět */
-  @media (max-width: 899px) and (orientation: portrait) {
-    .overlay.sheet {
-      place-items: end center;
-      background: rgba(0, 0, 0, 0.3);
-      padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 0.5rem);
-    }
-  }
-  @media (orientation: landscape) and (max-height: 560px) {
-    .overlay.sheet {
-      place-items: end end;
-      background: rgba(0, 0, 0, 0.3);
-    }
-    .overlay.sheet .dialog {
-      width: min(26rem, 44vw);
     }
   }
   /* telefon na šířku: šachovnice vlevo na celou výšku, stav a tlačítka vpravo */
