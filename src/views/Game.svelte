@@ -324,7 +324,11 @@
   async function accept(review: MoveReview, fenAfter: string) {
     game.reviews[game.moves.length - 1] = review;
     const myMoveNo = Math.ceil(game.moves.length / 2);
-    if (review.cls === 'blunder') stats.blundersPlayed++;
+    if (review.cls === 'blunder') {
+      stats.blundersPlayed++;
+      // uložit hned – jinak by obnovení stránky před koncem partie hrubou chybu ze statistik ztratilo
+      saveStats();
+    }
     addMistake(review, 'hra', 'partie s trenérem');
     if (opening && review.kind && (review.cls === 'mistake' || review.cls === 'blunder') && myMoveNo <= 20)
       rememberOpeningMistake(opening.name, { kind: review.kind, san: review.san, moveNo: myMoveNo });
