@@ -10,10 +10,10 @@
   import GameToolbar from '../components/GameToolbar.svelte';
   import GameStatus from '../components/GameStatus.svelte';
   import GameClocks from '../components/GameClocks.svelte';
+  import GameFeed from '../components/GameFeed.svelte';
   import { CoachTasks } from '../lib/coachTasks.svelte';
   import { CoachFeed, type CoachMsg } from '../lib/coachFeed.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
-  import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, ENGINE_UNAVAILABLE, type Analysis } from '../lib/engine';
@@ -23,7 +23,6 @@
     describeThreat,
     hint,
     openingTip,
-    CLASS_LABEL,
     type MoveReview,
     type Arrow,
   } from '../lib/coach';
@@ -1138,26 +1137,7 @@
     {/if}
     <MoveList startFen={game.startFen} sans={positions.sans} reviews={game.reviews} {ply} onselect={selectPly} />
 
-    {#if viewReview && !walk}
-      <article class="msg {viewReview.cls === 'best' || viewReview.cls === 'good' ? 'good' : viewReview.cls === 'ok' ? 'coach' : 'warn'}">
-        <h3>{viewReview.san} – {viewReview.only ? 'Skvělý tah!' : CLASS_LABEL[viewReview.cls]}</h3>
-        {#each viewReview.lines as l}<CoachText text={l} />{/each}
-        {#if viewReview.bestSan && viewReview.cls !== 'best'}
-          <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={viewReview.bestLine.join(' ')} /></p>
-        {/if}
-        <button class="link" onclick={playFromHere}>Zahrát si tuto pozici znovu</button>
-      </article>
-    {/if}
-
-    <div class="feed">
-      {#each feed.messages as m (m.id)}
-        <article class="msg {m.kind}">
-          {#if m.title}<h3>{m.title}</h3>{/if}
-          {#each m.lines as l}<CoachText text={l} />{/each}
-          {#if m.ply}<button class="link" onclick={() => selectPly(m.ply!)}>Ukázat na šachovnici</button>{/if}
-        </article>
-      {/each}
-    </div>
+    <GameFeed review={walk ? null : viewReview} messages={feed.messages} onshow={selectPly} onreplay={playFromHere} />
 
     {#if live}
       <!-- naostro: bez AI trenéra během partie -->
@@ -1282,37 +1262,6 @@
   .side {
     display: grid;
     gap: 0.75rem;
-  }
-  .feed {
-    display: grid;
-    gap: 0.5rem;
-    max-height: 40vh;
-    overflow-y: auto;
-  }
-  .msg {
-    background: var(--panel);
-    border-left: 4px solid var(--muted);
-    border-radius: var(--radius);
-    padding: 0.6rem 0.8rem;
-  }
-  .msg h3 {
-    margin: 0 0 0.25rem;
-    font-size: 1rem;
-  }
-  .msg :global(p) {
-    margin: 0.2rem 0;
-  }
-  .msg.good {
-    border-color: var(--good);
-  }
-  .msg.warn {
-    border-color: var(--bad);
-  }
-  .msg.tip {
-    border-color: var(--c-blue);
-  }
-  .msg.coach {
-    border-color: var(--accent);
   }
   .actions {
     display: flex;
