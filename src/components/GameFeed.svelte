@@ -1,15 +1,21 @@
 <script lang="ts">
   // Slova trenéra vedle šachovnice: rozbor právě prohlíženého tahu a pod ním seznam rad (od nejnovější).
   import CoachText from './CoachText.svelte';
+  import HumanShare from './HumanShare.svelte';
   import { CLASS_LABEL, type MoveReview } from '../lib/coach';
   import type { CoachMsg } from '../lib/coachFeed.svelte';
 
   let {
     review,
     messages,
+    startFen,
+    moves,
     onshow,
     onreplay,
   }: {
+    /** partie, ze které rozbor je – pro větu „jak častá je tahle chyba u hráčů tvé úrovně“ */
+    startFen?: string;
+    moves?: string[];
     /** rozbor tahu, na který se hráč dívá (při listování partií) */
     review: MoveReview | null | undefined;
     messages: CoachMsg[];
@@ -27,6 +33,7 @@
     {#if review.bestSan && review.cls !== 'best'}
       <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={review.bestLine.join(' ')} /></p>
     {/if}
+    {#if startFen && moves}<HumanShare {startFen} {moves} {review} />{/if}
     <button class="link" onclick={onreplay}>Zahrát si tuto pozici znovu</button>
   </article>
 {/if}

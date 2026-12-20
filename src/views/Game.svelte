@@ -1060,7 +1060,7 @@
     {/if}
     <MoveList startFen={game.startFen} sans={positions.sans} reviews={game.reviews} {ply} onselect={selectPly} />
 
-    <GameFeed review={walk ? null : viewReview} messages={feed.messages} onshow={selectPly} onreplay={playFromHere} />
+    <GameFeed review={walk ? null : viewReview} messages={feed.messages} startFen={game.startFen} moves={game.moves} onshow={selectPly} onreplay={playFromHere} />
 
     <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
 
