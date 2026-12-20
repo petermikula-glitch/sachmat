@@ -53,7 +53,9 @@ export async function reviewGameFull(
     onProgress(++done, list.length);
   }
   const reviews = moves.map((u, i) =>
-    fens[i].split(' ')[1] === color ? reviewMove(i + 1, fens[i], u, analyses.get(i)!, analyses.get(i + 1)!) : null,
+    fens[i].split(' ')[1] === color
+      ? reviewMove(i + 1, fens[i], u, analyses.get(i)!, analyses.get(i + 1)!, i > 0 ? { fen: fens[i - 1], uci: moves[i - 1] } : null)
+      : null,
   );
   const evals = fens.map((f, i) => {
     const pos = new Chess(f);

@@ -1,6 +1,7 @@
 // Trenér: z rozboru enginu dělá srozumitelná česká vysvětlení.
 import { Chess, type Color, type Square } from 'chess.js';
 import type { Analysis, Score } from './engine';
+import { isCritical, type PrevMove } from './critical';
 import {
   ACC,
   FEMININE,
@@ -67,6 +68,8 @@ export interface MoveReview {
   kind?: MistakeKind;
   /** skvělý tah: nejlepší tah v pozici, kde všechno ostatní bylo výrazně horší */
   only?: boolean;
+  /** rozhodující pozice (pravidlo v critical.ts); starší rozbory příznak nemají = klidný tah */
+  crit?: true;
 }
 
 /** Proč jsem to přehlédl? Typy chyb pro přehled v Pokroku. */
@@ -255,8 +258,9 @@ function mateText(score: Score | undefined, color: Color): string | null {
  * Hlavní funkce trenéra: zhodnotí tah hráče.
  * @param before rozbor pozice PŘED tahem (hráč na tahu)
  * @param after rozbor pozice PO tahu (soupeř na tahu)
+ * @param prev soupeřův předchozí tah (pozice před ním a tah) – pro posouzení, jestli byla pozice rozhodující
  */
-export function reviewMove(ply: number, fenBefore: string, uci: string, before: Analysis, after: Analysis): MoveReview {
+export function reviewMove(ply: number, fenBefore: string, uci: string, before: Analysis, after: Analysis, prev?: PrevMove | null): MoveReview {
   const me: Color = fenBefore.split(' ')[1] as Color;
   const played = tryMove(fenBefore, uci)!;
   const fenAfter = played.chess.fen();
@@ -343,6 +347,7 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
   if (only && !played.chess.isCheckmate()) lines[0] = 'Skvělý tah! Tady byl jen jeden dobrý tah a ty jsi ho našel.';
   const kind = cls === 'mistake' || cls === 'blunder' ? mistakeKind(fenBefore, uci, bestUci, after, sBefore, sAfter) : undefined;
   if (kind && kind !== 'pozicni') lines.push(`💡 ${KIND_INFO[kind].tip}`);
+  const crit = isCritical(fenBefore, before, prev);
 
   return {
     ply,
@@ -362,6 +367,7 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
     arrows,
     kind,
     only,
+    ...(crit ? { crit: true as const } : {}),
   };
 }
 

@@ -3,6 +3,7 @@
 import { kv } from './kv';
 import type { MoveReview, MistakeKind } from './coach';
 import { tempoStats } from './tempo';
+import { critRecord, critStats } from './critical';
 import { INTERVALS, schedule, srsReady, type SrsState } from './srs';
 import { persist, today, bumpDay } from './store.svelte';
 import { dropRemoved, markRemoved, type Removed } from './mistakeutil';
@@ -231,6 +232,13 @@ export interface GameRecord {
   rulesBroken?: string[];
   /** partie s trenérem: kolikrát Strážce zastavil chybný tah */
   guarded?: number;
+  /** rozhodující chvíle (critical.ts): počet, chyby v nich, čas nad nimi a nad klidnými tahy */
+  critN?: number;
+  critErr?: number;
+  critT?: number;
+  critMs?: number;
+  quietT?: number;
+  quietMs?: number;
 }
 
 export const history = $state<GameRecord[]>(load('sachmat.history', []));
@@ -255,6 +263,7 @@ export function addGameRecord(
     date: today(),
     at: Date.now(),
     ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs } : {}),
+    ...critRecord(critStats(reviews, times)),
     accuracy: Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length),
     blunders: mine.filter((r) => r.cls === 'blunder').length,
     mistakes: mine.filter((r) => r.cls === 'mistake').length,
