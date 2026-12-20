@@ -37,6 +37,10 @@ export const TRAP_MIN_GAMES = 40;
 export const TRAP_MIN_SCORE = 0.55;
 /** …a o tolik líp než po ostatních odpovědích (procentní body / 100) */
 export const TRAP_MIN_SWING = 0.08;
+/** hlavní tah (skoro každý ho hraje) past není – srovnání s ostatními by stálo na pár partiích */
+export const TRAP_MAX_SHARE = 0.6;
+/** ostatní odpovědi musí mít dohromady aspoň tolik partií, ať je s čím srovnávat */
+export const TRAP_MIN_OTHER_GAMES = 40;
 /** odpověď na past se bere jen z tahů s aspoň tolika partiemi */
 export const ANSWER_MIN_GAMES = 15;
 
@@ -247,7 +251,8 @@ export interface Trap {
 
 /**
  * Pasti na úrovni hráče: v pozici z repertoáru (soupeř na tahu) tah, který hraje aspoň 10 % soupeřů
- * (aspoň 40 partií), a hráčova strana po něm skóruje ≥ 55 % a aspoň o 8 bodů líp než po ostatních odpovědích.
+ * (aspoň 40 partií), ale ne víc než 60 %, a hráčova strana po něm skóruje ≥ 55 % a aspoň o 8 bodů líp
+ * než po ostatních odpovědích (ty musí mít dohromady aspoň 40 partií).
  * Bez výsledků v knize žádné pasti (nic si nevymýšlíme).
  */
 export function findTraps(book: LevelBook, lines: RepLine[], side: 'w' | 'b', max = 5, cover: RepLine[] = lines): Trap[] {
@@ -258,8 +263,10 @@ export function findTraps(book: LevelBook, lines: RepLine[], side: 'w' | 'b', ma
     const r = replies(book, pos, side);
     if (!r || r.total < MIN_POSITION_GAMES) continue;
     for (const reply of r.list) {
-      if (reply.share < TRAP_MIN_SHARE || reply.n < TRAP_MIN_GAMES || reply.score === null) continue;
-      const others = weightedScore(r.list.filter((x) => x !== reply));
+      if (reply.share < TRAP_MIN_SHARE || reply.share > TRAP_MAX_SHARE || reply.n < TRAP_MIN_GAMES || reply.score === null) continue;
+      const rest = r.list.filter((x) => x !== reply);
+      if (rest.reduce((a, x) => a + x.n, 0) < TRAP_MIN_OTHER_GAMES) continue;
+      const others = weightedScore(rest);
       if (others === null) continue;
       const swing = reply.score - others;
       if (reply.score < TRAP_MIN_SCORE || swing < TRAP_MIN_SWING) continue;

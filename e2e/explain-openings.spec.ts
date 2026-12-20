@@ -73,9 +73,9 @@ test('Co hrají hráči tvé úrovně: odpovědi s procenty, nepokrytá odpově�
   await expect(d5).toContainText('Tohle v repertoáru nemáš – přidej odpověď.');
   await expect(first).toContainText('ostatní tahy: 2 %');
 
-  // past: 2…f6?! hraje 17 % soupeřů
+  // past: 2…f6 hraje 17 % soupeřů
   const trap = page.locator('.trap');
-  await expect(trap).toContainText('Po 1.e4 e5 2.Jf3 hraje 17 % soupeřů 2…f6?! – víš, co dál?');
+  await expect(trap).toContainText('Po 1.e4 e5 2.Jf3 hraje 17 % soupeřů 2…f6 – víš, co dál?');
   await expect(trap).toContainText('tvoje strana uhraje 83 %');
   await trap.getByRole('button', { name: 'Ukaž odpověď' }).click();
   await expect(trap).toContainText('Nejúspěšnější častá odpověď: 3.Jxe5');

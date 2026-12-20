@@ -14,6 +14,8 @@ import {
   repPositions,
   sideScore,
   TRAP_MIN_GAMES,
+  TRAP_MAX_SHARE,
+  TRAP_MIN_OTHER_GAMES,
   type LevelBook,
 } from '../src/lib/levelBook';
 
@@ -171,6 +173,19 @@ describe('pasti', () => {
     expect(findTraps(flat, ITAL, 'w')).toEqual([]);
   });
 
+  it('hlavní tah, nebo když ostatní odpovědi skoro nikdo nehraje → žádná past', () => {
+    // f6 hraje 70 % soupeřů: to je hlavní tah, ne past
+    const main: LevelBook = { ...BOOK, 'e4 e5 Nf3': [['f6', 700, 560, 20], ['Nc6', 200, 100, 20], ['d6', 100, 50, 10]] };
+    expect(findTraps(main, ITAL, 'w')).toEqual([]);
+    // podíl 50 % je ještě v pořádku…
+    const half: LevelBook = { ...BOOK, 'e4 e5 Nf3': [['f6', 500, 400, 20], ['Nc6', 400, 200, 40], ['d6', 100, 50, 10]] };
+    expect(findTraps(half, ITAL, 'w').map((t) => t.reply.san)).toEqual(['f6']);
+    // …ale ostatní odpovědi musí mít dohromady aspoň TRAP_MIN_OTHER_GAMES partií
+    const thin = (d6: number): LevelBook => ({ ...BOOK, 'e4 e5 Nf3': [['f6', 50, 40, 2], ['Nc6', 25, 12, 2], ['d6', d6, 7, 1]] });
+    expect(findTraps(thin(TRAP_MIN_OTHER_GAMES - 26), ITAL, 'w')).toEqual([]);
+    expect(findTraps(thin(TRAP_MIN_OTHER_GAMES - 25), ITAL, 'w').map((t) => t.reply.san)).toEqual(['f6']);
+  });
+
   it('za černého se skóre počítá z pohledu černého', () => {
     const book: LevelBook = {
       '': [['e4', 1000, 500, 100], ['d4', 500, 250, 50], ['f3', 250, 60, 20]],
@@ -196,6 +211,7 @@ describe('skutečná kniha', () => {
         // pasti (jen když kniha obsahuje výsledky) musí splnit prahy
         for (const t of findTraps(book, rep.lines, rep.side)) {
           expect(t.reply.share).toBeGreaterThanOrEqual(0.1);
+          expect(t.reply.share).toBeLessThanOrEqual(TRAP_MAX_SHARE);
           expect(t.reply.n).toBeGreaterThanOrEqual(TRAP_MIN_GAMES);
           expect(t.swing).toBeGreaterThanOrEqual(0.08);
         }

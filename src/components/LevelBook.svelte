@@ -165,10 +165,10 @@
           {@const link = trainLink(t, d.side)}
           <div class="card trap">
             <p>
-              {where(t.path)} hraje <strong>{pct(t.reply.share)}</strong> soupeřů <strong>{reply(t.path, t.reply.san)}?!</strong> – víš, co dál?
+              {where(t.path)} hraje <strong>{pct(t.reply.share)}</strong> soupeřů <strong>{reply(t.path, t.reply.san)}</strong> – víš, co dál?
             </p>
             <p class="muted small">
-              Statisticky je to chyba: v {t.reply.n.toLocaleString('cs-CZ')} partiích hráčů kolem {band} pak tvoje strana uhraje {pct(t.reply.score ?? 0)},
+              Statisticky se jim po něm nedaří: v {t.reply.n.toLocaleString('cs-CZ')} partiích hráčů kolem {band} pak tvoje strana uhraje {pct(t.reply.score ?? 0)},
               po ostatních tazích {pct(t.othersScore)}.
             </p>
             {#if shown[k]}
