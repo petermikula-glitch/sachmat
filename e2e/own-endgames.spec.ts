@@ -84,6 +84,7 @@ test('koncovky z vlastních partií: nález v archivu, karta a cvičení v trena
 
   // první nápověda je tah z databáze (e3), další radí motor; deset tahů s nápovědou výhru udrží
   const hintBtn = page.getByRole('button', { name: /Nápověda/ });
+  let sawExact = false;
   for (let i = 1; i <= 10; i++) {
     await expect(hintBtn).toBeEnabled({ timeout: 30_000 });
     await boardInView(page);
@@ -93,10 +94,14 @@ test('koncovky z vlastních partií: nález v archivu, karta a cvičení v trena
     if (i === 1) expect(arrow).toMatchObject({ orig: 'e2', dest: 'e3' });
     await clickMove(page, arrow!.orig, arrow!.dest!);
     await expect(side).toContainText(new RegExp(`tvoje tahy: ${i}\\b`), { timeout: 20_000 });
+    // značka se ukazuje podle posledního tahu; na vytíženém stroji může jeden dotaz na databázi vypršet
+    // (pak tah posoudí motor), proto stačí, že se během cvičení objevila
+    sawExact ||= (await side.innerText()).includes('ověřeno databází koncovek');
     if (await page.locator('.good-text, .bad-text').count()) break;
   }
   await expect(page.locator('.good-text')).toBeVisible({ timeout: 30_000 });
-  await expect(side).toContainText('ověřeno databází koncovek');
+  sawExact ||= (await side.innerText()).includes('ověřeno databází koncovek');
+  expect(sawExact, 'aspoň jeden tah posoudila databáze koncovek').toBe(true);
   await expect(page.locator('.warn')).toHaveCount(0);
 
   // pokus je zapsaný, karta je splněná – i po obnovení stránky
