@@ -11,6 +11,7 @@
   import GameStatus from '../components/GameStatus.svelte';
   import GameClocks from '../components/GameClocks.svelte';
   import { CoachTasks } from '../lib/coachTasks.svelte';
+  import { CoachFeed, type CoachMsg } from '../lib/coachFeed.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
@@ -66,15 +67,6 @@
     type Outcome,
   } from '../lib/game';
 
-  interface Msg {
-    id: number;
-    kind: 'coach' | 'tip' | 'warn' | 'info' | 'good';
-    title?: string;
-    lines: string[];
-    ply?: number;
-    action?: 'threat';
-  }
-
   let game = $state<SavedGame>(
     loadGame() ?? {
       startFen: START,
@@ -88,16 +80,12 @@
     },
   );
 
-  let messages = $state<Msg[]>([]);
-  let msgId = 0;
-  /** rady, které na telefonu vyskočí v okně (feed pod šachovnicí by nebyl vidět) */
-  let popups = $state<Msg[]>([]);
-  let popupsSeen = $state(0);
+  /** slova trenéra: feed pod šachovnicí a vyskakovací rady na telefonu */
+  const feed = new CoachFeed();
+  const say: CoachFeed['say'] = (...a) => feed.say(...a);
+  const popup = $derived(feed.popup);
+  /** vyskakovací rada právě ukazuje „svůj“ tah na šachovnici */
   let popupView = $state(false);
-  const popMq =
-    typeof matchMedia === 'function'
-      ? matchMedia('(max-width: 899px), (orientation: landscape) and (max-height: 560px)')
-      : null;
   let gameNo = $state(0);
   let busy = $state<'none' | 'coach' | 'engine'>('none');
   let guard = $state<{ review: MoveReview; step: number } | null>(null);
@@ -241,35 +229,16 @@
     persist('sachmat.game', game);
   }
 
-  function say(kind: Msg['kind'], lines: string[], title?: string, ply?: number, pop = false, action?: Msg['action']) {
-    const m: Msg = { id: ++msgId, kind, lines, title, ply, action };
-    messages = [m, ...messages].slice(0, 30);
-    if (pop && settings.coachPopup && popMq?.matches) {
-      if (popupsSeen >= popups.length) {
-        popups = [];
-        popupsSeen = 0;
-      }
-      popups = [...popups, m].slice(-5);
-    }
-  }
-
-  const popup = $derived(popups.length > popupsSeen ? popups[popupsSeen] : null);
-
   function nextPopup() {
     if (popupView) viewPly = null;
     popupView = false;
-    popupsSeen++;
-    if (popupsSeen >= popups.length) {
-      popups = [];
-      popupsSeen = 0;
-    }
+    feed.nextPopup();
   }
 
   function clearPopups() {
     if (popupView) viewPly = null;
     popupView = false;
-    popups = [];
-    popupsSeen = 0;
+    feed.clearPopups();
   }
 
   function togglePopupView() {
@@ -384,7 +353,7 @@
     addMistake(review, 'hra', 'partie s trenérem');
     if (opening && review.kind && (review.cls === 'mistake' || review.cls === 'blunder') && myMoveNo <= 20)
       rememberOpeningMistake(opening.name, { kind: review.kind, san: review.san, moveNo: myMoveNo });
-    const kind: Msg['kind'] =
+    const kind: CoachMsg['kind'] =
       review.cls === 'best' || review.cls === 'good'
         ? 'good'
         : review.cls === 'ok'
@@ -892,7 +861,7 @@
     };
     myMs = game.clock?.me ?? 0;
     oppMs = game.clock?.opp ?? 0;
-    messages = [];
+    feed.messages = [];
     clearPopups();
     gameNo++;
     hastyCount = 0;
@@ -1181,7 +1150,7 @@
     {/if}
 
     <div class="feed">
-      {#each messages as m (m.id)}
+      {#each feed.messages as m (m.id)}
         <article class="msg {m.kind}">
           {#if m.title}<h3>{m.title}</h3>{/if}
           {#each m.lines as l}<CoachText text={l} />{/each}
@@ -1235,8 +1204,8 @@
       kind={popup.kind}
       title={popup.title}
       lines={popup.lines}
-      index={popupsSeen + 1}
-      total={popups.length}
+      index={feed.seen + 1}
+      total={feed.popups.length}
       anchor=".game .board-row"
       showLabel={popup.ply ? 'Ukázat tah' : undefined}
       showing={popupView}
