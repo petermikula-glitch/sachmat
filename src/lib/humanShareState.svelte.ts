@@ -59,9 +59,8 @@ function follow(s: Readonly<MaiaState>) {
     // tenhle prohlížeč síť nespustí – po obnovení stránky už stažení nenabízet
     setDeclined(true);
     share.phase = 'unsupported';
-  }
-  else if (s.status === 'failed') share.phase = declined ? 'declined' : 'failed';
-  // 'idle' po běžící síti = worker se zasekl a byl ukončen → znovu zjistit, co zařízení má
+  } else if (s.status === 'failed') share.phase = declined ? 'declined' : 'failed';
+  // 'idle': síť ještě nikdo nenačetl, nebo se worker zasekl a byl ukončen → zjistit, co zařízení má
   else void settle().catch(() => (share.phase = 'failed'));
 }
 
