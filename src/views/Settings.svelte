@@ -281,6 +281,10 @@
       Ukazovat ukazatel hodnocení pozice
     </label>
     <label class="switch">
+      <input type="checkbox" checked={settings.slowNudge !== false} onchange={(e) => ((settings.slowNudge = e.currentTarget.checked), saveSettings())} />
+      „Zpomal“ – upozornit na slabší tah zahraný do tří vteřin
+    </label>
+    <label class="switch">
       <input type="checkbox" bind:checked={settings.coachPopup} onchange={saveSettings} />
       Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
     </label>

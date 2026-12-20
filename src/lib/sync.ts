@@ -7,7 +7,20 @@ import { safeRoute } from './saferoute';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
-const EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.installHint', 'sachmat.pushOff']);
+const EXCLUDED = new Set([
+  'sachmat.online',
+  'sachmat.sync',
+  'sachmat.build',
+  'sachmat.installHint',
+  'sachmat.pushOff',
+  // jen pro toto zařízení: mezipaměť přehledu Online, rozepsané hlášení, rozdělaný souboj, časy tahů online partií
+  'sachmat.onlineCache',
+  'sachmat.reportDraft',
+  'sachmat.duelRun',
+  'sachmat.weekReportTried',
+  'sachmat.onlineTimes',
+  'sachmat.seenVersion',
+]);
 /** větší hodnotu server nepřijme – neposíláme ji, ať nezablokuje ostatní klíče */
 const MAX_VALUE = 1_500_000;
 /** kolik klíčů se posílá v jednom požadavku */

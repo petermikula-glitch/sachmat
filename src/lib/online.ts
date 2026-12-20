@@ -339,6 +339,43 @@ export function updateBadge(games: OnlineGame[]) {
   setBadgePart('online', games.filter(myTurn).length);
 }
 
+/**
+ * Probudí server a databázi na pozadí (bez čekání). Po delší pauze trvá první dotaz i desítky vteřin –
+ * když se pošle hned při startu aplikace, Online a synchronizace už pak odpovídají rychle.
+ */
+export function warmUp() {
+  if (!identity() || typeof navigator === 'undefined' || navigator.onLine === false) return;
+  fetch('/api/ping', { cache: 'no-store' }).catch(() => {});
+}
+
+// ---------- mezipaměť přehledu Online (poslední známý stav, než server odpoví) ----------
+
+const CACHE = 'sachmat.onlineCache';
+export interface OnlineCache {
+  games: OnlineGame[];
+  friends: Friend[];
+  events: OnlineEvent[];
+  me: { rating: number; ratedGames: number } | null;
+  at: number;
+}
+export function readOnlineCache(): OnlineCache | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE) ?? 'null') as OnlineCache | null;
+    // jen pro hráče, kterému patří (po propojení s jiným zařízením se identita může změnit)
+    if (!c || (c as OnlineCache & { pid?: string }).pid !== identity()?.id) return null;
+    return Array.isArray(c.games) && Array.isArray(c.friends) && Array.isArray(c.events) && c.me !== undefined ? c : null;
+  } catch {
+    return null;
+  }
+}
+export function writeOnlineCache(c: Omit<OnlineCache, 'at'>) {
+  try {
+    localStorage.setItem(CACHE, JSON.stringify({ ...c, pid: identity()?.id, at: Date.now() }));
+  } catch {
+    /* mezipaměť není nutná */
+  }
+}
+
 // ---------- Push notifikace ----------
 
 export type PushState =

@@ -95,3 +95,21 @@ export function fastShare(recs: { fastErr?: number; timedErr?: number }[]): { pc
   if (games < 3 || errors < 4) return null;
   return { pct: Math.round((fast / errors) * 100), fast, errors, games };
 }
+
+/** nejvýš tolikrát za partii trenér řekne „zpomal“ */
+export const HASTY_MAX = 3;
+/** tah zahraný rychleji než za tuto dobu je „bez rozmyslu“ (přísnější než FAST_MS – jde o upozornění během hry) */
+export const HASTY_MS = 3000;
+
+/**
+ * Upozornění během partie s trenérem: slabší tah (nepřesnost, chyba, hrubá chyba) zahraný do tří vteřin.
+ * V zahájení (prvních 6 tahů) se neozývá – tam se hraje zpaměti. Vrací text, nebo null.
+ */
+export function hastyNudge(cls: string, ms: number | null | undefined, moveNo: number, already: number): string | null {
+  if (typeof ms !== 'number' || ms >= HASTY_MS || moveNo <= 6 || already >= HASTY_MAX) return null;
+  if (cls !== 'inaccuracy' && cls !== 'mistake' && cls !== 'blunder') return null;
+  const t = secText(Math.max(ms, 100));
+  return already === 0
+    ? `Tenhle tah jsi zahrál za ${t}. Než příště sáhneš na figuru, projdi si tři věci: šachy, braní, hrozby – soupeřovy i svoje.`
+    : `Zase rychlý tah (${t}) a zase to něco stálo. Dej si aspoň pět vteřin: co soupeř chce a co se mým tahem změní?`;
+}

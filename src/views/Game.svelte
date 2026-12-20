@@ -54,7 +54,7 @@
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
-  import { MAX_MOVE_MS } from '../lib/tempo';
+  import { MAX_MOVE_MS, hastyNudge } from '../lib/tempo';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -312,6 +312,8 @@
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   });
+  /** kolikrát už trenér v této partii řekl „zpomal“ */
+  let hastyCount = 0;
   function stampMoveTime() {
     const i = game.moves.length - 1;
     // pozor: přiřazení vrací obyčejné pole, ne reaktivní – zapisovat se musí přes game.times
@@ -502,6 +504,13 @@
         kind === 'warn' || (kind === 'good' && review.lines.length > 1),
       );
     if (review.cls === 'best' && review.lines.length > 1) sound.good();
+    // „Zpomal“: slabší tah zahraný téměř bez rozmyslu – trenér to řekne, dokud je to čerstvé (nejvýš párkrát za partii)
+    const spent = game.times?.[game.moves.length - 1];
+    const hasty = hastyNudge(review.cls, spent, myMoveNo, hastyCount);
+    if (settings.slowNudge !== false && hasty) {
+      hastyCount++;
+      say('tip', [hasty], 'Zpomal', undefined, true);
+    }
     const shown = new Set(game.tips);
     const tip = openingTip(review.fenBefore, review.uci, myMoveNo, shown);
     if (tip) {
@@ -1050,6 +1059,7 @@
     messages = [];
     clearPopups();
     gameNo++;
+    hastyCount = 0;
     guard = null;
     viewPly = null;
     flipped = false;
