@@ -525,6 +525,39 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   expect(await state.archive(page)).toHaveLength(0);
 });
 
+test('nová partie, zatímco soupeř vybírá tah: rozběhnuté hledání do nové partie netáhne', async ({ page }) => {
+  test.slow();
+  const release = await holdBook(page);
+  await seed(page, { 'sachmat.settings': { ...QUIET, color: 'b', opponentStyle: 'human' } });
+  await open(page, 'hra');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  // 1. partie černými: soupeř (bílý) hledá první tah v knize zahájení, která se „stahuje“
+  const searching = page.waitForRequest('**/data/book/*.json');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await searching;
+  await expect(status(page)).toContainText('Soupeř přemýšlí');
+  // 2. partie bílými ze stejné (výchozí) pozice: na tahu jsem já
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await dialog.getByRole('radio', { name: 'Bílé' }).check();
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  // hledání z první partie doběhne až teď – jeho tah (za bílého!) se musí zahodit
+  const loaded = page.waitForResponse('**/data/book/*.json');
+  release();
+  await (await loaded).finished();
+  await page.waitForTimeout(700);
+  expect(await game(page)).toMatchObject({ myColor: 'w', moves: [], result: null });
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).');
+  expect(await pieceAt(page, 'e2')).toContain('white pawn');
+  // nová partie běží normálně dál: můj tah a odpověď soupeře
+  await clickMove(page, 'e2', 'e4');
+  const g = await waitForMoves(page, 2);
+  expect(g.moves[0]).toBe('e2e4');
+  expect(g.moves).toHaveLength(2);
+  expect(g.reviews[0]).toMatchObject({ uci: 'e2e4' });
+  await expect(status(page)).toContainText('Jsi na tahu (bílý).', { timeout: 20_000 });
+});
+
 test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovnání s rozborem', async ({ page }) => {
   test.slow();
   // 20 půltahů: od 8 vlastních tahů se trenér ptá na zlom, od 10 tahů se partie počítá do odhadu ratingu

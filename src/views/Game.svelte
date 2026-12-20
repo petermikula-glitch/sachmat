@@ -379,9 +379,19 @@
   }
 
   async function engineMove(fenNow: string) {
+    // hledání tahu patří partii, ve které začalo: když hráč mezitím založí novou, výsledek se zahodí
+    // (ve stejné pozici – typicky výchozí – by jinak soupeř táhl do nové partie, třeba i za hráče)
+    const no = gameNo;
     busy = 'engine';
     try {
-      const [a] = await Promise.all([opponentMove(() => game, fenNow, maiaDown), new Promise((r) => setTimeout(r, 350))]);
+      const [a] = await Promise.all([
+        opponentMove(game, fenNow, (note) => {
+          if (no === gameNo) maiaDown(note);
+        }),
+        new Promise((r) => setTimeout(r, 350)),
+      ]);
+      // nová partie má vlastní stav (kdo počítá, běžící motor) – staré hledání na něj nesahá
+      if (no !== gameNo) return;
       engineDown = false;
       // partie mezitím skončila (vzdání, čas) → soupeř už netáhne
       if (destroyed || game.result || !a.bestmove || liveFen !== fenNow) {
@@ -407,6 +417,7 @@
       analyseBefore();
       if (settings.threatPrompt || settings.askWhy) maybePromptThreat();
     } catch (e) {
+      if (no !== gameNo) return;
       busy = 'none';
       if ((e as Error).message === ENGINE_UNAVAILABLE || engine.unavailable) engineDown = true;
       else if ((e as Error).message !== 'zrušeno') console.error(e);
