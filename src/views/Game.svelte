@@ -7,7 +7,7 @@
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, ENGINE_UNAVAILABLE, type Analysis } from '../lib/engine';
-  import { bookBand, bookMove, chooseHumanMove, loadBook } from '../lib/human';
+  import { opponentMove, preloadMaia } from '../lib/opponent';
   import {
     reviewMove,
     describeThreat,
@@ -479,44 +479,21 @@
     await engineMove(fenAfter);
   }
 
-  // Zkušební soupeř Maia (neuronová síť, lib/maia.ts) – kód se načte, až když je potřeba.
-  const maia = () => import('../lib/maia');
   /** číslo partie, ve které už zazněla poznámka „Maia teď nehraje“ (ukazuje se jednou za partii) */
   let maiaNoted = -1;
   // rozehraná partie proti Maie: model se načítá (z mezipaměti) hned, ne až při prvním tahu soupeře
   $effect(() => {
-    if (game.style === 'maia' && !game.result) void maia().then((m) => m.loadMaia()).catch(() => {});
+    if (game.style === 'maia' && !game.result) preloadMaia();
   });
-
-  /** Tah soupeře podle zvoleného stylu. */
-  async function opponentMove(fenNow: string): Promise<{ bestmove: string | null }> {
-    if (game.style === 'maia') {
-      // když Maia hrát nemůže (stahuje se, chyba), zahraje tento tah „lidský“ soupeř níže
-      const m = await maia()
-        .then((x) => x.maiaGameMove(game.startFen, $state.snapshot(game.moves), LEVELS[game.level].rating))
-        .catch(() => ({ uci: null, note: 'Maia teď není k dispozici – hraje běžný „lidský“ soupeř.' }));
-      if (m.uci) return { bestmove: m.uci };
-      if (maiaNoted !== gameNo) say('info', [m.note], 'Maia');
-      maiaNoted = gameNo;
-    } else if (game.style !== 'human') return engine.play(fenNow, LEVELS[game.level].strength);
-    const rating = LEVELS[game.level].rating;
-    // 1) zahájení podle partií lidí té síly (Lichess)
-    if (game.moves.length < 16) {
-      const book = await loadBook(bookBand(rating));
-      const m = book ? bookMove(book, game.startFen, game.moves) : null;
-      if (m) return { bestmove: m };
-    }
-    // 2) výběr z kandidátů enginu jako člověk
-    const a = await engine.analyse(fenNow, { depth: rating >= 2000 ? 14 : 10, movetime: 700, multipv: 6 });
-    const last = game.moves.at(-1);
-    const turn = fenNow.split(' ')[1] as 'w' | 'b';
-    return { bestmove: chooseHumanMove(fenNow, a.lines, turn, rating, last?.slice(2, 4)) ?? a.bestmove };
+  function maiaDown(note: string) {
+    if (maiaNoted !== gameNo) say('info', [note], 'Maia');
+    maiaNoted = gameNo;
   }
 
   async function engineMove(fenNow: string) {
     busy = 'engine';
     try {
-      const [a] = await Promise.all([opponentMove(fenNow), new Promise((r) => setTimeout(r, 350))]);
+      const [a] = await Promise.all([opponentMove(() => game, fenNow, maiaDown), new Promise((r) => setTimeout(r, 350))]);
       engineDown = false;
       // partie mezitím skončila (vzdání, čas) → soupeř už netáhne
       if (destroyed || game.result || !a.bestmove || liveFen !== fenNow) {
