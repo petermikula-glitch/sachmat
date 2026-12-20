@@ -154,15 +154,15 @@ test('nápověda ve dvou stupních: nejdřív myšlenka a figura, pak tah šipko
   await expect(first.locator('h3')).toHaveText('Nápověda', { timeout: 30_000 });
   await expect(first).toContainText('Táhni figurou na');
   await expect(marked(page)).toHaveCount(1);
-  expect(await arrows(page)).toHaveLength(0);
+  await expect.poll(() => arrows(page)).toHaveLength(0);
   await expect(tool(page, 'Ukaž tah')).toBeVisible();
 
   await tool(page, 'Ukaž tah').click();
   await expect(first.locator('h3')).toHaveText('Nejlepší tah');
   await expect(first).toContainText('Nejlepší tah:');
   await expect(marked(page)).toHaveCount(0);
+  await expect.poll(async () => (await arrows(page, 'green')).length).toBe(1);
   const green = await arrows(page, 'green');
-  expect(green).toHaveLength(1);
   await expect(feed(page).locator('.msg')).toHaveCount(2);
 
   // zahraju doporučený tah: šipka zmizí, tlačítko je zase „Nápověda“
@@ -171,7 +171,7 @@ test('nápověda ve dvou stupních: nejdřív myšlenka a figura, pak tah šipko
   const g = await waitForMoves(page, QUIET_MOVES.length + 2);
   expect(g.moves[QUIET_MOVES.length]).toBe(green[0].orig + green[0].dest);
   await expect(tool(page, 'Nápověda')).toBeVisible();
-  expect(await arrows(page, 'green')).toHaveLength(0);
+  await expect.poll(() => arrows(page, 'green')).toHaveLength(0);
 });
 
 test('nápověda otázkami („Naveď mě“): panel pod šachovnicí, zavření a ukázání tahu', async ({ page }) => {
@@ -292,7 +292,7 @@ test('„Co hrozí?“: tlačítko ukáže hrozbu šipkou a slovy', async ({ pag
   const first = feed(page).locator('.msg').first();
   await expect(first.locator('h3')).toHaveText('Co hrozí', { timeout: 30_000 });
   await expect(first).toHaveClass(/warn/);
-  expect(await arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await expect.poll(() => arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
   await expect(status(page)).toContainText('Jsi na tahu (bílý).');
 });
 
@@ -308,11 +308,11 @@ test('upozornění „Pozor, dívej se!“ po tahu soupeře: tlačítko Co hroz�
   await expect(first.locator('h3')).toHaveText('Pozor, dívej se!', { timeout: 30_000 });
   await expect(first).toContainText('Soupeř něco chystá.');
   await expect(tool(page, 'Co hrozí?')).toHaveClass(/pulse/);
-  expect(await arrows(page)).toHaveLength(0);
+  await expect.poll(() => arrows(page)).toHaveLength(0);
   await tool(page, 'Co hrozí?').click();
   await expect(first.locator('h3')).toHaveText('Co hrozí');
   await expect(tool(page, 'Co hrozí?')).not.toHaveClass(/pulse/);
-  expect(await arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await expect.poll(() => arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
 });
 
 test('otázky trenéra v kritické chvíli: „Co ti hrozí?“ ťuknutím na pole a po tahu „Proč tento tah?“', async ({ page }) => {
@@ -327,11 +327,11 @@ test('otázky trenéra v kritické chvíli: „Co ti hrozí?“ ťuknutím na po
   // ťuknutí na ohroženého jezdce je správná odpověď; hrozba se nakreslí červeně
   await tap(page, 'f7');
   await expect(threat.locator('.good-text')).toContainText('Správně, vidíš to! Soupeř hrozí sebrat jezdce na f7.');
-  expect(await arrows(page, 'red')).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await expect.poll(() => arrows(page, 'red')).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
   expect(await ls(page, 'sachmat.thinking')).toMatchObject({ threatAsked: 1, threatOk: 1 });
   await threat.getByRole('button', { name: 'Jdu táhnout' }).click();
   await expect(threat).toHaveCount(0);
-  expect(await arrows(page)).toHaveLength(0);
+  await expect.poll(() => arrows(page)).toHaveLength(0);
 
   // po tahu v kritické chvíli se trenér zeptá proč; soupeř mezitím táhne dál
   await boardInView(page);
@@ -361,7 +361,7 @@ test('„Co ti hrozí?“ – špatná odpověď: trenér hrozbu ukáže a tah s
   // dokud není odpověď, netáhne se: ťuknutí na pole je odpověď (tady špatná)
   await tap(page, 'b2');
   await expect(threat.locator('.bad-text')).toHaveText('Tohle to není. Soupeř hrozí sebrat jezdce na f7.');
-  expect(await arrows(page, 'red')).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await expect.poll(() => arrows(page, 'red')).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
   // další ťuknutí už odpověď nemění
   await tap(page, 'f7');
   await expect(threat.locator('.bad-text')).toBeVisible();
@@ -677,7 +677,7 @@ test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hro
   await expect(pop).toHaveClass(/warn/);
   await expect(pop.getByRole('button', { name: '⚠️ Co hrozí?' })).toHaveCount(0);
   await expect(pop.locator('.count')).toHaveCount(0);
-  expect(await arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
+  await expect.poll(() => arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
   await pop.getByRole('button', { name: 'Rozumím' }).click();
   await expect(pop).toHaveCount(0);
   await expect(feed(page).locator('.msg')).toHaveCount(2);
