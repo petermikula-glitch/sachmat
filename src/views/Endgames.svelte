@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -7,13 +7,24 @@
   import { engine } from '../lib/engine';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { sound } from '../lib/sound';
-  import { ENDGAMES, type Endgame } from '../content/endgames';
+  import { ENDGAMES } from '../content/endgames';
   import { endgameProgress, recordEndgame } from '../lib/training.svelte';
   import { tbProbe, forPlayer, type TbVerdict } from '../lib/tablebase';
+  import { archive } from '../lib/archive.svelte';
+  import { DONE, formatDay, ownSummary, ownTask, type EndgameTask, type OwnEndgame } from '../lib/ownEndgames';
+  import { own, scan, scanArchive, recordOwnEndgame, unscanned } from '../lib/ownEndgames.svelte';
 
   let { id }: { id?: string } = $props();
 
-  const eg = $derived<Endgame | undefined>(ENDGAMES.find((e) => e.id === id));
+  /** cvičení z vlastní partie (adresa „moje-<id>“), jinak připravená koncovka */
+  const mine = $derived<OwnEndgame | undefined>(id?.startsWith('moje-') ? own.items.find((e) => `moje-${e.id}` === id) : undefined);
+  // zadání se počítá jen z pozice a tahů – zápis pokusu ho nesmí přepočítat (rozehrané cvičení by začalo znovu)
+  const mineKey = $derived(mine ? `${mine.id}|${mine.fen}|${mine.played}|${mine.keep}` : '');
+  const eg = $derived.by<EndgameTask | undefined>(() => {
+    void mineKey;
+    const m = untrack(() => mine);
+    return m ? ownTask($state.snapshot(m)) : ENDGAMES.find((e) => e.id === id);
+  });
 
   let fens = $state<string[]>([]);
   let lastMoves = $state<([string, string] | null)[]>([]);
@@ -35,6 +46,8 @@
   const orientation = $derived<'white' | 'black'>(myColor === 'w' ? 'white' : 'black');
   const myMoves = $derived(Math.floor((fens.length - 1 + 1) / 2));
   const LEVEL = ['', 'základ', 'pokročilé', 'mistrovské'];
+  /** jak se v hláškách jmenuje rozbalovací nápověda pod zadáním */
+  const ideaRef = $derived(mine ? 'část „Jak to mělo být“' : 'myšlenku úlohy');
 
   function reset() {
     if (!eg) return;
@@ -53,7 +66,12 @@
 
   $effect(() => {
     void id;
-    reset();
+    untrack(reset);
+  });
+
+  // seznam koncovek: potichu prohledat nové partie (jen s připojením, omezený počet dotazů)
+  $effect(() => {
+    if (!id) untrack(() => void scanArchive(false));
   });
 
   function end(won: boolean, text: string) {
@@ -63,7 +81,8 @@
     won ? sound.good() : sound.warn();
     if (!recorded && eg) {
       recorded = true;
-      recordEndgame(eg.id, won, myMoves);
+      if (mine) recordOwnEndgame(mine.id, won);
+      else recordEndgame(eg.id, won, myMoves);
     }
   }
 
@@ -83,18 +102,25 @@
       return true;
     }
     // databáze koncovek má přednost před odhadem motoru
-    const promoWon = tb ? tb === 'win' : scoreForMe !== null && scoreForMe >= 90;
-    if (eg.goal === 'promote' && promotedNow && promoWon) {
+    const winning = tb ? tb === 'win' : scoreForMe !== null && scoreForMe >= 90;
+    if ((eg.goal === 'promote' || eg.goal === 'win') && promotedNow && winning) {
       end(true, 'Pěšec se proměnil a výhra je jistá. Výborně!');
       return true;
     }
     if (eg.goal === 'draw') {
       if (tb ? tb === 'loss' : scoreForMe !== null && scoreForMe <= 8) {
-        end(false, `Pozice je teď ${tb ? 'podle databáze koncovek ' : ''}prohraná. Podívej se na myšlenku úlohy a zkus to znovu.`);
+        end(false, `Pozice je teď ${tb ? 'podle databáze koncovek ' : ''}prohraná. Podívej se na ${ideaRef} a zkus to znovu.`);
         return true;
       }
       if (myMoves >= eg.moves) {
         end(true, `Vydržel jsi ${eg.moves} tahů a pozice je pořád remízová. Ubráněno!`);
+        return true;
+      }
+    } else if (eg.goal === 'win') {
+      // cvičení z vlastní partie s dlouhou cestou k matu: stačí výhru po daný počet tahů nepustit
+      if (myMoves >= eg.moves && c.turn() !== myColor) {
+        if (winning) end(true, `Udržel jsi výhru ${eg.moves} tahů a pozice je ${tb ? 'podle databáze koncovek ' : ''}pořád vyhraná. Tentokrát jsi ji nepustil!`);
+        else end(false, `Po ${eg.moves} tazích už pozice vyhraná není. Zkus to znovu – podívej se na ${ideaRef}.`);
         return true;
       }
     } else if (myMoves >= limit && c.turn() !== myColor) {
@@ -105,7 +131,7 @@
         warning = `Limit ${eg.moves} tahů vypršel, ale pozice je pořád vyhraná – máš ještě ${Math.ceil(eg.moves / 2)} tahů na dotažení.`;
         return false;
       }
-      end(false, `Limit ${limit} tahů vypršel. Zkus to rychleji – podívej se na myšlenku úlohy.`);
+      end(false, `Limit ${limit} tahů vypršel. Zkus to rychleji – podívej se na ${ideaRef}.`);
       return true;
     }
     return false;
@@ -171,6 +197,12 @@
     if (status !== 'play') return;
     hints++;
     const f = fen;
+    if (mine && fens.length === 1) {
+      // první tah cvičení z vlastní partie zná databáze koncovek přesně
+      const k = parseUci(mine.keep);
+      shapes = [{ orig: k.from, dest: k.to, brush: 'green' }];
+      return;
+    }
     const a = await engine.analyse(f, { depth: 16, movetime: 900 }).catch(() => null);
     if (!a?.bestmove || fen !== f) return;
     const m = parseUci(a.bestmove);
@@ -196,6 +228,39 @@
 
   onDestroy(() => engine.cancelAll());
 
+  // ---------- seznam: koncovky z vlastních partií ----------
+  /** nezkoušené a nevyřešené napřed, vyřešené na konec */
+  const ownList = $derived([...own.items].sort((a, b) => Number(a.solved > 0) - Number(b.solved > 0)));
+  const ownNew = $derived(own.items.filter((e) => e.tries === 0).length);
+  let showAllOwn = $state(false);
+  const OWN_SHOWN = 5;
+  const count = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+  const partie = (n: number) => count(n, 'partie', 'partie', 'partií');
+  /** výsledek prohledávání řečený hráči (jen když o něj požádal) */
+  const scanText = $derived.by(() => {
+    const n = scan.note;
+    if (!n || !scan.manual) return '';
+    const found = n.found ? `Našel jsem ${count(n.found, 'novou koncovku', 'nové koncovky', 'nových koncovek')}. ` : '';
+    switch (n.end) {
+      case 'offline':
+        return `${found}Bez připojení to nejde – databáze koncovek je jen na internetu. Zkus to, až budeš připojený.`;
+      case 'limit':
+        return `${found}Databáze koncovek je teď vytížená. Zkus to za chvíli, navážu tam, kde jsem skončil.`;
+      case 'error':
+        return `${found}Databáze koncovek teď neodpovídá. Zkus to později, navážu tam, kde jsem skončil.`;
+      case 'cap':
+      case 'stopped':
+        return `${found}Pro tentokrát stačí – zbývá prohledat ${partie(n.left)}. Pokračovat můžeš hned, jinak to příště doběhne samo.`;
+      default:
+        if (found) return `${found}Všechny partie jsou prohledané.`;
+        if (!archive.length) return 'Zatím tu nemáš žádnou dohranou partii. Až nějakou dohraješ do koncovky, podívám se na ni.';
+        if (own.items.length) return 'Všechny partie už mám prohledané, nic nového jsem nenašel.';
+        return Object.values(own.scanned).some((v) => v === DONE)
+          ? 'V tvých partiích jsem zatím nenašel koncovku, kde bys pustil výhru nebo remízu.'
+          : 'Žádná z tvých partií zatím nedošla do koncovky se sedmi a méně figurami – není co kontrolovat.';
+    }
+  });
+
   // během tréninku nezhasínat displej
   $effect(() => keepAwake());
 </script>
@@ -208,6 +273,44 @@
       Koncovky se nedají jen přečíst – musí se umět zahrát. Tady je dohráváš proti Stockfishi v plné síle. Když se
       pozice pokazí, upozorním tě a můžeš vrátit tah.
     </p>
+    <section class="own" aria-labelledby="own-h">
+      <h2 id="own-h">Z tvých partií</h2>
+      <p class="muted small">
+        Koncovky se sedmi a méně figurami zná databáze koncovek přesně. Najdu v tvých partiích místa, kde jsi jedním tahem
+        pustil výhru nebo remízu, a můžeš si je dohrát líp.
+      </p>
+      {#if ownNew}
+        <p class="new">
+          {ownNew === 1 ? 'Čeká tu 1 koncovka z tvých partií, kterou jsi ještě nezkusil' : `Čeká tu ${count(ownNew, 'koncovka', 'koncovky', 'koncovek')} z tvých partií, které jsi ještě nezkusil`} dohrát líp.
+        </p>
+      {/if}
+      {#if ownList.length}
+        <ul class="list">
+          {#each showAllOwn ? ownList : ownList.slice(0, OWN_SHOWN) as e (e.id)}
+            <li>
+              <a class="card item" href="#/trenink/koncovky/moje-{e.id}">
+                <span class="state" class:done={e.solved > 0}>{e.solved > 0 ? '✓' : e.from === 'draw' ? '🛡' : '♔'}</span>
+                <span class="txt">
+                  <strong>{ownSummary(e)}</strong>
+                  <span class="muted small">{formatDay(e.date)} · {e.opponent} · {e.from === 'draw' ? 'udrž remízu' : 'dotáhni výhru'}{e.tries ? ` · pokusů ${e.tries}` : ' · nové'}</span>
+                </span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+        {#if ownList.length > OWN_SHOWN && !showAllOwn}
+          <button class="link" onclick={() => (showAllOwn = true)}>Ukázat všech {ownList.length}</button>
+        {/if}
+      {/if}
+      <div class="row">
+        <button onclick={() => scanArchive(true)} disabled={scan.running && scan.manual}>Prohledat mé partie</button>
+        {#if !scan.running && unscanned() > 0}<span class="muted small">neprohledáno: {partie(unscanned())}</span>{/if}
+      </div>
+      <p class="muted small scan" aria-live="polite">
+        {#if scan.running && scan.manual}Prohledávám tvé partie… ({scan.done} z {scan.total}){:else}{scanText}{/if}
+      </p>
+    </section>
+    <h2>Základní koncovky</h2>
     <ul class="list">
       {#each ENDGAMES as e}
         {@const p = endgameProgress[e.id]}
@@ -235,7 +338,7 @@
         <h2>{eg.title}</h2>
         <CoachText text={eg.intro} />
         <p class="muted small">
-          {eg.goal === 'draw' ? `Vydrž ${eg.moves} tahů` : `Limit ${limit} tahů`} · tvoje tahy: {myMoves}
+          {eg.goal === 'draw' ? `Vydrž ${eg.moves} tahů` : eg.goal === 'win' ? `Udrž výhru ${eg.moves} tahů` : `Limit ${limit} tahů`} · tvoje tahy: {myMoves}
           {#if hints} · nápověd: {hints}{/if}
           {#if exact} · <span title="Výsledek pozice se ověřuje v databázi koncovek Lichess">ověřeno databází koncovek</span>{/if}
         </p>
@@ -253,10 +356,13 @@
         </div>
       </div>
       <details class="card" open={status === 'lost'}>
-        <summary>Myšlenka úlohy</summary>
+        <summary>{mine ? 'Jak to mělo být' : 'Myšlenka úlohy'}</summary>
         <ul>
           {#each eg.idea as t}<CoachText tag="li" text={t} />{/each}
         </ul>
+        {#if mine && archive.some((g) => g.id === mine.gameId)}
+          <p class="small"><a href="#/partie/{mine.gameId}">Otevřít celou partii v Mých partiích</a></p>
+        {/if}
       </details>
       {#if sanList.length}
         <p class="muted small moves">{sanList.map((s, i) => (i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ${s}` : s)).join(' ')}</p>
@@ -278,6 +384,23 @@
   h2 {
     margin: 0 0 0.4rem;
     font-size: 1.2rem;
+  }
+  .narrow > h2 {
+    margin: 0.5rem 0 0;
+  }
+  .own {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .own h2,
+  .own p {
+    margin: 0;
+  }
+  .new {
+    font-weight: 600;
+  }
+  .scan:empty {
+    display: none;
   }
   .list {
     list-style: none;
