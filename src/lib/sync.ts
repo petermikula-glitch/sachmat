@@ -493,6 +493,21 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       for (const [k, v] of Object.entries(b)) if (typeof v === 'string' && !(typeof out[k] === 'string' && (out[k] as string) >= v)) out[k] = v;
       return out;
     }
+    case 'sachmat.ownEndgames': {
+      // koncovky z vlastních partií: prohledané partie a nálezy z obou zařízení; u stejného nálezu vyšší počty pokusů
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const scanned = mergeByKey(isObj(a.scanned) ? a.scanned : {}, isObj(b.scanned) ? b.scanned : {}, (x, y) => Math.max(num(x), num(y)));
+      const byId = new Map<string, Obj>();
+      for (const e of [...(Array.isArray(a.items) ? a.items : []), ...(Array.isArray(b.items) ? b.items : [])] as Json[]) {
+        if (!isObj(e) || typeof e.id !== 'string') continue;
+        const prev = byId.get(e.id);
+        byId.set(e.id, prev ? { ...e, ...prev, tries: Math.max(num(prev.tries), num(e.tries)), solved: Math.max(num(prev.solved), num(e.solved)) } : e);
+      }
+      // od nejnovější partie, nejvýš 60 (stejně jako v aplikaci)
+      const key = (e: Obj) => str(e.date);
+      const items = [...byId.values()].sort((x, y) => (key(x) !== key(y) ? (key(x) > key(y) ? -1 : 1) : str(x.id) < str(y.id) ? -1 : 1)).slice(0, 60);
+      return { scanned, items };
+    }
     case 'sachmat.themeStats':
     case 'sachmat.drill':
     case 'sachmat.endgames':
