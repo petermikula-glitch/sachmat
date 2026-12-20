@@ -8,6 +8,8 @@
   import TaskSheet from '../components/TaskSheet.svelte';
   import MoveList from '../components/MoveList.svelte';
   import GameToolbar from '../components/GameToolbar.svelte';
+  import GameStatus from '../components/GameStatus.svelte';
+  import GameClocks from '../components/GameClocks.svelte';
   import { CoachTasks } from '../lib/coachTasks.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -20,12 +22,11 @@
     describeThreat,
     hint,
     openingTip,
-    CLASS_ICON,
     CLASS_LABEL,
     type MoveReview,
     type Arrow,
   } from '../lib/coach';
-  import { nullMoveFen, parseUci, tryMove, formatScore, winPct } from '../lib/chessutil';
+  import { nullMoveFen, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord } from '../lib/training.svelte';
@@ -48,7 +49,6 @@
     START,
     loadGame,
     clockFor,
-    fmtClock,
     buildPositions,
     moveLabel as labelMove,
     undoTarget,
@@ -1028,15 +1028,6 @@
     return () => clearTimeout(t);
   });
 
-  /** poslední hodnocený vlastní tah – krátce ve stavovém řádku */
-  const lastVerdict = $derived.by(() => {
-    for (let i = game.reviews.length - 1; i >= 0; i--) {
-      const r = game.reviews[i];
-      if (r) return r;
-    }
-    return null;
-  });
-
   const scoreForBar = $derived.by(() => {
     if (live) return undefined;
     const sc = viewReview?.scoreAfter ?? (viewPly === null ? liveScore?.lines[0]?.score : undefined);
@@ -1118,10 +1109,7 @@
       </div>
     </div>
     {#if real && game.clock}
-      <div class="clocks" aria-label="Hodiny">
-        <span class="clock" class:run={!game.result && turn !== game.myColor}>Soupeř <strong>{fmtClock(oppMs)}</strong></span>
-        <span class="clock" class:run={!game.result && turn === game.myColor} class:low={myMs < 30_000 && !game.result}>Ty <strong>{fmtClock(myMs)}</strong></span>
-      </div>
+      <GameClocks {myMs} {oppMs} myTurn={turn === game.myColor} over={!!game.result} />
     {/if}
     {#if engineDown && !game.result}
       <div class="engine-down" role="alert">
@@ -1129,31 +1117,20 @@
         <button class="primary" onclick={retryEngine}>Zkusit znovu</button>
       </div>
     {/if}
-    <div class="status" aria-live="polite">
-      {#if game.result}
-        <strong>{game.result}</strong>
-      {:else if viewPly !== null}
-        Prohlížíš tah {viewPly}. <button class="link" onclick={() => (viewPly = null)}>Zpět do hry</button>
-      {:else if tasks.task?.kind === 'why'}
-        Odpověz trenérovi pod šachovnicí.
-      {:else if busy === 'coach'}
-        <span class="dot"></span> Trenér se dívá na tah…
-      {:else if busy === 'engine'}
-        <span class="dot"></span> Soupeř přemýšlí…
-      {:else if myTurn}
-        <span class="turn">Jsi na tahu ({game.myColor === 'w' ? 'bílý' : 'černý'}).</span>
-        {#if live}<span class="real-chip" title="Bez nápověd a hodnocení – rozbor po partii">naostro</span>{/if}
-        {#if lastVerdict && lastVerdict.cls !== 'ok' && !live}
-          <button class="verdict {lastVerdict.cls}" onclick={() => selectPly(lastVerdict.ply)} title="Ukázat tah">
-            {lastVerdict.san}<sup>{lastVerdict.only ? '!' : CLASS_ICON[lastVerdict.cls]}</sup>
-          </button>
-        {/if}
-      {/if}
-      {#if settings.evalBar && scoreForBar}
-        <span class="score">{formatScore(scoreForBar, game.myColor)}</span>
-      {/if}
-      {#if opening && !live}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
-    </div>
+    <GameStatus
+      result={game.result}
+      {viewPly}
+      answering={tasks.task?.kind === 'why'}
+      {busy}
+      {myTurn}
+      myColor={game.myColor}
+      {live}
+      reviews={game.reviews}
+      score={settings.evalBar ? scoreForBar : undefined}
+      opening={live ? null : opening}
+      onlive={() => (viewPly = null)}
+      onshow={selectPly}
+    />
     <GameToolbar
       {real}
       canAsk={myTurn && viewPly === null}
@@ -1333,31 +1310,6 @@
   .board-col {
     min-width: 0;
   }
-  .status {
-    min-width: 0;
-    min-height: 2rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0.25rem 0;
-  }
-  .score {
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-  }
-  .dot {
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: blink 1s infinite;
-  }
-  @keyframes blink {
-    50% {
-      opacity: 0.2;
-    }
-  }
   .side {
     display: grid;
     gap: 0.75rem;
@@ -1409,76 +1361,6 @@
     background: color-mix(in srgb, var(--bad) 10%, var(--panel));
     font-size: 0.9rem;
   }
-  .clocks {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.3rem 0.25rem 0;
-  }
-  .clock {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.4rem;
-    padding: 0.15rem 0.7rem;
-    border-radius: 99px;
-    background: var(--panel-2);
-    color: var(--muted);
-    font-size: 0.9rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .clock strong {
-    font-size: 1.05rem;
-    color: var(--text);
-  }
-  .clock.run {
-    outline: 2px solid var(--accent);
-  }
-  .clock.low strong {
-    color: var(--bad);
-  }
-  .real-chip {
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 0.05rem 0.5rem;
-    border-radius: 99px;
-    background: var(--accent);
-    color: var(--on-accent, #fff);
-  }
-  .turn {
-    white-space: nowrap;
-  }
-  .verdict {
-    white-space: nowrap;
-    background: none;
-    border: 0;
-    padding: 0 0.3rem;
-    min-block-size: 28px;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .verdict sup {
-    font-size: 0.75em;
-  }
-  .verdict.blunder sup {
-    color: var(--bad);
-  }
-  .verdict.mistake sup {
-    color: var(--warn);
-  }
-  .verdict.inaccuracy sup {
-    color: #e0b000;
-  }
-  .verdict.best sup,
-  .verdict.good sup {
-    color: #40a050;
-  }
-  /* úzký displej (telefon na výšku) */
-  @container game (max-width: 620px) {
-    .status {
-      min-height: 1.8rem;
-      padding-top: 0;
-    }
-  }
   @media (max-width: 899px) {
     .game,
     .side {
@@ -1517,31 +1399,11 @@
       grid-column: 1;
       grid-row: 1 / span 3;
     }
-    .status,
+    .board-col > :global(.status),
     .board-col > :global(.toolbar),
     .side {
       grid-column: 2;
     }
-    .status {
-      padding-top: 0;
-    }
-  }
-  .opening {
-    font-size: 0.78rem;
-    color: var(--muted);
-    margin-left: auto;
-    /* dlouhý název zahájení se zkrátí „…“ a nikdy nerozšíří řádek */
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 55%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
   .small {
     font-size: 0.85rem;
