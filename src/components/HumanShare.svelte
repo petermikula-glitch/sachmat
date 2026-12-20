@@ -3,8 +3,8 @@
   // Podíl hráčů, kteří by zahráli stejný tah (a kolik jich najde ten nejlepší), odhaduje síť Maia pro
   // hráčovu vlastní úroveň. Když síť v zařízení není, ukáže se jen nabídka ke stažení – samo se nestahuje nic.
   //
-  // Použití (stačí partie, zobrazený tah a jeho rozbor):
-  //   <HumanShare startFen={game.startFen} moves={game.moves} {ply} {review} />
+  // Použití (stačí partie a rozbor zobrazeného tahu):
+  //   <HumanShare startFen={game.startFen} moves={game.moves} review={viewReview} />
   import CoachText from './CoachText.svelte';
   import type { MoveReview } from '../lib/coach';
   import { estimateRating } from '../lib/level';
@@ -15,28 +15,29 @@
   let {
     startFen,
     moves,
-    ply,
     review,
+    ply,
     rating,
   }: {
     /** výchozí pozice partie */
     startFen: string;
     /** tahy partie v UCI (stačí po hodnocený tah včetně) */
     moves: string[];
-    /** hodnocený tah: 1 = první půltah partie (stejně jako „zobrazená pozice po n-tém tahu“) */
-    ply: number;
     /** rozbor tahu; věta se ukazuje jen u chyb a hrubých chyb */
-    review: Pick<MoveReview, 'uci' | 'cls' | 'bestUci' | 'bestSan'> | null | undefined;
+    review: Pick<MoveReview, 'ply' | 'uci' | 'cls' | 'bestUci' | 'bestSan'> | null | undefined;
+    /** pořadí hodnoceného půltahu v partii, 1 = první (výchozí: review.ply; stejné jako „zobrazená pozice po n-tém tahu“) */
+    ply?: number;
     /** rating, pro který se odhaduje (výchozí: hráčova odhadnutá úroveň z profilu) */
     rating?: number;
   } = $props();
 
   /** chyba, ke které věta patří – jen když rozbor opravdu sedí na tah v zápisu */
-  const target = $derived(
-    review && (review.cls === 'mistake' || review.cls === 'blunder') && ply >= 1 && moves[ply - 1] === review.uci
-      ? { uci: review.uci, best: { uci: review.bestUci, san: review.bestSan } }
-      : null,
-  );
+  const target = $derived.by(() => {
+    if (!review || (review.cls !== 'mistake' && review.cls !== 'blunder')) return null;
+    const n = ply ?? review.ply;
+    if (!(n >= 1) || moves[n - 1] !== review.uci) return null;
+    return { uci: review.uci, before: n - 1, best: { uci: review.bestUci, san: review.bestSan } };
+  });
   const level = $derived.by(() => {
     if (rating !== undefined) return shareLevel(rating);
     const est = estimateRating(levelInput());
@@ -55,7 +56,7 @@
     result = null;
     if (!t || share.phase !== 'ready') return;
     let current = true;
-    shareProbs(startFen, moves.slice(0, ply - 1), elo)
+    shareProbs(startFen, moves.slice(0, t.before), elo)
       .then((probs) => {
         if (current) result = humanShare(probs, t.uci, t.best, who);
       })
@@ -107,6 +108,7 @@
   .human-share {
     margin: 0.35rem 0 0;
     font-size: 0.9rem;
+    line-height: 1.4;
   }
   .ask {
     display: flex;
@@ -116,6 +118,7 @@
   }
   .note {
     display: block;
+    margin-top: 0.15rem;
     font-size: 0.78rem;
   }
   .no {

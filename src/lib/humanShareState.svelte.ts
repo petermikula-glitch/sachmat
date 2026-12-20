@@ -103,19 +103,23 @@ export function declineShare() {
   share.phase = 'declined';
 }
 
-const cache = new Map<string, Record<string, number>>();
+const cache = new Map<string, Promise<Record<string, number>>>();
 const CACHE_MAX = 300;
 
 /**
  * Pravděpodobnosti tahů v pozici po `moves` (UCI) z `startFen` pro hráče s ratingem `elo` – viz maiaMoveProbs.
  * Výsledek si pamatuje (procházení partie tam a zpět se nepočítá znovu). Když síť není načtená, odmítne se.
  */
-export async function shareProbs(startFen: string, moves: string[], elo: number): Promise<Record<string, number>> {
+export function shareProbs(startFen: string, moves: string[], elo: number): Promise<Record<string, number>> {
   const key = `${elo}|${startFen}|${moves.join(' ')}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const probs = await (await maia()).maiaMoveProbs(startFen, moves, elo);
+  const probs = maia().then((m) => m.maiaMoveProbs(startFen, moves, elo));
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
   cache.set(key, probs);
+  // neúspěch se nepamatuje – příště se zkusí znovu
+  probs.catch(() => {
+    if (cache.get(key) === probs) cache.delete(key);
+  });
   return probs;
 }
