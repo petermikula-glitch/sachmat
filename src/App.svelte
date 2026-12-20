@@ -122,7 +122,7 @@
         {:else if parts[1] === 'bourka'}
           <Lazy load={V.Storm} />
         {:else if parts[1] === 'plany'}
-          <Lazy load={V.PlanPuzzles} />
+          <Lazy load={V.PlanPuzzles} props={{ theme: parts[2] }} />
         {:else if parts[1] === 'typicke'}
           <Lazy load={V.Typical} />
         {:else if parts[1] === 'repertoar'}

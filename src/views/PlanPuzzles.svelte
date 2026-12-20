@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
-  import { PLAN_PUZZLES } from '../content/plans';
-  import { persist, pending, go, bumpDay } from '../lib/store.svelte';
+  import { PLAN_PUZZLES, PLAN_THEMES } from '../content/plans';
+  import { persist, pending, go, bumpDay, today } from '../lib/store.svelte';
+  import { parseChoice, pickPlan, planProgress, planQueue } from '../lib/planPick';
   import { sound } from '../lib/sound';
+
+  /** téma z adresy (#/trenink/plany/<téma>); bez něj Mix ze všech témat */
+  let { theme }: { theme?: string } = $props();
 
   // výsledky: id → true (napoprvé správně) / false
   let done = $state<Record<string, boolean>>(
@@ -16,17 +21,32 @@
     })(),
   );
 
+  // Mix se míchá podle dne: obnovení stránky pořadí nezmění
+  const day = today();
+  const choice = $derived(parseChoice(theme));
   // pořadí: nejdřív neřešené, od lehčích; pak chybně řešené
-  function firstIndex() {
-    const i = PLAN_PUZZLES.findIndex((p) => !(p.id in done));
-    return i >= 0 ? i : Math.max(0, PLAN_PUZZLES.findIndex((p) => done[p.id] === false));
-  }
-  let idx = $state(firstIndex());
+  const queue = $derived(planQueue(PLAN_PUZZLES, choice, day));
+  const progress = $derived(planProgress(PLAN_PUZZLES, done));
+  const label = (id: string | undefined) => PLAN_THEMES.find((t) => t.id === id)?.label ?? 'Mix';
+
+  let idx = $state(0);
   let picked = $state<number | null>(null);
+  /** hráč vybírá téma (seznam témat místo úlohy) */
+  let picking = $state(false);
   let sessionCount = 0;
 
-  const p = $derived(PLAN_PUZZLES[idx]);
-  const solvedCount = $derived(Object.values(done).filter(Boolean).length);
+  // po změně tématu začít první neřešenou úlohou z něj
+  $effect.pre(() => {
+    void choice;
+    untrack(() => {
+      idx = Math.max(0, pickPlan(queue, done));
+      picked = null;
+      picking = false;
+    });
+  });
+
+  const p = $derived(queue[idx] ?? queue[0]);
+  const here = $derived(progress[choice]);
   const shapes = $derived(picked !== null ? (p.arrows ?? []).map(([o, d]) => ({ orig: o, dest: d, brush: 'green' })) : []);
 
   function pick(i: number) {
@@ -43,8 +63,7 @@
 
   function next() {
     picked = null;
-    const order = PLAN_PUZZLES.map((_, i) => (idx + 1 + i) % PLAN_PUZZLES.length);
-    idx = order.find((i) => !(PLAN_PUZZLES[i].id in done)) ?? order.find((i) => done[PLAN_PUZZLES[i].id] === false) ?? order[0];
+    idx = Math.max(0, pickPlan(queue, done, idx));
   }
 
   function play() {
@@ -53,47 +72,78 @@
   }
 </script>
 
-<section class="plans">
-  <div class="board-col">
-    <Board fen={p.fen} orientation={p.side === 'w' ? 'white' : 'black'} {shapes} />
-  </div>
-  <div class="side">
+{#if picking}
+  <section class="pick">
     <a class="back" href="#/trenink">← Trénink</a>
     <h1>Vyber nejlepší plán</h1>
-    <p class="muted small">
-      Úloha {idx + 1} / {PLAN_PUZZLES.length} · {'★'.repeat(p.level)} · správně napoprvé {solvedCount}. Hraješ za
-      {p.side === 'w' ? 'bílého' : 'černého'}.
-    </p>
-    <div class="card">
-      <h2>{p.title}</h2>
-      <CoachText text={p.question} />
-      <div class="opts">
-        {#each p.options as o, i}
-          <button
-            class="opt"
-            class:right={picked !== null && o.correct}
-            class:wrong={picked === i && !o.correct}
-            disabled={picked !== null}
-            onclick={() => pick(i)}
-          >
-            <span>{o.text}</span>
-            {#if picked !== null}<span class="why"><CoachText tag="span" text={o.why} /></span>{/if}
-          </button>
-        {/each}
-      </div>
-      {#if picked !== null}
-        <p class={p.options[picked].correct ? 'good' : 'bad'}>
-          {p.options[picked].correct ? '✓ Přesně tak.' : '✗ Tenhle plán tu nefunguje nejlépe.'}
-        </p>
-        <aside class="idea"><strong>Co si zapamatovat:</strong> <CoachText tag="span" text={p.idea} /></aside>
-        <div class="row">
-          <button class="primary" onclick={next}>Další úloha →</button>
-          <button onclick={play}>Zahrát pozici s trenérem</button>
-        </div>
-      {/if}
+    <p class="muted small">Vyber si téma, nebo nech úlohy namíchat ze všech. U každého vidíš, kolik úloh už máš vyřešených.</p>
+    <ul class="themes">
+      <li>
+        <a class="card theme" class:on={choice === 'mix'} href="#/trenink/plany" onclick={() => (picking = false)}>
+          <span class="txt"><strong>Mix</strong><span class="muted small">neřešené úlohy ze všech témat, každý den v jiném pořadí</span></span>
+          <span class="count" class:all={progress.mix.solved === progress.mix.total}>{progress.mix.solved} / {progress.mix.total}</span>
+        </a>
+      </li>
+      {#each PLAN_THEMES as t}
+        {@const pr = progress[t.id]}
+        <li>
+          <a class="card theme" class:on={choice === t.id} href="#/trenink/plany/{t.id}" onclick={() => (picking = false)}>
+            <span class="txt"><strong>{t.label}</strong><span class="muted small">{t.hint}</span></span>
+            <span class="count" class:all={pr.solved === pr.total}>{pr.solved === pr.total ? '✓ ' : ''}{pr.solved} / {pr.total}</span>
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{:else}
+  <section class="plans">
+    <div class="board-col">
+      <Board fen={p.fen} orientation={p.side === 'w' ? 'white' : 'black'} {shapes} />
     </div>
-  </div>
-</section>
+    <div class="side">
+      <a class="back" href="#/trenink">← Trénink</a>
+      <h1>Vyber nejlepší plán</h1>
+      <p class="muted small topic">
+        <span>Téma: <strong>{label(choice)}</strong> · vyřešeno {here.solved} z {here.total}</span>
+        <button class="link" onclick={() => (picking = true)}>Změnit téma</button>
+      </p>
+      <p class="muted small">
+        {'★'.repeat(p.level)} · Hraješ za {p.side === 'w' ? 'bílého' : 'černého'}.{here.solved === here.total ? ' Tady už máš všechno vyřešené – úlohy si opakuješ.' : ''}
+      </p>
+      <div class="card">
+        <h2>{p.title}</h2>
+        <CoachText text={p.question} />
+        <div class="opts">
+          {#each p.options as o, i}
+            <button
+              class="opt"
+              class:right={picked !== null && o.correct}
+              class:wrong={picked === i && !o.correct}
+              disabled={picked !== null}
+              onclick={() => pick(i)}
+            >
+              <span>{o.text}</span>
+              {#if picked !== null}<span class="why"><CoachText tag="span" text={o.why} /></span>{/if}
+            </button>
+          {/each}
+        </div>
+        {#if picked !== null}
+          <p class={p.options[picked].correct ? 'good' : 'bad'}>
+            {p.options[picked].correct ? '✓ Přesně tak.' : '✗ Tenhle plán tu nefunguje nejlépe.'}
+          </p>
+          <aside class="idea"><strong>Co si zapamatovat:</strong> <CoachText tag="span" text={p.idea} /></aside>
+          {#if choice === 'mix' && p.theme}
+            <p class="muted small">Téma úlohy: <a href="#/trenink/plany/{p.theme}">{label(p.theme)}</a></p>
+          {/if}
+          <div class="row">
+            <button class="primary" onclick={next}>Další úloha →</button>
+            <button onclick={play}>Zahrát pozici s trenérem</button>
+          </div>
+        {/if}
+      </div>
+    </div>
+  </section>
+{/if}
 
 <style>
   .plans {
@@ -171,5 +221,47 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .topic {
+    display: flex;
+    gap: 0.3rem 0.75rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin: 0;
+  }
+  .pick {
+    max-width: 40rem;
+    margin: 0 auto;
+    display: grid;
+    gap: 0.6rem;
+  }
+  .themes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .theme {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    text-decoration: none;
+    color: inherit;
+  }
+  .theme.on {
+    outline: 2px solid var(--c-blue);
+  }
+  .txt {
+    display: grid;
+  }
+  .count {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .count.all {
+    color: var(--good);
+    font-weight: 600;
   }
 </style>

@@ -12,8 +12,25 @@ export interface PlanOption {
   first?: string;
 }
 
+/** strategické téma úlohy – podle něj si hráč úlohy vybírá */
+export type PlanTheme = 'prulomy' | 'vymeny' | 'figury' | 'profylaxe' | 'kridlo' | 'sloupce' | 'pesci' | 'kral' | 'koncovka';
+
+export const PLAN_THEMES: { id: PlanTheme; label: string; hint: string }[] = [
+  { id: 'prulomy', label: 'Pěšcové údery a průlomy', hint: 'kterým pěšcem otevřít hru' },
+  { id: 'vymeny', label: 'Výměny figur', hint: 'co vyměnit a co si nechat' },
+  { id: 'figury', label: 'Nejhorší figura', hint: 'najdi ji a zapoj do hry' },
+  { id: 'profylaxe', label: 'Profylaxe', hint: 'co chce soupeř a jak mu to překazit' },
+  { id: 'kridlo', label: 'Hra na křídle', hint: 'kde útočit a čím' },
+  { id: 'sloupce', label: 'Otevřené sloupce a opěrné body', hint: 'věže na sloupce, jezdci na silná pole' },
+  { id: 'pesci', label: 'Slabí pěšci', hint: 'izolovaný, zaostalý a zdvojený pěšec' },
+  { id: 'kral', label: 'Bezpečnost krále', hint: 'kdy útočit, kdy nejdřív zajistit krále' },
+  { id: 'koncovka', label: 'Zjednodušení a koncovka', hint: 'kdy měnit a co dělat po výměnách' },
+];
+
 export interface PlanPuzzle {
   id: string;
+  /** strategické téma (viz PLAN_THEMES); vyplněné u všech úloh */
+  theme?: PlanTheme;
   fen: string;
   side: 'w' | 'b';
   title: string;
@@ -30,6 +47,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   // ---------- úroveň 1 ----------
   {
     id: 'francouzska-zakladna-retezce',
+    theme: 'prulomy',
     fen: 'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3',
     side: 'b',
     title: 'Útok na základnu řetězu',
@@ -60,6 +78,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'londyn-vymena-dobreho-strelce',
+    theme: 'vymeny',
     fen: 'rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R w KQkq - 0 5',
     side: 'w',
     title: 'Vyměň soupeřovu dobrou figuru',
@@ -87,6 +106,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'proti-londynu-uder-c5',
+    theme: 'prulomy',
     fen: 'rnbq1rk1/ppp2ppp/3bpn2/3p4/3P4/3BPNB1/PPP2PPP/RN1QK2R b KQ - 5 6',
     side: 'b',
     title: 'Proti pyramidě potřebuješ úder',
@@ -114,6 +134,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'kral-do-stredu',
+    theme: 'koncovka',
     fen: '6k1/1p3ppp/p1p1bn2/4p3/4P3/2N1B3/PPP2PPP/6K1 w - - 0 20',
     side: 'w',
     title: 'Král v koncovce',
@@ -145,6 +166,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'vymena-do-pescove-koncovky',
+    theme: 'koncovka',
     fen: '3r4/4kppp/8/8/8/P7/5PPP/3R1K2 w - - 0 30',
     side: 'w',
     title: 'Vyměnit, nebo ne?',
@@ -172,6 +194,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'nejdriv-okenko',
+    theme: 'kral',
     fen: '2r3k1/pp3ppp/8/8/8/8/PP3PPP/3R2K1 w - - 0 25',
     side: 'w',
     title: 'Věž na sedmou řadu?',
@@ -204,6 +227,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   // ---------- úroveň 2 a 3 ----------
   {
     id: 'italska-profylaxe-h3',
+    theme: 'profylaxe',
     fen: 'r1bq1rk1/bpp2ppp/p1np1n2/4p3/4P3/1BPP1N2/PP3PPP/RNBQR1K1 w - - 2 9',
     side: 'w',
     title: 'Co chce soupeř?',
@@ -236,6 +260,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'najdorf-nejdriv-f3',
+    theme: 'profylaxe',
     fen: 'rn1qkb1r/1p3ppp/p2pbn2/4p3/4P3/1NN1B3/PPP2PPP/R2QKB1R w KQkq - 2 8',
     side: 'w',
     title: 'Anglický útok: nejdřív f3',
@@ -267,6 +292,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'carlsbad-minoritni-utok',
+    theme: 'kridlo',
     fen: 'r1bqrnk1/pp2bppp/2p2n2/3p2B1/3P4/2NBPN2/PPQ2PPP/R4RK1 w - - 9 11',
     side: 'w',
     title: 'Minoritní útok',
@@ -298,6 +324,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'izolovany-pesec-utok',
+    theme: 'pesci',
     fen: 'r2q1rk1/pb2bppp/1pn1pn2/8/3P4/P1N2N2/1PB2PPP/R1BQR1K1 w - - 2 13',
     side: 'w',
     title: 'Hra s izolovaným pěšcem',
@@ -328,6 +355,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'izolovany-pesec-blokada',
+    theme: 'pesci',
     fen: 'r1bq1rk1/pp2bppp/2n1p3/3n4/3P4/2NB1N2/PP3PPP/R1BQR1K1 b - - 4 10',
     side: 'b',
     title: 'Blokáda izolovaného pěšce',
@@ -358,6 +386,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'izolovany-pesec-koncovka',
+    theme: 'pesci',
     fen: '3r2k1/pp3ppp/4pn2/8/3P4/5N2/PP3PPP/3R2K1 b - - 0 20',
     side: 'b',
     title: 'Izolovaný pěšec v koncovce',
@@ -389,6 +418,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'kralovska-indicka-f5',
+    theme: 'kridlo',
     fen: 'r1bq1rk1/ppp1npbp/3p1np1/3Pp3/2P1P3/2N5/PP2BPPP/R1BQNRK1 b - - 2 9',
     side: 'b',
     title: 'Hraj tam, kam míří pěšci',
@@ -419,6 +449,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'kralovska-indicka-b4',
+    theme: 'kridlo',
     fen: 'r1bq1rk1/ppp1npbp/3p1np1/3Pp3/2P1P3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 1 9',
     side: 'w',
     title: 'Bílý útočí na dámském křídle',
@@ -449,6 +480,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'draci-utok-bily',
+    theme: 'kral',
     fen: 'r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 3 9',
     side: 'w',
     title: 'Dračí varianta: útok na krále',
@@ -480,6 +512,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'draci-utok-cerny',
+    theme: 'kral',
     fen: 'r2q1rk1/pp1bppbp/2np1np1/8/2BNP3/2N1BP2/PPPQ2PP/2KR3R b - - 6 10',
     side: 'b',
     title: 'Dračí varianta: protiútok černého',
@@ -511,6 +544,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'spanelska-nejhorsi-figura',
+    theme: 'figury',
     fen: 'r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 w - - 1 12',
     side: 'w',
     title: 'Zlepši nejhorší figuru',
@@ -542,6 +576,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'caro-vymenna-minoritni-utok',
+    theme: 'kridlo',
     fen: 'r4rk1/pp3ppp/2nqpn2/3p4/3P2b1/1QPB1N2/PP1N1PPP/4RRK1 b - - 3 12',
     side: 'b',
     title: 'Minoritní útok za černé',
@@ -573,6 +608,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'otevreny-sloupec-c',
+    theme: 'sloupce',
     fen: 'r4rk1/pp3ppp/2nqpn2/3p4/3P4/2NQPN2/PP3PPP/R4RK1 w - - 2 12',
     side: 'w',
     title: 'Otevřený sloupec',
@@ -603,6 +639,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'otevri-stred',
+    theme: 'kral',
     fen: 'r1b1kb1r/ppppnp2/2n2q1p/4p1p1/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w kq - 0 7',
     side: 'w',
     title: 'Král uprostřed',
@@ -630,6 +667,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'pozadu-ve-vyvinu',
+    theme: 'kral',
     fen: 'r1b1kb1r/ppppnpp1/2n2q1p/4p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 b kq - 1 6',
     side: 'b',
     title: 'Pozadu ve vývinu',
@@ -660,6 +698,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'dg-uvolni-strelce',
+    theme: 'figury',
     fen: 'r1b2rk1/pp1nqppp/2p1p3/8/2BP4/2R1PN2/PP3PPP/3Q1RK1 b - - 0 12',
     side: 'b',
     title: 'Osvoboď nejhorší figuru',
@@ -690,6 +729,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'najdorf-pole-d5',
+    theme: 'sloupce',
     fen: 'rn1q1rk1/1p2bppp/p2pbn2/4p3/4P3/1NN1B3/PPP1BPPP/R2Q1RK1 w - - 6 10',
     side: 'w',
     title: 'Díra na d5',
@@ -720,6 +760,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'odstran-obrance-d5',
+    theme: 'vymeny',
     fen: '2r2rk1/1p2bppp/p2p1n2/4p3/4P3/2N1B3/PPP2PPP/2RR2K1 w - - 0 18',
     side: 'w',
     title: 'Odstraň obránce',
@@ -751,6 +792,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'jezdec-proti-spatnemu-strelci',
+    theme: 'vymeny',
     fen: '2r2k2/1p1b1p2/p3p1p1/3p4/3N4/P3P3/1P1K1PPP/2R5 w - - 0 25',
     side: 'w',
     title: 'Jezdec proti špatnému střelci',
@@ -781,6 +823,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'vez-za-volneho-pesce',
+    theme: 'koncovka',
     fen: 'r5k1/5ppp/8/P7/8/8/5PPP/4R1K1 w - - 0 30',
     side: 'w',
     title: 'Kam s věží?',
@@ -811,6 +854,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'vzdaleny-volny-pesec',
+    theme: 'koncovka',
     fen: '8/1p3ppp/4k3/8/8/4K3/PP4PP/8 w - - 0 1',
     side: 'w',
     title: 'Pěšcová většina',
@@ -842,6 +886,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'londyn-jezdec-na-e5',
+    theme: 'kridlo',
     fen: 'r1bq1rk1/pp3ppp/2nbpn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 1 8',
     side: 'w',
     title: 'Londýn: plán na královském křídle',
@@ -877,6 +922,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   // (pole first) – podle něj úlohy kontroluje skript scripts/check-plans.mjs.
   {
     id: 'meranska-uder-c5',
+    theme: 'prulomy',
     fen: 'r2qkb1r/1b1n1ppp/p1p1pn2/1p6/3PP3/2NB1N2/PP3PPP/R1BQ1RK1 b kq - 0 10',
     side: 'b',
     title: 'Uvolni střelce úderem …c5',
@@ -910,6 +956,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'stredova-vetsina-prulom-d5',
+    theme: 'prulomy',
     fen: '2rq1rk1/pb3ppp/1pn1p3/8/2BPP3/5N2/P2Q1PPP/3RR1K1 w - - 4 15',
     side: 'w',
     title: 'Průlom středových pěšců',
@@ -940,6 +987,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'francouzska-vymena-strelcu-e5',
+    theme: 'vymeny',
     fen: 'r1bq1rk1/pp4pp/2nbpn2/3p4/3P4/3B1N2/PP2NPPP/R1BQ1RK1 w - - 4 12',
     side: 'w',
     title: 'Kterého střelce vyměnit?',
@@ -973,6 +1021,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'nestejnopolni-strelci-zachrana',
+    theme: 'koncovka',
     fen: '6k1/pp3ppp/3b1n2/8/4N3/2PB4/PP3PPP/6K1 b - - 0 1',
     side: 'b',
     title: 'Bez pěšce: co vyměnit?',
@@ -1003,6 +1052,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'dg-strelec-c8-na-b7',
+    theme: 'figury',
     fen: 'rnbq1rk1/ppp1bpp1/4pn1p/3p4/2PP3B/2N1PN2/PP3PPP/R2QKB1R b KQ - 1 7',
     side: 'b',
     title: 'Nejhorší figura: střelec c8',
@@ -1036,6 +1086,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'jezdec-na-blokadu-f3',
+    theme: 'sloupce',
     fen: 'r3k2r/pp1bb1pp/1q2pn2/3pB3/1P6/2PB4/P4PPP/RN1Q1RK1 w kq - 1 13',
     side: 'w',
     title: 'Blokáda středu figurami',
@@ -1069,6 +1120,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'benoni-profylaxe-a4',
+    theme: 'profylaxe',
     fen: 'rnbq1rk1/1p3pbp/p2p1np1/2pP4/4P3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 0 10',
     side: 'w',
     title: 'Zastav …b5',
@@ -1103,6 +1155,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'scheveningen-zastav-g5',
+    theme: 'profylaxe',
     fen: 'rnbqkb1r/pp3ppp/3ppn2/8/3NP1P1/2N5/PPP2P1P/R1BQKB1R b KQkq - 0 6',
     side: 'b',
     title: 'Pěšec g4 chce dál',
@@ -1133,6 +1186,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'caro-kann-ustup-pro-strelce',
+    theme: 'profylaxe',
     fen: 'rn1qkbnr/pp2pppp/2p5/3pPb2/3P3P/8/PPP2PP1/RNBQKBNR b KQkq - 0 4',
     side: 'b',
     title: 'Co hrozí střelci f5?',
@@ -1163,6 +1217,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'zavrena-sicilska-damske-kridlo',
+    theme: 'kridlo',
     fen: 'r1bq1rk1/pp2npbp/2npp1p1/2p5/4PP2/2NPBNP1/PPP3BP/R2Q1RK1 b - - 5 9',
     side: 'b',
     title: 'Zavřená sicilská: kde hrát?',
@@ -1197,6 +1252,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'kralovsky-indicky-utok-kridlo',
+    theme: 'kridlo',
     fen: 'r1bq1rk1/p2nbppp/2n1p3/1pppP3/8/3P1NP1/PPPN1PBP/R1BQR1K1 w - - 1 10',
     side: 'w',
     title: 'Klín na e5 ukazuje směr',
@@ -1232,6 +1288,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'vez-na-sedmou-radu',
+    theme: 'sloupce',
     fen: 'r4rk1/pp3ppp/5n2/3p4/3N4/4P3/PP3PPP/2R2RK1 w - - 0 1',
     side: 'w',
     title: 'Otevřený sloupec vede na sedmou řadu',
@@ -1265,6 +1322,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'nimcovic-opora-pro-jezdce-e4',
+    theme: 'sloupce',
     fen: 'rn1qk2r/pbpp1ppp/1p2p3/8/1bPPn3/2NBPN2/PP3PPP/R1BQ1RK1 b kq - 5 7',
     side: 'b',
     title: 'Opora pro jezdce na e4',
@@ -1295,6 +1353,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'maroczy-jezdec-na-c5',
+    theme: 'sloupce',
     fen: 'r2q1rk1/pp2ppbp/2bp1np1/8/2PBP3/2N2P2/PP1QB1PP/R4RK1 b - - 0 12',
     side: 'b',
     title: 'Jezdec míří na c5',
@@ -1329,6 +1388,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'nimcovic-zdvojeny-pesec-c4',
+    theme: 'pesci',
     fen: 'r1bqnrk1/p2p1ppp/1pn1p3/2p5/2PPP3/P1PB4/4NPPP/R1BQ1RK1 b - - 2 10',
     side: 'b',
     title: 'Útok na zdvojeného pěšce',
@@ -1363,6 +1423,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'zaostaly-pesec-c6',
+    theme: 'pesci',
     fen: '2r2rk1/p2bqppp/2p2n2/3p4/3P4/2N1PN2/P1Q2PPP/1RR3K1 w - - 0 20',
     side: 'w',
     title: 'Zaostalý pěšec: nejdřív zablokovat',
@@ -1397,6 +1458,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'utok-na-kridle-uder-ve-stredu',
+    theme: 'prulomy',
     fen: 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P1P1/2PP1N1P/PP3P2/RNBQK2R b KQ - 0 7',
     side: 'b',
     title: 'Na útok z křídla odpověz ve středu',
@@ -1427,6 +1489,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'winawer-nerosuj-do-obeti',
+    theme: 'kral',
     fen: 'r1bqk2r/pp2nppp/2n1p3/2ppP3/3P4/P1PB1N2/2P2PPP/R1BQK2R b KQkq - 4 8',
     side: 'b',
     title: 'Rošáda, nebo ještě ne?',
@@ -1460,6 +1523,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'vymena-dam-s-pescem-navic',
+    theme: 'koncovka',
     fen: '2r3k1/pp3p1p/4b1p1/2q1Q3/4P3/P4N2/1P3PPP/5RK1 w - - 1 23',
     side: 'w',
     title: 'Pěšec navíc: vyměnit dámy?',
@@ -1490,6 +1554,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
   },
   {
     id: 'vymena-dam-aktivni-dama',
+    theme: 'vymeny',
     fen: '4r1k1/pp4pp/2n5/2Ppq3/8/P1PPB1Q1/6PP/5RK1 w - - 0 22',
     side: 'w',
     title: 'Dámy stojí proti sobě',
