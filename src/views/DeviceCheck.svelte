@@ -11,7 +11,7 @@
   import { MAIA_DOWNLOAD_MB } from '../lib/maia';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-  const mb = (b: number) => `${Math.max(1, Math.round(b / 1024 / 1024))} MB`;
+  const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1024 / 1024))} MB`);
 
   let results = $state<CheckResult[]>([]);
   let running = $state(false);
