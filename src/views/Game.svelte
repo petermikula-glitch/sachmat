@@ -32,6 +32,7 @@
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
+  import { rules } from '../lib/rules.svelte';
   import EvalGraph from '../components/EvalGraph.svelte';
   import { openingOf, type Opening } from '../lib/openings';
   import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
@@ -310,7 +311,6 @@
       if (guarded && !r.chess.isCheckmate()) {
         // i chyba, kterou strážce zachytil, ukazuje slepé místo – vrátí se jako úloha
         addMistake(review, 'hra', 'partie s trenérem');
-        game.guarded = (game.guarded ?? 0) + 1;
         busy = 'none';
         clearPopups();
         guard = { review, step: 0 };
@@ -562,6 +562,8 @@
 
   function guardTakeBack() {
     if (!guard) return;
+    // míra pomoci: hrubá chyba zachráněná Strážcem se počítá, jako by padla (zahraná „i tak“ je už v hodnocení tahů)
+    if (guard.review.cls === 'blunder') game.guarded = (game.guarded ?? 0) + 1;
     game.moves.pop();
     stats.blundersSaved++;
     saveStats();
@@ -635,7 +637,7 @@
       }
       addGameRecord(
         game.reviews,
-        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach', ...(game.guarded ? { guarded: game.guarded } : {}) },
+        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach', rules: game.rules ?? [], ...(game.guarded ? { guarded: game.guarded } : {}) },
         game.times ? $state.snapshot(game.times) : undefined,
       );
       saveToArchive();
@@ -858,6 +860,8 @@
       tips: [],
       counted: false,
       ...(ck ? { clock: ck } : {}),
+      // Moje zásady platné pro tuhle partii (po partii se hodnotí právě tyhle, i když je hráč mezitím změní)
+      ...(rules.active.length ? { rules: [...rules.active] } : {}),
     };
     clock.set(game.clock);
     feed.messages = [];
@@ -1086,7 +1090,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport withRules reviews={game.reviews} times={game.times} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport rulesActive={game.rules} reviews={game.reviews} times={game.times} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}

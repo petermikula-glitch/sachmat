@@ -76,8 +76,15 @@ describe('míra pomoci', () => {
     expect(helpDecision(games, null, 1)).toBe('down');
     expect(helpDecision([...games.slice(0, 4), g('2026-12-06', 1, 1)], null, 1)).toBeNull();
     // počítají se jen partie od poslední změny a jen s trenérem
-    expect(helpDecision(games, '2026-12-03', 1)).toBeNull();
+    expect(helpDecision(games, Date.parse('2026-12-03T23:59:59'), 1)).toBeNull();
     expect(helpDecision(games.map((x) => ({ ...x, mode: 'real' })), null, 1)).toBeNull();
+  });
+  it('stejné partie se po změně úrovně znovu nepočítají (ani tentýž den)', () => {
+    const t0 = Date.parse('2026-12-20T10:00:00');
+    const games = [1, 2, 3, 4, 5].map((n) => ({ ...g('2026-12-20', 0), at: t0 + n * 60_000 }));
+    expect(helpDecision(games, t0, 1)).toBe('down');
+    // úroveň se změnila po páté partii – stejný den, ale nic nového
+    expect(helpDecision(games, t0 + 6 * 60_000, 2)).toBeNull();
   });
   it('při častých hrubých chybách na nové úrovni navrhne pomoc vrátit', () => {
     const games = ['01', '02', '03', '04', '05'].map((d) => g(`2026-12-${d}`, 1, 1));
@@ -219,9 +226,19 @@ describe('synchronizace v0.16', () => {
     const out = m('sachmat.cycle', running, closed);
     expect(out.current).toBeNull();
     expect(out.past).toHaveLength(1);
-    const cancelled = { current: null, past: [], at: '2026-11-05T10:00:00Z' };
+    const cancelled = { current: null, past: [{ ...c, closed: '2026-11-05', cancelled: true }], at: '2026-11-05T10:00:00Z' };
     expect(m('sachmat.cycle', running, cancelled).current).toBeNull();
     expect(m('sachmat.cycle', cancelled, running).current).toBeNull();
+    // zrušení starého plánu na jednom zařízení nezruší nový plán začatý na druhém
+    const y = { start: '2026-12-01', focus: 'mat2', label: 'Mat', why: '' };
+    const other = { current: y, past: [{ ...c, closed: '2026-11-30' }], at: '2026-12-01T10:00:00Z' };
+    const lateCancel = { current: null, past: [{ ...c, closed: '2026-12-02', cancelled: true }], at: '2026-12-02T10:00:00Z' };
+    expect(m('sachmat.cycle', other, lateCancel).current).toMatchObject({ start: '2026-12-01' });
+    expect(m('sachmat.cycle', lateCancel, other).current).toMatchObject({ start: '2026-12-01' });
+  });
+  it('úspěšné i neúspěšné opakování v jeden den: platí úspěch', () => {
+    const s: ReviewState = { status: 'passed', passedAt: '2026-11-01', reviews: ['2026-11-04'], reviewFail: '2026-11-04' };
+    expect(reviewDueDate(s)).toBe(addDaysTo('2026-11-04', REVIEW_GAPS[1]));
   });
   it('opakování lekcí se sjednotí', () => {
     const a = { lessons: { L1: { status: 'passed', practice: 3, tries: 1, passedAt: '2026-11-01', reviews: ['2026-11-04'] } } };

@@ -534,13 +534,12 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       // míra pomoci: platí pozdější změna
       return isObj(a) && isObj(b) ? ((str(b.at) || str(b.since)) > (str(a.at) || str(a.since)) ? b : a) : undefined;
     case 'sachmat.cycle': {
-      // měsíční plán: běžící cyklus s pozdějším začátkem; uzavřené cykly se sjednotí podle začátku
+      // měsíční plán: běžící cyklus s pozdějším začátkem; uzavřené i zrušené cykly se sjednotí podle začátku
       if (!isObj(a) || !isObj(b)) return undefined;
       const ca = isObj(a.current) ? a.current : null;
       const cb = isObj(b.current) ? b.current : null;
-      // běžící plán ze strany s novější změnou (i zrušení plánu je změna)
-      const newer = str(b.at) > str(a.at) ? 'b' : str(a.at) > str(b.at) ? 'a' : null;
-      const current = newer === 'b' ? cb : newer === 'a' ? ca : ca && cb ? (str(cb.start) > str(ca.start) ? cb : ca) : (ca ?? cb);
+      // běžící plán s pozdějším začátkem; zrušený nebo uzavřený plán je v minulých (viz níže)
+      const current = ca && cb ? (str(cb.start) > str(ca.start) ? cb : ca) : (ca ?? cb);
       const past = new Map<string, Json>();
       for (const c of [...(Array.isArray(b.past) ? b.past : []), ...(Array.isArray(a.past) ? a.past : [])]) if (isObj(c)) past.set(str(c.start), c);
       // cyklus uzavřený na jednom zařízení nesmí na druhém dál běžet

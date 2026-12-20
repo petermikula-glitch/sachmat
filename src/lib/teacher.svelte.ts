@@ -53,8 +53,10 @@ export function transferNow(t = today()): TransferRow[] {
 export interface HelpState {
   /** automaticky ubírat pomoc podle výsledků */
   auto: boolean;
-  /** den poslední změny úrovně (od něj se počítají partie) */
+  /** den poslední změny úrovně */
   since: string | null;
+  /** čas poslední změny (ms): počítají se jen partie dohrané po něm */
+  sinceAt?: number;
   /** poslední změna, kterou hráč ještě neviděl */
   notice: { date: string; from: number; to: number; kind: 'down' | 'up' | 'real' } | null;
   /** čas poslední změny (ISO) – synchronizace bere novější */
@@ -77,9 +79,20 @@ export function setHelpLevel(level: number, by: 'auto' | 'manual' = 'manual') {
   settings.evalBar = l.settings.evalBar;
   settings.threatPrompt = l.settings.threatPrompt;
   saveSettings();
-  help.since = today();
+  resetHelpWindow();
   if (by === 'manual') help.notice = null;
   saveHelp();
+}
+
+/** Partie pro další rozhodnutí se začnou počítat od teď. */
+function resetHelpWindow() {
+  help.since = today();
+  help.sinceAt = Date.now();
+}
+
+/** Od kdy se počítají partie (starší uložený stav má jen den – pak od konce toho dne). */
+function helpSinceAt(): number | null {
+  return help.sinceAt ?? (help.since ? Date.parse(help.since + 'T23:59:59') : null);
 }
 
 export function setHelpAuto(on: boolean) {
@@ -95,13 +108,14 @@ export function setHelpAuto(on: boolean) {
 export function evaluateHelp(): void {
   if (!help.auto) return;
   // poprvé (po aktualizaci): počítají se až partie odehrané od teď, nastavení se hned nemění
-  if (!help.since) {
-    help.since = today();
+  if (!help.since && !help.sinceAt) {
+    resetHelpWindow();
     saveHelp();
     return;
   }
   const level = currentHelpLevel();
-  const decision = helpDecision(history, help.since, level);
+  const since = helpSinceAt();
+  const decision = helpDecision(history, since, level);
   if (decision === 'down') {
     setHelpLevel(level + 1, 'auto');
     help.notice = { date: today(), from: level, to: level + 1, kind: 'down' };
@@ -109,13 +123,15 @@ export function evaluateHelp(): void {
   } else if (decision === 'up' && help.notice?.kind !== 'up') {
     help.notice = { date: today(), from: level, to: level - 1, kind: 'up' };
     saveHelp();
-  } else if (readyForReal(history, help.since, level) && help.notice?.kind !== 'real') {
+  } else if (readyForReal(history, since, level) && help.notice?.kind !== 'real') {
     help.notice = { date: today(), from: level, to: level, kind: 'real' };
     saveHelp();
   }
 }
 
 export function dismissHelpNotice() {
+  // „Teď ne“ u návrhu: znovu se ozve až podle dalších pěti partií
+  if (help.notice && help.notice.kind !== 'down') resetHelpWindow();
   help.notice = null;
   saveHelp();
 }
@@ -157,6 +173,8 @@ export function closeCycle(result: Cycle['result']) {
   return done;
 }
 export function cancelCycle() {
+  // zrušený plán jde do minulých (s příznakem), ať ho synchronizace nevzkřísí a nezruší jiný plán
+  if (cycle.current) cycle.past = [...cycle.past, { ...cycle.current, closed: today(), cancelled: true }].slice(-12);
   cycle.current = null;
   saveCycle();
 }

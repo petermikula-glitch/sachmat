@@ -40,6 +40,8 @@ export interface SavedGame {
   times?: (number | null)[];
   /** partie s trenérem: kolikrát Strážce zastavil chybný tah */
   guarded?: number;
+  /** Moje zásady platné na začátku partie */
+  rules?: string[];
 }
 
 export function loadGame(): SavedGame | null {

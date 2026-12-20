@@ -73,11 +73,13 @@ test('hodnocení partie ukáže, které zásady partie porušila', async ({ page
   });
   await seed(page, {
     'sachmat.settings': { onboarded: true, coachPopup: false },
-    'sachmat.rules': { active: ['krytí', 'sachy'], custom: '', at: '2026-01-01T00:00:00Z' },
+    // zásady se od partie změnily – hodnotí se ty, které platily při jejím začátku
+    'sachmat.rules': { active: ['plan'], custom: '', at: '2026-01-01T00:00:00Z' },
     'sachmat.game': {
       startFen: START_FEN, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], myColor: 'w', level: 2,
       reviews: [r(1, 'good'), null, r(3, 'blunder', 'visici'), null, r(5, 'good'), null],
       result: 'Vzdal ses.', outcome: 'loss', tips: [], counted: true, recorded: true, mode: 'coach',
+      rules: ['krytí', 'sachy'],
     },
   });
   await open(page, 'hra');
@@ -87,6 +89,7 @@ test('hodnocení partie ukáže, které zásady partie porušila', async ({ page
   await expect(box.locator('li.bad')).toHaveCount(1);
   await expect(box.locator('li.bad')).toContainText('kontrola nekrytých figur');
   await expect(box.locator('li:not(.bad)')).toContainText('soupeřovy šachy');
+  await expect(box.locator('li')).toHaveCount(2);
 });
 
 test('míra pomoci: po pěti partiích bez hrubých chyb učitel pomoc ubere a jde to vrátit', async ({ page }) => {

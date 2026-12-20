@@ -257,7 +257,9 @@ export function addGameRecord(
   if (rec.key && history.some((h) => h.key === rec.key)) return;
   const tempo = tempoStats(reviews, times);
   // zásady se hodnotí jen u partií hraných v aplikaci (ne u partií hraných jinde)
-  const active = rec.source !== 'import' && rules.active.length ? [...rules.active] : null;
+  // partie s počítačem předá zásady platné při jejím začátku (prázdný seznam = žádné)
+  const given = rec.rules ?? (rec.source !== 'import' ? rules.active : []);
+  const active = given.length ? [...given] : null;
   insertByDate(history, {
     ...(active ? { rules: active, rulesBroken: brokenRules(active, reviews, times) } : {}),
     date: today(),
@@ -270,6 +272,7 @@ export function addGameRecord(
     inaccuracies: mine.filter((r) => r.cls === 'inaccuracy').length,
     moves: mine.length,
     ...rec,
+    ...(active ? {} : { rules: undefined }),
     // jednoznačný klíč: bez něj by synchronizace sloučila dvě různé partie se stejným dnem, přesností a délkou
     key: rec.key ?? `${today()}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
   });

@@ -40,7 +40,7 @@ export function reviewDueDate(s: ReviewState | undefined): string | null {
   const last = done.at(-1) ?? s.passedAt;
   let due = addDaysTo(last, REVIEW_GAPS[done.length]);
   // neúspěch posouvá opakování o pár dní (lekci je potřeba zopakovat dřív, než se zapomene úplně)
-  if (s.reviewFail && s.reviewFail >= last) due = addDaysTo(s.reviewFail, REVIEW_RETRY);
+  if (s.reviewFail && s.reviewFail > last) due = addDaysTo(s.reviewFail, REVIEW_RETRY);
   return due;
 }
 
@@ -176,23 +176,29 @@ export function helpLevelOf(s: HelpSettings): number {
 
 export interface CoachGame {
   date: string;
+  /** čas dohrání (ms) */
+  at?: number;
   mode?: string;
   source: string;
   blunders: number;
-  /** kolikrát Strážce v partii zastavil hrubou chybu */
+  /** kolikrát Strážce v partii zastavil hrubou chybu (a hráč tah vzal zpět) */
   guarded?: number;
 }
 
 /** kolik partií s trenérem od poslední změny je potřeba k rozhodnutí */
 export const HELP_WINDOW = 5;
 
+/** Čas dohrání partie; starší záznamy bez času berou konec dne. */
+const playedAt = (g: CoachGame) => g.at ?? Date.parse(g.date + 'T23:59:59');
+
 /**
- * Má učitel pomoc ubrat ('down'), nebo navrhnout vrátit ('up')? Bere partie s trenérem odehrané
- * od poslední změny (`since`). Ubrat: v posledních pěti partiích nejvýš jedna hrubá chyba (i zastavená Strážcem).
+ * Má učitel pomoc ubrat ('down'), nebo navrhnout vrátit ('up')? Bere jen partie s trenérem dohrané
+ * po poslední změně (`sinceAt`, ms) – stejná partie se tak nikdy nepočítá dvakrát.
+ * Ubrat: v pěti partiích nejvýš jedna hrubá chyba (i zastavená Strážcem).
  * Vrátit: v pěti partiích na nové úrovni průměrně aspoň 1,5 hrubé chyby.
  */
-export function helpDecision(games: CoachGame[], since: string | null, level: number): 'down' | 'up' | null {
-  const recent = games.filter((g) => g.source === 'hra' && (g.mode ?? 'coach') === 'coach' && (!since || g.date >= since)).slice(-HELP_WINDOW);
+export function helpDecision(games: CoachGame[], sinceAt: number | null, level: number): 'down' | 'up' | null {
+  const recent = games.filter((g) => g.source === 'hra' && (g.mode ?? 'coach') === 'coach' && (sinceAt === null || playedAt(g) > sinceAt)).slice(-HELP_WINDOW);
   if (recent.length < HELP_WINDOW) return null;
   const errors = recent.reduce((n, g) => n + g.blunders + (g.guarded ?? 0), 0);
   if (errors <= 1 && level < MAX_HELP) return 'down';
@@ -201,8 +207,8 @@ export function helpDecision(games: CoachGame[], since: string | null, level: nu
 }
 
 /** Je hráč připravený na partie naostro? Nejnižší pomoc a dobrá řada. */
-export function readyForReal(games: CoachGame[], since: string | null, level: number): boolean {
-  return level >= MAX_HELP && helpDecision(games, since, level - 1) === 'down';
+export function readyForReal(games: CoachGame[], sinceAt: number | null, level: number): boolean {
+  return level >= MAX_HELP && helpDecision(games, sinceAt, level - 1) === 'down';
 }
 
 // ---------- 4) projevuje se trénink v partiích? ----------
@@ -291,8 +297,10 @@ export interface Cycle {
   why: string;
   /** výchozí stav zaměření: úspěšnost v oblasti testu (%) a přehlédnutí na partii */
   base?: { testPct?: number | null; perGame?: number | null };
-  /** cyklus uzavřený kontrolním testem */
+  /** cyklus uzavřený kontrolním testem (nebo zrušený) */
   closed?: string;
+  /** hráč plán ukončil předčasně */
+  cancelled?: boolean;
   result?: { testPct?: number | null; perGame?: number | null };
 }
 

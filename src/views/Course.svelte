@@ -174,21 +174,35 @@
     return null;
   }
 
+  let reviewErr = $state('');
   async function startReview() {
     if (!lesson) return;
     loading = true;
+    reviewErr = '';
     const seed = 9000 + reviewsDone * 17 + lessonIdx;
     const themes = reviewThemes(lesson);
-    if (themes) {
-      const all = await loadPuzzles();
-      puzzles = selectPuzzles(all, themes, lesson.rating, REVIEW_COUNT, seed);
-      evals = [];
-    } else {
-      const pos = await loadPositions();
-      evals = pickFresh(pos.eval, new Set(evalStats.seen), REVIEW_COUNT, seeded(seed)).map((x) => x.item);
+    try {
+      if (themes) {
+        const all = await loadPuzzles();
+        puzzles = selectPuzzles(all, themes, lesson.rating, REVIEW_COUNT, seed);
+        evals = [];
+      } else {
+        const pos = await loadPositions();
+        evals = pickFresh(pos.eval, new Set(evalStats.seen), REVIEW_COUNT, seeded(seed)).map((x) => x.item);
+        puzzles = [];
+      }
+    } catch {
       puzzles = [];
+      evals = [];
+    } finally {
+      loading = false;
     }
-    loading = false;
+    if (!puzzles.length && !evals.length) {
+      // bez připojení se úlohy nenačetly (nebo žádné nejsou) – zůstat u výkladu s vysvětlením
+      reviewErr = 'Úlohy k opakování se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.';
+      phase = 'read';
+      return;
+    }
     k = 0;
     score = 0;
     reviewOk = null;
@@ -420,6 +434,7 @@
           {REVIEW_COUNT} krátké úlohy bez nápověd ({REVIEW_PASS} správně stačí). Opakování po 3, 10 a 30 dnech ti pomůže lekci nezapomenout – máš za sebou {reviewsDone} z {REVIEW_GAPS.length}.
         </span>
         <div class="row"><button class="primary" disabled={loading} onclick={startReview}>{loading ? 'Načítám…' : 'Zopakovat'}</button></div>
+        {#if reviewErr}<p class="small bad" role="alert">{reviewErr}</p>{/if}
       </div>
     {/if}
 

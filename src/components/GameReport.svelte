@@ -2,7 +2,6 @@
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
   import KeyMoments from './KeyMoments.svelte';
   import { tempoStats, tempoSentence, secText } from '../lib/tempo';
-  import { rules } from '../lib/rules.svelte';
   import { brokenRules, ruleById } from '../lib/teacher';
   import { critStats, critSentence } from '../lib/critical';
   import { archive } from '../lib/archive.svelte';
@@ -17,11 +16,11 @@
     failed = false,
     onretry,
     onpick,
-    withRules = false,
+    rulesActive,
     gameId,
   }: {
-    /** ukázat, jestli partie dodržela Moje zásady (jen u právě dohrané partie) */
-    withRules?: boolean;
+    /** Moje zásady platné během partie – ukáže se, které partie dodržela */
+    rulesActive?: string[];
     /** partie v Mých partiích → u klíčových momentů nabídka „Přehraj si zlom znovu“ */
     gameId?: string;
     /** ťuknutí na řádek hodnocení: ukázat (další) tah této kategorie v partii */
@@ -78,7 +77,7 @@
     lastPick = { key, i };
     onpick(list[i].ply);
   }
-  const broken = $derived(withRules && rules.active.length ? brokenRules(rules.active, reviews, times) : null);
+  const broken = $derived(rulesActive?.length ? brokenRules(rulesActive, reviews, times) : null);
   const verdict = $derived(
     acc >= 90
       ? 'Výborně odehraná partie.'
@@ -140,7 +139,7 @@
       <div class="rules-check">
         <strong>Tvoje zásady a tahle partie</strong>
         <ul>
-          {#each rules.active as id (id)}
+          {#each rulesActive ?? [] as id (id)}
             {@const ok = !broken.includes(id as never)}
             <li class:bad={!ok}><span aria-hidden="true">{ok ? '✓' : '✗'}</span> {ruleById(id)?.short ?? id}{ok ? '' : ' – tady to ujelo'}</li>
           {/each}
