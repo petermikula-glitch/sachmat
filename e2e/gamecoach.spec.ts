@@ -719,3 +719,42 @@ test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a h
   await expect(page.locator('.toolbar button')).toHaveCount(6);
   expect(await text(page, '.feed')).toContain('Partie s trenérem');
 });
+
+test('naostro: čas, kdy aplikace není vidět, se nepočítá – hodiny stojí a čas nad tahem se neprodlouží', async ({ page }) => {
+  test.slow();
+  await seed(page, {
+    'sachmat.settings': QUIET,
+    'sachmat.game': saved(['e2e4', 'e7e5'], { mode: 'real', clock: { me: 300_000, opp: 300_000, inc: 3000, label: '5 + 3' } }),
+  });
+  await open(page, 'hra');
+  await boardReady(page);
+  const started = Date.now();
+  const myClock = async () => (await text(page, '.clocks')).match(/Ty (\d+:\d\d)/)![1];
+  await expect.poll(myClock, { message: 'hodiny mají běžet' }).not.toBe('5:00');
+
+  // aplikace jde do pozadí (jiná záložka, telefonát)
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
+  await page.waitForTimeout(400);
+  const frozen = await myClock();
+  const HIDDEN_MS = 4000;
+  await page.waitForTimeout(HIDDEN_MS);
+  expect(await myClock(), 'na pozadí hodiny stojí').toBe(frozen);
+  await setHidden(false);
+  await expect.poll(myClock, { message: 'po návratu hodiny zase běží' }).not.toBe(frozen);
+
+  await clickMove(page, 'g1', 'f3');
+  const g = await waitForMoves(page, 4);
+  const elapsed = Date.now() - started;
+  // čas nad tahem i úbytek na hodinách jsou bez doby na pozadí (s rezervou na pomalý stroj)
+  expect(g.times[2]).toBeGreaterThan(0);
+  expect(g.times[2]).toBeLessThan(elapsed - HIDDEN_MS + 1500);
+  expect(g.clock.me).toBeGreaterThan(300_000 + 3000 - (elapsed - HIDDEN_MS + 1500));
+  expect(g.clock.me).toBeLessThan(300_000 + 3000);
+  expect(g.clock.opp).toBeLessThan(300_000 + 3000);
+  expect(g.clock.opp).toBeGreaterThanOrEqual(15_000 + 3000);
+});
