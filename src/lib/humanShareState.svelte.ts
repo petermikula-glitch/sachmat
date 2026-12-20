@@ -4,6 +4,7 @@
 // Nic se nestahuje samo. Když zařízení Maiu už má (hráč proti ní hrál, nebo stažení dřív přijal), jen se
 // načte z mezipaměti. Jinak se ukáže nabídka a stahuje se až po ťuknutí; odmítnutí platí do zavření
 // aplikace (sessionStorage), aby nabídka neotravovala u každé chyby.
+import { maiaFailKind, type MaiaFailKind } from './maiaFail';
 import type { MaiaState } from './maia';
 
 /**
@@ -13,7 +14,7 @@ import type { MaiaState } from './maia';
  */
 export type SharePhase = 'checking' | 'offer' | 'declined' | 'loading' | 'ready' | 'failed' | 'unsupported';
 
-export const share = $state<{ phase: SharePhase; progress: number }>({ phase: 'checking', progress: 0 });
+export const share = $state<{ phase: SharePhase; progress: number; failKind?: MaiaFailKind }>({ phase: 'checking', progress: 0 });
 
 const DECLINED_KEY = 'sachmat.maiaOffer';
 // kód Maii (a s ním i síť) se načítá, až když je potřeba – stejně jako u soupeře Maia v partii
@@ -59,7 +60,10 @@ function follow(s: Readonly<MaiaState>) {
     // tenhle prohlížeč síť nespustí – po obnovení stránky už stažení nenabízet
     setDeclined(true);
     share.phase = 'unsupported';
-  } else if (s.status === 'failed') share.phase = declined ? 'declined' : 'failed';
+  } else if (s.status === 'failed') {
+    share.failKind = maiaFailKind(s.error);
+    share.phase = declined ? 'declined' : 'failed';
+  }
   // 'idle': síť ještě nikdo nenačetl, nebo se worker zasekl a byl ukončen → zjistit, co zařízení má
   else void settle().catch(() => (share.phase = 'failed'));
 }

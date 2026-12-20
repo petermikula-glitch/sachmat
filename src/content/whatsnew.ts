@@ -19,6 +19,7 @@ export const WHATS_NEW: NewsBlock[] = [
     version: '0.15',
     date: 'prosinec 2026',
     items: [
+      { title: 'Maia na iPhonu a iPadu', text: 'Soupeř Maia a odhad „jak častá je tahle chyba“ se na iPhonu nespustily – běhové prostředí chtělo víc paměti, než Safari dovolí. Opraveno ve verzi 0.15.1.', href: '#/zarizeni' },
       { title: 'Přehlednější Trénink a úvodní obrazovka', text: 'Trénink má čtyři skupiny podle toho, co chceš zlepšit, a v každé jedno doporučené cvičení. Úvod ukazuje plán na dnes a jen pár karet; zbytek je sbalený.', href: '#/trenink' },
       { title: 'Plán podle toho, jak chybuješ', text: 'Když většinu chyb hraješ ve spěchu, plán nabídne „Je tu vůbec něco?“. Když chybuješ i po rozmyslu, nabídne propočet variant.', href: '#/' },
       { title: '„Zpomal“ v partii', text: 'Slabší tah zahraný do tří vteřin dostane v partii s trenérem krátké upozornění. Jde vypnout v Nastavení.', href: '#/hra' },

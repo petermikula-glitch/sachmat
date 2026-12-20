@@ -127,7 +127,7 @@ test('když se model nepodaří stáhnout, hraje dál běžný soupeř a hráč 
   test.slow();
   await context.route('**/maia/**', (r) => r.abort('failed'));
   await seed(page, { 'sachmat.settings': SETTINGS });
-  await startAgainstMaia(page, /Nepodařilo se načíst/);
+  await startAgainstMaia(page, /Nepodařilo se stáhnout \(jsi připojený\?\)/);
 
   for (const candidates of PLAN.slice(0, 2)) await playOneOf(page, candidates);
 
@@ -142,4 +142,34 @@ test('když se model nepodaří stáhnout, hraje dál běžný soupeř a hráč 
   await expect(page.locator('main')).toContainText('Maia teď není k dispozici');
   const notes = (await text(page)).split('Maia teď není k dispozici').length - 1;
   expect(notes).toBe(1);
+});
+
+// iPhone a iPad: Safari odmítne sdílenou paměť WebAssembly větší než asi 2 GB („RangeError: Out of memory“),
+// běhové prostředí Maii si přitom říká o 4 GB. Napodobíme to ve workeru Maii a ověříme, že se Maia přesto spustí.
+test('na „iPhonu“ (sdílená paměť nad 2 GB zakázaná) se Maia spustí se sníženým stropem paměti', async ({ page, context }) => {
+  test.slow();
+  const IOS_LIMIT = `(() => {
+    const Orig = WebAssembly.Memory;
+    function IosMemory(d) {
+      if (d && d.shared && (d.maximum ?? 0) > 32768) throw new RangeError('Out of memory');
+      return new Orig(d);
+    }
+    IosMemory.prototype = Orig.prototype;
+    WebAssembly.Memory = IosMemory;
+  })();\n`;
+  let patched = 0;
+  await context.route(/\/assets\/maia\.worker-[^/]*\.js/, async (route) => {
+    const res = await route.fetch();
+    patched++;
+    await route.fulfill({ response: res, body: IOS_LIMIT + (await res.text()) });
+  });
+  await seed(page, { 'sachmat.settings': SETTINGS });
+  await open(page, 'hra');
+  await startAgainstMaia(page, /Připraveno/);
+  expect(patched).toBe(1);
+  await playOneOf(page, PLAN[0]);
+  const trace = await maia(page);
+  expect(trace.failures).toEqual([]);
+  expect(trace.picks.length).toBe(1);
+  expect(trace.state.status).toBe('ready');
 });

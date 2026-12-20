@@ -9,6 +9,7 @@
   import { tbProbe } from '../lib/tablebase';
   import { sendReport } from '../lib/report';
   import { MAIA_DOWNLOAD_MB } from '../lib/maia';
+  import { maiaFailKind, maiaFailText } from '../lib/maiaFail';
 
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1024 / 1024))} MB`);
@@ -78,7 +79,13 @@
         if (before.status === 'unsupported') return { status: 'fail', detail: 'Tento prohlížeč Maiu nespustí. V partii za ni hraje běžný soupeř.' };
         if (!withMaia && before.status !== 'ready') return { status: 'skip', detail: `Nezkoušeno – stáhlo by se asi ${MAIA_DOWNLOAD_MB} MB. Zaškrtni „Vyzkoušet i Maiu“ a spusť zkoušku znovu.` };
         const t = Date.now();
-        await m.loadMaia();
+        try {
+          await m.loadMaia(true);
+        } catch (e) {
+          // technický důvod zůstane v závorce – podle něj se dá chyba opravit
+          const err = m.maiaState().error ?? (e as Error).message;
+          return { status: 'fail', detail: `${maiaFailText(maiaFailKind(err), 'opponent')} (${err})`, ms: Date.now() - t };
+        }
         const loadMs = Date.now() - t;
         const p = await m.maiaPolicy(START, 1500);
         const top = [...p.policy].sort((x, y) => y.p - x.p)[0];

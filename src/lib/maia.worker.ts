@@ -5,7 +5,11 @@
 //
 // Vše se načítá ze stejné domény (stránka běží s COEP: require-corp) a ukládá do Cache Storage
 // „maia-v1“ – ne do precache service workeru, aby instalace aplikace nenarostla.
+// strop sdílené paměti musí platit dřív, než běhové prostředí paměť vytvoří (iPhone 4 GB nedovolí)
+import { capSharedMemory, capInfo } from './wasmMemoryCap';
 import * as ort from 'onnxruntime-web/wasm';
+
+capSharedMemory();
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 
 export interface LoadRequest {
@@ -187,7 +191,8 @@ async function load(req: LoadRequest) {
     if (!session.outputNames.includes('logits_move')) throw new Error('model nemá výstup logits_move');
   } catch (e) {
     session = null;
-    reply({ type: 'failed', reason: 'runtime', message: String((e as Error)?.message ?? e) });
+    const mem = capInfo.requested ? ` [paměť: chtěla ${capInfo.requested} str., povoleno ${capInfo.granted ?? '–'}, pokusů ${capInfo.attempts}]` : '';
+    reply({ type: 'failed', reason: 'runtime', message: String((e as Error)?.message ?? e) + mem });
     return;
   }
   reply({ type: 'ready', ms: Math.round(performance.now() - started), filesMs, cached });
