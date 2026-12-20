@@ -16,22 +16,26 @@
     startLesson,
     addPractice,
     recordTest,
+    recordReview,
     courseProgress,
     selectPuzzles,
   } from '../lib/course.svelte';
+  import { reviewDueDate, REVIEW_COUNT, REVIEW_PASS, REVIEW_GAPS } from '../lib/teacher';
+  import { today } from '../lib/store.svelte';
   import { seeded, evalStats } from '../lib/drills.svelte';
   import { bumpDay } from '../lib/store.svelte';
   import { recordThemes } from '../lib/training.svelte';
   import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
-  let { id }: { id?: string } = $props();
+  let { id, sub }: { id?: string; sub?: string } = $props();
   const lesson = $derived<Lesson | undefined>(LESSONS.find((l) => l.id === id));
   const lessonIdx = $derived(lesson ? LESSONS.indexOf(lesson) : -1);
+  const st0 = $derived(lesson ? course.lessons[lesson.id] : undefined);
   const nextLesson = $derived(lessonIdx >= 0 ? LESSONS[lessonIdx + 1] : undefined);
   const cur = $derived(currentLesson(LESSONS, course));
   const prog = $derived(courseProgress(LESSONS, course));
 
-  type Phase = 'read' | 'practice' | 'test' | 'result';
+  type Phase = 'read' | 'practice' | 'test' | 'result' | 'review' | 'reviewResult';
   let phase = $state<Phase>('read');
   let puzzles = $state<Puzzle[]>([]);
   let evals = $state<EvalPosition[]>([]);
@@ -157,6 +161,82 @@
     }
   }
 
+  // ---- opakování splněné lekce (3, 10 a 30 dní po splnění) ----
+  const reviewDue = $derived(lesson ? reviewDueDate(course.lessons[lesson.id]) : null);
+  const reviewNow = $derived(!!reviewDue && reviewDue <= today());
+  const reviewsDone = $derived(lesson ? (course.lessons[lesson.id]?.reviews?.length ?? 0) : 0);
+  let reviewOk = $state<boolean | null>(null);
+
+  /** témata úloh lekce pro opakování; lekce bez úloh (hodnocení pozice) se opakuje odhady pozic */
+  function reviewThemes(l: Lesson): string[] | null {
+    if (l.test.kind === 'puzzles') return l.test.themes;
+    if (l.practice.kind === 'puzzles') return l.practice.themes;
+    return null;
+  }
+
+  let reviewErr = $state('');
+  async function startReview() {
+    if (!lesson) return;
+    loading = true;
+    reviewErr = '';
+    const seed = 9000 + reviewsDone * 17 + lessonIdx;
+    const themes = reviewThemes(lesson);
+    try {
+      if (themes) {
+        const all = await loadPuzzles();
+        puzzles = selectPuzzles(all, themes, lesson.rating, REVIEW_COUNT, seed);
+        evals = [];
+      } else {
+        const pos = await loadPositions();
+        evals = pickFresh(pos.eval, new Set(evalStats.seen), REVIEW_COUNT, seeded(seed)).map((x) => x.item);
+        puzzles = [];
+      }
+    } catch {
+      puzzles = [];
+      evals = [];
+    } finally {
+      loading = false;
+    }
+    if (!puzzles.length && !evals.length) {
+      // bez připojení se úlohy nenačetly (nebo žádné nejsou) – zůstat u výkladu s vysvětlením
+      reviewErr = 'Úlohy k opakování se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.';
+      phase = 'read';
+      return;
+    }
+    k = 0;
+    score = 0;
+    reviewOk = null;
+    phase = 'review';
+  }
+
+  function onReviewPuzzle(ok: boolean) {
+    const p = puzzles[k];
+    if (p) recordThemes(p.tags, ok);
+    if (ok) score++;
+    bumpDay('puzzles');
+  }
+
+  function nextReview() {
+    const total = puzzles.length || evals.length;
+    if (k + 1 < total) {
+      k++;
+      return;
+    }
+    if (!lesson) return;
+    reviewOk = recordReview(lesson.id, score, total);
+    bumpDay('drills');
+    phase = 'reviewResult';
+  }
+
+  // odkaz z denního plánu (#/kurz/<lekce>/opakovani) rovnou spustí opakování
+  let autoReview = false;
+  $effect(() => {
+    if (sub === 'opakovani' && lesson && reviewNow && !autoReview && phase === 'read') {
+      autoReview = true;
+      void startReview();
+    }
+  });
+
   function onTestPuzzle(ok: boolean) {
     const p = puzzles[k];
     if (p) recordThemes(p.tags, ok);
@@ -247,6 +327,7 @@
                     <span class="meta small">
                       {#if st?.tries}test {st.best ?? 0}/{l.test.count}{st.tries > 1 ? ` · ${st.tries} pokusy` : ''}{/if}
                       {#if st?.passedAt}{' '}· splněno {fmtDate(st.passedAt)}{/if}
+                      {#if (reviewDueDate(st) ?? '9999') <= today()}{' '}· <strong class="due">opakování na řadě</strong>{/if}
                       {#if !st?.tries && st?.practice}procvičeno {st.practice} úloh{/if}
                       {#if getResume(`lesson:${l.id}`)}{' '}· <em>rozdělaný {getResume<Saved>(`lesson:${l.id}`)?.phase === 'test' ? 'test' : 'trénink'}</em>{/if}
                     </span>
@@ -290,6 +371,21 @@
       {/snippet}
     </PuzzleRunner>
   {/key}
+{:else if phase === 'review' && puzzles[k]}
+  <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
+  {#key puzzles[k].id}
+    <PuzzleRunner puzzle={puzzles[k]} hints={false} focus={reviewThemes(lesson) ?? []} onresult={onReviewPuzzle} onnext={nextReview} nextLabel={k + 1 < puzzles.length ? 'Další →' : 'Vyhodnotit'}>
+      {#snippet header()}
+        <p class="muted small">Opakování lekce · {k + 1} / {puzzles.length} · bez nápověd</p>
+      {/snippet}
+    </PuzzleRunner>
+  {/key}
+{:else if phase === 'review' && evals[k]}
+  <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
+  <p class="muted small">Opakování lekce · {k + 1} / {evals.length}</p>
+  {#key evals[k].fen}
+    <EvalQuiz fen={evals[k].fen} cp={evals[k].cp} best={evals[k].best} onresult={(r) => (r.ok && score++)} onnext={nextReview} nextLabel={k + 1 < evals.length ? 'Další →' : 'Vyhodnotit'} />
+  {/key}
 {:else if phase === 'test' && lesson.test.kind === 'eval' && evals[k]}
   <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
   <p class="muted small">Test · {k + 1} / {evals.length} · ke splnění {lesson.test.pass} dobrých odhadů</p>
@@ -316,6 +412,29 @@
         {:else}
           <p class="muted small">Projdi si znovu výklad, vyřeš pár úloh v procvičování a zkus test znovu – úlohy budou jiné.</p>
         {/if}
+      </div>
+    {/if}
+
+    {#if phase === 'reviewResult'}
+      <div class="card result" class:ok={reviewOk}>
+        <h2>{reviewOk ? '✓ Pořád to umíš' : 'Tohle už trochu uteklo'}</h2>
+        <p>Správně {score} z {puzzles.length || evals.length}.</p>
+        <p class="muted small">
+          {#if reviewOk}
+            {reviewDue ? `Další opakování ${new Date(reviewDue + 'T12:00:00').toLocaleDateString('cs-CZ')}.` : 'Lekci máš upevněnou – opakování jsou hotová.'}
+          {:else}
+            Projdi si znovu výklad níže. Za tři dny ti lekci připomenu znovu.
+          {/if}
+        </p>
+      </div>
+    {:else if st0?.status === 'passed' && reviewNow && phase === 'read'}
+      <div class="card review-due">
+        <strong>Čas lekci zopakovat</strong>
+        <span class="muted small">
+          {REVIEW_COUNT} krátké úlohy bez nápověd ({REVIEW_PASS} správně stačí). Opakování po 3, 10 a 30 dnech ti pomůže lekci nezapomenout – máš za sebou {reviewsDone} z {REVIEW_GAPS.length}.
+        </span>
+        <div class="row"><button class="primary" disabled={loading} onclick={startReview}>{loading ? 'Načítám…' : 'Zopakovat'}</button></div>
+        {#if reviewErr}<p class="small bad" role="alert">{reviewErr}</p>{/if}
       </div>
     {/if}
 
@@ -487,5 +606,14 @@
   }
   h2 {
     margin: 0 0 0.3rem;
+  }
+  .review-due {
+    display: grid;
+    gap: 0.3rem;
+    border-color: var(--accent);
+    margin: 0.6rem 0;
+  }
+  .due {
+    color: var(--accent);
   }
 </style>

@@ -3,9 +3,11 @@
   import MiniChart from '../components/MiniChart.svelte';
   import WeekReport from '../components/WeekReport.svelte';
   import WeekCard from '../components/WeekCard.svelte';
+  import TeacherCards from '../components/TeacherCards.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { fastShare, FAST_MS } from '../lib/tempo';
+  import { critSummary, critSummaryText } from '../lib/critical';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { estimateRating, tierOf, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
@@ -138,6 +140,16 @@
         </span>
       </p>
     {/if}
+    {#if history.some((h) => typeof h.critN === 'number')}
+      <!-- rozhodující chvíle: chyby a čas v nich za posledních (nejvýš 20) partií, které je znají -->
+      {@const cs = critSummary(history.filter((h) => typeof h.critN === 'number').slice(-20))}
+      {#if cs}
+        <p class="haste crit">
+          <span aria-hidden="true">⚑</span>
+          <span><strong>Rozhodující chvíle.</strong> {critSummaryText(cs)}</span>
+        </p>
+      {/if}
+    {/if}
     {#if logKeys.length >= 3}
       <h3>Odhad síly po týdnech</h3>
       <MiniChart values={logKeys.map((k) => profileLog[k].r)} labels={logKeys.map(fmt)} title="Odhad síly po týdnech" />
@@ -204,6 +216,8 @@
       {/if}
     </div>
   {/if}
+
+  <TeacherCards />
 
   <div class="card">
     <h2>V číslech</h2>

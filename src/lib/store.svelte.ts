@@ -43,6 +43,8 @@ export interface Settings {
   badgeDue: boolean;
   /** trenér v partii upozorní na slabší tah zahraný bez rozmyslu */
   slowNudge?: boolean;
+  /** partie s trenérem: signál „Tady se rozhoduje“ v rozhodujících pozicích (dokud ho hráč potřebuje) */
+  critSignal?: boolean;
   /** barvy šachovnice */
   boardTheme: BoardTheme;
   /** sada figur */

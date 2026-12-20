@@ -12,6 +12,7 @@
   // svelte-ignore state_referenced_locally
   let isDaily = $state(daily);
   import { parseUci, tryMove, cz } from '../lib/chessutil';
+  import { explainPuzzle } from '../lib/puzzleExplain';
   import { sound } from '../lib/sound';
   import { recordThemes, themeStats } from '../lib/training.svelte';
   import { weakestTheme } from '../lib/plan';
@@ -311,6 +312,8 @@
   });
 
   const done = $derived(status === 'solved' || status === 'failed');
+  /** úlohy z Lichess vysvětlené slovy z pozice a řešení (počítá se až po vyřešení) */
+  const auto = $derived(done && !puzzle.explain && puzzle.source === 'lichess' ? explainPuzzle(puzzle) : null);
 
   onMount(async () => {
     if (isDaily) {
@@ -388,7 +391,9 @@
       {:else}
         <h2 class={status === 'solved' ? 'ok' : ''}>{status === 'solved' ? 'Vyřešeno! 🎉' : 'Hotovo'}</h2>
         {#if explanation.title}<h3>{explanation.title}</h3>{/if}
-        {#if explanation.text}<CoachText text={explanation.text} />{/if}
+        {#if auto?.concrete}
+          <div class="explain">{#each auto.sentences as s}<CoachText text={s} />{/each}</div>
+        {:else if explanation.text}<CoachText text={explanation.text} />{/if}
         <p class="muted">Řešení: {solutionSan}</p>
         <div class="chips">
           {#each visibleThemes(puzzle.tags) as t}<span class="chip">{t}</span>{/each}

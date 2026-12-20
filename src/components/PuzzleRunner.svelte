@@ -7,6 +7,8 @@
   import type { Puzzle } from '../content/puzzles';
   import { THEME, mainTheme } from '../content/themes';
   import { parseUci, tryMove, cz } from '../lib/chessutil';
+  import { explainPuzzle } from '../lib/puzzleExplain';
+  import CoachText from './CoachText.svelte';
   import { sound } from '../lib/sound';
 
   interface Props {
@@ -193,6 +195,9 @@
     return out.join(' ');
   });
 
+  /** vysvětlení úlohy z Lichess slovy – počítá se až po vyřešení */
+  const auto = $derived(done && explain && puzzle.source === 'lichess' ? explainPuzzle(puzzle) : null);
+
   const theme = $derived.by(() => {
     const t = puzzle.tags.find((x) => focus.includes(x) && THEME[x]) ?? mainTheme(puzzle.tags);
     return t ? THEME[t] : null;
@@ -227,7 +232,9 @@
       {/if}
       {#if done && explain}
         <p class="small">Řešení: <strong>{solutionSan}</strong></p>
-        {#if theme}<p class="muted small"><strong>{theme.name}:</strong> {theme.tip ?? ''}</p>{/if}
+        {#if auto?.concrete}
+          <div class="explain">{#each auto.sentences as s}<CoachText text={s} />{/each}</div>
+        {:else if theme}<p class="muted small"><strong>{theme.name}:</strong> {theme.tip ?? ''}</p>{/if}
       {/if}
       <div class="row">
         {#if done}
@@ -242,6 +249,9 @@
 </section>
 
 <style>
+  .explain :global(.coach-text) {
+    margin: 0.3rem 0;
+  }
   h2 {
     margin: 0 0 0.3rem;
     font-size: 1.15rem;

@@ -31,18 +31,20 @@
   import { nullMoveFen, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
-  import { addMistake, addGameRecord } from '../lib/training.svelte';
+  import { addMistake, addGameRecord, history } from '../lib/training.svelte';
+  import { rules } from '../lib/rules.svelte';
   import EvalGraph from '../components/EvalGraph.svelte';
   import { openingOf, type Opening } from '../lib/openings';
   import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
-  import { archiveGame } from '../lib/archive.svelte';
+  import { archiveGame, gameId as archiveId } from '../lib/archive.svelte';
   import { logOpening } from '../lib/openingLog.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
   import { hastyNudge } from '../lib/tempo';
+  import { isCritical, critSignalNeeded, type PrevMove } from '../lib/critical';
   import {
     START,
     loadGame,
@@ -231,9 +233,24 @@
   function analyseBefore() {
     if (game.result) return;
     if (turn !== game.myColor) return;
-    getBefore(liveFen)
-      .then((a) => (liveScore = a))
+    const f = liveFen;
+    const prev = prevMove(game.moves.length);
+    getBefore(f)
+      .then((a) => {
+        liveScore = a;
+        critFen = isCritical(f, a, prev) ? f : '';
+      })
       .catch(() => {});
+  }
+  /** pozice, kterou trenér posoudil jako rozhodující (signál „Tady se rozhoduje“) */
+  let critFen = $state('');
+  /** ubývající pomoc: signál svítí, dokud hráč v rozhodujících chvílích chybuje (critical.ts) */
+  const critHelp = $derived(critSignalNeeded(history));
+  const critFlag = $derived(!real && settings.critSignal !== false && critHelp && critFen === liveFen && myTurn && viewPly === null);
+
+  /** soupeřův tah před půltahem `i` (pozice před ním a tah) – pro posouzení rozhodující chvíle */
+  function prevMove(i: number): PrevMove | null {
+    return i >= 1 && positions.fens[i - 1] ? { fen: positions.fens[i - 1], uci: game.moves[i - 1] } : null;
   }
 
   function getBefore(fenNow: string): Promise<Analysis> {
@@ -287,7 +304,7 @@
       const before = await getBefore(fenBefore);
       const after = await engine.analyse(r.chess.fen(), { depth: 14, movetime: 1500 });
       liveScore = after;
-      const review = reviewMove(game.moves.length, fenBefore, uci, before, after);
+      const review = reviewMove(game.moves.length, fenBefore, uci, before, after, prevMove(game.moves.length - 1));
       const guarded =
         (settings.guard === 'blunder' && review.cls === 'blunder') ||
         (settings.guard === 'mistake' && (review.cls === 'blunder' || review.cls === 'mistake'));
@@ -545,6 +562,8 @@
 
   function guardTakeBack() {
     if (!guard) return;
+    // míra pomoci: hrubá chyba zachráněná Strážcem se počítá, jako by padla (zahraná „i tak“ je už v hodnocení tahů)
+    if (guard.review.cls === 'blunder') game.guarded = (game.guarded ?? 0) + 1;
     game.moves.pop();
     stats.blundersSaved++;
     saveStats();
@@ -618,7 +637,7 @@
       }
       addGameRecord(
         game.reviews,
-        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach' },
+        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach', rules: game.rules ?? [], ...(game.guarded ? { guarded: game.guarded } : {}) },
         game.times ? $state.snapshot(game.times) : undefined,
       );
       saveToArchive();
@@ -841,6 +860,8 @@
       tips: [],
       counted: false,
       ...(ck ? { clock: ck } : {}),
+      // Moje zásady platné pro tuhle partii (po partii se hodnotí právě tyhle, i když je hráč mezitím změní)
+      ...(rules.active.length ? { rules: [...rules.active] } : {}),
     };
     clock.set(game.clock);
     feed.messages = [];
@@ -1024,6 +1045,9 @@
         <button class="primary" onclick={retryEngine}>Zkusit znovu</button>
       </div>
     {/if}
+    {#if critFlag}
+      <p class="crit-flag" role="status">⚑ Tady se rozhoduje – nespěchej</p>
+    {/if}
     <GameStatus
       result={game.result}
       {viewPly}
@@ -1066,7 +1090,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport reviews={game.reviews} times={game.times} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport rulesActive={game.rules} reviews={game.reviews} times={game.times} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1176,6 +1200,16 @@
   .actions {
     display: flex;
     gap: 0.5rem;
+  }
+  .crit-flag {
+    margin: 0.4rem 0 0;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+    background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+    font-size: 0.9rem;
+    justify-self: start;
+    width: fit-content;
   }
   .engine-down {
     display: flex;

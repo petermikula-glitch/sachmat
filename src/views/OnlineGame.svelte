@@ -28,7 +28,7 @@
   import { go, settings, bumpDay, persist } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { haptic, keepAwake, isTyping } from '../lib/device';
-  import { addMistakes, addGameRecord } from '../lib/training.svelte';
+  import { addMistakes, addGameRecord, history } from '../lib/training.svelte';
   import { archiveGame } from '../lib/archive.svelte';
   import HumanShare from '../components/HumanShare.svelte';
   import { recordOnlineTime, onlineTimes } from '../lib/onlineTimes';
@@ -844,7 +844,7 @@
       {#if game.status === 'finished'}
         <div class="card">
           {#if summary && reviews}
-            {#if !walk}<GameReport {reviews} times={onlineTimes(game.id)} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
+            {#if !walk}<GameReport rulesActive={history.find((h) => h.key === `online-${game?.id}`)?.rules} {reviews} times={onlineTimes(game.id)} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}
               <p class="muted">
                 {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do

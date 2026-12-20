@@ -18,6 +18,8 @@
   import Board from '../components/Board.svelte';
   import { dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { tryMove } from '../lib/chessutil';
+  import { help, evaluateHelp, dismissHelpNotice, undoHelpNotice, cycle } from '../lib/teacher.svelte';
+  import { HELP_LEVELS, cycleDue } from '../lib/teacher';
 
   const days = $derived(streak());
   const R = 34;
@@ -59,8 +61,20 @@
   /** krok plánu, který je právě na řadě (jen u něj se ukazuje zdůvodnění) */
   const nextStepId = $derived(steps.find((x) => x.done < x.goal)?.id);
   /** nejvýš jedno upozornění najednou – podle důležitosti */
-  const notice = $derived<'games' | 'report' | 'retest' | null>(
-    importState.fresh ? 'games' : unseenWeekReport(today()) ? 'report' : retestDue(course, today()) ? 'retest' : null,
+  // učitel: podle posledních partií s trenérem ubere pomoc, nebo navrhne ji vrátit
+  evaluateHelp();
+  const notice = $derived<'games' | 'help' | 'report' | 'cycle' | 'retest' | null>(
+    importState.fresh
+      ? 'games'
+      : help.notice
+        ? 'help'
+        : unseenWeekReport(today())
+          ? 'report'
+          : cycleDue(cycle.current, today())
+            ? 'cycle'
+            : retestDue(course, today())
+              ? 'retest'
+              : null,
   );
   let moreOpen = $state(false);
   const minutesLeft = $derived(steps.filter((s) => s.done < s.goal).reduce((a, s) => a + s.minutes, 0));
@@ -152,6 +166,38 @@
       <span class="grow">
         <strong>Trenér ti napsal zprávu za minulý týden</strong>
         <span class="muted small">Co se povedlo, kde chybuješ a tři úkoly na tento týden.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {:else if notice === 'help' && help.notice}
+    {@const n = help.notice}
+    <div class="card resume help-notice" role="status">
+      <span class="ico"><Icon name="shield" size={24} /></span>
+      <span class="grow">
+        {#if n.kind === 'down'}
+          <strong>Ubral jsem ti pomoc: {HELP_LEVELS[n.to].name.toLowerCase()}</strong>
+          <span class="muted small">Posledních pět partií s trenérem šlo skoro bez hrubých chyb. {HELP_LEVELS[n.to].text}</span>
+        {:else if n.kind === 'up'}
+          <strong>Hrubé chyby se vracejí</strong>
+          <span class="muted small">V posledních partiích jich bylo víc. Chceš zpátky víc pomoci ({HELP_LEVELS[n.to].name.toLowerCase()})?</span>
+        {:else}
+          <strong>Zkus partii naostro</strong>
+          <span class="muted small">Hraješ s nejmenší pomocí a hrubé chyby skoro nejsou. Je čas vyzkoušet partii bez trenéra.</span>
+        {/if}
+        <span class="row">
+          {#if n.kind === 'down'}<button class="small-btn" onclick={undoHelpNotice}>Vrátit zpět</button>{/if}
+          {#if n.kind === 'up'}<button class="small-btn primary" onclick={undoHelpNotice}>Vrátit pomoc</button>{/if}
+          {#if n.kind === 'real'}<a class="button small-btn primary" href="#/hra" onclick={dismissHelpNotice}>Hrát naostro</a>{/if}
+          <button class="small-btn" onclick={dismissHelpNotice}>{n.kind === 'down' ? 'Rozumím' : 'Teď ne'}</button>
+        </span>
+      </span>
+    </div>
+  {:else if notice === 'cycle' && cycle.current}
+    <a class="card resume" href="#/kurz/test">
+      <span class="ico"><Icon name="target" size={24} /></span>
+      <span class="grow">
+        <strong>Měsíc se zaměřením „{cycle.current.label}“ je za tebou</strong>
+        <span class="muted small">Kontrolní test ukáže, jestli se to zlepšilo, a pak vybereme zaměření na další měsíc.</span>
       </span>
       <span class="go" aria-hidden="true">→</span>
     </a>
@@ -426,6 +472,17 @@
   }
   .resume {
     border-left: 4px solid var(--accent);
+  }
+  .help-notice .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+  .small-btn {
+    min-height: 36px;
+    padding: 0.2rem 0.8rem;
+    font-size: 0.9rem;
   }
   .resume:hover,
   .resume:focus-visible,

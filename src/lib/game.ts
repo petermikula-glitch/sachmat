@@ -38,6 +38,10 @@ export interface SavedGame {
   clock?: { me: number; opp: number; inc: number; label: string };
   /** čas nad vlastními tahy (ms, podle půltahu; soupeřovy tahy null) */
   times?: (number | null)[];
+  /** partie s trenérem: kolikrát Strážce zastavil chybný tah */
+  guarded?: number;
+  /** Moje zásady platné na začátku partie */
+  rules?: string[];
 }
 
 export function loadGame(): SavedGame | null {

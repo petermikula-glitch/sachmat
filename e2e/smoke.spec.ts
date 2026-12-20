@@ -9,7 +9,7 @@ const ROUTES = [
   'knizka/partie', 'knizka/partie/morphy-opera', 'knizka/slovnicek', 'knizka/slovnicek/arabsky-mat', 'nastaveni', 'pokrok', 'online',
   'trenink/propocet/zakryte', 'trenink/propocet/kandidati', 'knizka/prehled-zahajeni', 'ulohy?filtr=vidlicka', 'online/z/NEEXIST',
   'kurz', 'kurz/test', 'trenink/hodnoceni', 'trenink/technika', 'trenink/hadej', 'trenink/hadej/morphy-opera', 'trenink/datel',
-  'profil', 'trenink/zmena', 'partie', 'trenink/koncovky', 'trenink/import', 'trenink/jetu', 'trenink/propocet/varianta',
+  'profil', 'trenink/zmena', 'partie', 'trenink/koncovky', 'trenink/import', 'trenink/jetu', 'trenink/propocet/varianta', 'trenink/zasady',
   'problem', 'online/s', 'online/s/NEEXIST', 'ulohy?filtr=zakladni-rada', 'trenink/koncovky/opozice-vyhra',
   'novinky', 'zarizeni',
 ];

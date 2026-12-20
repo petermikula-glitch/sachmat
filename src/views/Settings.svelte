@@ -5,6 +5,8 @@
   import PushCard from '../components/PushCard.svelte';
   import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
+  import { help, currentHelpLevel, setHelpLevel, setHelpAuto } from '../lib/teacher.svelte';
+  import { HELP_LEVELS } from '../lib/teacher';
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
   import Board from '../components/Board.svelte';
@@ -263,6 +265,20 @@
       Přizpůsobovat sílu trenéra mým výsledkům
     </label>
     <span class="muted small">Po výhře trenér trochu přidá, po prohře ubere. Odhad tvého ratingu najdeš v Pokroku.</span>
+    <div class="field help-level">
+      <label class="field">
+        Míra pomoci
+        <select value={currentHelpLevel()} onchange={(e) => setHelpLevel(Number(e.currentTarget.value))}>
+          {#each HELP_LEVELS as l}<option value={l.level}>{l.name}</option>{/each}
+        </select>
+      </label>
+      <span class="muted small">{HELP_LEVELS[currentHelpLevel()].text}</span>
+      <label class="switch">
+        <input type="checkbox" checked={help.auto} onchange={(e) => setHelpAuto(e.currentTarget.checked)} />
+        Ubírat pomoc automaticky, když se mi daří
+      </label>
+      <span class="muted small">Po pěti partiích s trenérem skoro bez hrubých chyb trenér pomoc ubere (dá vědět a dá se vrátit). Cíl je hrát bez berliček.</span>
+    </div>
     <label class="field">
       Strážce pozornosti
       <select bind:value={settings.guard} onchange={saveSettings}>
@@ -284,6 +300,11 @@
       <input type="checkbox" checked={settings.slowNudge !== false} onchange={(e) => ((settings.slowNudge = e.currentTarget.checked), saveSettings())} />
       „Zpomal“ – upozornit na slabší tah zahraný do tří vteřin
     </label>
+    <label class="switch">
+      <input type="checkbox" checked={settings.critSignal !== false} onchange={(e) => ((settings.critSignal = e.currentTarget.checked), saveSettings())} />
+      „Tady se rozhoduje“ – označit rozhodující chvíle v partii
+    </label>
+    <span class="muted small">Signál svítí, dokud v posledních 5 partiích chybuješ aspoň ve 30 % rozhodujících chvil; když je zvládáš, trenér ho přestane ukazovat. V partii naostro se neukazuje nikdy.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.coachPopup} onchange={saveSettings} />
       Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
@@ -380,6 +401,11 @@
 </section>
 
 <style>
+  .help-level {
+    margin-top: 0.6rem;
+    display: grid;
+    gap: 0.35rem;
+  }
   .aicode {
     display: grid;
     gap: 0.35rem;

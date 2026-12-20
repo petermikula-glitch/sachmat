@@ -2,6 +2,11 @@
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
   import KeyMoments from './KeyMoments.svelte';
   import { tempoStats, tempoSentence, secText } from '../lib/tempo';
+  import { brokenRules, ruleById } from '../lib/teacher';
+  import { critStats, critSentence } from '../lib/critical';
+  import { archive } from '../lib/archive.svelte';
+  import { momentLabel, replayBadge, replayKey } from '../lib/replay';
+  import { replays } from '../lib/replays.svelte';
 
   let {
     reviews,
@@ -11,7 +16,13 @@
     failed = false,
     onretry,
     onpick,
+    rulesActive,
+    gameId,
   }: {
+    /** Moje zásady platné během partie – ukáže se, které partie dodržela */
+    rulesActive?: string[];
+    /** partie v Mých partiích → u klíčových momentů nabídka „Přehraj si zlom znovu“ */
+    gameId?: string;
     /** ťuknutí na řádek hodnocení: ukázat (další) tah této kategorie v partii */
     onpick?: (ply: number) => void;
     /** rozbor se nepovedl (např. se nenačetl šachový motor) */
@@ -28,8 +39,12 @@
 
   let showMoments = $state(false);
   const moments = $derived(keyMoments(reviews));
+  /** zlomy, které jde přehrát (partie musí být v archivu – cvičení si ji odtud načte) */
+  const replayable = $derived(gameId && archive.some((g) => g.id === gameId) ? moments.filter((m) => m.fenBefore) : []);
   const tempo = $derived(tempoStats(reviews, times));
   const tempoText = $derived(tempoSentence(tempo));
+  /** čas a chyby v rozhodujících chvílích (jen se změřeným časem a rozborem, který je zná) */
+  const critText = $derived(critSentence(critStats(reviews, times)));
   const mine = $derived(reviews.filter((r): r is MoveReview => !!r));
   const acc = $derived(mine.length ? Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length) : 0);
 
@@ -62,6 +77,7 @@
     lastPick = { key, i };
     onpick(list[i].ply);
   }
+  const broken = $derived(rulesActive?.length ? brokenRules(rulesActive, reviews, times) : null);
   const verdict = $derived(
     acc >= 90
       ? 'Výborně odehraná partie.'
@@ -113,11 +129,43 @@
         <span>Průměrně {secText(tempo.avgMs)} na tah.{#if tempoText}{' '}{tempoText}{/if}</span>
       </p>
     {/if}
+    {#if critText}
+      <p class="tempo crit">
+        <span class="ic" aria-hidden="true">⚑</span>
+        <span>{critText}</span>
+      </p>
+    {/if}
+    {#if broken}
+      <div class="rules-check">
+        <strong>Tvoje zásady a tahle partie</strong>
+        <ul>
+          {#each rulesActive ?? [] as id (id)}
+            {@const ok = !broken.includes(id as never)}
+            <li class:bad={!ok}><span aria-hidden="true">{ok ? '✓' : '✗'}</span> {ruleById(id)?.short ?? id}{ok ? '' : ' – tady to ujelo'}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     {#if moments.length}
       <button class="primary walk" onclick={() => (showMoments = true)}>
         🧩 Najdi lepší tah – {moments.length === 1 ? '1 klíčový moment' : `${moments.length} klíčové momenty`}
       </button>
       <p class="muted small">Vrátím tě do pozic, kde jsi nejvíc ztratil. Zkus v klidu najít, co šlo zahrát lépe.</p>
+    {/if}
+    {#if replayable.length}
+      <div class="replay">
+        <h3>Přehraj si zlom znovu</h3>
+        <p class="muted small">Zahraj si pozici před chybou znovu proti soupeři stejné síly. Tentokrát ji zvládni.</p>
+        <ul>
+          {#each replayable as m (m.ply)}
+            {@const badge = replayBadge(replays[replayKey(gameId!, m.ply)])}
+            <li>
+              <a class="button" href="#/partie/{gameId}/zlom/{m.ply}">↻ {momentLabel(m.fenBefore, m.san)}{CLASS_ICON[m.cls]}</a>
+              {#if badge}<span class="muted small" class:done={badge.startsWith('zvládnuto')}>{badge}</span>{/if}
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/if}
     {#if onwalk}
       <button class="walk" class:primary={!moments.length} onclick={onwalk}>▶ Projít partii s trenérem</button>
@@ -135,6 +183,28 @@
 {/if}
 
 <style>
+  .rules-check {
+    margin: 0.6rem 0;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.6rem;
+    background: var(--panel-2);
+  }
+  .rules-check ul {
+    list-style: none;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .rules-check li span {
+    display: inline-block;
+    width: 1.1rem;
+    font-weight: 700;
+    color: var(--good, #2e9d57);
+  }
+  .rules-check li.bad span {
+    color: var(--bad, #d0453a);
+  }
   .report h2 {
     margin: 0;
     font-size: 1.15rem;
@@ -238,6 +308,33 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .replay {
+    margin-top: 0.75rem;
+  }
+  .replay h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .replay p {
+    margin: 0.2rem 0 0.4rem;
+  }
+  .replay ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .replay li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .replay .done {
+    color: var(--good);
+    font-weight: 600;
   }
   .tempo {
     display: flex;
