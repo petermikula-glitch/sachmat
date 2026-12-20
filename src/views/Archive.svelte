@@ -1,5 +1,12 @@
+<script module lang="ts">
+  import { NO_FILTER, PAGE_SIZE, type ListFilter } from '../lib/archiveList';
+
+  // Filtr, hledání a počet zobrazených partií přežijí otevření partie a návrat do seznamu.
+  const view = $state<ListFilter & { shown: number }>({ ...NO_FILTER, shown: PAGE_SIZE });
+</script>
+
 <script lang="ts">
-  // Moje partie: archiv posledních dohraných partií. Seznam + prohlížení partie s rozborem.
+  // Moje partie: archiv posledních dohraných partií. Seznam (filtr, hledání, po stránkách) + prohlížení partie s rozborem.
   import Board from '../components/Board.svelte';
   import EvalGraph from '../components/EvalGraph.svelte';
   import GameReport from '../components/GameReport.svelte';
@@ -7,7 +14,11 @@
   import ShareGame from '../components/ShareGame.svelte';
   import CoachText from '../components/CoachText.svelte';
   import HumanShare from '../components/HumanShare.svelte';
-  import { archive, hydrate, removeArchived, MAX_ARCHIVE, type ArchivedGame } from '../lib/archive.svelte';
+  import AiCoach from '../components/AiCoach.svelte';
+  import { gameContext } from '../lib/aicoach';
+  import { archive, archiveSync, hydrate, removeArchived, MAX_ARCHIVE, type ArchivedGame } from '../lib/archive.svelte';
+  import { kindLabel, filterGames, byPlayed, isFiltered, gamesWord, type KindFilter, type ResultFilter } from '../lib/archiveList';
+  import { syncEnabled } from '../lib/sync';
   import { CLASS_ICON, CLASS_LABEL } from '../lib/coach';
   import { pending, go } from '../lib/store.svelte';
   import { isTyping } from '../lib/device';
@@ -83,7 +94,35 @@
     const [y, m, day] = d.split('-').map(Number);
     return `${day}. ${m}. ${y}`;
   };
-  const kind = (g: ArchivedGame) => (g.source === 'vlastni' ? 'vlastní partie' : g.source === 'online' ? 'online' : g.mode === 'real' ? 'naostro' : 's trenérem');
+  const kind = (g: ArchivedGame) => kindLabel(g);
+  /** soupeř i s ratingem, když ho partie nese (import z Lichess / Chess.com) */
+  const opp = (g: ArchivedGame) => (g.oppRating ? `${g.opponent} (${g.oppRating})` : g.opponent);
+
+  // ---------- seznam: filtr, hledání, stránky ----------
+  /** od kolika partií má filtr smysl */
+  const FILTER_FROM = 6;
+  const sorted = $derived(byPlayed(archive));
+  const matches = $derived(filterGames(sorted, view));
+  const filtered = $derived(isFiltered(view));
+  const page = $derived(matches.slice(0, view.shown));
+  function setFilter(patch: Partial<{ result: ResultFilter; kind: KindFilter; query: string }>) {
+    Object.assign(view, patch);
+    view.shown = PAGE_SIZE;
+  }
+  /** jen část archivu se vejde do synchronizace mezi zařízeními – hráč to má vědět */
+  const syncNote = $derived(archive.length > archiveSync.count && syncEnabled());
+
+  function aiGameContext() {
+    if (!game || !h) return '';
+    return gameContext({
+      startFen: game.startFen,
+      moves: game.moves,
+      myColor: game.myColor,
+      reviews: h.reviews,
+      result: game.result,
+      opponent: `${opp(game)} – ${kind(game)}`,
+    });
+  }
   const outcomeLabel = { win: 'Výhra', loss: 'Prohra', draw: 'Remíza' } as const;
   const pgnResult = (g: ArchivedGame) => (g.outcome === 'draw' ? '1/2-1/2' : (g.outcome === 'win') === (g.myColor === 'w') ? '1-0' : '0-1');
 </script>
@@ -96,23 +135,70 @@
     <h1>Moje partie</h1>
     {#if id}<p class="muted">Tahle partie už v archivu není.</p>{/if}
     <p class="muted">
-      Posledních {MAX_ARCHIVE} dohraných partií – proti počítači i online. Ke každé se můžeš vrátit, projít si ji s trenérem a
+      Posledních {MAX_ARCHIVE} partií – proti počítači, online i těch hraných jinde. Ke každé se můžeš vrátit, projít si ji s trenérem a
       zkusit znovu místa, kde jsi chyboval.
     </p>
-    <p><a href="#/trenink/import/vlastni">+ Zadat vlastní partii</a> <span class="muted small">(turnaj, partie u šachovnice, jiný web)</span></p>
+    <p>
+      <a href="#/trenink/import/vlastni">+ Zadat vlastní partii</a> <span class="muted small">(turnaj, partie u šachovnice)</span>
+      · <a href="#/trenink/import">Načíst z Lichess / Chess.com</a>
+    </p>
     {#if !archive.length}
       <div class="card">
         <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů) – nebo sem zadej partii hranou jinde.</p>
         <a class="button primary" href="#/hra">Zahrát partii</a>
       </div>
     {:else}
+      {#if archive.length >= FILTER_FROM}
+        <form class="filters" role="search" onsubmit={(e) => e.preventDefault()}>
+          <input
+            type="search"
+            value={view.query}
+            oninput={(e) => setFilter({ query: e.currentTarget.value })}
+            placeholder="Hledat zahájení nebo soupeře"
+            aria-label="Hledat v partiích"
+            autocomplete="off"
+            enterkeyhint="search"
+          />
+          <label>
+            <span class="muted small">Výsledek</span>
+            <select value={view.result} onchange={(e) => setFilter({ result: e.currentTarget.value as ResultFilter })}>
+              <option value="vse">všechny</option>
+              <option value="win">výhry</option>
+              <option value="draw">remízy</option>
+              <option value="loss">prohry</option>
+            </select>
+          </label>
+          <label>
+            <span class="muted small">Druh partie</span>
+            <select value={view.kind} onchange={(e) => setFilter({ kind: e.currentTarget.value as KindFilter })}>
+              <option value="vse">všechny</option>
+              <option value="trener">s trenérem</option>
+              <option value="naostro">naostro</option>
+              <option value="online">online</option>
+              <option value="import">import</option>
+              <option value="vlastni">vlastní</option>
+            </select>
+          </label>
+        </form>
+        <p class="muted small count" role="status">
+          {#if filtered}
+            Nalezeno {gamesWord(matches.length)} z {archive.length}.
+            <button class="link" onclick={() => setFilter({ result: 'vse', kind: 'vse', query: '' })}>Zrušit filtr</button>
+          {:else}
+            V archivu je {gamesWord(archive.length)}.
+          {/if}
+        </p>
+      {/if}
+      {#if !matches.length}
+        <p class="card">Žádná partie neodpovídá hledání.</p>
+      {/if}
       <ul class="list">
-        {#each archive as g (g.id)}
+        {#each page as g (g.id)}
           <li>
             <a class="card item" href="#/partie/{g.id}">
               <span class="res {g.outcome}" aria-hidden="true">{g.outcome === 'win' ? '1' : g.outcome === 'loss' ? '0' : '½'}</span>
               <span class="txt">
-                <strong>{outcomeLabel[g.outcome]} · {g.opponent}</strong>
+                <strong>{outcomeLabel[g.outcome]} · {opp(g)}</strong>
                 <span class="muted small">
                   {fmt(g.date)} · {kind(g)} · {Math.ceil(g.moves.length / 2)} tahů{g.opening ? ` · ${g.opening.split(':')[0]}` : ''}
                 </span>
@@ -127,6 +213,17 @@
           </li>
         {/each}
       </ul>
+      {#if matches.length > view.shown}
+        <button class="more" onclick={() => (view.shown += PAGE_SIZE)}>
+          Zobrazit další ({Math.min(PAGE_SIZE, matches.length - view.shown)} z {matches.length - view.shown})
+        </button>
+      {/if}
+      {#if syncNote}
+        <p class="muted small">
+          Mezi zařízeními se přenáší {archiveSync.count} nejnovějších partií – víc se jich do synchronizace nevejde. Starší partie zůstávají
+          v zařízení, kde se rozebraly.
+        </p>
+      {/if}
     {/if}
   </section>
 {:else}
@@ -160,7 +257,9 @@
     <div class="side">
       <div class="card head">
         <strong>{game.result}</strong>
-        <span class="muted small">{fmt(game.date)} · {game.opponent} · {kind(game)}{game.opening ? ` · ${game.opening}` : ''}</span>
+        <span class="muted small">
+          {fmt(game.date)} · {opp(game)} · {kind(game)}{game.opening ? ` · ${game.opening}` : ''}{#if game.url}{' '}· <a href={game.url} target="_blank" rel="noopener">otevřít originál</a>{/if}
+        </span>
       </div>
       {#if walk}
         <WalkPanel
@@ -187,6 +286,14 @@
       {#if game.evals?.length}
         <EvalGraph values={game.evals} current={ply} {marks} onselect={setPly} />
       {/if}
+      <!-- AI trenér jako po dohrané partii (zobrazí se jen s přístupovým kódem) -->
+      <AiCoach
+        kind="game"
+        title="Rozbor partie s AI trenérem"
+        context={aiGameContext}
+        resetKey={game.id}
+        suggestions={['Shrň mi partii', 'Co byl můj hlavní problém?', 'Na co se zaměřit v tréninku?']}
+      />
       <div class="row">
         <button onclick={playFromHere}>♟ Zahrát si tuto pozici</button>
         <ShareGame
@@ -211,6 +318,34 @@
 {/if}
 
 <style>
+  .filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+  }
+  .filters input {
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: 100%;
+  }
+  .filters label {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .filters select {
+    min-width: 0;
+    width: 100%;
+  }
+  .count {
+    margin: 0 0 0.6rem;
+  }
+  .more {
+    display: block;
+    width: 100%;
+    margin-top: 0.6rem;
+  }
   .list {
     list-style: none;
     padding: 0;
