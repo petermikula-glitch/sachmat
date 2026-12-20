@@ -77,7 +77,7 @@
         v partiích s trenérem vědomě hlídat právě tohle a cvičení <a href="#/trenink/jetu">Je tu vůbec něco?</a>
       </p>
     {:else if win}
-      <p class="small"><strong>{KIND_INFO[win.kind].label}:</strong> v partiích ubývá – trénink se přenáší.</p>
+      <p class="small"><strong>{KIND_INFO[win.kind].label}:</strong> v partiích ubývá{win.trained ? ' – trénink se přenáší' : ''}.</p>
     {/if}
   {:else}
     <p class="small">

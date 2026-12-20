@@ -401,6 +401,11 @@
 </section>
 
 <style>
+  .help-level {
+    margin-top: 0.6rem;
+    display: grid;
+    gap: 0.35rem;
+  }
   .aicode {
     display: grid;
     gap: 0.35rem;
