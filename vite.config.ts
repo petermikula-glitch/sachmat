@@ -61,7 +61,8 @@ export default defineConfig({
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/book/'),
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'kniha-zahajeni', expiration: { maxEntries: 8 } },
+            // v2: kniha nese i výsledky partií – stará uložená kniha (jen počty) se nesmí vrátit z mezipaměti
+            options: { cacheName: 'kniha-zahajeni-v2', expiration: { maxEntries: 8 } },
           },
         ],
         // Stockfish WASM má ~1,9 MB – musí se vejít do precache kvůli offline hře.

@@ -322,6 +322,15 @@ function forkFact(rp: Replay, i: number, tagged: boolean): ExplainFact | null {
         targets.push({ sq: x.square, type: x.type });
     }
   if (targets.length < 2) return null;
+  // soupeř vidličkující figuru hned v klidu sebere – jde o jiný motiv (odtažení, odkrytí), ne o vidličku;
+  // se šachem je braní vynucené a druhý cíl pak padne (mezitah-vidlička), to vidlička je
+  if (
+    !tagged &&
+    !targets.some((t) => t.type === 'k') &&
+    rp.plies[i + 1]?.move.captured &&
+    rp.plies[i + 1].move.to === move.to
+  )
+    return null;
   targets.sort((a, b) => VALUE[b.type] - VALUE[a.type]);
   // vidlička se musí vyplatit: některý z cílů později padne
   const maps = idMaps(rp);
@@ -352,6 +361,8 @@ function hangingFact(rp: Replay, tagged: boolean): ExplainFact | null {
   const ply = rp.plies[0];
   const { before, after, move } = ply;
   if (!move.captured || !ply.capturedSq || (move.captured === 'p' && !tagged)) return null;
+  // soupeř právě bral na tomhle poli – braní zpět není „visící figura“
+  if (rp.pre?.move.captured && rp.pre.move.to === ply.capturedSq) return null;
   const them = opposite(rp.solver);
   if (before.attackers(ply.capturedSq, them).length) return null;
   if (after.attackers(move.to, them).length) return null;
@@ -846,6 +857,11 @@ function materialFact(rp: Replay): ExplainFact | null {
   const won: PieceSymbol[] = [];
   const lost: PieceSymbol[] = [];
   let net = 0;
+  // braní soupeře v úvodním tahu úlohy patří do bilance (jinak by výměna dam vypadala jako zisk dámy)
+  if (rp.pre?.move.captured) {
+    lost.push(rp.pre.move.captured);
+    net -= VALUE[rp.pre.move.captured];
+  }
   for (const ply of rp.plies) {
     if (ply.move.captured) {
       (ply.bySolver ? won : lost).push(ply.move.captured);

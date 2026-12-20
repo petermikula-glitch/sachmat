@@ -43,7 +43,7 @@ const FIXTURES: Fixture[] = [
   { id: '8otry', has: ['mate'], not: ['fork'], text: ['pole b4 hlídá pěšec na a3'] },
   // vidlička
   { id: 'Jtq2i', has: ['fork'], text: ['jezdec na d3 napadá krále na b4 i střelce na e5', 'Král musí uhnout', 'Jxe5'] },
-  { id: 'acUtD', has: ['fork', 'material'], text: ['jezdec na c2 napadá krále na e1 i věž na a1', 'vyhraješ věž a pěšce'] },
+  { id: 'acUtD', has: ['fork', 'material'], text: ['jezdec na c2 napadá krále na e1 i věž na a1', 'získáš věž a pěšce za jezdce'] },
   { id: '2WZvE', has: ['fork', 'promotion'], text: ['pěšec na f7 napadá krále na e8 i jezdce na g8', 'promění se v jezdce se šachem'] },
   // výměna dam není vidlička (dáma za dámu)
   { id: '9m01V', has: [], not: ['fork', 'intermezzo', 'material'], text: [] },
@@ -73,7 +73,7 @@ const FIXTURES: Fixture[] = [
   // proměna
   { id: 'rlFlM', has: ['promotion'], text: ['pěšec dojde na g1 a promění se v dámu'] },
   // mezitah
-  { id: 'QQGPf', has: ['intermezzo', 'fork'], text: ['místo okamžitého braní na f4 přijde nejdřív Jxe2+', 'dvě věže za jezdce'] },
+  { id: 'QQGPf', has: ['intermezzo', 'fork'], text: ['místo okamžitého braní na f4 přijde nejdřív Jxe2+', 'získáš věž za jezdce'] },
   // tichý tah
   { id: 'L3TGn', has: ['quiet'], text: ['Vg7 nic nebere ani nedává šach, ale napadá dámu na h7'] },
   { id: '2VYjm', has: ['quiet'], text: ['f6 nic nebere ani nedává šach, ale napadá dámu na e5 a hrozí Vh1#'] },

@@ -53,6 +53,8 @@ export function applyUpdateIfReady(): boolean {
 }
 
 export function initPwa() {
+  // stará mezipaměť knihy zahájení (bez výsledků partií) – nahrazena „kniha-zahajeni-v2“
+  if (typeof caches !== 'undefined') void caches.delete('kniha-zahajeni').catch(() => {});
   // Ukázat „aktualizováno“, pokud se od posledního spuštění změnilo sestavení.
   const lastBuild = localStorage.getItem('sachmat.build');
   if (lastBuild && lastBuild !== __BUILD_TIME__) {
