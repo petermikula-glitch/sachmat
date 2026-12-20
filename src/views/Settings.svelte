@@ -301,6 +301,11 @@
       „Zpomal“ – upozornit na slabší tah zahraný do tří vteřin
     </label>
     <label class="switch">
+      <input type="checkbox" checked={settings.critSignal !== false} onchange={(e) => ((settings.critSignal = e.currentTarget.checked), saveSettings())} />
+      „Tady se rozhoduje“ – označit rozhodující chvíle v partii
+    </label>
+    <span class="muted small">Signál svítí, dokud v posledních 5 partiích chybuješ aspoň ve 30 % rozhodujících chvil; když je zvládáš, trenér ho přestane ukazovat. V partii naostro se neukazuje nikdy.</span>
+    <label class="switch">
       <input type="checkbox" bind:checked={settings.coachPopup} onchange={saveSettings} />
       Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
     </label>
