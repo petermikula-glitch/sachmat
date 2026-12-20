@@ -267,6 +267,16 @@ export function sortOwn(items: OwnEndgame[]): OwnEndgame[] {
   return [...items].sort((x, y) => (x.date !== y.date ? (x.date > y.date ? -1 : 1) : x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, MAX_OWN);
 }
 
+/** Je tah v pozici přípustný? (poškozená data nesmí shodit seznam ani trenažér) */
+function playable(fen: string, uci: string): boolean {
+  try {
+    new Chess(fen).move(parseUci(uci));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Načtený stav z úložiště → platný stav (cokoli nečekaného se zahodí). */
 export function cleanState(raw: unknown): OwnEndgameState {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -284,11 +294,20 @@ export function cleanState(raw: unknown): OwnEndgameState {
       typeof e.keep === 'string' &&
       (e.from === 'win' || e.from === 'draw') &&
       (e.to === 'draw' || e.to === 'loss') &&
-      (e.me === 'w' || e.me === 'b'),
+      (e.me === 'w' || e.me === 'b') &&
+      playable(e.fen, e.played) &&
+      playable(e.fen, e.keep),
   );
+  const int = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
   for (const e of items) {
-    e.tries = Number.isFinite(e.tries) ? e.tries : 0;
-    e.solved = Number.isFinite(e.solved) ? e.solved : 0;
+    e.date = typeof e.date === 'string' ? e.date : '';
+    e.opponent = typeof e.opponent === 'string' ? e.opponent : '';
+    e.ply = int(e.ply, 0);
+    e.keeps = int(e.keeps, 1);
+    e.at = int(e.at, 0);
+    e.tries = int(e.tries, 0);
+    e.solved = int(e.solved, 0);
+    if (e.mate !== undefined && !(typeof e.mate === 'number' && e.mate > 0)) delete e.mate;
   }
   return { scanned, items: sortOwn(items) };
 }

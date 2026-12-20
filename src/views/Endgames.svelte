@@ -226,6 +226,20 @@
     return out;
   });
 
+  /** zápis odehraných tahů s čísly podle výchozí pozice (cvičení z partie může začínat tahem černého) */
+  const moveText = $derived.by(() => {
+    const p = (eg?.fen ?? '').split(' ');
+    let n = Number(p[5]) || 1;
+    let white = p[1] !== 'b';
+    const out: string[] = [];
+    sanList.forEach((san, i) => {
+      out.push(white ? `${n}. ${san}` : i === 0 ? `${n}… ${san}` : san);
+      if (!white) n++;
+      white = !white;
+    });
+    return out.join(' ');
+  });
+
   onDestroy(() => engine.cancelAll());
 
   // ---------- seznam: koncovky z vlastních partií ----------
@@ -367,7 +381,7 @@
         {/if}
       </details>
       {#if sanList.length}
-        <p class="muted small moves">{sanList.map((s, i) => (i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ${s}` : s)).join(' ')}</p>
+        <p class="muted small moves">{moveText}</p>
       {/if}
     </div>
   </section>

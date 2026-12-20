@@ -320,6 +320,10 @@ describe('zadání pro trenažér a texty', () => {
     expect(s.scanned).toEqual({ a: 5, c: DONE });
     expect(s.items.map((e) => e.id)).toEqual(['novejsi', 'gkpk17-2']);
     expect(s.items[0].tries).toBe(0);
+    // poškozená pozice nebo tah, který v ní nejde zahrát, by shodily seznam – zahodí se
+    expect(cleanState({ items: [{ ...base, fen: 'nesmysl' }, { ...base, keep: 'a1a8' }, { ...base, date: 5, opponent: null, mate: 'x' }] }).items).toEqual([
+      { ...base, date: '', opponent: '', mate: undefined },
+    ]);
     const many = Array.from({ length: MAX_OWN + 10 }, (_, i) => ({ ...base, id: `g${i}`, date: `2026-${String(1 + (i % 12)).padStart(2, '0')}-10` }));
     const sorted = sortOwn(many);
     expect(sorted).toHaveLength(MAX_OWN);
