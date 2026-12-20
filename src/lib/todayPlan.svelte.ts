@@ -2,7 +2,8 @@
 // Sdílí ho úvodní obrazovka a lišta tréninku.
 import { stats, today } from './store.svelte';
 import { BOOK } from '../content/book';
-import { mistakes, themeStats, drill, kindTotals, kindLog } from './training.svelte';
+import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
+import { fastShare } from './tempo';
 import { buildPlan, type PlanStep } from './plan';
 import { course, currentLesson } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
@@ -31,6 +32,8 @@ export function todaySteps(): PlanStep[] {
     nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
     lesson,
+    haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
+    dayIndex: Math.floor(new Date(t + 'T12:00:00').getTime() / 86_400_000),
   });
 }
 

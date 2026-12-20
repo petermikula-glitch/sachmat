@@ -351,3 +351,20 @@ describe('souboj v úlohách', () => {
     expect(duelWinner(r(6, 40_000), r(6, 40_000))).toBe(0);
   });
 });
+
+describe('připomínka tréninku při opakovaném spuštění', () => {
+  it('tři souběžné běhy (plánovač opakuje při pomalé databázi) pošlou připomínku jen jednou', async () => {
+    const remind = (await import('../netlify/functions/remind.mts')).default as () => Promise<void>;
+    const { sent } = await import('./support/web-push');
+    const p = await player('Připomínka');
+    const hour = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+    await pg.query(`UPDATE players SET remind_hour = $1, remind_tz = 'Europe/Prague', remind_sent = NULL WHERE id = $2`, [hour, p.id]);
+    const endpoint = `https://push.example/${p.id}`;
+    await pg.query(`INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth) VALUES ($1, $2, 'k', 'a')`, [endpoint, p.id]);
+    await Promise.all([remind(), remind(), remind()]);
+    expect(sent.filter((s) => s.endpoint === endpoint)).toHaveLength(1);
+    // další běh téhož dne už nic neposílá
+    await remind();
+    expect(sent.filter((s) => s.endpoint === endpoint)).toHaveLength(1);
+  });
+});

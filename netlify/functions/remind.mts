@@ -118,10 +118,15 @@ export default async () => {
     if (hour !== p.remind_hour) continue;
     const last = p.remind_sent ? new Date(p.remind_sent).toISOString().slice(0, 10) : null;
     if (last === date) continue;
+    // Dnešní připomínku si „zabereme“ jedním zápisem. Když databáze po pauze dlouho vstává, plánovač funkci
+    // spustí znovu (až třikrát) a běhy pak doběhnou naráz – bez toho by hráč dostal upozornění vícekrát.
+    const claimed = await db.sql<{ id: string }>`
+      UPDATE players SET remind_sent = ${date}
+      WHERE id = ${p.id} AND (remind_sent IS NULL OR remind_sent <> ${date}) RETURNING id`;
+    if (!claimed.length) continue;
     const rows = await db.sql<{ key: string; value: string }>`
       SELECT key, value FROM player_data WHERE player_id = ${p.id} AND key IN ('sachmat.stats', 'sachmat.drill', 'sachmat.mistakes')`;
     const data = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-    await db.sql`UPDATE players SET remind_sent = ${date} WHERE id = ${p.id}`;
     // bez synchronizace nevíme, jestli dnes trénoval – pošleme obecnou připomínku
     const text = rows.length ? reminderText(data, date) : 'Čas na trénink! Dej si 10 úloh nebo kolo Strážce ♞';
     if (!text) continue;

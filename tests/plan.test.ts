@@ -80,3 +80,40 @@ describe('osobní plán', () => {
     expect(planProgress(steps)).toBe(1);
   });
 });
+
+describe('plán a nová cvičení (v0.15)', () => {
+  const base = {
+    dueMistakes: 0,
+    themeStats: {},
+    kinds: [],
+    today: { puzzles: 0, games: 0, drills: 0, reading: 0, guard: 0, mistakesDone: 0 },
+    puzzleRating: 1200,
+  };
+  const habit = (extra: object) => buildPlan({ ...base, ...extra }).find((s) => s.id === 'strazce' || s.id === 'cviceni')!;
+
+  it('většina chyb ze spěchu → „Je tu vůbec něco?“ (ob den, jinak Strážce nebo Co se změnilo)', () => {
+    const s = habit({ haste: { pct: 70, errors: 10 }, dayIndex: 20 });
+    expect(s.href).toBe('#/trenink/jetu');
+    expect(s.why).toContain('70 %');
+    const other = habit({ haste: { pct: 70, errors: 10 }, dayIndex: 21 });
+    expect(['#/trenink/strazce', '#/trenink/zmena']).toContain(other.href);
+  });
+  it('chyby po rozmyslu → Varianta naráz nebo Spočítej a ohodnoť', () => {
+    expect(habit({ haste: { pct: 10, errors: 10 }, dayIndex: 20 }).href).toBe('#/trenink/propocet/varianta');
+    expect(habit({ haste: { pct: 10, errors: 10 }, dayIndex: 22 }).href).toBe('#/trenink/propocet/bilance');
+  });
+  it('bez dat o čase se střídá Strážce a Co se změnilo', () => {
+    const hrefs = new Set([0, 1, 2, 3, 4, 5].map((d) => habit({ dayIndex: d }).href));
+    expect(hrefs).toEqual(new Set(['#/trenink/strazce', '#/trenink/zmena']));
+    // kolo „Co se změnilo?“ má osm pozic
+    const z = habit({ dayIndex: 1 });
+    expect(z.goal).toBe(8);
+  });
+  it('typ přehlédnutí má přednost před časem', () => {
+    const s = habit({ kinds: [{ kind: 'sach', n: 4 }], haste: { pct: 80, errors: 10 }, dayIndex: 20 });
+    expect(s.href).toBe('#/trenink/propocet/sachy');
+  });
+  it('starší volání bez nových údajů dává Strážce jako dřív', () => {
+    expect(habit({}).href).toBe('#/trenink/strazce');
+  });
+});
