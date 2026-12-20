@@ -281,7 +281,7 @@
             <HumanShare startFen={game.startFen} moves={game.moves} {ply} {review} />
           </article>
         {/if}
-        <GameReport reviews={h.reviews} times={game?.times} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
+        <GameReport reviews={h.reviews} times={game?.times} gameId={game.id} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
       {/if}
       {#if game.evals?.length}
         <EvalGraph values={game.evals} current={ply} {marks} onselect={setPly} />

@@ -64,6 +64,7 @@
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
     FullLine: () => import('./views/FullLine.svelte'),
     Rules: () => import('./views/Rules.svelte'),
+    Replay: () => import('./views/Replay.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
@@ -151,6 +152,8 @@
         {:else}
           {#key parts[1] + (parts[2] ?? '')}<Lazy load={V.Course} props={{ id: parts[1], sub: parts[2] }} />{/key}
         {/if}
+      {:else if section === 'partie' && parts[2] === 'zlom'}
+        {#key route.path}<Lazy load={V.Replay} props={{ id: parts[1], ply: Number(parts[3]) }} />{/key}
       {:else if section === 'partie'}
         {#key parts[1]}<Lazy load={V.Archive} props={{ id: parts[1] }} />{/key}
       {:else if section === 'profil'}
