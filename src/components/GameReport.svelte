@@ -4,6 +4,7 @@
   import { tempoStats, tempoSentence, secText } from '../lib/tempo';
   import { rules } from '../lib/rules.svelte';
   import { brokenRules, ruleById } from '../lib/teacher';
+  import { critStats, critSentence } from '../lib/critical';
 
   let {
     reviews,
@@ -35,6 +36,8 @@
   const moments = $derived(keyMoments(reviews));
   const tempo = $derived(tempoStats(reviews, times));
   const tempoText = $derived(tempoSentence(tempo));
+  /** čas a chyby v rozhodujících chvílích (jen se změřeným časem a rozborem, který je zná) */
+  const critText = $derived(critSentence(critStats(reviews, times)));
   const mine = $derived(reviews.filter((r): r is MoveReview => !!r));
   const acc = $derived(mine.length ? Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length) : 0);
 
@@ -117,6 +120,12 @@
       <p class="tempo">
         <span class="ic" aria-hidden="true">⏱</span>
         <span>Průměrně {secText(tempo.avgMs)} na tah.{#if tempoText}{' '}{tempoText}{/if}</span>
+      </p>
+    {/if}
+    {#if critText}
+      <p class="tempo crit">
+        <span class="ic" aria-hidden="true">⚑</span>
+        <span>{critText}</span>
       </p>
     {/if}
     {#if broken}
