@@ -7,6 +7,7 @@
   import GuardDialog from '../components/GuardDialog.svelte';
   import TaskSheet from '../components/TaskSheet.svelte';
   import MoveList from '../components/MoveList.svelte';
+  import GameToolbar from '../components/GameToolbar.svelte';
   import { CoachTasks } from '../lib/coachTasks.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -1153,16 +1154,18 @@
       {/if}
       {#if opening && !live}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
     </div>
-    <div class="toolbar" class:real>
-      {#if !real}
-      <button onclick={askHint} disabled={!myTurn || viewPly !== null} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">{hintLevel >= 1 ? 'Ukaž tah' : 'Nápověda'}</span></button>
-      <button onclick={showThreat} disabled={!myTurn || viewPly !== null} class:pulse={!!threatReady && myTurn} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
-      <button onclick={undo} disabled={busy !== 'none' || !game.moves.length} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
-      {/if}
-      <button onclick={() => (flipped = !flipped)} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>
-      <button class="nav" onclick={() => step(-1)} aria-label="Předchozí tah">◀</button>
-      <button class="nav" onclick={() => step(1)} aria-label="Další tah">▶</button>
-    </div>
+    <GameToolbar
+      {real}
+      canAsk={myTurn && viewPly === null}
+      hintShown={hintLevel >= 1}
+      threatPulse={!!threatReady && myTurn}
+      canUndo={busy === 'none' && !!game.moves.length}
+      onhint={askHint}
+      onthreat={showThreat}
+      onundo={undo}
+      onflip={() => (flipped = !flipped)}
+      onstep={step}
+    />
   </div>
 
   <div class="side">
@@ -1355,24 +1358,6 @@
       opacity: 0.2;
     }
   }
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .toolbar button {
-    flex: 1 1 auto;
-  }
-  .pulse {
-    border-color: var(--warn);
-    box-shadow: 0 0 0 2px var(--warn);
-    animation: glow 1.4s infinite;
-  }
-  @keyframes glow {
-    50% {
-      box-shadow: 0 0 0 5px color-mix(in srgb, var(--warn) 30%, transparent);
-    }
-  }
   .side {
     display: grid;
     gap: 0.75rem;
@@ -1487,31 +1472,8 @@
   .verdict.good sup {
     color: #40a050;
   }
-  /* úzký displej (telefon na výšku): lišta v jednom řádku, zápis tahů v jednom řádku */
+  /* úzký displej (telefon na výšku) */
   @container game (max-width: 620px) {
-    .toolbar {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 0.7fr));
-      gap: 0.3rem;
-    }
-    .toolbar button {
-      flex-direction: column;
-      gap: 0;
-      padding: 0.2rem 0.1rem;
-      min-block-size: 48px;
-      font-size: 0.72rem;
-      line-height: 1.15;
-    }
-    .toolbar.real {
-      grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 0.7fr));
-    }
-    .toolbar .ti {
-      font-size: 1.15rem;
-      line-height: 1.2;
-    }
-    .toolbar .nav {
-      font-size: 1rem;
-    }
     .status {
       min-height: 1.8rem;
       padding-top: 0;
@@ -1556,7 +1518,7 @@
       grid-row: 1 / span 3;
     }
     .status,
-    .toolbar,
+    .board-col > :global(.toolbar),
     .side {
       grid-column: 2;
     }
