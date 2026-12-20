@@ -4,6 +4,7 @@
 import { kv } from './kv';
 import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
+import { mergeSyncedArchive } from './archivesync';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -22,6 +23,8 @@ const EXCLUDED = new Set([
   'sachmat.weekReportTried',
   'sachmat.onlineTimes',
   'sachmat.seenVersion',
+  // celý archiv partií (jen v zařízení); synchronizuje se jeho nejnovější část `sachmat.archive`
+  'sachmat.archiveAll',
 ]);
 /** větší hodnotu server nepřijme – neposíláme ji, ať nezablokuje ostatní klíče */
 const MAX_VALUE = 1_500_000;
@@ -472,18 +475,13 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       for (const g of [...b, ...a] as Json[]) if (isObj(g) && Array.isArray(g.m)) seen.set(`${g.c}|${(g.m as Json[]).join(' ')}|${g.d}`, g);
       return [...seen.values()].sort((x, y) => (str((x as Obj).d) < str((y as Obj).d) ? -1 : 1)).slice(-150);
     }
-    case 'sachmat.archive': {
-      // archiv partií: sjednocení podle id (u stejné partie verze s rozborem / novější), posledních 30
-      if (!Array.isArray(a) || !Array.isArray(b)) return undefined;
-      const byId = new Map<string, Obj>();
-      for (const g of [...b, ...a] as Json[]) {
-        if (!isObj(g) || typeof g.id !== 'string') continue;
-        const prev = byId.get(g.id);
-        const rich = (x: Obj) => (Array.isArray(x.evals) ? 1 : 0) + (Array.isArray(x.reviews) ? (x.reviews as Json[]).filter(Boolean).length : 0);
-        if (!prev || rich(g) >= rich(prev)) byId.set(g.id, g);
-      }
-      return [...byId.values()].sort((x, y) => num(y.at) - num(x.at)).slice(0, 30);
-    }
+    case 'sachmat.archive':
+      // archiv partií: sjednocení podle id (u stejné partie verze s rozborem / novější), od nejnovějších tolik,
+      // kolik se vejde do limitu jedné položky – celý archiv má každé zařízení u sebe (viz archivesync.ts)
+      return mergeSyncedArchive(a, b);
+    case 'sachmat.archiveRemoved':
+      // odstraněné partie (id → čas): sjednocení, u stejné partie pozdější čas
+      return isObj(a) && isObj(b) ? deepMerge(a, b) : undefined;
     case 'sachmat.typicalDone':
       return Array.isArray(a) && Array.isArray(b) ? deepMerge(a, b) : undefined;
     case 'sachmat.mistakesRemoved': {

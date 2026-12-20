@@ -4,7 +4,7 @@
 // V IndexedDB jsou i automatické zálohy všech dat (jednou týdně, poslední tři).
 
 /** klíče, které mohou narůst do stovek kB */
-export const BIG_KEYS = new Set(['sachmat.archive', 'sachmat.history', 'sachmat.mistakes', 'sachmat.openingLog']);
+export const BIG_KEYS = new Set(['sachmat.archive', 'sachmat.archiveAll', 'sachmat.history', 'sachmat.mistakes', 'sachmat.openingLog']);
 
 const DB_NAME = 'sachmat';
 const KV = 'kv';
@@ -135,6 +135,11 @@ export async function kvInit(merge?: (key: string, a: string, b: string) => stri
 
 function big(key: string): boolean {
   return !!db && BIG_KEYS.has(key);
+}
+
+/** Je k dispozici velké úložiště (IndexedDB)? Bez něj je všechno v localStorage a velké seznamy musí zůstat malé. */
+export function hasBigStore(): boolean {
+  return !!db;
 }
 
 export const kv = {
