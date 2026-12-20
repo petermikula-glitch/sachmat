@@ -39,6 +39,8 @@ export interface LichessOpts {
   blackRating?: number;
   winner?: 'white' | 'black' | null;
   createdAt?: number;
+  /** čas posledního tahu (výchozí 6 minut po začátku) */
+  lastMoveAt?: number;
   /** false = odpověď bez pole `clocks` (časy jen v PGN), null = partie úplně bez hodin */
   clocks?: number[] | false | null;
   clock?: { initial: number; increment: number } | null;
@@ -67,7 +69,7 @@ export function lichessGame(o: LichessOpts = {}) {
     speed: o.speed ?? 'blitz',
     perf: o.speed ?? 'blitz',
     createdAt,
-    lastMoveAt: createdAt + 6 * 60_000,
+    lastMoveAt: o.lastMoveAt ?? createdAt + 6 * 60_000,
     status: 'resign',
     players: {
       white: { user: { name: o.white ?? 'tester', id: (o.white ?? 'tester').toLowerCase() }, rating: o.whiteRating ?? 1480 },
