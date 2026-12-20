@@ -240,7 +240,13 @@ export async function clickMove(page: Page, from: string, to: string) {
   const b = await squareCenter(page, to);
   await page.mouse.click(b[0], b[1]);
   const promo = page.locator('.promo-btn').first();
-  if (await promo.isVisible().catch(() => false)) await promo.click();
+  // Proměna pěšce: okno s výběrem figury se vykreslí až po tahu – na pomalém stroji o chvilku později.
+  // U tahu na poslední řadu na něj proto krátce počkáme (jinak by tah zůstal nedokončený).
+  const lastRank = /[18]$/.test(to);
+  const shown = lastRank
+    ? await promo.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)
+    : await promo.isVisible().catch(() => false);
+  if (shown) await promo.click();
 }
 
 export interface Shape {
