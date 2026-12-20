@@ -11,6 +11,7 @@
   import { archive } from '../lib/archive.svelte';
   import { repertoireDeviations, type OpeningGame } from '../lib/repdev';
   import RepEditor from '../components/RepEditor.svelte';
+  import LevelBook from '../components/LevelBook.svelte';
   import { CUSTOM_REP_ID, activeRepertoires, customRepertoire, dropCards, editorLink } from '../lib/repcustom';
   import { customRep, renameCustomLine, removeCustomLine, repFlash } from '../lib/repcustom.svelte';
 
@@ -62,6 +63,13 @@
   const mine = $derived(devs.filter((d) => d.who === 'me').slice(0, 5));
   const theirs = $derived(devs.filter((d) => d.who === 'opp' && d.count >= 2).slice(0, 3));
   const rep = $derived(id === CUSTOM_REP_ID ? custom : REPERTOIRES.find((r) => r.id === id));
+
+  // ---------- „Co hrají hráči tvé úrovně“ (#/trenink/repertoar/<id>?uroven) a trénink jedné varianty (?varianta=<id>) ----------
+  const query = $derived(new URLSearchParams(route.path.split('?')[1] ?? ''));
+  const levelView = $derived(query.has('uroven'));
+  const wantLine = $derived(query.get('varianta'));
+  /** pokrytí odpovědí: repertoáry, které se učíš, a Moje varianty */
+  const coverLines = $derived(activeReps.flatMap((r) => r.lines));
 
   // ---------- opakování s rozestupy (Leitnerovy krabičky) ----------
   interface Card {
@@ -124,13 +132,18 @@
     }
   });
 
+  /** varianta vybraná odkazem (?varianta=…) – zahraje se jednou, pak běží opakování podle plánu */
+  let forced: string | null = null;
+
   function nextLine() {
     if (!rep) return;
     const due = rep.lines.filter(isDue);
     // nejdřív opakování, pak nové
     const reviews = due.filter((l) => cards[l.id]);
     const pickFrom = reviews.length ? reviews : due;
-    line = pickFrom[0] ?? null;
+    const pick = forced ? rep.lines.find((l) => l.id === forced) : undefined;
+    forced = null;
+    line = pick ?? pickFrom[0] ?? null;
     if (!line) return;
     isNew = !cards[line.id];
     ply = 0;
@@ -202,8 +215,9 @@
     if (ok) sound.good();
   }
 
-  // jen při změně repertoáru – nextLine sám čte i mění stav, proto untrack
+  // jen při změně repertoáru (nebo odkazu na jednu variantu) – nextLine sám čte i mění stav, proto untrack
   $effect(() => {
+    forced = wantLine;
     if (rep) untrack(nextLine);
   });
 
@@ -237,6 +251,17 @@
         </span>
       </a>
     {/each}
+
+    <h2 class="own">Co hrají hráči tvé úrovně</h2>
+    <p class="muted small">
+      Jaké odpovědi na tvůj repertoár opravdu přicházejí v partiích hráčů tvé síly, které v repertoáru nemáš a na jaké
+      pasti soupeři často skočí.
+    </p>
+    <div class="level-links">
+      {#each activeReps as r (r.id)}
+        {#if r.lines.length}<a class="button" href="#/trenink/repertoar/{r.id}?uroven">{r.name}</a>{/if}
+      {/each}
+    </div>
 
     <h2 class="own">Moje varianty</h2>
     {#if flash}<p class="card good-text" role="status">{flash}</p>{/if}
@@ -326,6 +351,20 @@
       {/if}
     {/if}
   </section>
+{:else if levelView}
+  <section class="list">
+    <a class="back" href="#/trenink/repertoar/{rep.id}">← {rep.name}</a>
+    <h1>Co hrají hráči tvé úrovně</h1>
+    <p class="muted">
+      Kde v repertoáru „{rep.name}“ mají soupeři na výběr, co z toho opravdu hrají a jak se ti pak daří. Odpovědi, které
+      v repertoáru nemáš, si můžeš rovnou přidat.
+    </p>
+    {#if rep.lines.length}
+      <LevelBook {rep} cover={coverLines} />
+    {:else}
+      <p class="muted small">Zatím tu nemáš žádnou variantu.</p>
+    {/if}
+  </section>
 {:else}
   <section class="trainer-op">
     <div class="board-col">
@@ -341,6 +380,7 @@
     <div class="side">
       <a class="back" href="#/trenink/repertoar">← Repertoáry</a>
       <h1>{rep.name}</h1>
+      {#if rep.lines.length}<a class="level-link small" href="#/trenink/repertoar/{rep.id}?uroven">Co hrají hráči tvé úrovně →</a>{/if}
       {#if !rep.lines.length}
         <div class="card">
           <h2>Zatím tu nic není</h2>
@@ -379,6 +419,14 @@
 {/if}
 
 <style>
+  .level-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .level-link {
+    justify-self: start;
+  }
   .own {
     margin: 1.2rem 0 0.2rem;
     font-size: 1.1rem;
