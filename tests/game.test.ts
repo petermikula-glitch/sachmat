@@ -6,6 +6,7 @@ import {
   CLOCKS,
   clockFor,
   fmtClock,
+  putMoveTime,
   buildPositions,
   movePairs,
   moveLabel,
@@ -42,6 +43,27 @@ describe('hodiny', () => {
     expect(clockFor('none')).toBeUndefined();
     expect(clockFor('1+0')).toBeUndefined();
     expect(CLOCKS.map((c) => c.id)).toEqual(['none', '5+3', '10+5', '15+10', '30+0']);
+  });
+});
+
+describe('čas nad tahem', () => {
+  it('zapíše čas na místo půltahu a tahy soupeře vyplní null', () => {
+    const t: (number | null)[] = [];
+    putMoveTime(t, 0, 1200);
+    expect(t).toEqual([1200]);
+    putMoveTime(t, 2, 800);
+    expect(t).toEqual([1200, null, 800]);
+    putMoveTime(t, 4, null);
+    expect(t).toEqual([1200, null, 800, null, null]);
+  });
+  it('po vrácení tahu zahodí časy tahů, které už v partii nejsou', () => {
+    const t: (number | null)[] = [1200, null, 800, null, 950];
+    putMoveTime(t, 2, 300);
+    expect(t).toEqual([1200, null, 300]);
+    // černý: první vlastní tah je půltah 1
+    const b: (number | null)[] = [];
+    putMoveTime(b, 1, 500);
+    expect(b).toEqual([null, 500]);
   });
 });
 

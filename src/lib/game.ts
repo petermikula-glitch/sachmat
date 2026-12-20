@@ -71,6 +71,16 @@ export const fmtClock = (ms: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
+/**
+ * Zapíše čas nad tahem na půltahu `i` (ms; null = neměřeno). Pole se přitom srovná s partií:
+ * časy tahů, které se mezitím vrátily, se zahodí a přeskočené půltahy (tahy soupeře) dostanou null.
+ */
+export function putMoveTime(times: (number | null)[], i: number, ms: number | null) {
+  if (times.length > i) times.splice(i);
+  while (times.length < i) times.push(null);
+  times[i] = ms;
+}
+
 // ---------- pozice a zápis ----------
 
 /** Všechny pozice partie, tahy česky a poslední tah ke každé pozici; `chess` drží celou historii (opakování pozic). */

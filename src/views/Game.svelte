@@ -14,6 +14,7 @@
   import GameExtras from '../components/GameExtras.svelte';
   import { CoachTasks } from '../lib/coachTasks.svelte';
   import { CoachFeed, type CoachMsg } from '../lib/coachFeed.svelte';
+  import { GameClock, MoveTimer } from '../lib/gameClock.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
   import EvalBar from '../components/EvalBar.svelte';
@@ -41,11 +42,12 @@
   import WalkPanel from '../components/WalkPanel.svelte';
   import { reviewGameFull } from '../lib/review';
   import { addMistakes } from '../lib/training.svelte';
-  import { MAX_MOVE_MS, hastyNudge } from '../lib/tempo';
+  import { hastyNudge } from '../lib/tempo';
   import {
     START,
     loadGame,
     clockFor,
+    putMoveTime,
     buildPositions,
     moveLabel as labelMove,
     undoTarget,
@@ -101,9 +103,7 @@
 
   // ---------- hodiny (jen naostro) ----------
   let newClock = $state(settings.realClock ?? '15+10');
-  /** můj zbývající čas v ms (běží jen, když jsem na tahu a aplikace je vidět) */
-  let myMs = $state(0);
-  let oppMs = $state(0);
+  const clock = new GameClock();
   /** průchod dohranou partií s trenérem */
   let walk = $state(false);
   /** naostro: průběh rozboru celé partie [hotovo, celkem] */
@@ -171,37 +171,17 @@
   const myTurn = $derived(turn === game.myColor && !game.result && busy === 'none' && !guard);
 
   // ---- čas na tah: kolik chyb vzniká ze spěchu ----
-  /** kdy jsem přišel na tah (ms); 0 = neměří se */
-  let turnStartAt = 0;
-  let hiddenAt = 0;
-  $effect(() => {
+  const moveTimer = new MoveTimer(() => {
     // nový půltah (nebo vrácení tahu) a jsem na tahu → začíná se měřit znovu
     void game.moves.length;
-    turnStartAt = turn === game.myColor && !game.result ? Date.now() : 0;
-  });
-  $effect(() => {
-    // čas, kdy aplikace není vidět, se do přemýšlení nepočítá
-    const onVis = () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (hiddenAt) {
-        if (turnStartAt) turnStartAt += Date.now() - hiddenAt;
-        hiddenAt = 0;
-      }
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    return turn === game.myColor && !game.result;
   });
   /** kolikrát už trenér v této partii řekl „zpomal“ */
   let hastyCount = 0;
   function stampMoveTime() {
-    const i = game.moves.length - 1;
     // pozor: přiřazení vrací obyčejné pole, ne reaktivní – zapisovat se musí přes game.times
     game.times ??= [];
-    const t = game.times;
-    if (t.length > i) t.splice(i);
-    while (t.length < i) t.push(null);
-    t[i] = turnStartAt ? Math.min(Date.now() - turnStartAt, MAX_MOVE_MS) : null;
-    turnStartAt = 0;
+    putMoveTime(game.times, game.moves.length - 1, moveTimer.take());
   }
   const orientation = $derived<'white' | 'black'>(
     (game.myColor === 'w') !== flipped ? 'white' : 'black',
@@ -294,8 +274,8 @@
       // naostro: žádný rozbor během hry – trenér se podívá až po partii
       game.reviews[game.moves.length - 1] = null;
       if (game.clock) {
-        myMs += game.clock.inc;
-        game.clock.me = myMs;
+        clock.myMs += game.clock.inc;
+        game.clock.me = clock.myMs;
       }
       save();
       if (!checkEnd()) await engineMove(r.chess.fen());
@@ -408,10 +388,9 @@
       game.reviews[game.moves.length - 1] = null;
       if (game.clock) {
         // soupeř „přemýšlí“ úměrně zbývajícímu času, ale na čas neprohrává
-        const used = (oppMs / 35) * (0.5 + Math.random());
-        oppMs = Math.max(15_000, oppMs - used) + game.clock.inc;
-        game.clock.opp = oppMs;
-        game.clock.me = myMs;
+        clock.opponentMoved(game.clock.inc);
+        game.clock.opp = clock.oppMs;
+        game.clock.me = clock.myMs;
       }
       if (r.chess.inCheck()) sound.check();
       else if (r.move.captured) sound.capture();
@@ -835,7 +814,7 @@
       settings.realClock = newClock;
       saveSettings();
     }
-    const clock = mode === 'real' ? clockFor(newClock) : undefined;
+    const ck = mode === 'real' ? clockFor(newClock) : undefined;
     reviewSignal.cancelled = true;
     reviewProgress = null;
     reviewFailed = false;
@@ -852,10 +831,9 @@
       result: null,
       tips: [],
       counted: false,
-      ...(clock ? { clock } : {}),
+      ...(ck ? { clock: ck } : {}),
     };
-    myMs = game.clock?.me ?? 0;
-    oppMs = game.clock?.opp ?? 0;
+    clock.set(game.clock);
     feed.messages = [];
     clearPopups();
     gameNo++;
@@ -934,8 +912,7 @@
       showNew = true;
       return;
     }
-    myMs = game.clock?.me ?? 0;
-    oppMs = game.clock?.opp ?? 0;
+    clock.set(game.clock);
     if (game.result && game.mode === 'real' && !game.reviewed) void runFullReview();
     else if (game.result) void computeEvals();
     if (!game.result) {
@@ -952,34 +929,17 @@
   });
 
   // Hodiny naostro: běží jen na mém tahu a jen když je aplikace vidět (telefonát partii neprohraje).
-  $effect(() => {
-    if (!game.clock || game.result || showNew || turn !== game.myColor || busy !== 'none' || !game.moves.length) return;
-    let last = performance.now();
-    let sinceSave = 0;
-    const t = setInterval(() => {
-      const now = performance.now();
-      const dt = now - last;
-      last = now;
-      if (document.hidden || dt > 2000) return;
-      myMs -= dt;
-      sinceSave += dt;
-      if (myMs <= 0) {
-        myMs = 0;
-        if (game.clock) game.clock.me = 0;
-        engine.cancelAll();
-        finish('Prohrál jsi na čas.', 'loss');
-        return;
-      }
-      // stav hodin držíme v partii průběžně; na disk se ukládá jednou za 5 s a při každém tahu
-      if (game.clock) game.clock.me = myMs;
-      if (sinceSave > 5000) {
-        sinceSave = 0;
-        save();
-      }
-    }, 250);
-    // Úklid jen zastaví tikání. Čas se tu nezapisuje: úklidová funkce vidí hodnoty z doby před změnou,
-    // takže by po pádu praporku (nebo po tahu s přídavkem) vrátila do partie starý čas.
-    return () => clearInterval(t);
+  clock.run(() => !!game.clock && !game.result && !showNew && turn === game.myColor && busy === 'none' && !!game.moves.length, {
+    // stav hodin držíme v partii průběžně; na disk se ukládá jednou za 5 s a při každém tahu
+    tick: (ms) => {
+      if (game.clock) game.clock.me = ms;
+    },
+    save,
+    flag: () => {
+      if (game.clock) game.clock.me = 0;
+      engine.cancelAll();
+      finish('Prohrál jsi na čas.', 'loss');
+    },
   });
 
   // Pojistka proti zaseknutí: je na tahu soupeř a nic se nepočítá → po chvilce táhne.
@@ -1050,7 +1010,7 @@
       </div>
     </div>
     {#if real && game.clock}
-      <GameClocks {myMs} {oppMs} myTurn={turn === game.myColor} over={!!game.result} />
+      <GameClocks myMs={clock.myMs} oppMs={clock.oppMs} myTurn={turn === game.myColor} over={!!game.result} />
     {/if}
     {#if engineDown && !game.result}
       <div class="engine-down" role="alert">
