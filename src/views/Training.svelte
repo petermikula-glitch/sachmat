@@ -11,6 +11,7 @@
   import { LESSONS } from '../content/curriculum';
   import { weakestTheme } from '../lib/plan';
   import { fastShare } from '../lib/tempo';
+  import { own } from '../lib/ownEndgames.svelte';
   import { todaySteps } from '../lib/todayPlan.svelte';
   import { PUZZLE_TOTAL_TEXT } from '../content/puzzles';
 
@@ -20,6 +21,8 @@
   const coursePassed = $derived(courseProgress(LESSONS, course).passed);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
   const weak = $derived(weakestTheme(themeStats));
+  /** koncovky nalezené ve vlastních partiích, které hráč ještě nezkusil */
+  const ownNew = $derived(own.items.filter((e) => e.tries === 0).length);
 
   interface Tile {
     href: string;
@@ -93,7 +96,7 @@
       pick: () => (egSolved < ENDGAMES.length ? '#/trenink/koncovky' : '#/trenink/repertoar'),
       tiles: () => [
         { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
-        { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: `zvládnuto ${egSolved}/${ENDGAMES.length}` },
+        { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: ownNew ? `${ownNew} z tvých partií · ${egSolved}/${ENDGAMES.length}` : `zvládnuto ${egSolved}/${ENDGAMES.length}` },
         { href: '#/trenink/technika', icon: 'trophy', title: 'Technika', sub: 'dotáhni výhru' },
       ],
     },
