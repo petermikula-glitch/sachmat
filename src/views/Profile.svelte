@@ -8,6 +8,7 @@
   import HelpsCard from '../components/HelpsCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
+  import { course } from '../lib/course.svelte';
   import { fastShare, FAST_MS } from '../lib/tempo';
   import { critSummary, critSummaryText } from '../lib/critical';
   import { precheckSummary } from '../lib/precheck';
@@ -114,6 +115,7 @@
           ? ' Odhad je zatím hrubý, zpřesní se s dalšími partiemi a úlohami.'
           : ' Odhad vychází z tvých partií, úloh a vstupního testu; je orientační.'}
     </p>
+    <p class="small"><a href="#/kurz/test">{course.diagnosis ? 'Prověřit úroveň testem znovu' : 'Prověřit úroveň vstupním testem'} →</a></p>
   </div>
 
   <div class="card">
