@@ -770,6 +770,60 @@ async function doSync(pull: boolean): Promise<boolean> {
   return changedLocal;
 }
 
+/**
+ * Klíče, jejichž změny ještě nejsou na serveru (porovnání s otisky z poslední synchronizace).
+ * Prázdné pole = všechno je odeslané. Při vypnuté synchronizaci jsou neodeslaná všechna data.
+ */
+export function unsyncedKeys(): string[] {
+  const m = meta();
+  return syncKeys().filter((k) => {
+    const v = kv.getItem(k);
+    return v !== null && (!m.enabled || hash(v) !== m.hashes[k]);
+  });
+}
+
+/** Přihlášené zařízení má synchronizaci vždy zapnutou (data účtu mají být všude aktuální). */
+export function ensureAccountSync() {
+  if (!identity()?.login) return;
+  const m = meta();
+  if (m.enabled) return;
+  saveMeta({ ...m, enabled: true });
+}
+
+/** Volby jen pro toto zařízení, které se při „nahradit daty z účtu“ nemažou. */
+const DEVICE_ONLY = new Set(['sachmat.build', 'sachmat.installHint', 'sachmat.pushOff', 'sachmat.seenVersion']);
+
+/**
+ * Přihlásí toto zařízení k účtu: převezme identitu, zapne synchronizaci a stáhne data účtu.
+ * `replace` = místní data se nejdřív smažou (kromě voleb tohoto zařízení), `merge` = sloučí se s účtem
+ * stejně jako při propojení kódem. Vrací, jestli se stažení povedlo (jinak se dotáhne při dalším spuštění).
+ */
+export async function adoptAccount(
+  session: { id: string; name: string; login: string; token: string },
+  mode: 'merge' | 'replace',
+): Promise<boolean> {
+  if (mode === 'replace') for (const k of kv.keys()) if (k.startsWith('sachmat.') && !DEVICE_ONLY.has(k)) kv.removeItem(k);
+  // základy počítadel patřily jinému hráči
+  kv.removeItem(BASES);
+  kv.setItem('sachmat.online', JSON.stringify({ id: session.id, name: session.name, token: session.token, login: session.login }));
+  // prázdné otisky = místní data se berou jako změněná a sloučí se s daty účtu
+  saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });
+  let ok = true;
+  try {
+    await syncNow();
+  } catch {
+    ok = false;
+  }
+  // nastavení přišlo s účtem; úvodní průvodce se na přihlášeném zařízení už neukazuje
+  try {
+    const st = JSON.parse(kv.getItem('sachmat.settings') ?? '{}');
+    if (!st.onboarded) kv.setItem('sachmat.settings', JSON.stringify({ ...st, onboarded: true }));
+  } catch {
+    kv.setItem('sachmat.settings', JSON.stringify({ onboarded: true }));
+  }
+  return ok;
+}
+
 /** Zapne synchronizaci na tomto zařízení (případně založí identitu) a odešle data. */
 export async function enableSync(): Promise<boolean> {
   if (!identity()) await register('Hráč');

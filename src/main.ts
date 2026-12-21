@@ -3,7 +3,7 @@ import '@fontsource-variable/fraunces/wght.css';
 import './app.css';
 import { initPwa } from './lib/pwa.svelte';
 import { initPush, warmUp } from './lib/online';
-import { initialSync, startAutoSync, mergeValue } from './lib/sync';
+import { initialSync, startAutoSync, mergeValue, ensureAccountSync } from './lib/sync';
 import { kvInit, kvFlush, autoSnapshot } from './lib/kv';
 import { watchErrors } from './lib/report';
 
@@ -20,6 +20,8 @@ navigator.storage?.persist?.().catch(() => {});
 await kvInit(mergeValue);
 // před obnovením stránky musí doběhnout zápisy na pozadí
 const reload = () => void kvFlush().then(() => location.reload());
+// přihlášené zařízení se synchronizuje vždy (data účtu mají být aktuální na každém zařízení)
+ensureAccountSync();
 await initialSync(reload);
 const { default: App } = await import('./App.svelte');
 mount(App, { target: document.getElementById('app')! });

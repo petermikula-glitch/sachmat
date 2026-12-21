@@ -16,6 +16,27 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.18',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Účet a přihlášení',
+        text: 'Založ si účet (jméno a heslo) a otevři svoje data na jakémkoli zařízení – stačí se přihlásit. Postup, statistiky, chyby i nastavení se načtou a dál se samy synchronizují. Účet je dobrovolný, bez něj aplikace funguje jako dřív. Najdeš ho nahoře v Nastavení.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Zapomenuté heslo',
+        text: 'Při založení účtu dostaneš záchranný kód. Ulož si ho – když zapomeneš heslo, nastavíš si s ním nové.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Hraní na cizím počítači',
+        text: 'Na půjčeném počítači se na konci odhlas: data aplikace z něj zmizí, v účtu zůstanou. Na novém zařízení se dá přihlásit hned v úvodním průvodci.',
+        href: '#/nastaveni',
+      },
+    ],
+  },
+  {
     version: '0.17',
     date: 'prosinec 2026',
     items: [

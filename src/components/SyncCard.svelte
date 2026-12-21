@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte';
   import { syncEnabled, lastSync, syncNow, enableSync, disableSync, createLinkCode, claimLinkCode } from '../lib/sync';
   import { identity } from '../lib/online';
+  import { account } from '../lib/account.svelte';
 
   let enabled = $state(syncEnabled());
   let last = $state(lastSync());
@@ -14,6 +15,13 @@
   let showJoin = $state(false);
   let now = $state(Date.now());
   const timer = setInterval(() => (now = Date.now()), 1000);
+  // založení účtu na téže obrazovce (karta Účet) synchronizaci zapne – ukázat to hned
+  $effect(() => {
+    if (account.login) {
+      enabled = syncEnabled();
+      last = lastSync();
+    }
+  });
   onDestroy(() => clearInterval(timer));
 
   const left = $derived(link ? Math.max(0, new Date(link.expiresAt).getTime() - now) : 0);
@@ -95,6 +103,13 @@
     </p>
   {/if}
 
+  {#if !account.login}
+    <p class="hint small">
+      💡 Jednodušší je <button class="link" onclick={() => document.getElementById('ucet')?.scrollIntoView({ behavior: 'smooth' })}>účet</button>
+      (nahoře v Nastavení): na jiném zařízení se jen přihlásíš jménem a heslem, bez opisování kódu.
+    </p>
+  {/if}
+
   {#if link && left > 0}
     <div class="code-box" role="status">
       <p>Na druhém zařízení otevři <strong>Nastavení → Mám kód z jiného zařízení</strong> a zadej:</p>
@@ -137,10 +152,25 @@
 
   {#if msg}<p class="good-text small" role="status">{msg}</p>{/if}
   {#if err}<p class="bad-text small" role="alert">{err}</p>{/if}
-  {#if enabled}<button class="link small" onclick={turnOff}>Vypnout synchronizaci na tomto zařízení</button>{/if}
+  {#if enabled && account.login}
+    <p class="muted small">Na zařízení přihlášeném k účtu je synchronizace zapnutá vždy.</p>
+  {:else if enabled}<button class="link small" onclick={turnOff}>Vypnout synchronizaci na tomto zařízení</button>{/if}
 </div>
 
 <style>
+  .hint {
+    background: var(--panel-2);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+    margin: 0.5rem 0 0;
+  }
+  .hint .link {
+    display: inline;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding: 0;
+    font-size: inherit;
+  }
   .code-box {
     background: var(--panel-2);
     border-radius: var(--radius);
