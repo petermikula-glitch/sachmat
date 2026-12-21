@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { BOOK, PARTS, type Block } from '../content/book';
+  import Illustration from '../components/Illustration.svelte';
   import { QUIZZES } from '../content/quizzes';
   import { FAMOUS_GAMES } from '../content/games';
   import { GLOSSARY } from '../content/glossary';
@@ -122,7 +123,11 @@
       </a>
     </div>
     {#each PARTS as part}
-      <h2 class="part">{part.title}</h2>
+      <!-- obálka oddílu jen doprovází nadpis (čtečka ji přeskočí) -->
+      <div class="part-head">
+        <h2 class="part">{part.title}</h2>
+        <span class="part-art"><Illustration name={part.art} size={72} decorative /></span>
+      </div>
       <ol>
         {#each part.ids.map((cid) => BOOK.find((c) => c.id === cid)).filter((c) => !!c) as c}
           <li>
@@ -284,10 +289,24 @@
   .small {
     font-size: 0.85rem;
   }
+  .part-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 1.2rem 0 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
   .part {
     font-size: 1rem;
     color: var(--muted);
-    margin: 1.4rem 0 0.4rem;
+    margin: 0 0 0.4rem;
+  }
+  .part-art {
+    flex: none;
+    max-width: 48%;
+    display: flex;
+    justify-content: flex-end;
   }
   .extras {
     display: grid;

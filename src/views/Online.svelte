@@ -314,6 +314,15 @@
         </ol>
         <p class="muted small">Rating se počítá z dokončených online partií (Elo). Otazník = zatím málo partií.</p>
       </div>
+    {:else if !offline && !loading}
+      <!-- prázdný stav: přátelé = hráči, se kterými už byla odehraná online partie -->
+      <div class="card empty-card friends-empty">
+        <Illustration name="prazdne-pratele" size={96} alt="Dvě židle u stolku s rozehranou šachovnicí" />
+        <span>
+          <strong>Zatím tu nikoho nemáš</strong>
+          <span class="muted small">Založ partii níž a pošli kamarádovi odkaz nebo kód. Kdo s tebou jednou odehraje partii, objeví se tu i se skóre a žebříčkem.</span>
+        </span>
+      </div>
     {/if}
 
     <div class="card" id="nova-partie">
@@ -456,6 +465,15 @@
             </li>
           {/each}
         </ul>
+      </div>
+    {:else if friends.length && !offline}
+      <!-- prázdný stav zápasů a turnajů – jen když už jsou přátelé, koho pozvat (nováček vidí jen kartu výš) -->
+      <div class="card empty-card events-empty">
+        <Illustration name="prazdne-turnaj" size={96} alt="Stůl se šachovnicí, pohárem a zvonkem" />
+        <span>
+          <strong>Zatím žádný zápas ani turnaj</strong>
+          <span class="muted small">Zápas na více partií nebo turnaj každý s každým založíš v kartě Nová partie (Formát).</span>
+        </span>
       </div>
     {/if}
 
@@ -604,12 +622,14 @@
   .err {
     color: var(--bad);
   }
-  .offline-card {
+  .offline-card,
+  .empty-card {
     display: flex;
     align-items: center;
     gap: 0.9rem;
   }
-  .offline-card > span {
+  .offline-card > span,
+  .empty-card > span {
     display: grid;
     gap: 0.2rem;
   }

@@ -28,7 +28,7 @@ export default defineConfig({
       // stránka se neobnovuje uprostřed práce. Proto 'prompt' – nový service worker čeká, dokud mu aplikace neřekne.
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icons/*.png', 'icons/*.svg'],
+      includeAssets: ['icons/*.png'],
       manifest: {
         id: '/',
         name: 'Šachmat – můj trenér',
@@ -47,8 +47,7 @@ export default defineConfig({
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          // vektorová ikona (iOS 26 / Safari 26 umí SVG ikony na ploše)
-          { src: '/icons/icon-full.svg', sizes: 'any', type: 'image/svg+xml' },
+          // ikony vznikají z design/ilustrace/ikona.png skriptem scripts/build-icons.mjs (dřívější vektorový král skončil)
         ],
       },
       workbox: {

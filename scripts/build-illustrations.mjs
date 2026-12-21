@@ -1,5 +1,6 @@
 // Ilustrace aplikace: zdrojové PNG z design/ilustrace/ (průhledné pozadí, viz docs/zadani-ilustraci.md a -2.md)
 //   - ilu-<jméno>.png → velké ilustrace, WebP <jméno>-240/480 (na šířku 320/640),
+//   - kurz-*, kniha-*, prazdne-*.png → velké ilustrace pod celým jménem (obálky úrovní Kurzu, oddílů Knížky, prázdné stavy),
 //   - chyba-*, uroven-*, milnik-*.png → malé ikony (typy chyb, odznaky úrovní, medaile), WebP <celé jméno>-64/128/192,
 // do public/ilustrace/<jméno>-<šířka>.webp + seznam rozměrů src/content/illustrations.ts.
 // Co dělá s každým obrázkem:
@@ -25,7 +26,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 const files = readdirSync(SRC)
-  .filter((f) => /^(ilu|chyba|uroven|milnik)-[a-z0-9-]+\.png$/.test(f))
+  .filter((f) => /^(ilu|kurz|kniha|prazdne|chyba|uroven|milnik)-[a-z0-9-]+\.png$/.test(f))
   .sort();
 const manifest = {};
 let total = 0;
@@ -34,8 +35,8 @@ let iconTotal = 0;
 for (const f of files) {
   const prefix = f.split('-')[0];
   const icon = ICON_PREFIXES.includes(prefix);
-  // velké ilustrace bez předpony „ilu-“ (jak byly), ikony s celým jménem (chyba-sach, uroven-3, milnik-serie-7)
-  const name = icon ? f.slice(0, -4) : f.slice(4, -4);
+  // ilustrace z první sady bez předpony „ilu-“ (jak byly), ostatní s celým jménem (kurz-1, chyba-sach, milnik-serie-7)
+  const name = prefix === 'ilu' ? f.slice(4, -4) : f.slice(0, -4);
   const { data, info } = await sharp(`${SRC}/${f}`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: W, height: H } = info;
   let x0 = W,

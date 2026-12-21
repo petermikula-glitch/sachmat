@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { NO_FILTER, PAGE_SIZE, type ListFilter } from '../lib/archiveList';
+  import Illustration from '../components/Illustration.svelte';
 
   // Filtr, hledání a počet zobrazených partií přežijí otevření partie a návrat do seznamu.
   const view = $state<ListFilter & { shown: number }>({ ...NO_FILTER, shown: PAGE_SIZE });
@@ -143,9 +144,12 @@
       · <a href="#/trenink/import">Načíst z Lichess / Chess.com</a>
     </p>
     {#if !archive.length}
-      <div class="card">
-        <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů) – nebo sem zadej partii hranou jinde.</p>
-        <a class="button primary" href="#/hra">Zahrát partii</a>
+      <div class="card empty">
+        <Illustration name="prazdne-archiv" size={104} alt="Prázdný stolek se zavřeným zápisníkem partií a tužkou" />
+        <span>
+          <p>Zatím tu nic není. Partie se sem uloží sama, jakmile ji dohraješ (aspoň 5 tahů) – nebo sem zadej partii hranou jinde.</p>
+          <a class="button primary" href="#/hra">Zahrát partii</a>
+        </span>
       </div>
     {:else}
       {#if archive.length >= FILTER_FROM}
@@ -318,6 +322,14 @@
 {/if}
 
 <style>
+  .empty {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .empty p {
+    margin: 0 0 0.6rem;
+  }
   .filters {
     display: grid;
     grid-template-columns: 1fr 1fr;
