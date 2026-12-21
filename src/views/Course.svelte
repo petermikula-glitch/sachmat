@@ -6,6 +6,7 @@
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import EvalQuiz from '../components/EvalQuiz.svelte';
   import Icon from '../components/Icon.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import { LESSONS, LEVELS, type Lesson } from '../content/curriculum';
   import { loadPuzzles, type Puzzle } from '../content/puzzles';
   import { loadPositions, pickFresh, type EvalPosition } from '../content/positions';
@@ -312,8 +313,12 @@
       {@const passedIn = inLevel.filter((l) => course.lessons[l.id]?.status === 'passed').length}
       <details class="level" open={lv.level === (cur?.level ?? 1)}>
       <summary>
-        <h2 class="sec">Úroveň {lv.level}: {lv.title} <span class="muted small">({lv.rating[0]}–{lv.rating[1]})</span></h2>
-        <span class="muted small">{passedIn} / {inLevel.length} splněno</span>
+        <!-- obálka úrovně jen doprovází nadpis (čtečka ji přeskočí) -->
+        <span class="lv-art"><Illustration name={`kurz-${lv.level}`} size={72} decorative /></span>
+        <span class="lv-txt">
+          <h2 class="sec">Úroveň {lv.level}: {lv.title} <span class="muted small">({lv.rating[0]}–{lv.rating[1]})</span></h2>
+          <span class="muted small">{passedIn} / {inLevel.length} splněno</span>
+        </span>
       </summary>
       <p class="muted small">{lv.desc}</p>
       <ol class="lessons">
@@ -517,9 +522,8 @@
     cursor: pointer;
     list-style: none;
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.2rem 0.6rem;
+    align-items: center;
+    gap: 0.2rem 0.75rem;
     padding: 0.4rem 0;
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
   }
@@ -530,6 +534,20 @@
     content: '▾';
     margin-left: auto;
     color: var(--muted);
+  }
+  /* pevná šířka sloupce s obálkou: nadpisy všech tří úrovní začínají pod sebou */
+  .lv-art {
+    flex: none;
+    width: 8rem;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lv-txt {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
   }
   .level[open] > summary::after {
     transform: rotate(180deg);

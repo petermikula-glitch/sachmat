@@ -47,7 +47,9 @@ function data(theme: 'light' | 'dark' = 'light') {
 
 async function shot(page: Page, name: string) {
   if (!process.env.SHOT_DIR) return;
-  await page.waitForTimeout(300);
+  // obrázky se načítají líně – na snímku celé stránky mají být všechny
+  await page.evaluate(() => document.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((i) => (i.loading = 'eager')));
+  await page.waitForTimeout(600);
   await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true });
 }
 

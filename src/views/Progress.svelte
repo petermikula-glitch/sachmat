@@ -4,6 +4,7 @@
   import { stats, today, streak } from '../lib/store.svelte';
   import { history, themeStats, drill, mistakes, endgameProgress, addDays, kindLog, kindTotals } from '../lib/training.svelte';
   import { KIND_INFO, type MistakeKind } from '../lib/coach';
+  import KindIcon from '../components/KindIcon.svelte';
   import { THEME } from '../content/themes';
   import { ENDGAMES } from '../content/endgames';
   import { thinking, journal } from '../lib/memory.svelte';
@@ -231,7 +232,7 @@
       <ul class="themes kinds">
         {#each kinds as k}
           <li>
-            <a href={KIND_INFO[k.kind].drill}>{KIND_INFO[k.kind].label}</a>
+            <a class="kl" href={KIND_INFO[k.kind].drill}><KindIcon kind={k.kind} size={28} /><span>{KIND_INFO[k.kind].label}</span></a>
             <span class="bar warnbar" style:--w={`${(k.n / kindMax) * 100}%`} aria-hidden="true"></span>
             <span class="num">{k.n}×</span>
           </li>
@@ -381,6 +382,11 @@
   }
   .kinds a {
     color: inherit;
+  }
+  .kl {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .warnbar {
     background: linear-gradient(to right, var(--warn) var(--w), var(--panel-2) var(--w)) !important;

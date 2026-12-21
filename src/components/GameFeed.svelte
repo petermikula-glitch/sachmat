@@ -2,7 +2,8 @@
   // Slova trenéra vedle šachovnice: rozbor právě prohlíženého tahu a pod ním seznam rad (od nejnovější).
   import CoachText from './CoachText.svelte';
   import HumanShare from './HumanShare.svelte';
-  import { CLASS_LABEL, type MoveReview } from '../lib/coach';
+  import { CLASS_LABEL, KIND_INFO, type MoveReview } from '../lib/coach';
+  import KindIcon from './KindIcon.svelte';
   import type { CoachMsg } from '../lib/coachFeed.svelte';
 
   let {
@@ -29,6 +30,9 @@
 {#if review}
   <article class="msg {review.cls === 'best' || review.cls === 'good' ? 'good' : review.cls === 'ok' ? 'coach' : 'warn'}">
     <h3>{review.san} – {review.only ? 'Skvělý tah!' : CLASS_LABEL[review.cls]}</h3>
+    {#if review.kind && (review.cls === 'mistake' || review.cls === 'blunder')}
+      <p class="kind"><KindIcon kind={review.kind} size={28} /><span>{KIND_INFO[review.kind].label}</span></p>
+    {/if}
     {#each review.lines as l}<CoachText text={l} />{/each}
     {#if review.bestSan && review.cls !== 'best'}
       <p class="muted">Nejlepší pokračování: <CoachText tag="span" text={review.bestLine.join(' ')} /></p>
@@ -67,6 +71,13 @@
   }
   .msg :global(p) {
     margin: 0.2rem 0;
+  }
+  .msg .kind {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+    font-size: 0.92rem;
   }
   .msg.good {
     border-color: var(--good);

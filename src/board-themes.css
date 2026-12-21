@@ -72,3 +72,16 @@
 .board-wrap[data-pieces='mpchess'] piece.bishop.black { background-image: url('/pieces/mpchess/bB.svg'); }
 .board-wrap[data-pieces='mpchess'] piece.knight.black { background-image: url('/pieces/mpchess/bN.svg'); }
 .board-wrap[data-pieces='mpchess'] piece.pawn.black { background-image: url('/pieces/mpchess/bP.svg'); }
+/* Ilustrované (ve stylu ilustrací aplikace; zdroje design/figury, převod scripts/build-pieces.mjs) */
+.board-wrap[data-pieces='ilustrovane'] piece.king.white { background-image: url('/pieces/ilustrovane/wK.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.queen.white { background-image: url('/pieces/ilustrovane/wQ.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.rook.white { background-image: url('/pieces/ilustrovane/wR.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.bishop.white { background-image: url('/pieces/ilustrovane/wB.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.knight.white { background-image: url('/pieces/ilustrovane/wN.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.pawn.white { background-image: url('/pieces/ilustrovane/wP.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.king.black { background-image: url('/pieces/ilustrovane/bK.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.queen.black { background-image: url('/pieces/ilustrovane/bQ.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.rook.black { background-image: url('/pieces/ilustrovane/bR.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.bishop.black { background-image: url('/pieces/ilustrovane/bB.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.knight.black { background-image: url('/pieces/ilustrovane/bN.webp'); }
+.board-wrap[data-pieces='ilustrovane'] piece.pawn.black { background-image: url('/pieces/ilustrovane/bP.webp'); }

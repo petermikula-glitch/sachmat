@@ -5,6 +5,7 @@
   import { effectNumbers, suggestExercise, MIN_GAMES, MIN_USE_DAYS, VERDICT_TEXT } from '../lib/effect';
   import { availableMonths } from '../lib/coachProgress.svelte';
   import { monthName } from '../lib/monthReport';
+  import KindIcon from './KindIcon.svelte';
 
   const rows = $derived(effectNow());
   const helps = $derived(rows.filter((r) => r.verdict === 'helps').slice(0, 3));
@@ -12,6 +13,7 @@
   const flat = $derived(rows.filter((r) => r.verdict === 'no-effect' || r.verdict === 'unclear').slice(0, 4));
   const fewGames = $derived(rows.filter((r) => r.verdict === 'no-data' && r.reason === 'games'));
   const fewUses = $derived(rows.filter((r) => r.verdict === 'no-data' && r.reason === 'uses'));
+  const topKind = $derived(topKindsNow()[0]);
   const suggestion = $derived(suggestExercise(rows, topKindsNow(), hasUsed));
   const lastMonth = $derived(availableMonths()[0]);
   const names = (xs: { label: string }[]) => xs.map((x) => x.label).join(', ');
@@ -60,7 +62,9 @@
 
   {#if suggestion}
     <p class="suggest small">
-      <strong>Návrh:</strong> {suggestion.text} <a href={suggestion.href}>Vyzkoušet →</a>
+      <!-- návrh míří na nejčastější chybu z partií: její obrázek vedle textu, který ji jmenuje -->
+      {#if topKind}<KindIcon kind={topKind} size={36} />{/if}
+      <span><strong>Návrh:</strong> {suggestion.text} <a href={suggestion.href}>Vyzkoušet →</a></span>
     </p>
   {/if}
 
@@ -104,6 +108,9 @@
     font-weight: 600;
   }
   .suggest {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
     margin-top: 0.8rem;
     padding: 0.55rem 0.7rem;
     border-radius: var(--radius);

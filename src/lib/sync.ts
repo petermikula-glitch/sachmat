@@ -9,6 +9,7 @@ import { mergeReplays } from './replay';
 import { mergeGate, type GateState } from './tilt';
 import { mergeResults as mergeMasterPlans } from './masterPlanResults';
 import { mergeDefend } from './defend';
+import { mergeSeen as mergeMilestonesSeen } from './milestones';
 import { isSignedOut, noteResponse, clearSignedOut } from './signedOut';
 
 const META = 'sachmat.sync';
@@ -571,6 +572,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.tiltStats':
     case 'sachmat.usage':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
+    case 'sachmat.milestonesSeen':
+      // medaile, o kterých hráč už ví: sjednocení (ohlášená medaile se na druhém zařízení znovu neohlásí)
+      return mergeMilestonesSeen(a, b);
     case 'sachmat.monthSeen':
       // měsíční zpráva, kterou hráč už viděl („YYYY-MM“): platí pozdější měsíc
       return typeof a === 'string' && typeof b === 'string' ? (a > b ? a : b) : undefined;

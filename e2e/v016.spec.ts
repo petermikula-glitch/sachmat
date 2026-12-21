@@ -137,7 +137,8 @@ test('profil: přenos tréninku do partií a měsíční plán', async ({ page }
   await expect(row.locator('td.better')).toBeVisible();
   await expect(row).toContainText('45');
 
-  const plan = page.locator('.card', { hasText: 'Měsíční plán' });
+  // podle nadpisu – „Splněný měsíční plán“ je i medaile v kartě Milníky
+  const plan = page.locator('.card', { has: page.getByRole('heading', { name: 'Měsíční plán', exact: true }) });
   await expect(plan).toContainText('Návrh: Koncovky');
   await plan.getByRole('button', { name: 'Začít měsíční plán' }).click();
   await expect(plan).toContainText('týden 1 ze 4');

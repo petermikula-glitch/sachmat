@@ -2,6 +2,7 @@
   // Profil: měsíční plán (jedno zaměření na čtyři týdny) a „Projevuje se trénink v partiích?“.
   import { today } from '../lib/store.svelte';
   import { KIND_INFO } from '../lib/coach';
+  import KindIcon from './KindIcon.svelte';
   import { cycle, proposeCycle, beginProposedCycle, cancelCycle, transferNow } from '../lib/teacher.svelte';
   import { cycleWeek, cycleWeekText, cycleVerdict, transferReliable, CYCLE_DAYS, daysBetween } from '../lib/teacher';
 
@@ -61,7 +62,7 @@
       <tbody>
         {#each reliable as r (r.kind)}
           <tr>
-            <th>{KIND_INFO[r.kind].label}</th>
+            <th><span class="kl"><KindIcon kind={r.kind} size={24} />{KIND_INFO[r.kind].label}</span></th>
             <td>{cz1(r.before)}</td>
             <td class:better={r.trend < 0} class:worse={r.trend > 0}>{cz1(r.now)} {r.trend < 0 ? '↓' : r.trend > 0 ? '↑' : '→'}</td>
             <td>{r.trained}</td>
@@ -128,6 +129,11 @@
   }
   td {
     white-space: nowrap;
+  }
+  .kl {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
   }
   .better {
     color: var(--good, #2e9d57);

@@ -6,6 +6,9 @@
   import TeacherCards from '../components/TeacherCards.svelte';
   import StructuresCard from '../components/StructuresCard.svelte';
   import HelpsCard from '../components/HelpsCard.svelte';
+  import MilestonesCard from '../components/MilestonesCard.svelte';
+  import KindIcon from '../components/KindIcon.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { course } from '../lib/course.svelte';
@@ -16,7 +19,7 @@
   import { precheckStats, tiltStats } from '../lib/attention.svelte';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
-  import { estimateRating, tierOf, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { estimateRating, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -89,9 +92,12 @@
   </header>
 
   <div class="card level">
-    <p class="muted small">Aktuální úroveň</p>
     <div class="lv">
-      <h2>{tier.name}</h2>
+      <Illustration name={tierBadge(tier.index)} size={68} decorative />
+      <div class="lvname">
+        <p class="muted small">Aktuální úroveň</p>
+        <h2>{tier.name}</h2>
+      </div>
       <div class="rt" aria-label="Odhad síly {est.rating}">
         <strong>≈ {est.rating}</strong>
         {#if ratingDelta !== null && Math.abs(ratingDelta) >= 10}
@@ -118,6 +124,8 @@
     <p class="small"><a href="#/kurz/test">{course.diagnosis ? 'Prověřit úroveň testem znovu' : 'Prověřit úroveň vstupním testem'} →</a></p>
   </div>
 
+  <MilestonesCard />
+
   <div class="card">
     <h2>Jak se vyvíjíš</h2>
     <p>{verdict(tr)}</p>
@@ -139,7 +147,7 @@
     {/if}
     {#if haste}
       <p class="haste">
-        <span aria-hidden="true">⏱</span>
+        <KindIcon kind="spech" size={32} />
         <span>
           <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
           {haste.pct >= 50
@@ -348,14 +356,20 @@
   }
   .lv {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     gap: 0.75rem;
-    flex-wrap: wrap;
+  }
+  .lvname {
+    flex: 1;
+    min-width: 0;
+  }
+  .lvname p {
+    margin: 0;
   }
   .lv h2 {
     font-family: var(--font-display);
-    font-size: 1.7rem;
+    font-size: 1.5rem;
+    line-height: 1.15;
   }
   .rt {
     display: grid;

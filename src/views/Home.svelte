@@ -11,7 +11,9 @@
   import { planProgress, PLAN_LENGTHS, type PlanLength } from '../lib/plan';
   import { todayPlan, startSession, session } from '../lib/todayPlan.svelte';
   import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
-  import { estimateRating, tierOf } from '../lib/level';
+  import { estimateRating, tierOf, tierBadge } from '../lib/level';
+  import { initMilestones, newMilestones, markMilestonesSeen } from '../lib/milestonesState.svelte';
+  import { milestoneImage } from '../lib/milestones';
   import InstallCard from '../components/InstallCard.svelte';
   import JournalCard from '../components/JournalCard.svelte';
   import Icon from '../components/Icon.svelte';
@@ -76,7 +78,13 @@
   evaluateHelp();
   /** měsíc, za který je nepřečtená měsíční zpráva (jen v prvních dnech nového měsíce) */
   const monthReport = $derived(monthNoticeNow());
-  const notice = $derived<'games' | 'help' | 'report' | 'month' | 'cycle' | 'retest' | null>(
+  // medaile: při prvním spuštění se dřív získané neohlašují zpětně (viz firstRunSeen)
+  initMilestones();
+  const medals = $derived(newMilestones());
+  const moreMedals = (n: number) => (n <= 0 ? '' : n === 1 ? 'Přibyla i jedna další. ' : n < 5 ? `Přibyly i ${n} další. ` : `Přibylo i ${n} dalších. `);
+  // pořadí: nové partie, pomoc, zprávy (týden, měsíc), nová medaile (jedním ťuknutím pryč, proto před dlouhodobými
+  // výzvami), konec měsíčního plánu, kontrolní test
+  const notice = $derived<'games' | 'help' | 'report' | 'month' | 'medal' | 'cycle' | 'retest' | null>(
     importState.fresh
       ? 'games'
       : help.notice
@@ -85,7 +93,9 @@
           ? 'report'
           : monthReport
             ? 'month'
-            : cycleDue(cycle.current, today())
+            : medals.length
+              ? 'medal'
+              : cycleDue(cycle.current, today())
               ? 'cycle'
               : retestDue(course, today())
                 ? 'retest'
@@ -115,7 +125,7 @@
         <Icon name="flame" size={18} />
         {days ? `${days} ${days === 1 ? 'den' : days < 5 ? 'dny' : 'dní'} v řadě` : 'Začni dnes sérii tréninku'}
       </span>
-      <a class="lvl" href="#/profil">Úroveň: <strong>{tier.name}</strong> →</a>
+      <a class="lvl" href="#/profil"><Illustration name={tierBadge(tier.index)} size={24} decorative />Úroveň: <strong>{tier.name}</strong> →</a>
     </div>
     <div class="ring" title="Dnešní plán">
       <svg viewBox="0 0 80 80" width="76" height="76" role="img" aria-label="Dnešní plán splněn na {Math.round(progress * 100)} %">
@@ -262,6 +272,19 @@
           {#if n.kind === 'up'}<button class="small-btn primary" onclick={undoHelpNotice}>Vrátit pomoc</button>{/if}
           {#if n.kind === 'real'}<a class="button small-btn primary" href="#/hra" onclick={dismissHelpNotice}>Hrát naostro</a>{/if}
           <button class="small-btn" onclick={dismissHelpNotice}>{n.kind === 'down' ? 'Rozumím' : 'Teď ne'}</button>
+        </span>
+      </span>
+    </div>
+  {:else if notice === 'medal' && medals[0]}
+    {@const m = medals[0]}
+    <div class="card resume medal-notice" role="status">
+      <Illustration name={milestoneImage(m.id)} size={56} decorative />
+      <span class="grow">
+        <strong>Nová medaile: {m.title}</strong>
+        <span class="muted small">{moreMedals(medals.length - 1)}Všechny medaile najdeš v profilu.</span>
+        <span class="row">
+          <a class="button small-btn primary" href="#/profil" onclick={() => markMilestonesSeen()}>Zobrazit v profilu</a>
+          <button class="small-btn" onclick={() => markMilestonesSeen()}>Rozumím</button>
         </span>
       </span>
     </div>
@@ -587,7 +610,11 @@
   .account-notice .ico {
     color: var(--warn);
   }
+  .medal-notice {
+    border-left-color: var(--c-orange);
+  }
   .help-notice .row,
+  .medal-notice .row,
   .account-notice .row {
     display: flex;
     flex-wrap: wrap;

@@ -92,7 +92,7 @@ export interface Settings {
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';
-export type PieceSet = 'cburnett' | 'merida' | 'chessnut' | 'fantasy' | 'mpchess';
+export type PieceSet = 'cburnett' | 'merida' | 'chessnut' | 'fantasy' | 'mpchess' | 'ilustrovane';
 
 export interface Stats {
   games: number;

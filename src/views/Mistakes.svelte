@@ -7,6 +7,7 @@
   import CoachText from '../components/CoachText.svelte';
   import { engine, type Analysis } from '../lib/engine';
   import { CLASS_LABEL, KIND_INFO } from '../lib/coach';
+  import KindIcon from '../components/KindIcon.svelte';
   import { cz, parseUci, tryMove, winPct } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { today } from '../lib/store.svelte';
@@ -228,7 +229,7 @@
         {:else}
           <p class={status === 'ok' ? 'good-text' : 'bad-text'}><strong>{verdict}</strong></p>
           <p>Minule jsi zahrál <strong>{current.playedSan}</strong> ({CLASS_LABEL[current.cls].toLowerCase()}).</p>
-          {#if current.kind}<p class="small"><span class="chip">Proč: {KIND_INFO[current.kind].label.toLowerCase()}</span> {KIND_INFO[current.kind].tip}</p>{/if}
+          {#if current.kind}<p class="small why"><KindIcon kind={current.kind} size={32} /><span><span class="chip">Proč: {KIND_INFO[current.kind].label.toLowerCase()}</span> {KIND_INFO[current.kind].tip}</span></p>{/if}
           {#each current.lines as l}<CoachText text={l} />{/each}
           {#if current.bestLine.length}
             <p class="muted small">Nejlepší pokračování: <CoachText tag="span" text={current.bestLine.join(' ')} /></p>
@@ -244,6 +245,11 @@
 {/if}
 
 <style>
+  .why {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+  }
   .narrow {
     max-width: 40rem;
     margin: 0 auto;

@@ -1,5 +1,8 @@
-// Ilustrace aplikace: zdrojové PNG z design/ilustrace/ (ilu-<jméno>.png, průhledné pozadí, viz docs/zadani-ilustraci.md)
-// → WebP ve dvou šířkách do public/ilustrace/<jméno>-<šířka>.webp + seznam rozměrů src/content/illustrations.ts.
+// Ilustrace aplikace: zdrojové PNG z design/ilustrace/ (průhledné pozadí, viz docs/zadani-ilustraci.md a -2.md)
+//   - ilu-<jméno>.png → velké ilustrace, WebP <jméno>-240/480 (na šířku 320/640),
+//   - kurz-*, kniha-*, prazdne-*.png → velké ilustrace pod celým jménem (obálky úrovní Kurzu, oddílů Knížky, prázdné stavy),
+//   - chyba-*, uroven-*, milnik-*.png → malé ikony (typy chyb, odznaky úrovní, medaile), WebP <celé jméno>-64/128/192,
+// do public/ilustrace/<jméno>-<šířka>.webp + seznam rozměrů src/content/illustrations.ts.
 // Co dělá s každým obrázkem:
 //   - průhlednost: alfa ≥ 248 → 255 (generátor kreslí „skoro neprůhledně“, ~99 %), alfa ≤ 4 → 0 (neviditelný šum),
 //   - ořízne prázdný okraj podle průhlednosti a nechá kolem motivu ~6 % volného místa,
@@ -13,6 +16,9 @@ const OUT = 'public/ilustrace';
 const MANIFEST = 'src/content/illustrations.ts';
 /** šířky výstupu v px: čtverec / na šířku (malá pro telefon, větší pro velké displeje a 3× hustotu) */
 const WIDTHS = { square: [240, 480], wide: [320, 640] };
+/** malé ikony (24–72 px na obrazovce): 1×, 2× a 3× hustota pro velikost kolem 64 px */
+const ICON_WIDTHS = [64, 128, 192];
+const ICON_PREFIXES = ['chyba', 'uroven', 'milnik'];
 const PAD = 0.06;
 const QUALITY = 78;
 
@@ -20,13 +26,17 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 const files = readdirSync(SRC)
-  .filter((f) => /^ilu-[a-z-]+\.png$/.test(f))
+  .filter((f) => /^(ilu|kurz|kniha|prazdne|chyba|uroven|milnik)-[a-z0-9-]+\.png$/.test(f))
   .sort();
 const manifest = {};
 let total = 0;
+let iconTotal = 0;
 
 for (const f of files) {
-  const name = f.slice(4, -4);
+  const prefix = f.split('-')[0];
+  const icon = ICON_PREFIXES.includes(prefix);
+  // ilustrace z první sady bez předpony „ilu-“ (jak byly), ostatní s celým jménem (kurz-1, chyba-sach, milnik-serie-7)
+  const name = prefix === 'ilu' ? f.slice(4, -4) : f.slice(0, -4);
   const { data, info } = await sharp(`${SRC}/${f}`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: W, height: H } = info;
   let x0 = W,
@@ -68,7 +78,7 @@ for (const f of files) {
     .png()
     .toBuffer();
 
-  const widths = wide ? WIDTHS.wide : WIDTHS.square;
+  const widths = icon ? ICON_WIDTHS : wide ? WIDTHS.wide : WIDTHS.square;
   for (const w of widths) {
     const out = `${OUT}/${name}-${w}.webp`;
     await sharp(canvas)
@@ -77,6 +87,7 @@ for (const f of files) {
       .toFile(out);
     const size = statSync(out).size;
     total += size;
+    if (icon) iconTotal += size;
     console.log(`${out.padEnd(40)} ${(size / 1024).toFixed(1).padStart(5)} kB`);
   }
   manifest[name] = { w: cw, h: ch, widths };
@@ -91,4 +102,4 @@ writeFileSync(
     `// ratio = šířka / výška oříznutého obrázku, widths = šířky souborů public/ilustrace/<jméno>-<šířka>.webp\n` +
     `export const ILLUSTRATIONS = {\n${entries}\n} as const;\n\nexport type IllustrationName = keyof typeof ILLUSTRATIONS;\n`,
 );
-console.log(`celkem ${files.length} obrázků, ${(total / 1024).toFixed(0)} kB → ${OUT}, ${MANIFEST}`);
+console.log(`celkem ${files.length} obrázků, ${(total / 1024).toFixed(0)} kB (z toho ikony ${(iconTotal / 1024).toFixed(0)} kB) → ${OUT}, ${MANIFEST}`);
