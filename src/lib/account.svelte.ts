@@ -4,6 +4,8 @@
 import { kv, kvFlush, wipeAll } from './kv';
 import { ApiError, identity, register, disablePush } from './online';
 import { adoptAccount, enableSync, pushOnly, settleSync, syncNow, unsyncedKeys } from './sync';
+import { noteResponse, onSignedOut, clearSignedOut, isSignedOut } from './signedOut';
+import type { DeviceInfo } from './devices';
 
 import { hasProgress } from './accountRules';
 export { formatRecoveryCode, normalizeLogin, loginProblem, passwordProblem, normalizePassword, recoveryFileText } from './accountRules';
@@ -16,6 +18,8 @@ export interface Session {
   token: string;
   /** jen po obnově hesla: nový záchranný kód */
   recoveryCode?: string;
+  /** přihlášení dočasným heslem od správce – hráč si má zvolit vlastní */
+  mustChangePassword?: boolean;
 }
 
 /**
@@ -24,10 +28,19 @@ export interface Session {
  * ke stejnému účtu se sloučí, k jinému účtu se smažou. `otherDevices` = kolik dalších zařízení je
  * připojeno ke stejným datům (propojení kódem nebo přihlášení).
  */
-export const account = $state<{ login: string | null; expired: boolean; otherDevices: number }>({
-  login: identity()?.login ?? null,
-  expired: false,
+// Úvodní synchronizace běží dřív, než se tento modul načte – odhlášení mohla zjistit už ona.
+export const account = $state<{ login: string | null; expired: boolean; otherDevices: number; mustChangePassword: boolean }>({
+  login: isSignedOut() ? null : (identity()?.login ?? null),
+  expired: isSignedOut(),
   otherDevices: 0,
+  mustChangePassword: !!identity()?.mustChangePassword,
+});
+
+// Server odpověděl 401 (úvodní synchronizace, Online, upozornění…) → zařízení je odhlášené odjinud.
+onSignedOut((on) => {
+  if (!on) return;
+  account.login = null;
+  account.expired = true;
 });
 
 /** „ještě 1 další zařízení“, „ještě 2 další zařízení“, „ještě 5 dalších zařízení“ (s tvarem slovesa). */
@@ -57,8 +70,20 @@ async function request<T>(path: string, body?: unknown, token: string | null | u
     throw new ApiError(0, 'Nejsi připojený k internetu.');
   }
   const data = await res.json().catch(() => ({}));
+  noteResponse(res.status, token, identity());
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   return data as T;
+}
+
+/** Uloží (nebo smaže) příznak „zvol si vlastní heslo“ v identitě zařízení. */
+function saveMustChange(on: boolean) {
+  account.mustChangePassword = on;
+  const me = identity();
+  if (!me || !!me.mustChangePassword === on) return;
+  const next = { ...me };
+  if (on) next.mustChangePassword = true;
+  else delete next.mustChangePassword;
+  kv.setItem('sachmat.online', JSON.stringify(next));
 }
 
 function saveLogin(login: string | null) {
@@ -78,17 +103,13 @@ export async function refreshAccount(): Promise<void> {
     return;
   }
   try {
-    const r = await request<{ login: string | null; otherDevices?: number }>('account');
+    const r = await request<{ login: string | null; otherDevices?: number; mustChangePassword?: boolean }>('account');
     if (r.login !== (identity()?.login ?? null)) saveLogin(r.login);
     account.otherDevices = r.otherDevices ?? 0;
     account.expired = false;
-  } catch (e) {
-    // token zařízení už neplatí (odhlášeno z jiného zařízení) → nabídnout nové přihlášení
-    if (e instanceof ApiError && e.status === 401 && identity()?.login) {
-      account.login = null;
-      account.expired = true;
-    }
-    /* bez připojení zůstává, co víme */
+    saveMustChange(!!r.mustChangePassword);
+  } catch {
+    // token zařízení už neplatí (401) → account.expired nastaví onSignedOut; bez připojení zůstává, co víme
   }
 }
 
@@ -160,6 +181,7 @@ export async function finishLogin(s: Session, mode: 'merge' | 'replace'): Promis
   await adoptAccount(s, mode);
   account.login = s.login;
   account.expired = false;
+  saveMustChange(!!s.mustChangePassword);
   await kvFlush();
   // zpátky na úvod (data jsou jiná – rozdělaná obrazovka by nedávala smysl)
   location.replace(location.pathname + '#/');
@@ -169,6 +191,45 @@ export async function finishLogin(s: Session, mode: 'merge' | 'replace'): Promis
 /** Změna hesla; `logoutOthers` = odhlásit ostatní zařízení (toto zůstane přihlášené i s upozorněními). */
 export async function changePassword(currentPassword: string, newPassword: string, logoutOthers: boolean): Promise<void> {
   await request('account/password', { currentPassword, newPassword, logoutOthers, endpoint: await pushEndpoint() });
+  saveMustChange(false);
+}
+
+/** Přihlášená zařízení účtu (toto je první). */
+export async function listDevices(): Promise<DeviceInfo[]> {
+  return (await request<{ devices: DeviceInfo[] }>('account/devices')).devices;
+}
+
+/** Odhlásí jedno jiné zařízení (s heslem, stejně jako „Odhlásit všechna ostatní“). */
+export async function logoutDevice(id: string, password: string): Promise<void> {
+  await request(`account/devices/${encodeURIComponent(id)}/logout`, { password });
+}
+
+/**
+ * Smaže účet i všechna data na serveru (jméno účtu jako potvrzení, heslo) a pak všechna data z tohoto zařízení.
+ * Nejde to vrátit.
+ */
+export async function deleteAccount(login: string, password: string): Promise<void> {
+  await request('account/delete', { login, password });
+  await wipeHere();
+}
+
+/**
+ * „Smazat všechna data“ v Nastavení – nejdřív na serveru: zařízení s účtem se jen odhlásí (účet zůstává),
+ * hráč bez účtu se smaže celý (když nemá další propojená zařízení, jinak se odhlásí jen toto).
+ * Vrací false, když server nebyl k zastižení (data na serveru pak zůstanou).
+ */
+export async function forgetOnServer(): Promise<boolean> {
+  if (!identity()) return true;
+  try {
+    if (await pushEndpoint()) await disablePush().catch(() => {});
+    await request('player/forget', {});
+    return true;
+  } catch (e) {
+    // token už neplatí (odhlášeno, smazáno) → na serveru nic nezbývá
+    return e instanceof ApiError && e.status === 401;
+  } finally {
+    await settleSync();
+  }
 }
 
 export async function newRecoveryCode(password: string): Promise<string> {
@@ -219,6 +280,7 @@ export async function logoutHere(): Promise<void> {
 async function wipeDevice(): Promise<void> {
   await settleSync();
   await wipeAll();
+  clearSignedOut();
   account.login = null;
   account.expired = false;
   location.replace(location.pathname + '#/');

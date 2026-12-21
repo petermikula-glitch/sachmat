@@ -1,5 +1,6 @@
 // Klient pro online partie (volá Netlify Function /api/*).
 import { setBadgePart } from './badge';
+import { noteResponse } from './signedOut';
 
 export interface OnlinePlayer {
   id: string;
@@ -206,6 +207,8 @@ export interface Identity {
   token: string;
   /** jméno účtu, když je zařízení přihlášené k účtu (jinak chybí) */
   login?: string;
+  /** přihlášeno dočasným heslem od správce – hráč si má zvolit vlastní */
+  mustChangePassword?: boolean;
 }
 
 const KEY = 'sachmat.online';
@@ -239,6 +242,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(0, 'Nejsi připojený k internetu.');
   }
+  // 401 na zařízení přihlášeném k účtu = odhlášeno odjinud (upozornění na úvodu, viz signedOut.ts)
+  noteResponse(res.status, me?.token, identity());
   const data = await res.json().catch((e) => {
     // Požadavek zrušený až při čtení odpovědi (hlavičky už dorazily) je pořád zrušený požadavek –
     // ne prázdná odpověď. Čekání na tah soupeře se ruší po každém vlastním tahu.

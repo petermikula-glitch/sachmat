@@ -9,6 +9,7 @@ import { mergeReplays } from './replay';
 import { mergeGate, type GateState } from './tilt';
 import { mergeResults as mergeMasterPlans } from './masterPlanResults';
 import { mergeDefend } from './defend';
+import { isSignedOut, noteResponse, clearSignedOut } from './signedOut';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -103,6 +104,8 @@ async function call<T>(path: string, init: RequestInit = {}, token = identity()?
     throw new ApiError(0, 'Nejsi připojený k internetu.');
   }
   const data = await res.json().catch(() => ({}));
+  // 401 na přihlášeném zařízení: odhlášeno odjinud → upozornění na úvodu a konec dalších pokusů o synchronizaci
+  noteResponse(res.status, token, identity());
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   return data as T;
 }
@@ -681,7 +684,8 @@ function readBases(): Record<string, string> {
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
   const token = identity()?.token;
-  if (!m.enabled || !token) return false;
+  // zařízení odhlášené odjinud: token neplatí, další pokusy nemají smysl (do nového přihlášení)
+  if (!m.enabled || !token || isSignedOut()) return false;
   const gen = generation;
   /** identita se mezitím nezměnila (jinak skončit a nic nezapisovat) */
   const alive = () => gen === generation;
@@ -858,6 +862,8 @@ export async function adoptAccount(
 ): Promise<boolean> {
   // rozběhnutá synchronizace patří ke staré identitě: doběhnout (nebo ji zneplatnit) dřív, než se cokoli změní
   await settleSync();
+  // nový token: zařízení už není odhlášené
+  clearSignedOut();
   const same = identity()?.id === session.id;
   if (mode === 'replace') for (const k of kv.keys()) if (k.startsWith('sachmat.') && !DEVICE_ONLY.has(k)) kv.removeItem(k);
   kv.setItem('sachmat.online', JSON.stringify({ id: session.id, name: session.name, token: session.token, login: session.login }));
@@ -929,6 +935,7 @@ export async function claimLinkCode(code: string): Promise<void> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   await settleSync();
+  clearSignedOut();
   kv.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
   // prázdné otisky = všechna místní data se berou jako změněná a sloučí se s daty z druhého zařízení
   saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });

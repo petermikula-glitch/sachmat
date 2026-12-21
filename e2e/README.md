@@ -24,6 +24,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `online.spec.ts` | **se serverem:** online partie dvou hráčů – pozvání kódem i odkazem, tahy naživo u soupeře, hodiny, odmítnutá remíza, vzdání, mat, výsledek v seznamu partií, u přátel, v žebříčku, v historii a archivu; odveta s prohozenými barvami; tah mimo pořadí a nepovolený tah; divák |
 | `sync.spec.ts` | **se serverem:** propojení zařízení kódem (jednorázový), data z prvního zařízení na druhém a změna zpět; odstraněná chyba se nevrací; změny téže položky na obou zařízeních se sloučí |
 | `account.spec.ts` | **se serverem:** účet – založení v Nastavení (záchranný kód s „Mám ho uložený“, otisk hesla v databázi), přihlášení na prázdném zařízení z úvodního průvodce (špatné heslo, „Zapomněl jsem heslo“ se záchranným kódem, data účtu hned po přihlášení), změna na druhém zařízení doputuje na první, odhlášení smaže data zařízení a zneplatní jeho token; přihlášení na zařízení s jinými daty: „Přidat do účtu“ / „Nahradit daty z účtu“ / zrušení; odhlášení bez spojení s varováním o neodeslaných změnách |
+| `account-admin.spec.ts` | **se serverem:** seznam přihlášených zařízení na dvou zařízeních („Toto zařízení“, odhlášení jiného zařízení s heslem), odhlášené zařízení při dalším spuštění ukáže upozornění na úvodu a synchronizace se dál nezkouší („Přihlásit se“, „Smazat data“), hráč bez účtu upozornění nedostane; smazání účtu (potvrzení jménem a heslem, data na serveru i v zařízení zmizí); správa hráčů `#/sprava` (špatný a správný klíč, hledání, obnova hesla → přihlášení dočasným heslem, vynucená změna hesla, dočasné heslo podruhé neplatí) (snímky obrazovky: `SHOT_DIR=…`) |
 | `coach.spec.ts` | **se serverem:** přístupový kód k AI trenérovi (špatný / správný) a otázka k pozici s průběžně vypisovanou odpovědí |
 | `duel.spec.ts` | souboj v úlohách dvou hráčů (pozvání odkazem, přerušení a pokračování, výsledek soupeře až po odevzdání, vítěz); hlášení problému na server |
 | `v014.spec.ts` | čas na tah, rada k přestávce, uspěchané chyby v profilu, kontrolní test, týdenní zpráva trenéra, obsah hlášení problému |
@@ -60,7 +61,7 @@ proměnná `E2E_API` – běžný náhled ani produkce se nemění). Oba servery
   **vlastní hráče** – všechno v API patří hráči. Nepočítej proto s prázdnou databází ani s tím, že kód partie
   nebo přezdívka jsou jediné; ptej se na „moje“ data.
 - Nic neodchází ven a nejsou potřeba žádné klíče: upozornění (web-push) se jen zapisují, AI trenér odpovídá
-  pevným textem. Náhrady jsou v `tests/support/` a sdílí je i `tests/api.test.ts`.
+  pevným textem. Klíč správce (`ADMIN_KEY` pro `#/sprava`) je pevný testovací – `ADMIN_KEY` v `e2e/api/constants.ts`. Náhrady jsou v `tests/support/` a sdílí je i `tests/api.test.ts`.
 - Pomocné adresy jen pro testy: `/__e2e/health`, `/__e2e/sql` (dotaz do databáze), `/__e2e/push` (co by se
   odeslalo jako upozornění), `/__e2e/ai` (dotazy pro AI trenéra). Z testů se volají pomůckami níže.
 

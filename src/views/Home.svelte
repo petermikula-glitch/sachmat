@@ -22,6 +22,7 @@
   import { HELP_LEVELS, cycleDue } from '../lib/teacher';
   import { monthNoticeNow } from '../lib/coachProgress.svelte';
   import { monthName } from '../lib/monthReport';
+  import { account, wipeHere } from '../lib/account.svelte';
 
   const days = $derived(streak());
   const R = 34;
@@ -83,6 +84,13 @@
                 : null,
   );
   let moreOpen = $state(false);
+  /** zařízení odhlášené odjinud: smazat z něj data (cizí počítač) */
+  let wiping = $state(false);
+  async function wipeSignedOut() {
+    if (!confirm('Smazat z tohoto zařízení všechna data aplikace? V účtu zůstane, co se do něj stihlo uložit.')) return;
+    wiping = true;
+    await wipeHere();
+  }
   const minutesLeft = $derived(steps.filter((s) => s.done < s.goal).reduce((a, s) => a + s.minutes, 0));
 
   const greeting = (() => {
@@ -118,6 +126,29 @@
       </svg>
     </div>
   </header>
+
+  {#if account.expired}
+    <div class="card resume account-notice" role="alert">
+      <span class="ico"><Icon name="shield" size={24} /></span>
+      <span class="grow">
+        <strong>Toto zařízení bylo odhlášeno.</strong>
+        <span class="muted small">Přihlas se znovu, nebo smaž data z tohoto zařízení.</span>
+        <span class="row">
+          <a class="button small-btn primary" href="#/nastaveni">Přihlásit se</a>
+          <button class="small-btn" onclick={wipeSignedOut} disabled={wiping}>{wiping ? 'Mažu…' : 'Smazat data'}</button>
+        </span>
+      </span>
+    </div>
+  {:else if account.login && account.mustChangePassword}
+    <a class="card resume account-notice" href="#/nastaveni">
+      <span class="ico"><Icon name="shield" size={24} /></span>
+      <span class="grow">
+        <strong>Zvol si vlastní heslo</strong>
+        <span class="muted small">Přihlásil ses dočasným heslem od správce. Nastav si nové v Nastavení → Účet.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {/if}
 
   <InstallCard />
 
@@ -488,7 +519,14 @@
   .resume {
     border-left: 4px solid var(--accent);
   }
-  .help-notice .row {
+  .account-notice {
+    border-left-color: var(--warn);
+  }
+  .account-notice .ico {
+    color: var(--warn);
+  }
+  .help-notice .row,
+  .account-notice .row {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;

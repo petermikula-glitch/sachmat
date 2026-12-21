@@ -71,11 +71,12 @@
     Replay: () => import('./views/Replay.svelte'),
     MasterPlans: () => import('./views/MasterPlans.svelte'),
     Structures: () => import('./views/Structures.svelte'),
+    Admin: () => import('./views/Admin.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'problem' || section === 'novinky' || section === 'zarizeni' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
+  const navKey = $derived(section === 'problem' || section === 'novinky' || section === 'zarizeni' || section === 'sprava' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -202,6 +203,9 @@
         <Lazy load={V.WhatsNew} />
       {:else if section === 'zarizeni'}
         <Lazy load={V.DeviceCheck} />
+      {:else if section === 'sprava'}
+        <!-- správa hráčů: jen pro správce (klíč ADMIN_KEY), z aplikace se na ni nevede žádný odkaz -->
+        <Lazy load={V.Admin} />
       {:else}
         <Home />
       {/if}

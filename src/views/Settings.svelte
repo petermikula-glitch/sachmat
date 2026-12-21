@@ -3,6 +3,8 @@
   import { checkAiCode } from '../lib/aicoach';
   import SyncCard from '../components/SyncCard.svelte';
   import AccountCard from '../components/AccountCard.svelte';
+  import { forgetOnServer } from '../lib/account.svelte';
+  import { identity } from '../lib/online';
   import PushCard from '../components/PushCard.svelte';
   import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
@@ -120,12 +122,21 @@
     else backupMsg = 'Zálohu se nepodařilo načíst.';
   }
 
-  function resetAll() {
-    if (!confirm('Smazat všechna data (postup, statistiky, rozehranou partii)?')) return;
+  async function resetAll() {
+    const me = identity();
+    const text = me?.login
+      ? `Smazat z tohoto zařízení všechna data (postup, statistiky, rozehranou partii)? Zařízení se odhlásí z účtu „${me.login}“ – účet a data v něm zůstanou (smazat účet jde v kartě Účet).`
+      : me
+        ? 'Smazat všechna data (postup, statistiky, rozehranou partii)? Smaže se i tvoje online přezdívka a data na serveru (pokud je nepoužívá jiné propojené zařízení).'
+        : 'Smazat všechna data (postup, statistiky, rozehranou partii)?';
+    if (!confirm(text)) return;
+    // nejdřív server: hráč bez účtu se smaže, zařízení s účtem se odhlásí (viz forgetOnServer)
+    if (!(await forgetOnServer()) && !confirm('Nepodařilo se spojit se serverem, data na serveru se teď nesmažou. Smazat aspoň data v tomto zařízení?'))
+      return;
     // před smazáním ještě jedna automatická záloha – dá se z ní vrátit (Nastavení → Záloha)
-    void autoSnapshot(Date.now(), true)
-      .then(() => replaceAll({}))
-      .then(() => location.reload());
+    await autoSnapshot(Date.now(), true);
+    await replaceAll({});
+    location.reload();
   }
 </script>
 
