@@ -16,6 +16,20 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.17',
+    date: 'prosinec 2026',
+    items: [
+      { title: 'Rychlý sken', text: 'Pár vteřin na pozici: ťukni na všechny nekryté figury obou stran, nebo na všechny figury, které můžou dát šach či něco sebrat. Trénuje rozhlédnutí po šachovnici před tahem.', href: '#/trenink/sken' },
+      { title: 'Kontrola před tahem', text: 'V rozhodující chvíli partie s trenérem se tah hned nezahraje: nejdřív ukážeš, co by soupeř odpověděl, a trenér řekne, jestli jsi hrozbu viděl. Pak tah zahraješ, nebo vybereš jiný. Jde vypnout v Nastavení.', href: '#/hra' },
+      { title: 'Po prohře nejdřív krátký rozbor', text: 'Po prohrané partii nebo partii se dvěma hrubými chybami tě další partie nepustí hned: nejdřív dvě pozice, nejlépe z právě dohrané partie. Hraní „na vztek“ přidává chyby.', href: '#/hra' },
+      { title: 'Zapiš celou variantu', text: 'V Úlohách můžeš zapnout režim, kdy nejdřív zapíšeš celé řešení i s odpověďmi soupeře a teprve potom hraješ. Aplikace ukáže, ve kterém tahu se tvůj výpočet rozešel se skutečností.', href: '#/ulohy' },
+      { title: 'Jak to skončí?', text: 'Vidíš pozici a vynucenou variantu, ale ne konec. Odhadni, kdo má víc materiálu, jestli je mat a jestli něco visí – a pak se podívej.', href: '#/trenink/propocet/konec' },
+      { title: 'Ubraň horší pozici', text: '48 horších, ale udržitelných pozic proti silnému enginu. Cíl: vydržet, nebo se vyrovnat. Po nezdaru uvidíš, kde se obrana zlomila a co bylo lepší.', href: '#/trenink/obrana' },
+      { title: 'Najdi plán', text: 'Pozice z mistrovské partie a tři plány. Vyber ten pravý, přečti si proč, a pak si projdi, jak to v partii skutečně pokračovalo.', href: '#/trenink/najdi-plan' },
+      { title: 'Moje typické pozice', text: 'Aplikace projde tvoje partie a zjistí, do jakých pěšcových struktur se nejčastěji dostáváš. Ke každé plány pro obě strany, tvoje partie a cvičení.', href: '#/trenink/struktury' },
+    ],
+  },
+  {
     version: '0.16',
     date: 'prosinec 2026',
     items: [
