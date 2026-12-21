@@ -6,6 +6,7 @@ import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
 import { mergeSyncedArchive } from './archivesync';
 import { mergeReplays } from './replay';
+import { mergeGate, type GateState } from './tilt';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -141,6 +142,8 @@ export const COUNTER_KEYS = new Set([
   'sachmat.scan',
   'sachmat.lineend',
   'sachmat.themeDays',
+  'sachmat.precheck',
+  'sachmat.tiltStats',
 ]);
 /** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
 const NOT_COUNTER = /best|rating|streak|record|max/i;
@@ -535,6 +538,8 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.jetu':
     case 'sachmat.fullline':
     case 'sachmat.themeDays':
+    case 'sachmat.precheck':
+    case 'sachmat.tiltStats':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
     case 'sachmat.scan':
     case 'sachmat.lineend': {
@@ -545,6 +550,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       if (Array.isArray(merged.seen)) merged.seen = merged.seen.slice(-300);
       return merged;
     }
+    case 'sachmat.tiltGate':
+      // brána po prohře: platí pozdější vyřešení; rozdělaná brána zůstane, jen když patří k novější partii
+      return isObj(a) && isObj(b) ? mergeGate(a as unknown as GateState, b as unknown as GateState) : undefined;
     case 'sachmat.rules':
       // moje zásady: platí později upravený výběr
       return isObj(a) && isObj(b) ? (str(b.at) > str(a.at) ? b : a) : undefined;

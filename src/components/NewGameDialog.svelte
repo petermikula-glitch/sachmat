@@ -17,6 +17,7 @@
     style = $bindable(),
     clock = $bindable(),
     canCancel,
+    gated = false,
     onstart,
     oncancel,
   }: {
@@ -29,6 +30,8 @@
     clock: string;
     /** je co nechat rozehrané → okno jde zavřít bez nové partie */
     canCancel: boolean;
+    /** po „Začít“ se otevře brána „nejdřív krátký rozbor“ (tilt.ts) – rada k přestávce je pak v ní */
+    gated?: boolean;
     onstart: () => void;
     oncancel: () => void;
   } = $props();
@@ -40,11 +43,16 @@
 <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
   <div class="dialog">
     <h2 id="new-title">Nová partie</h2>
-    {#if tired}
+    {#if tired || gated}
+      <!-- rada k přestávce (fatigue.ts) a brána „nejdřív krátký rozbor“ (tilt.ts) v jednom okénku, ať si neodporují -->
       <div class="tired" role="note">
-        <strong>☕ Chvilku počkej</strong>
-        <p>{tired.text}</p>
-        <a class="button" href="#/trenink/chyby">Projít své chyby</a>
+        <strong>☕ {tired ? 'Chvilku počkej' : 'Nejdřív krátký rozbor'}</strong>
+        {#if tired}<p>{tired.text}</p>{/if}
+        {#if gated}
+          <p>{tired ? '' : 'Po prohře (nebo partii s hrubými chybami) se chyby sčítají. '}Po „Začít“ si nejdřív projdeš dvě krátké pozice z tvých chyb, pak se partie spustí.</p>
+        {:else}
+          <a class="button" href="#/trenink/chyby">Projít své chyby</a>
+        {/if}
       </div>
     {/if}
     {#if rules.active.length || rules.custom}

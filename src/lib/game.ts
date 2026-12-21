@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 import { cz, parseUci, winPct } from './chessutil';
 import { LEVELS } from './engine';
 import type { MoveReview } from './coach';
+import type { PrecheckLog } from './precheck';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -42,6 +43,10 @@ export interface SavedGame {
   guarded?: number;
   /** Moje zásady platné na začátku partie */
   rules?: string[];
+  /** partie s trenérem: kontroly před tahem v této partii (kolik a u kterého půltahu poslední), viz precheck.ts */
+  precheck?: PrecheckLog;
+  /** čas konce partie (ms) – brána „nejdřív krátký rozbor“ (tilt.ts); `at` se mění i po konci (graf, rozbor) */
+  endedAt?: number;
 }
 
 export function loadGame(): SavedGame | null {

@@ -64,7 +64,8 @@ test('týdenní zpráva trenéra se napíše sama a jen jednou; profil ukáže u
 
 test('po dvou prohrách poradí přestávku; partie ukládá čas nad každým tahem', async ({ page }) => {
   test.slow();
-  await seed(page, DATA);
+  // brána „nejdřív krátký rozbor“ by se po těch prohrách otevřela před partií (zkouší ji precheck-tilt.spec.ts)
+  await seed(page, { ...DATA, 'sachmat.settings': { ...DATA['sachmat.settings'], tiltGate: false } });
   await open(page, 'hra');
   await expect(page.locator('.tired')).toContainText('Dvě prohry za sebou');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();

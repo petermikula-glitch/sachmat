@@ -6,7 +6,7 @@
   import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
   import { help, currentHelpLevel, setHelpLevel, setHelpAuto } from '../lib/teacher.svelte';
-  import { HELP_LEVELS } from '../lib/teacher';
+  import { HELP_LEVELS, MAX_HELP } from '../lib/teacher';
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
   import Board from '../components/Board.svelte';
@@ -305,6 +305,19 @@
       „Tady se rozhoduje“ – označit rozhodující chvíle v partii
     </label>
     <span class="muted small">Signál svítí, dokud v posledních 5 partiích chybuješ aspoň ve 30 % rozhodujících chvil; když je zvládáš, trenér ho přestane ukazovat. V partii naostro se neukazuje nikdy.</span>
+    <label class="switch">
+      <input type="checkbox" checked={settings.precheck !== false} onchange={(e) => ((settings.precheck = e.currentTarget.checked), saveSettings())} />
+      „Kontrola před tahem“ – v rozhodující chvíli nejdřív ukázat soupeřovu odpověď
+    </label>
+    <span class="muted small">
+      Než tah v rozhodující chvíli platí, zahraješ za soupeře jeho nejlepší odpověď (nebo řekneš „Nic nebezpečného“) a trenér to posoudí.
+      Nejvýš třikrát za partii s trenérem, dokud rozhodující chvíle nezvládáš. Na míře pomoci „{HELP_LEVELS[MAX_HELP].name}“ se nespouští{settings.precheck !== false && currentHelpLevel() >= MAX_HELP ? ' – teď je proto vypnutá' : ''}.
+    </span>
+    <label class="switch">
+      <input type="checkbox" checked={settings.tiltGate !== false} onchange={(e) => ((settings.tiltGate = e.currentTarget.checked), saveSettings())} />
+      Po prohře nejdřív krátký rozbor, pak další partie
+    </label>
+    <span class="muted small">Když do 15 minut po prohře (nebo po partii se dvěma a více hrubými chybami) začínáš další partii, nejdřív si projdeš dvě pozice z tvých chyb. Online partie s lidmi se nezdržují.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.coachPopup} onchange={saveSettings} />
       Rady trenéra ve vyskakovacím okně (telefon, iPad na výšku)
