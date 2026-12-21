@@ -31,6 +31,7 @@
     ['chessnut', 'Chessnut'],
     ['fantasy', 'Fantasy'],
     ['mpchess', 'MPChess'],
+    ['ilustrovane', 'Ilustrované'],
   ] as const;
   const PREVIEW = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
 
@@ -388,7 +389,7 @@
     <summary><h2>Zdroje a licence</h2></summary>
     <ul class="small">
       <li>Engine: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
-      <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett, GPL-2.0+), „merida“ (Armando H. Marroquin, GPL-2.0+), „chessnut“ (Alexis Luengas, Apache-2.0), „fantasy“ (Maurizio Monge, MIT) a „mpchess“ (Maxime Chupin, GPL-3.0+) – převzaté ze sady Lichess.</li>
+      <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett, GPL-2.0+), „merida“ (Armando H. Marroquin, GPL-2.0+), „chessnut“ (Alexis Luengas, Apache-2.0), „fantasy“ (Maurizio Monge, MIT) a „mpchess“ (Maxime Chupin, GPL-3.0+) – převzaté ze sady Lichess. Figury „Ilustrované“ a ilustrace vznikly pro tuto aplikaci.</li>
       <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
       <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>
       <li>Texty v knížce jsou původní. Vycházejí z klasické šachové literatury, která je volným dílem (Capablanca, Lasker, Nimcovič, Steinitz).</li>
