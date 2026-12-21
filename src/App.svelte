@@ -53,6 +53,7 @@
     Glossary: () => import('./views/Glossary.svelte'),
     Evaluation: () => import('./views/Evaluation.svelte'),
     Technique: () => import('./views/Technique.svelte'),
+    Defend: () => import('./views/Defend.svelte'),
     GuessMove: () => import('./views/GuessMove.svelte'),
     Woodpecker: () => import('./views/Woodpecker.svelte'),
     Course: () => import('./views/Course.svelte'),
@@ -147,6 +148,8 @@
           <Lazy load={V.Evaluation} />
         {:else if parts[1] === 'technika'}
           <Lazy load={V.Technique} />
+        {:else if parts[1] === 'obrana'}
+          <Lazy load={V.Defend} />
         {:else if parts[1] === 'hadej'}
           {#key parts[2]}<Lazy load={V.GuessMove} props={{ id: parts[2] }} />{/key}
         {:else if parts[1] === 'zmena'}

@@ -83,6 +83,8 @@ export interface Settings {
   aiCode?: string;
   /** AI trenér píše týdenní zprávu sám (jednou za týden) */
   weekReportAuto?: boolean;
+  /** úlohy: před řešením zapsat celou variantu (režim „Zapiš celou variantu“) */
+  puzzleLine?: boolean;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';

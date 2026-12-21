@@ -8,6 +8,7 @@ import { mergeSyncedArchive } from './archivesync';
 import { mergeReplays } from './replay';
 import { mergeGate, type GateState } from './tilt';
 import { mergeResults as mergeMasterPlans } from './masterPlanResults';
+import { mergeDefend } from './defend';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -139,6 +140,8 @@ export const COUNTER_KEYS = new Set([
   'sachmat.kindDays',
   'sachmat.jetu',
   'sachmat.fullline',
+  'sachmat.lineCalc',
+  'sachmat.defend',
   'sachmat.changed',
   'sachmat.scan',
   'sachmat.lineend',
@@ -541,6 +544,7 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.changed':
     case 'sachmat.jetu':
     case 'sachmat.fullline':
+    case 'sachmat.lineCalc':
     case 'sachmat.themeDays':
     case 'sachmat.precheck':
     case 'sachmat.tiltStats':
@@ -576,6 +580,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       const cur = current && past.has(str(current.start)) ? null : current;
       return { current: cur, at: [str(a.at), str(b.at)].sort().at(-1) ?? '', past: [...past.values()].sort((x, y) => str((x as Obj).start).localeCompare(str((y as Obj).start))).slice(-12) };
     }
+    case 'sachmat.defend':
+      // „Ubraň horší pozici“: počty pokusů se sečtou, pokusy a viděné pozice se sjednotí (viz defend.ts)
+      return mergeDefend(a, b, base);
     case 'sachmat.replays':
       // „Přehraj si zlom znovu“: pokusy u každého momentu se sečtou (viz replay.ts)
       return mergeReplays(a, b, base);

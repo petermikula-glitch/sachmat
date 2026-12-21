@@ -15,6 +15,9 @@
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { estimateRating, tierOf, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
+  import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
+  import { defendSummary } from '../lib/defend';
 
   snapshotProfile();
 
@@ -164,6 +167,19 @@
       <p class="haste tilt">
         <span aria-hidden="true">☕</span>
         <span><strong>Krátký rozbor po prohře.</strong> {tiltSummary(tiltStats)}</span>
+      </p>
+    {/if}
+    {#if lineCalcStats.total}
+      <!-- úlohy se zapsanou celou variantou: kolik výpočtů sedělo a kde se nejčastěji rozcházejí -->
+      <p class="haste calc">
+        <span aria-hidden="true">✎</span>
+        <span><strong>Propočet celé varianty.</strong> {lineCalcLine(lineCalcStats)}. {lineCalcSummary(lineCalcStats).advice}</span>
+      </p>
+    {/if}
+    {#if defendStats.tries}
+      <p class="haste defend">
+        <span aria-hidden="true">🛡</span>
+        <span><strong>Obrana horších pozic:</strong> {defendSummary(defendStats)}. <a href="#/trenink/obrana">Trénovat</a></span>
       </p>
     {/if}
     {#if logKeys.length >= 3}

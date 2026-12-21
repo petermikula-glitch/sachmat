@@ -3,6 +3,7 @@
 // a teprve potom se dozví, jestli ji viděl správně až do konce.
 import { Chess } from 'chess.js';
 import { parseUci, tryMove } from './chessutil';
+import { normalizeMove } from './owngame';
 
 /** Počet úloh v jednom kole. */
 export const FULLLINE_ROUNDS = 6;
@@ -132,6 +133,64 @@ export function pushMove(fen: string, entered: string[], uci: string, max: numbe
   if (entered.length >= max) return null;
   const next = [...entered, uci];
   return lineFens(fen, next) ? next : null;
+}
+
+/** Dá se variantu ještě prodloužit? (není plná a pozice na jejím konci není mat ani remíza) */
+export function canExtend(fen: string, entered: string[], max: number = FULLLINE_MAX_INPUT): boolean {
+  if (entered.length >= max) return false;
+  const fens = lineFens(fen, entered);
+  if (!fens) return false;
+  try {
+    return !new Chess(fens[fens.length - 1]).isGameOver();
+  } catch {
+    return false;
+  }
+}
+
+export interface TypedLine {
+  /** zadaná varianta prodloužená o přečtené tahy (UCI) */
+  moves: string[];
+  /** kolik tahů se z textu přečetlo */
+  added: number;
+  /** věta pro hráče, když se některý tah přečíst nepodařilo (tahy před ním zůstanou) */
+  error?: string;
+  /** nepřečtený zbytek textu (od chybného tahu) */
+  rest?: string;
+}
+
+/**
+ * Přečte tahy napsané textem (česky i anglicky: „Dxh7+ Kxh7 2.Vh3+“, „1…Jc2+“) a připojí je za zadanou
+ * variantu. Čísla tahů, šachy a značky jako „!“ snese; čte se, dokud tahy dávají smysl.
+ */
+export function parseLineText(fen: string, entered: string[], text: string, max: number = FULLLINE_MAX_INPUT): TypedLine {
+  const fens = lineFens(fen, entered);
+  if (!fens) return { moves: entered, added: 0, error: 'Zadaná varianta není platná.' };
+  const chess = new Chess(fens[fens.length - 1]);
+  const out = [...entered];
+  const tokens = text
+    .replace(/\d+\s*(\.{3}|…|\.)/g, ' ')
+    .split(/[\s,;]+/)
+    .map((t) => t.trim().replace(/^(\.+|…)/, ''))
+    .filter((t) => t && !/^\d+$/.test(t));
+  let added = 0;
+  for (const [i, tok] of tokens.entries()) {
+    const rest = tokens.slice(i).join(' ');
+    if (out.length >= max) return { moves: out, added, rest, error: `Variantu jde zapsat nejvýš na ${max} ${max >= 2 && max <= 4 ? 'půltahy' : 'půltahů'}.` };
+    if (chess.isGameOver()) return { moves: out, added, rest, error: 'Varianta už skončila (mat nebo remíza) – další tahy nejdou zapsat.' };
+    let move;
+    try {
+      move = chess.move(normalizeMove(tok), { strict: false });
+    } catch {
+      move = null;
+    }
+    if (!move) {
+      const who = chess.turn() === fen.split(' ')[1] ? 'tvůj tah' : 'tah soupeře';
+      return { moves: out, added, rest, error: `„${tok}“ tu nejde zahrát (na řadě je ${who}). Zkontroluj zápis.` };
+    }
+    out.push(move.from + move.to + (move.promotion ?? ''));
+    added++;
+  }
+  return { moves: out, added };
 }
 
 // ---------- kontrola ----------

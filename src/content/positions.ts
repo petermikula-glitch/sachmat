@@ -2,6 +2,8 @@
 // eval – klidné pozice ze střední hry na cvičení „Hodnocení pozice“ (cp z pohledu bílého),
 // win / hold – koncovky na cvičení „Technika“ (cp z pohledu strany na tahu).
 
+import { parseDefend, type DefendPosition } from '../lib/defend';
+
 export interface EvalPosition {
   fen: string;
   cp: number;
@@ -36,4 +38,22 @@ export function pickFresh<T>(list: T[], seen: Set<number>, n: number, rnd = Math
   const copy = [...pool];
   while (out.length < n && copy.length) out.push(copy.splice(Math.floor(rnd() * copy.length), 1)[0]);
   return out.map((i) => ({ item: list[i], index: i }));
+}
+
+let defendCache: Promise<DefendPosition[]> | null = null;
+
+/** Pozice pro cvičení „Ubraň horší pozici“ (scripts/build-defend.mjs). Prázdný seznam = nepodařilo se načíst. */
+export function loadDefendPositions(): Promise<DefendPosition[]> {
+  defendCache ??= fetch('/data/defend.json')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((d) => {
+      const list = parseDefend(d);
+      if (!list.length) defendCache = null;
+      return list;
+    })
+    .catch(() => {
+      defendCache = null;
+      return [];
+    });
+  return defendCache;
 }

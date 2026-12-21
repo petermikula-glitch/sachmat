@@ -4,9 +4,10 @@
   import { ENDGAMES } from '../content/endgames';
   import Icon, { type IconName } from '../components/Icon.svelte';
   import { woodpecker } from '../lib/drills.svelte';
-  import { jetuStats, fullLineStats, scanStats, lineEndStats } from '../lib/linedrills.svelte';
+  import { jetuStats, fullLineStats, scanStats, lineEndStats, defendStats } from '../lib/linedrills.svelte';
   import { LINEEND_ROUNDS } from '../lib/lineend';
   import { SCAN_ROUNDS } from '../lib/scan';
+  import { defendSummary } from '../lib/defend';
   import { JETU_ROUNDS } from '../lib/tacticornot';
   import { FULLLINE_ROUNDS } from '../lib/fullline';
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
@@ -107,6 +108,7 @@
         { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
         { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: ownNew ? `${ownNew} z tvých partií · ${egSolved}/${ENDGAMES.length}` : `zvládnuto ${egSolved}/${ENDGAMES.length}` },
         { href: '#/trenink/technika', icon: 'trophy', title: 'Technika', sub: 'dotáhni výhru' },
+        { href: '#/trenink/obrana', icon: 'shield', title: 'Ubraň horší pozici', sub: defendStats.tries ? defendSummary(defendStats) : 'vydrž proti enginu' },
       ],
     },
   ];
