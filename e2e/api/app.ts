@@ -6,7 +6,7 @@ import { installNetlifyEnv } from '../../tests/support/netlify-env';
 import { query } from '../../tests/support/netlify-database';
 import { sent } from '../../tests/support/web-push';
 import { requests as aiRequests } from '../../tests/support/anthropic';
-import { AI_CODE } from './constants';
+import { AI_CODE, ADMIN_KEY } from './constants';
 
 // Proměnné prostředí funkce. Nic tajného: AI i upozornění jsou nahrazené (viz server.mjs).
 installNetlifyEnv({
@@ -15,6 +15,8 @@ installNetlifyEnv({
   ANTHROPIC_API_KEY: 'e2e',
   // databázi sdílí všechny testy – společný denní limit AI jim nesmí dojít
   AI_DAILY_LIMIT_TOTAL: '1000000',
+  // správa hráčů (#/sprava) – klíč zná jen testovací server a testy
+  ADMIN_KEY,
 });
 
 type Handler = (req: Request, context: unknown) => Promise<Response>;

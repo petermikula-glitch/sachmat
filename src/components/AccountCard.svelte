@@ -6,6 +6,8 @@
   import LoginPanel from './account/LoginPanel.svelte';
   import PasswordInput from './account/PasswordInput.svelte';
   import RecoveryCodeDialog from './account/RecoveryCodeDialog.svelte';
+  import DeviceList from './account/DeviceList.svelte';
+  import DeleteAccount from './account/DeleteAccount.svelte';
   import {
     account,
     refreshAccount,
@@ -26,7 +28,17 @@
   onMount(() => void refreshAccount());
 
   /** který formulář je otevřený */
-  let open = $state<'create' | 'login' | 'password' | 'code' | 'others' | 'logout' | 'wipe' | null>(null);
+  let open = $state<'create' | 'login' | 'password' | 'code' | 'others' | 'logout' | 'wipe' | 'delete' | null>(null);
+  /** po odhlášení ostatních zařízení načíst jejich seznam znovu */
+  let devicesVersion = $state(0);
+  // přihlášeno dočasným heslem od správce → formulář na změnu hesla rovnou otevřený
+  let askedForPassword = false;
+  $effect(() => {
+    if (account.login && account.mustChangePassword && !askedForPassword) {
+      askedForPassword = true;
+      open = 'password';
+    }
+  });
   let busy = $state(false);
   let err = $state('');
   let msg = $state('');
@@ -45,6 +57,8 @@
   let code = $state<string | null>(null);
   /** po založení účtu přišla ze serveru novější data → po zavření kódu načíst aplikaci znovu */
   let reloadAfterCode = false;
+  /** zpráva po zavření záchranného kódu (po změně dočasného hesla) */
+  let afterCode = '';
   /** odhlášení: změny, které se nepodařilo odeslat (null = ještě se nezkoušelo) */
   let unsent = $state<string[] | null>(null);
   let offline = $state(false);
@@ -107,13 +121,18 @@
     }
     return run(async () => {
       const others = logoutOthersToo;
-      await changePassword(current, pw, others);
+      const newCode = await changePassword(current, pw, others);
       open = null;
       current = pw = pw2 = '';
       if (others) otherWarn = 0;
-      msg = others
+      const done = others
         ? 'Heslo je změněné. Ostatní zařízení jsou odhlášená – přihlas se na nich novým heslem.'
         : 'Heslo je změněné. Na ostatních zařízeních zůstáváš přihlášený.';
+      // po dočasném heslu od správce je i nový záchranný kód (starý znal správce) – ukáže se jako při založení účtu
+      if (newCode) {
+        afterCode = `${done} Záchranný kód je nový – ten od správce už neplatí.`;
+        code = newCode;
+      } else msg = done;
     });
   };
 
@@ -133,6 +152,7 @@
       open = null;
       current = '';
       otherWarn = 0;
+      devicesVersion++;
       msg = 'Ostatní zařízení jsou odhlášená. Přihlášené zůstává jen toto.';
     });
   };
@@ -163,7 +183,9 @@
   function codeDone() {
     code = null;
     if (reloadAfterCode) void kvFlush().then(() => location.reload());
+    else if (afterCode) msg = afterCode;
     else msg = account.login ? 'Účet je hotový. Na jiném zařízení se přihlas stejným jménem a heslem.' : '';
+    afterCode = '';
   }
 </script>
 
@@ -178,6 +200,11 @@
     {#if otherWarn > 0}
       <p class="bad-text warn-box" role="alert">{otherDevicesWarning(otherWarn)}</p>
     {/if}
+    {#if account.mustChangePassword}
+      <p class="warn-box must" role="alert">
+        Přihlásil ses dočasným heslem od správce. <strong>Zvol si vlastní heslo</strong> – dočasným heslem se podruhé přihlásit nepůjde.
+      </p>
+    {/if}
     <div class="row">
       <button onclick={() => toggle('password')} aria-expanded={open === 'password'}>Změnit heslo</button>
       <button onclick={() => toggle('code')} aria-expanded={open === 'code'}>Nový záchranný kód</button>
@@ -186,7 +213,13 @@
     {#if open === 'password'}
       <form class="acc-form" onsubmit={savePassword} aria-label="Změnit heslo">
         <input type="text" name="username" autocomplete="username" value={account.login} readonly hidden />
-        <PasswordInput id="ac-cur" name="current-password" label="Současné heslo" autocomplete="current-password" bind:value={current} />
+        <PasswordInput
+          id="ac-cur"
+          name="current-password"
+          label={account.mustChangePassword ? 'Dočasné heslo od správce' : 'Současné heslo'}
+          autocomplete="current-password"
+          bind:value={current}
+        />
         <PasswordInput id="ac-new" name="new-password" label="Nové heslo" autocomplete="new-password" bind:value={pw} />
         <PasswordInput id="ac-new2" name="new-password-2" label="Nové heslo znovu" autocomplete="new-password" bind:value={pw2} />
         <label class="check"><input type="checkbox" bind:checked={logoutOthersToo} /> Odhlásit ostatní zařízení</label>
@@ -206,8 +239,9 @@
       </form>
     {/if}
 
-    <h3>Odhlášení</h3>
-    <div class="row">
+    <h3>Přihlášená zařízení</h3>
+    <DeviceList login={account.login} version={devicesVersion} />
+    <div class="row devrow">
       <button onclick={() => toggle('logout')} aria-expanded={open === 'logout'}>Odhlásit se z tohoto zařízení</button>
       <button onclick={() => toggle('others')} aria-expanded={open === 'others'}>Odhlásit všechna ostatní zařízení</button>
     </div>
@@ -245,6 +279,14 @@
         <PasswordInput id="ac-otherpw" name="password" label="Heslo" autocomplete="current-password" bind:value={current} />
         <div class="row"><button class="primary" type="submit" disabled={busy}>Odhlásit ostatní zařízení</button></div>
       </form>
+    {/if}
+
+    <h3>Smazat účet</h3>
+    {#if open === 'delete'}
+      <DeleteAccount login={account.login} onClose={() => toggle('delete')} />
+    {:else}
+      <p class="muted small">Smaže účet i všechna data na serveru. Nejde to vrátit.</p>
+      <div class="row"><button class="danger-btn" onclick={() => toggle('delete')}>Smazat účet…</button></div>
     {/if}
   {:else if account.expired}
     <p class="bad-text" role="alert">
@@ -371,5 +413,14 @@
   }
   .danger-btn {
     border-color: var(--bad, #c0392b);
+  }
+  .must {
+    border-left-color: var(--warn);
+    background: var(--panel-2);
+    padding: 0.5rem 0.7rem;
+    border-radius: 8px;
+  }
+  .devrow {
+    margin-top: 0.6rem;
   }
 </style>

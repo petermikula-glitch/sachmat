@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { TYPICAL, type TypicalPosition } from '../content/typical';
@@ -36,6 +37,7 @@
     if (!done.includes(p.id)) {
       done = [...done, p.id];
       persist('sachmat.typicalDone', done);
+      recordUse('typicke');
     }
     pending.fen = p.fen;
     pending.title = `Plán: ${p.title}`;

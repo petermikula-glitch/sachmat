@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
@@ -84,6 +85,7 @@
       recorded = true;
       if (mine) recordOwnEndgame(mine.id, won);
       else recordEndgame(eg.id, won, myMoves);
+      recordUse('koncovky');
     }
   }
 

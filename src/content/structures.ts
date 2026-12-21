@@ -98,7 +98,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Později …f6 proti hlavě řetězu (pěšci e5).',
       'Najdi práci pro střelce c8 – vyměň ho, nebo ho dostaň před pěšce.',
     ],
-    links: [{ href: '#/trenink/plany/prulomy', label: 'Nejlepší plán: pěšcové údery a průlomy' }, TYPICAL, BOOK_PLANS],
+    links: [plan('french'), { href: '#/trenink/plany/prulomy', label: 'Nejlepší plán: pěšcové údery a průlomy' }, TYPICAL, BOOK_PLANS],
   },
   kid: {
     id: 'kid',
@@ -134,7 +134,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Opěrné body d4 a c5 jsou dobrá pole pro jezdce.',
       'Úder …b5, …d5 nebo …f5 hraj až po přípravě.',
     ],
-    links: [{ href: '#/trenink/plany/sloupce', label: 'Nejlepší plán: otevřené sloupce a opěrné body' }, BOOK_PAWNS],
+    links: [plan('maroczy'), { href: '#/trenink/plany/sloupce', label: 'Nejlepší plán: otevřené sloupce a opěrné body' }, BOOK_PAWNS],
   },
   'sicilian-e5': {
     id: 'sicilian-e5',
@@ -170,7 +170,11 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Úder e4–e5 nebo f4–f5 proti malému středu.',
       'Nezapomeň na protihru soupeře na sloupci c.',
     ],
-    links: [{ href: '#/trenink/plany/profylaxe', label: 'Nejlepší plán: profylaxe' }, { href: '#/knizka/utok-na-krale', label: 'Knížka: Útok na krále' }],
+    links: [
+      plan('small-center'),
+      { href: '#/trenink/plany/profylaxe', label: 'Nejlepší plán: profylaxe' },
+      { href: '#/knizka/utok-na-krale', label: 'Knížka: Útok na krále' },
+    ],
   },
   stonewall: {
     id: 'stonewall',
@@ -188,7 +192,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Vyměň soupeřova dobrého střelce a nech mu toho, který je zavřený za pěšci.',
       'Otevři hru úderem c4 (…c5) nebo připraveným e4 (…e5).',
     ],
-    links: [{ href: '#/knizka/londynsky-system', label: 'Knížka: Londýnský systém' }, BOOK_PAWNS],
+    links: [plan('stonewall'), { href: '#/knizka/londynsky-system', label: 'Knížka: Londýnský systém' }, BOOK_PAWNS],
   },
   e4e5: {
     id: 'e4e5',
@@ -199,7 +203,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Kdo otevře střed ve chvíli, kdy má lepší vývin, získá iniciativu.',
       'Typické jsou přesuny jezdce (Jb1–d2–f1–g3, u černého …Jc6–e7–g6) před úderem ve středu.',
     ],
-    links: [{ href: '#/knizka/italska', label: 'Knížka: Italská hra bílými' }, BOOK_PLANS],
+    links: [plan('e4e5'), { href: '#/knizka/italska', label: 'Knížka: Italská hra bílými' }, BOOK_PLANS],
   },
   open: {
     id: 'open',
@@ -221,6 +225,6 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Obsaď otevřený sloupec dřív než soupeř a hledej slabé pole pro jezdce.',
       'Když chceš hrát na výhru, nevyměňuj zbytečně – symetrie po výměnách vede k remíze.',
     ],
-    links: [{ href: '#/trenink/plany/sloupce', label: 'Nejlepší plán: otevřené sloupce a opěrné body' }, BOOK_STRATEGY],
+    links: [plan('symmetric'), { href: '#/trenink/plany/sloupce', label: 'Nejlepší plán: otevřené sloupce a opěrné body' }, BOOK_STRATEGY],
   },
 };

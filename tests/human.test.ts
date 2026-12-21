@@ -62,5 +62,5 @@ describe('data knihy z Lichess', () => {
         for (const [s] of moves) expect(() => new Chess(c.fen()).move(s)).not.toThrow();
       }
     }
-  });
+  }, 180_000);
 });

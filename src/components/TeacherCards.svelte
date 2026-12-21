@@ -94,6 +94,10 @@
   p {
     line-height: 1.45;
   }
+  /* poslední odstavec nepřidává pod sebe místo navíc (karta má vlastní okraj) */
+  p:last-child {
+    margin-bottom: 0;
+  }
   .weeks {
     display: grid;
     grid-template-columns: repeat(4, 1fr);

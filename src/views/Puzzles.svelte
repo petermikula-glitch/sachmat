@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount } from 'svelte';
   import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
@@ -113,7 +114,8 @@
   // ---------- režim „Zapiš celou variantu“ ----------
   // Před řešením hráč zapíše celé řešení (své tahy i odpovědi soupeře), variantu zamkne a pak úlohu
   // normálně vyřeší. Na konci se zapsaná varianta porovná s řešením (viz lib/lineCalc.ts).
-  let lineMode = $state(!!settings.puzzleLine);
+  // odkaz z denního plánu „Zapiš variantu“ (&zapis=1) zapne režim jen pro tuto návštěvu
+  let lineMode = $state(params.get('zapis') === '1' || !!settings.puzzleLine);
   /** rozepsaná varianta (UCI) */
   let written = $state<string[]>([]);
   /** zamčená varianta této úlohy (null = úloha bez zápisu) */
@@ -189,6 +191,7 @@
     const v = await judgeLine(sf, p.moves, line, { accept: p.accept, evaluate });
     // do statistiky se počítá, i když hráč mezitím přešel na další úlohu
     if (record) saveLineCalc(addLineVerdict(lineCalcStats, v));
+    if (record) recordUse('zapis');
     if (puzzle.id !== p.id || locked !== line) return;
     verdict = v;
   }
@@ -265,6 +268,7 @@
     updateRating(win);
     saveStats();
     bumpDay('puzzles');
+    recordUse('ulohy');
   }
 
   function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { untrack } from 'svelte';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -59,6 +60,7 @@
       persist('sachmat.plans', done);
     }
     if (++sessionCount === 3) bumpDay('drills');
+    recordUse('plany');
   }
 
   function next() {

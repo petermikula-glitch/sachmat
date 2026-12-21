@@ -7,7 +7,8 @@ import { getDatabase } from '@netlify/database';
 import { Chess } from 'chess.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { isPushEndpoint, notify, turnOf, vapid } from '../lib/push.mts';
-import { scrypt as scryptCb, randomBytes, timingSafeEqual } from 'node:crypto';
+import { scrypt as scryptCb, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { deviceLabel, UNKNOWN_DEVICE, type DeviceInfo } from '../../src/lib/devices.ts';
 import {
   normalizeLogin,
   loginProblem,
@@ -97,17 +98,53 @@ function cleanName(raw: unknown): string {
   return s;
 }
 
+/** Jak často se u zařízení zapisuje „naposledy vidět“ (seznam přihlášených zařízení) – ne při každém požadavku. */
+const DEVICE_SEEN_EVERY_MS = 10 * 60_000;
+
+const userAgent = (req: Request) => req.headers.get('user-agent');
+
 async function auth(req: Request): Promise<Player> {
   const token = bearer(req);
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, 'Chybí přihlášení hráče.');
   const hash = await sha256(token);
-  // původní token je přímo u hráče, tokeny dalších propojených zařízení v player_tokens
-  const rows = await db.sql<Player>`
-    UPDATE players SET last_seen = NOW()
-    WHERE token_hash = ${hash} OR id = (SELECT player_id FROM player_tokens WHERE token_hash = ${hash})
-    RETURNING id, name`;
+  // Token každého zařízení je v player_tokens. Jeden dotaz: najde zařízení a zapíše hráči „naposledy online“
+  // (přátelé vidí, kdo je online – proto při každém požadavku, jako dřív).
+  const find = () => db.sql<Player & { seen: Date | null; label: string }>`
+    WITH t AS (SELECT player_id, last_seen_at, label FROM player_tokens WHERE token_hash = ${hash})
+    UPDATE players p SET last_seen = NOW() FROM t WHERE p.id = t.player_id AND p.deleted_at IS NULL
+    RETURNING p.id, p.name, t.last_seen_at AS seen, t.label`;
+  let rows = await find();
+  // starší zařízení má token ještě u hráče (players.token_hash) → přestěhuje se a hledá se znovu
+  // (znovu i když ho mezitím přestěhoval souběžný požadavek stejného zařízení)
+  if (!rows.length) {
+    await adoptLegacyToken(hash, userAgent(req));
+    rows = await find();
+  }
   if (!rows.length) throw new HttpError(401, 'Neznámý hráč.');
-  return rows[0];
+  const me = rows[0];
+  // „naposledy vidět“ u zařízení nejvýš jednou za 10 minut (a popisek, když ho zařízení ještě nemá)
+  if (!me.seen || Date.now() - new Date(me.seen).getTime() > DEVICE_SEEN_EVERY_MS || !me.label)
+    await db.sql`
+      UPDATE player_tokens SET last_seen_at = NOW(), label = CASE WHEN label = '' THEN ${deviceLabel(userAgent(req))} ELSE label END
+      WHERE token_hash = ${hash}`;
+  return { id: me.id, name: me.name };
+}
+
+/**
+ * Původní token zařízení, které hráče založilo, býval přímo u hráče (players.token_hash). Při prvním použití
+ * se přestěhuje do player_tokens – jedním dotazem (smazání u hráče a zápis do player_tokens najednou), takže
+ * se souběžné požadavky nepředběhnou a token nezůstane na dvou místech. Vrací, jestli takový token existoval.
+ */
+async function adoptLegacyToken(hash: string, ua: string | null): Promise<boolean> {
+  const rows = await db.sql<{ id: string }>`
+    WITH m AS (
+      UPDATE players SET token_hash = NULL WHERE token_hash = ${hash} AND deleted_at IS NULL RETURNING id, created_at
+    )
+    INSERT INTO player_tokens (token_hash, player_id, created_at, label, last_seen_at)
+    SELECT ${hash}, id, created_at, ${deviceLabel(ua)}, NOW() FROM m
+    ON CONFLICT (token_hash) DO NOTHING
+    RETURNING player_id AS id`;
+  return rows.length > 0;
 }
 
 async function loadGame(id: string): Promise<GameRow> {
@@ -370,7 +407,7 @@ async function friends(me: Player) {
       (SELECT g2.id FROM games g2 WHERE g2.status = 'active' AND (g2.white_id = p.id OR g2.black_id = p.id)
         ORDER BY g2.updated_at DESC LIMIT 1) AS live_game
     FROM mine m JOIN players p ON p.id = m.opp
-    WHERE p.id <> ${me.id}
+    WHERE p.id <> ${me.id} AND p.deleted_at IS NULL
     GROUP BY p.id
     ORDER BY MAX(m.updated_at) DESC
     LIMIT 50`;
@@ -609,6 +646,8 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
       const known = await db.sql`
         SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
       if (!known.length) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
+      const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
+      if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
       invited = opp;
     }
     const rawName = String(body.name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
@@ -1055,14 +1094,15 @@ async function createLinkCode(me: Player, body: Record<string, unknown>, tokenHa
   throw new HttpError(500, 'Kód se nepodařilo vytvořit.');
 }
 
-async function claimLinkCode(raw: unknown) {
+async function claimLinkCode(raw: unknown, ua: string | null) {
   const code = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 6) throw new HttpError(400, 'Kód má 6 znaků.');
   const rows = await db.sql<{ player_id: string }>`
-    DELETE FROM link_codes WHERE code = ${code} AND expires_at > NOW() RETURNING player_id`;
+    DELETE FROM link_codes l USING players p
+    WHERE l.code = ${code} AND l.expires_at > NOW() AND p.id = l.player_id AND p.deleted_at IS NULL
+    RETURNING l.player_id`;
   if (!rows.length) throw new HttpError(404, 'Kód neplatí. Vytvoř na druhém zařízení nový.');
-  const token = randomToken();
-  await db.sql`INSERT INTO player_tokens (token_hash, player_id) VALUES (${await sha256(token)}, ${rows[0].player_id})`;
+  const token = await deviceToken(rows[0].player_id, ua);
   const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${rows[0].player_id}`;
   return { id: p.id, name: p.name, token };
 }
@@ -1097,6 +1137,9 @@ const REGISTER_PER_IP = 20;
 const BAD_LOGIN = 'Špatné jméno nebo heslo.';
 const BAD_RECOVERY = 'Špatné jméno nebo záchranný kód.';
 const TOO_MANY = 'Příliš mnoho pokusů, zkus to za chvíli.';
+/** Jak dlouho platí dočasné heslo od správce (a jen na jedno přihlášení). */
+const TEMP_PASSWORD_VALID = '72 hours';
+const TEMP_EXPIRED = 'Dočasné heslo od správce už neplatí (platí 72 hodin). Požádej o nové, nebo použij záchranný kód.';
 
 function scryptAsync(password: string, salt: Buffer, n: number, r: number, p: number, keylen: number): Promise<Buffer> {
   return new Promise((resolve, reject) =>
@@ -1216,17 +1259,21 @@ async function takeAttempts(buckets: Bucket[]) {
  * `keepHash`), nepoužité kódy pro propojení a odběry upozornění kromě `keepEndpoint`.
  */
 async function revokeOtherSessions(playerId: string, keepHash: string | null, keepEndpoint = '') {
+  // ještě nepřestěhovaný původní token (aktuální zařízení ho mít nemůže – auth ho přestěhuje); nejdřív on,
+  // aby ho souběžný požadavek nestihl přestěhovat do player_tokens až po jejich smazání
+  await db.sql`UPDATE players SET token_hash = NULL WHERE id = ${playerId} AND token_hash IS NOT NULL`;
   await db.sql`DELETE FROM player_tokens WHERE player_id = ${playerId} AND token_hash <> ${keepHash ?? ''}`;
-  await db.sql`UPDATE players SET token_hash = ${await sha256(randomToken())} WHERE id = ${playerId} AND token_hash <> ${keepHash ?? ''}`;
   await db.sql`DELETE FROM link_codes WHERE player_id = ${playerId}`;
   await db.sql`DELETE FROM push_subscriptions WHERE player_id = ${playerId} AND endpoint <> ${keepEndpoint}`;
 }
 
-/** Kolik dalších zařízení (tokenů) má hráč kromě tohoto. */
+/**
+ * Kolik dalších zařízení (tokenů) má hráč kromě tohoto. Nepřestěhovaný původní token hráče s účtem se nepočítá –
+ * po odhlášení tam zůstával náhodný otisk, který nikdo nepoužívá (a počet je potřeba jen při zakládání účtu).
+ */
 async function otherDevices(playerId: string, tokenHash: string): Promise<number> {
   const [{ n }] = await db.sql<{ n: number }>`
-    SELECT (SELECT COUNT(*) FROM player_tokens WHERE player_id = ${playerId} AND token_hash <> ${tokenHash})::int
-         + (SELECT COUNT(*) FROM players WHERE id = ${playerId} AND token_hash <> ${tokenHash})::int AS n`;
+    SELECT COUNT(*)::int AS n FROM player_tokens WHERE player_id = ${playerId} AND token_hash <> ${tokenHash}`;
   return n;
 }
 
@@ -1236,10 +1283,12 @@ interface AccountRow {
   login: string | null;
   pw_hash: string | null;
   recovery_hash: string | null;
+  /** dočasné heslo od správce: 'new' / 'used' (podruhé se jím přihlásit nejde), jinak null */
+  pw_temp: string | null;
 }
 
 async function accountById(id: string): Promise<AccountRow> {
-  const [row] = await db.sql<AccountRow>`SELECT id, name, login, pw_hash, recovery_hash FROM players WHERE id = ${id}`;
+  const [row] = await db.sql<AccountRow>`SELECT id, name, login, pw_hash, recovery_hash, pw_temp FROM players WHERE id = ${id}`;
   if (!row) throw new HttpError(401, 'Neznámý hráč.');
   return row;
 }
@@ -1248,7 +1297,7 @@ async function accountById(id: string): Promise<AccountRow> {
 async function accountByLogin(login: string): Promise<AccountRow | undefined> {
   const n = [...login].length;
   if (!n || n > LOGIN_MAX) return undefined;
-  const [row] = await db.sql<AccountRow>`SELECT id, name, login, pw_hash, recovery_hash FROM players WHERE login = ${login}`;
+  const [row] = await db.sql<AccountRow>`SELECT id, name, login, pw_hash, recovery_hash, pw_temp FROM players WHERE login = ${login}`;
   return row;
 }
 
@@ -1279,10 +1328,12 @@ function newPasswordOrThrow(raw: unknown, login: string): string {
   return password;
 }
 
-/** Token pro další zařízení hráče (stejně jako u propojení kódem). */
-async function deviceToken(playerId: string): Promise<string> {
+/** Token pro další zařízení hráče (přihlášení, propojení kódem, nový hráč); popisek z User-Agent. */
+async function deviceToken(playerId: string, ua: string | null): Promise<string> {
   const token = randomToken();
-  await db.sql`INSERT INTO player_tokens (token_hash, player_id) VALUES (${await sha256(token)}, ${playerId})`;
+  await db.sql`
+    INSERT INTO player_tokens (token_hash, player_id, label, last_seen_at)
+    VALUES (${await sha256(token)}, ${playerId}, ${deviceLabel(ua)}, NOW())`;
   return token;
 }
 
@@ -1319,7 +1370,7 @@ async function accountRegister(body: Record<string, unknown>, me: Player, ip: st
 }
 
 /** POST /api/account/login – bez přihlášení; nové zařízení dostane vlastní token. */
-async function accountLogin(body: Record<string, unknown>, ip: string | undefined) {
+async function accountLogin(body: Record<string, unknown>, ip: string | undefined, ua: string | null) {
   const login = normalizeLogin(body.login);
   const password = normalizePassword(body.password);
   if (!login || !password) throw new HttpError(400, 'Zadej jméno i heslo.');
@@ -1333,15 +1384,30 @@ async function accountLogin(body: Record<string, unknown>, ip: string | undefine
   // neznámé jméno: stejně dlouhé ověření proti vymyšlenému otisku, ať odpověď neprozradí, že účet neexistuje
   const tooLong = [...password].length > PASSWORD_MAX;
   const ok = await verifyPassword(tooLong ? '' : password, row?.pw_hash ?? DUMMY_HASH);
-  if (!row?.pw_hash || tooLong || !ok) throw new HttpError(401, BAD_LOGIN);
+  // dočasné heslo od správce platí jen na jedno přihlášení (pak si hráč volí vlastní) a jen 72 hodin od obnovy
+  // (pw_changed_at se zapisuje při obnově správcem)
+  if (!row?.pw_hash || tooLong || !ok || row.pw_temp === 'used') throw new HttpError(401, BAD_LOGIN);
+  if (row.pw_temp === 'new') {
+    const used = await db.sql<{ fresh: boolean }>`
+      UPDATE players SET pw_temp = 'used' WHERE id = ${row.id} AND pw_temp = 'new'
+      RETURNING pw_changed_at > NOW() - ${TEMP_PASSWORD_VALID}::interval AS fresh`;
+    if (!used.length) throw new HttpError(401, BAD_LOGIN);
+    if (!used[0].fresh) throw new HttpError(401, TEMP_EXPIRED);
+  }
   await attempt.clear('login-ip');
   await attempt.refund('login');
   await attempt.refund('ip');
-  return { id: row.id, name: row.name, login: row.login, token: await deviceToken(row.id) };
+  return {
+    id: row.id,
+    name: row.name,
+    login: row.login,
+    token: await deviceToken(row.id, ua),
+    ...(row.pw_temp ? { mustChangePassword: true } : {}),
+  };
 }
 
 /** POST /api/account/recover – nové heslo pomocí záchranného kódu; kód se tím vymění za nový. */
-async function accountRecover(body: Record<string, unknown>, ip: string | undefined) {
+async function accountRecover(body: Record<string, unknown>, ip: string | undefined, ua: string | null) {
   const login = normalizeLogin(body.login);
   if (!login) throw new HttpError(400, 'Zadej jméno účtu.');
   const password = newPasswordOrThrow(body.newPassword, login);
@@ -1358,7 +1424,7 @@ async function accountRecover(body: Record<string, unknown>, ip: string | undefi
   const pwHash = await hashPassword(password);
   // jen když kód mezitím nikdo jiný nepoužil
   const updated = await db.sql`
-    UPDATE players SET pw_hash = ${pwHash}, recovery_hash = ${await recoveryHash(next)}, pw_changed_at = NOW()
+    UPDATE players SET pw_hash = ${pwHash}, recovery_hash = ${await recoveryHash(next)}, pw_changed_at = NOW(), pw_temp = NULL
     WHERE id = ${row.id} AND recovery_hash = ${row.recovery_hash} RETURNING id`;
   if (!updated.length) throw new HttpError(401, BAD_RECOVERY);
   // Kdo obnovuje heslo, často ho ztratil nebo prozradil: všechna dosavadní zařízení se odhlásí
@@ -1368,7 +1434,7 @@ async function accountRecover(body: Record<string, unknown>, ip: string | undefi
     id: row.id,
     name: row.name,
     login: row.login,
-    token: await deviceToken(row.id),
+    token: await deviceToken(row.id, ua),
     recoveryCode: formatRecoveryCode(next),
   };
 }
@@ -1378,17 +1444,79 @@ function bearer(req: Request): string {
   return h.startsWith('Bearer ') ? h.slice(7) : '';
 }
 
+/** Přihlášená zařízení hráče (jen jeho vlastní; ven jde náhodné id zařízení, nikdy token ani jeho otisk). */
+async function listDevices(playerId: string, tokenHash: string): Promise<DeviceInfo[]> {
+  const rows = await db.sql<{ device_id: string; label: string; created_at: Date; last_seen_at: Date | null; current: boolean }>`
+    SELECT device_id, label, created_at, last_seen_at, token_hash = ${tokenHash} AS current
+    FROM player_tokens WHERE player_id = ${playerId}
+    ORDER BY (token_hash = ${tokenHash}) DESC, COALESCE(last_seen_at, created_at) DESC
+    LIMIT 100`;
+  return rows.map((r) => ({
+    id: String(r.device_id),
+    label: r.label || UNKNOWN_DEVICE,
+    createdAt: new Date(r.created_at).toISOString(),
+    lastSeenAt: r.last_seen_at ? new Date(r.last_seen_at).toISOString() : null,
+    current: !!r.current,
+  }));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Odhlásí jedno jiné zařízení hráče (zruší jeho token a odběr upozornění, který si to zařízení přihlásilo). */
+async function logoutDevice(playerId: string, deviceId: string, tokenHash: string) {
+  if (!UUID.test(deviceId)) throw new HttpError(404, 'Zařízení nenalezeno.');
+  const [dev] = await db.sql<{ token_hash: string }>`
+    SELECT token_hash FROM player_tokens WHERE device_id = ${deviceId} AND player_id = ${playerId}`;
+  if (!dev) throw new HttpError(404, 'Zařízení nenalezeno.');
+  if (dev.token_hash === tokenHash) throw new HttpError(400, 'Toto zařízení se odhlašuje tlačítkem „Odhlásit se z tohoto zařízení“.');
+  await db.sql`DELETE FROM player_tokens WHERE device_id = ${deviceId} AND player_id = ${playerId}`;
+  await dropDeviceSubscriptions(playerId, dev.token_hash);
+}
+
+/**
+ * Zruší odběry upozornění jednoho zařízení. Odběry z doby před 0.19 nemají token_hash (nedá se poznat, čí jsou) –
+ * zruší se taky; aplikace odběr při každém spuštění znovu ohlásí, takže se ostatním zařízením hned obnoví.
+ */
+async function dropDeviceSubscriptions(playerId: string, tokenHash: string) {
+  await db.sql`
+    DELETE FROM push_subscriptions WHERE player_id = ${playerId} AND (token_hash = ${tokenHash} OR token_hash IS NULL)`;
+}
+
 /** Akce přihlášeného hráče: /api/account… */
-async function accountAction(req: Request, parts: string[], body: Record<string, unknown>, me: Player, ip: string | undefined) {
+async function accountAction(
+  req: Request,
+  parts: string[],
+  body: Record<string, unknown>,
+  me: Player,
+  ip: string | undefined,
+  context: Context,
+) {
   const method = req.method;
   const tokenHash = await sha256(bearer(req));
   const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
   if (!parts[1] && method === 'GET') {
     const row = await accountById(me.id);
     // otherDevices: kolik dalších zařízení je připojeno ke stejným datům (aplikace na ně upozorní při zakládání účtu)
-    return { login: row.login, otherDevices: await otherDevices(me.id, tokenHash) };
+    // mustChangePassword: hráč se přihlásil dočasným heslem od správce a má si zvolit vlastní
+    return { login: row.login, otherDevices: await otherDevices(me.id, tokenHash), ...(row.pw_temp ? { mustChangePassword: true } : {}) };
+  }
+  // GET /api/account/devices – přihlášená zařízení účtu
+  if (parts[1] === 'devices' && !parts[2] && method === 'GET') {
+    await requireAccount(me);
+    // legacy: u účtu je ještě původní token z doby před seznamem zařízení (nedá se poznat, jestli ho nějaké zařízení
+    // má – po odhlášení tam zůstával nepoužívaný otisk). Aplikace pod seznamem napíše, jak ho zrušit.
+    const [{ legacy }] = await db.sql<{ legacy: boolean }>`
+      SELECT token_hash IS NOT NULL AS legacy FROM players WHERE id = ${me.id}`;
+    return { devices: await listDevices(me.id, tokenHash), ...(legacy ? { legacy: true } : {}) };
   }
   if (method !== 'POST') throw new HttpError(404, 'Nenalezeno.');
+  // POST /api/account/devices/:id/logout {password} – odhlásit jedno jiné zařízení (s heslem jako „odhlásit ostatní“)
+  if (parts[1] === 'devices' && parts[2] && parts[3] === 'logout' && !parts[4]) {
+    const row = await requireAccount(me);
+    await confirmPassword(row, body.password, tokenHash);
+    await logoutDevice(me.id, parts[2], tokenHash);
+    return { ok: true };
+  }
   switch (parts[1]) {
     case 'register':
       return accountRegister(body, me, ip, tokenHash);
@@ -1396,11 +1524,19 @@ async function accountAction(req: Request, parts: string[], body: Record<string,
       const row = await requireAccount(me);
       const password = newPasswordOrThrow(body.newPassword, row.login);
       await confirmPassword(row, body.currentPassword, tokenHash);
-      await db.sql`UPDATE players SET pw_hash = ${await hashPassword(password)}, pw_changed_at = NOW() WHERE id = ${me.id}`;
+      // Po dočasném hesle od správce se vymění i záchranný kód – ten z obnovy viděl správce (a kdokoli, komu ho
+      // předal). Nový kód se ukáže jen teď, stejně jako při založení účtu.
+      const code = row.pw_temp ? newRecoveryCode() : null;
+      const pwHash = await hashPassword(password);
+      if (code)
+        await db.sql`
+          UPDATE players SET pw_hash = ${pwHash}, recovery_hash = ${await recoveryHash(code)}, pw_changed_at = NOW(), pw_temp = NULL
+          WHERE id = ${me.id}`;
+      else await db.sql`UPDATE players SET pw_hash = ${pwHash}, pw_changed_at = NOW(), pw_temp = NULL WHERE id = ${me.id}`;
       // ostatní zařízení se odhlásí, pokud to hráč výslovně nevypne (aplikace má volbu zaškrtnutou)
       const loggedOut = body.logoutOthers !== false;
       if (loggedOut) await revokeOtherSessions(me.id, tokenHash, endpoint);
-      return { ok: true, loggedOut };
+      return { ok: true, loggedOut, ...(code ? { recoveryCode: formatRecoveryCode(code) } : {}) };
     }
     case 'recovery-code': {
       const row = await requireAccount(me);
@@ -1411,11 +1547,15 @@ async function accountAction(req: Request, parts: string[], body: Record<string,
     }
     case 'logout': {
       await requireAccount(me);
-      const removed = await db.sql`DELETE FROM player_tokens WHERE token_hash = ${tokenHash} AND player_id = ${me.id} RETURNING token_hash`;
-      // původní token zařízení, kde hráč začínal: nahradí se náhodným, který nikdo nezná (účet zůstává dostupný přihlášením)
-      if (!removed.length)
-        await db.sql`UPDATE players SET token_hash = ${await sha256(randomToken())} WHERE id = ${me.id} AND token_hash = ${tokenHash}`;
+      await forgetDevice(me.id, tokenHash);
       return { ok: true };
+    }
+    case 'delete': {
+      // smazání účtu: jméno účtu jako potvrzení (proti omylu) a heslo (token zařízení nestačí)
+      const row = await requireAccount(me);
+      if (normalizeLogin(body.login) !== row.login) throw new HttpError(400, 'Pro potvrzení napiš jméno svého účtu.');
+      await confirmPassword(row, body.password, tokenHash);
+      return { ok: true, deleted: await deletePlayer(me.id, context) };
     }
     case 'logout-others': {
       const row = await requireAccount(me);
@@ -1427,6 +1567,263 @@ async function accountAction(req: Request, parts: string[], body: Record<string,
     default:
       throw new HttpError(404, 'Neznámá akce.');
   }
+}
+
+// ---------- Smazání hráče (účet, „Smazat všechna data“, správce) ----------
+
+/** Odhlásí toto jedno zařízení: zruší jeho token a odběr upozornění, který si přihlásilo. */
+async function forgetDevice(playerId: string, tokenHash: string) {
+  await db.sql`UPDATE players SET token_hash = NULL WHERE id = ${playerId} AND token_hash = ${tokenHash}`;
+  await db.sql`DELETE FROM player_tokens WHERE token_hash = ${tokenHash} AND player_id = ${playerId}`;
+  await dropDeviceSubscriptions(playerId, tokenHash);
+}
+
+/** Vzdá za hráče rozehranou partii (soupeř vyhrává, rating i zápas/turnaj se počítají jako u vzdání). */
+async function resignFor(gameId: string, player: Player, context: Context) {
+  for (let i = 0; i < 3; i++) {
+    const g = await loadGame(gameId);
+    if (g.status !== 'active') return;
+    const color = g.white_id === player.id ? 'w' : g.black_id === player.id ? 'b' : null;
+    if (!color) return;
+    try {
+      await saveIfVersion(g, { status: 'finished', result: color === 'w' ? '0-1' : '1-0', reason: 'resign', draw_offer: null, ...frozenClock(g) });
+      notifyOpponent(context, g, player, 'resign');
+      return;
+    } catch (e) {
+      // partie se mezitím změnila (tah soupeře) → načíst znovu a zkusit to ještě jednou
+      if (!(e instanceof HttpError && e.status === 409)) throw e;
+    }
+  }
+}
+
+/**
+ * Smaže hráče a všechno, co na serveru patří jen jemu. Co sdílí se soupeři, jim zůstane:
+ * - nerozběhnuté pozvánky do partií, zápasů a turnajů (jeho i pro něj) a nedohrané souboje zmizí,
+ * - rozehrané partie vzdá (soupeř vyhraje), rozehraný zápas skončí; turnaj běží dál bez něj,
+ * - dohrané partie, zápasy, turnaje a souboje zůstanou soupeřům v historii – hráč v nich bude jako
+ *   „Smazaný hráč“ (řádek hráče zůstane bez jména, účtu, tokenů a dat). Bez takové historie se smaže celý,
+ * - data synchronizace, tokeny zařízení, kódy pro propojení, odběry upozornění, počítadlo AI a otisky pokusů
+ *   o heslo (podle tokenů a jména účtu) se smažou vždy. Otisky pokusů podle adresy vyprší samy do dne.
+ * Pořadí: nejdřív jedním dotazem (najednou, nebo vůbec) všechno soukromé – jméno, účet, heslo, tokeny, kódy pro
+ * propojení, odběry upozornění a data – a příznak deleted_at. Od té chvíle žádné zařízení hráče neprojde
+ * přihlášením (souběžný požadavek už nic nového nezaloží) a teprve pak se uklízí to, co sdílí se soupeři.
+ */
+async function deletePlayer(id: string, context: Context): Promise<'deleted' | 'anonymized'> {
+  const [row] = await db.sql<{ id: string; name: string; login: string | null; tokens: string[] }>`
+    WITH old AS (SELECT id, name, login FROM players WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE),
+    p AS (
+      UPDATE players SET name = ${DELETED_NAME}, token_hash = NULL, login = NULL, pw_hash = NULL, recovery_hash = NULL,
+        pw_changed_at = NULL, pw_temp = NULL, remind_hour = NULL, remind_tz = NULL, remind_sent = NULL, deleted_at = NOW()
+      FROM old WHERE players.id = old.id
+      RETURNING old.id, old.name, old.login
+    ),
+    t AS (DELETE FROM player_tokens WHERE player_id IN (SELECT id FROM p) RETURNING token_hash),
+    l AS (DELETE FROM link_codes WHERE player_id IN (SELECT id FROM p) RETURNING 1),
+    s AS (DELETE FROM push_subscriptions WHERE player_id IN (SELECT id FROM p) RETURNING 1),
+    d AS (DELETE FROM player_data WHERE player_id IN (SELECT id FROM p) RETURNING 1),
+    a AS (DELETE FROM ai_usage WHERE player_id IN (SELECT id FROM p) RETURNING 1)
+    SELECT p.id, p.name, p.login, ARRAY(SELECT token_hash FROM t) AS tokens FROM p`;
+  if (!row) throw new HttpError(404, 'Hráč neexistuje.');
+  // pozvánky a nerozběhnuté věci
+  await db.sql`
+    DELETE FROM games WHERE status = 'waiting'
+      AND (creator_id = ${id} OR invited_id = ${id} OR white_id = ${id} OR black_id = ${id})`;
+  await db.sql`DELETE FROM events WHERE status = 'open' AND (creator_id = ${id} OR invited_id = ${id})`;
+  await db.sql`
+    DELETE FROM event_players ep USING events e
+    WHERE ep.event_id = e.id AND e.status = 'open' AND ep.player_id = ${id}`;
+  // zápas dvou hráčů končí (další partie se už nezaloží); turnaj ostatním běží dál
+  await db.sql`
+    UPDATE events e SET status = 'finished', updated_at = NOW()
+    WHERE e.kind = 'match' AND e.status = 'active'
+      AND EXISTS (SELECT 1 FROM event_players ep WHERE ep.event_id = e.id AND ep.player_id = ${id})`;
+  const active = await db.sql<{ id: string }>`SELECT id FROM games WHERE status = 'active' AND (white_id = ${id} OR black_id = ${id})`;
+  for (const g of active) await resignFor(g.id, { id, name: row.name }, context);
+  // nedohrané souboje (druhý hráč by čekal na výsledek, který už nepřijde)
+  await db.sql`DELETE FROM duels WHERE finished_at IS NULL AND (creator_id = ${id} OR opponent_id = ${id} OR invited_id = ${id})`;
+  // otisky pokusů o heslo, které se dají spočítat (ověření hesla na zařízeních a přihlášení podle jména)
+  const buckets = await Promise.all([
+    ...(row.tokens ?? []).map((t) => bucket('confirm', `${id}|${t}`, 0)),
+    ...(row.login ? [bucket('login', row.login, 0)] : []),
+  ]);
+  for (const b of buckets) await db.sql`DELETE FROM auth_attempts WHERE kind = ${b.kind} AND key = ${b.key}`;
+  // záznam správce: jméno smazaného účtu se zapomene
+  await db.sql`UPDATE admin_log SET target_login = NULL WHERE target_id = ${id}`;
+
+  const [{ shared }] = await db.sql<{ shared: boolean }>`
+    SELECT EXISTS (SELECT 1 FROM games WHERE creator_id = ${id} OR white_id = ${id} OR black_id = ${id} OR invited_id = ${id})
+      OR EXISTS (SELECT 1 FROM events WHERE creator_id = ${id} OR invited_id = ${id})
+      OR EXISTS (SELECT 1 FROM event_players WHERE player_id = ${id})
+      OR EXISTS (SELECT 1 FROM duels WHERE creator_id = ${id} OR opponent_id = ${id} OR invited_id = ${id}) AS shared`;
+  if (shared) return 'anonymized';
+  // nic sdíleného: smaže se celý řádek (zbytek se smaže s ním – ON DELETE CASCADE)
+  await db.sql`DELETE FROM players WHERE id = ${id}`;
+  return 'deleted';
+}
+
+const DELETED_NAME = 'Smazaný hráč';
+
+/**
+ * POST /api/player/forget – „Smazat všechna data“ v Nastavení (před smazáním dat v zařízení):
+ * - zařízení přihlášené k účtu se jen odhlásí (účet a jeho data zůstávají; smazat účet jde jen s heslem),
+ * - hráč bez účtu, který má další propojená zařízení: odhlásí se jen toto (data patří i těm ostatním),
+ * - hráč bez účtu jen na tomto zařízení: smaže se celý (stejně jako smazání účtu).
+ */
+async function forgetPlayer(me: Player, tokenHash: string, context: Context) {
+  const row = await accountById(me.id);
+  if (row.login || (await otherDevices(me.id, tokenHash)) > 0) {
+    await forgetDevice(me.id, tokenHash);
+    return { deleted: 'device' as const };
+  }
+  return { deleted: await deletePlayer(me.id, context) };
+}
+
+// ---------- Správa hráčů (jen pro správce aplikace) ----------
+// Klíč správce je v proměnné prostředí ADMIN_KEY (aspoň 16 znaků); bez ní žádná adresa /api/admin/* neexistuje (404).
+// Klíč se posílá v hlavičce x-admin-key, porovnává se v konstantním čase a špatné pokusy mají limit na adresu.
+
+const ADMIN_FAILS_PER_IP = 10;
+const ADMIN_PAGE = 20;
+const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** Ověří klíč správce. Vrací „kdo“ pro záznam akcí: krátký otisk adresy (ne adresu). */
+async function adminGate(req: Request, ip: string | undefined): Promise<string> {
+  const key = Netlify.env.get('ADMIN_KEY') ?? '';
+  if (key.length < 16) throw new HttpError(404, 'Nenalezeno.');
+  const ik = ipKey(ip) ?? 'bez-adresy';
+  // pokus se započítá předem (souběžné hádání limit neobejde); se správným klíčem se vrátí
+  const attempt = await takeAttempts([await bucket('admin-ip', ik, ADMIN_FAILS_PER_IP)]);
+  const given = req.headers.get('x-admin-key') ?? '';
+  if (!sameHash(await sha256(`admin:${given}`), await sha256(`admin:${key}`))) throw new HttpError(401, 'Špatný klíč správce.');
+  await attempt.refund('admin-ip');
+  return (await sha256(`admin-who:${ik}`)).slice(0, 12);
+}
+
+/** Dočasné heslo ve tvaru „abcd-efgh-jkmn“ (bez snadno zaměnitelných znaků, ~59 bitů). */
+function tempPassword(login: string): string {
+  for (;;) {
+    const pw = [0, 1, 2].map(() => Array.from({ length: 4 }, () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)]).join('')).join('-');
+    if (!passwordProblem(pw, login)) return pw;
+  }
+}
+
+async function adminLog(who: string, action: string, target: { id: string; login: string | null } | null) {
+  await db.sql`INSERT INTO admin_log (who, action, target_id, target_login) VALUES (${who}, ${action}, ${target?.id ?? null}, ${target?.login ?? null})`;
+  // záznam se drží rok
+  if (Math.random() < 0.05) await db.sql`DELETE FROM admin_log WHERE at < NOW() - INTERVAL '365 days'`;
+}
+
+/** Účet pro akci správce (jen existující účty, ne hráči bez účtu ani smazaní). */
+async function adminTarget(id: string | undefined): Promise<{ id: string; login: string }> {
+  if (!id || !UUID.test(id)) throw new HttpError(404, 'Účet nenalezen.');
+  const [row] = await db.sql<{ id: string; login: string }>`
+    SELECT id, login FROM players WHERE id = ${id} AND login IS NOT NULL AND deleted_at IS NULL`;
+  if (!row) throw new HttpError(404, 'Účet nenalezen.');
+  return row;
+}
+
+async function adminRoutes(req: Request, parts: string[], body: Record<string, unknown>, context: Context): Promise<Response> {
+  const who = await adminGate(req, context.ip);
+  const method = req.method;
+  const url = new URL(req.url);
+  const noStore = { headers: { 'cache-control': 'no-store' } };
+  // GET /api/admin/stats – počty hráčů, účtů, aktivních a zařízení
+  if (parts[1] === 'stats' && method === 'GET') {
+    const [r] = await db.sql<{ players: number; accounts: number; active7: number; active30: number; devices: number; deleted: number }>`
+      SELECT
+        COUNT(*) FILTER (WHERE deleted_at IS NULL)::int AS players,
+        COUNT(*) FILTER (WHERE login IS NOT NULL AND deleted_at IS NULL)::int AS accounts,
+        COUNT(*) FILTER (WHERE deleted_at IS NULL AND last_seen > NOW() - INTERVAL '7 days')::int AS active7,
+        COUNT(*) FILTER (WHERE deleted_at IS NULL AND last_seen > NOW() - INTERVAL '30 days')::int AS active30,
+        COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)::int AS deleted,
+        (SELECT COUNT(*) FROM player_tokens)::int AS devices
+      FROM players`;
+    return Response.json(r, noStore);
+  }
+  // GET /api/admin/accounts?q=…&page=0 – účty (bez hesel a otisků), nejdřív naposledy aktivní
+  if (parts[1] === 'accounts' && !parts[2] && method === 'GET') {
+    const q = String(url.searchParams.get('q') ?? '').trim().slice(0, 40);
+    const page = Math.max(0, Math.min(10_000, Math.floor(Number(url.searchParams.get('page') ?? 0) || 0)));
+    const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    const rows = await db.sql<{
+      id: string;
+      login: string;
+      name: string;
+      created_at: Date;
+      last_seen: Date;
+      pw_temp: string | null;
+      devices: number;
+      total: number;
+    }>`
+      SELECT p.id, p.login, p.name, p.created_at, p.last_seen, p.pw_temp,
+        (SELECT COUNT(*) FROM player_tokens t WHERE t.player_id = p.id)::int AS devices,
+        COUNT(*) OVER ()::int AS total
+      FROM players p
+      WHERE p.login IS NOT NULL AND p.deleted_at IS NULL
+        AND (${q} = '' OR p.login ILIKE ${like} OR p.name ILIKE ${like})
+      ORDER BY p.last_seen DESC, p.login
+      LIMIT ${ADMIN_PAGE} OFFSET ${page * ADMIN_PAGE}`;
+    return Response.json(
+      {
+        page,
+        pageSize: ADMIN_PAGE,
+        total: rows[0]?.total ?? (page > 0 ? -1 : 0),
+        accounts: rows.map((r) => ({
+          id: r.id,
+          login: r.login,
+          name: r.name,
+          createdAt: new Date(r.created_at).toISOString(),
+          lastSeen: new Date(r.last_seen).toISOString(),
+          devices: r.devices,
+          mustChangePassword: !!r.pw_temp,
+        })),
+      },
+      noStore,
+    );
+  }
+  // GET /api/admin/log – posledních 50 akcí správce
+  if (parts[1] === 'log' && method === 'GET') {
+    const rows = await db.sql<{ at: Date; who: string; action: string; target_login: string | null }>`
+      SELECT at, who, action, target_login FROM admin_log ORDER BY at DESC, id DESC LIMIT 50`;
+    return Response.json(
+      { log: rows.map((r) => ({ at: new Date(r.at).toISOString(), who: r.who, action: r.action, login: r.target_login })) },
+      noStore,
+    );
+  }
+  if (parts[1] === 'accounts' && parts[2] && method === 'POST' && !parts[4]) {
+    const target = await adminTarget(parts[2]);
+    switch (parts[3]) {
+      // POST /api/admin/accounts/:id/reset-password – dočasné heslo a nový záchranný kód (ukážou se jen teď),
+      // všechna zařízení se odhlásí; po přihlášení dočasným heslem si hráč musí zvolit vlastní
+      case 'reset-password': {
+        const temp = tempPassword(target.login);
+        const code = newRecoveryCode();
+        await db.sql`
+          UPDATE players SET pw_hash = ${await hashPassword(temp)}, recovery_hash = ${await recoveryHash(code)},
+            pw_changed_at = NOW(), pw_temp = 'new'
+          WHERE id = ${target.id}`;
+        await revokeOtherSessions(target.id, null);
+        // zapomenuté heslo často znamená i vyčerpané pokusy – ať se hráč hned přihlásí
+        const lb = await bucket('login', target.login, 0);
+        await db.sql`DELETE FROM auth_attempts WHERE kind = ${lb.kind} AND key = ${lb.key}`;
+        await adminLog(who, 'reset-password', target);
+        return Response.json({ login: target.login, tempPassword: temp, recoveryCode: formatRecoveryCode(code) }, noStore);
+      }
+      // POST /api/admin/accounts/:id/logout-all – odhlásí všechna zařízení účtu
+      case 'logout-all': {
+        await revokeOtherSessions(target.id, null);
+        await adminLog(who, 'logout-all', target);
+        return Response.json({ ok: true });
+      }
+      // POST /api/admin/accounts/:id/delete {login} – smaže účet (jméno účtu jako potvrzení)
+      case 'delete': {
+        if (normalizeLogin(body.login) !== target.login) throw new HttpError(400, 'Pro potvrzení napiš jméno účtu.');
+        await adminLog(who, 'delete', target);
+        return Response.json({ ok: true, deleted: await deletePlayer(target.id, context) });
+      }
+    }
+  }
+  throw new HttpError(404, 'Neznámá akce.');
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1562,7 +1959,7 @@ async function duelRoutes(req: Request, parts: string[], body: Record<string, un
     if (n >= DUEL_OPEN_LIMIT) throw new HttpError(429, 'Máš hodně rozehraných soubojů. Nejdřív některý dohraj.');
     let invited: string | null = null;
     if (typeof body.opponent === 'string' && body.opponent) {
-      const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${body.opponent}`.catch(() => []);
+      const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${body.opponent} AND deleted_at IS NULL`.catch(() => []);
       if (!p || p.id === me.id) throw new HttpError(400, 'Tohoto hráče vyzvat nejde.');
       invited = p.id;
     }
@@ -1664,19 +2061,12 @@ async function saveReport(body: Record<string, unknown>, ip: string | undefined)
   return { ok: true, id: String(row.id) };
 }
 
-/** Porovnání dvou textů v konstantním čase (klíč správce). */
-function sameSecret(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-
-/** Výpis hlášení pro správce aplikace. Klíč je v proměnné prostředí ADMIN_KEY; bez ní výpis neexistuje. */
-async function listReports(req: Request) {
-  const key = Netlify.env.get('ADMIN_KEY') ?? '';
-  const given = req.headers.get('x-admin-key') ?? '';
-  if (key.length < 16 || !sameSecret(key, given)) throw new HttpError(404, 'Nenalezeno.');
+/**
+ * Výpis hlášení pro správce aplikace. Klíč je v proměnné prostředí ADMIN_KEY; bez ní výpis neexistuje.
+ * Ověření stejné jako u /api/admin/* (konstantní čas, limit špatných pokusů na adresu).
+ */
+async function listReports(req: Request, ip: string | undefined) {
+  await adminGate(req, ip);
   const limit = Math.min(200, Math.max(1, Number(new URL(req.url).searchParams.get('limit') ?? 50) || 50));
   const rows = await db.sql<{ id: string; created_at: Date; version: string; route: string; message: string; detail: string }>`
     SELECT id, created_at, version, route, message, detail FROM reports ORDER BY created_at DESC LIMIT ${limit}`;
@@ -1707,10 +2097,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // POST /api/report – hlášení problému z aplikace (bez přihlášení)
   if (parts[0] === 'report' && method === 'POST') return Response.json(await saveReport(body, context.ip), { status: 201 });
   // GET /api/reports – výpis hlášení pro správce (hlavička x-admin-key)
-  if (parts[0] === 'reports' && method === 'GET') return Response.json(await listReports(req));
+  if (parts[0] === 'reports' && method === 'GET') return Response.json(await listReports(req, context.ip));
+  // /api/admin/* – správa hráčů (hlavička x-admin-key; bez ADMIN_KEY neexistuje)
+  if (parts[0] === 'admin') return adminRoutes(req, parts, body, context);
 
   // POST /api/player – nový hráč (nebo změna jména)
-  if (parts[0] === 'player' && method === 'POST') {
+  if (parts[0] === 'player' && !parts[1] && method === 'POST') {
     const name = cleanName(body.name);
     if (req.headers.get('authorization')) {
       const me = await auth(req);
@@ -1718,20 +2110,22 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       return Response.json({ id: me.id, name });
     }
     await countSignup(context.ip);
-    const token = randomToken();
-    const [p] = await db.sql<Player>`
-      INSERT INTO players (token_hash, name) VALUES (${await sha256(token)}, ${name}) RETURNING id, name`;
+    // token zařízení je v player_tokens (players.token_hash zůstává jen u starších hráčů)
+    const [p] = await db.sql<Player>`INSERT INTO players (name) VALUES (${name}) RETURNING id, name`;
+    const token = await deviceToken(p.id, userAgent(req));
     return Response.json({ id: p.id, name: p.name, token }, { status: 201 });
   }
 
   // POST /api/link/claim – nové zařízení se připojí kódem k existujícímu hráči
   if (parts[0] === 'link' && parts[1] === 'claim' && method === 'POST') {
-    return Response.json(await claimLinkCode(body.code), { status: 201 });
+    return Response.json(await claimLinkCode(body.code, userAgent(req)), { status: 201 });
   }
 
   // POST /api/account/login | recover – přihlášení na novém zařízení (bez tokenu)
-  if (parts[0] === 'account' && parts[1] === 'login' && method === 'POST') return Response.json(await accountLogin(body, context.ip));
-  if (parts[0] === 'account' && parts[1] === 'recover' && method === 'POST') return Response.json(await accountRecover(body, context.ip));
+  if (parts[0] === 'account' && parts[1] === 'login' && method === 'POST')
+    return Response.json(await accountLogin(body, context.ip, userAgent(req)));
+  if (parts[0] === 'account' && parts[1] === 'recover' && method === 'POST')
+    return Response.json(await accountRecover(body, context.ip, userAgent(req)));
 
   // GET /api/push/key – veřejný klíč VAPID pro odběr upozornění
   if (parts[0] === 'push' && parts[1] === 'key' && method === 'GET') {
@@ -1740,11 +2134,16 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
 
   const me = await auth(req);
 
-  // GET /api/account | POST /api/account/register | password | recovery-code | logout | logout-others
+  // GET /api/account | devices; POST /api/account/register | password | recovery-code | logout | logout-others | delete
+  // | devices/:id/logout
   if (parts[0] === 'account') {
-    const res = await accountAction(req, parts, body, me, context.ip);
+    const res = await accountAction(req, parts, body, me, context.ip, context);
     return Response.json(res, { status: parts[1] === 'register' ? 201 : 200 });
   }
+
+  // POST /api/player/forget – „Smazat všechna data“ (viz forgetPlayer)
+  if (parts[0] === 'player' && parts[1] === 'forget' && method === 'POST')
+    return Response.json(await forgetPlayer(me, await sha256(bearer(req)), context));
 
   // POST /api/link – kód pro propojení dalšího zařízení
   if (parts[0] === 'link' && !parts[1] && method === 'POST') return Response.json(await createLinkCode(me, body, await sha256(bearer(req))));
@@ -1793,10 +2192,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       const authKey = String(sub.keys?.auth ?? '');
       if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !p256dh || !authKey)
         throw new HttpError(400, 'Neplatný odběr upozornění.');
+      // token_hash: odběr patří tomuto zařízení (zruší se s jeho odhlášením)
+      const tokenHash = await sha256(bearer(req));
       await db.sql`
-        INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth)
-        VALUES (${endpoint}, ${me.id}, ${p256dh}, ${authKey})
-        ON CONFLICT (endpoint) DO UPDATE SET player_id = ${me.id}, p256dh = ${p256dh}, auth = ${authKey}`;
+        INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth, token_hash)
+        VALUES (${endpoint}, ${me.id}, ${p256dh}, ${authKey}, ${tokenHash})
+        ON CONFLICT (endpoint) DO UPDATE SET player_id = ${me.id}, p256dh = ${p256dh}, auth = ${authKey}, token_hash = ${tokenHash}`;
       // nejvýš 10 zařízení na hráče – nejstarší odběry odpadnou
       await db.sql`
         DELETE FROM push_subscriptions WHERE player_id = ${me.id} AND endpoint NOT IN (
@@ -1853,6 +2254,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       const known = await db.sql`
         SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
       if (!known.length || opp === me.id) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
+      const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
+      if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
       invited = opp;
     }
     const id = await newGameId();

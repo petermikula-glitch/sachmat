@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -62,6 +63,7 @@
     }
     saveStats();
     if (solved) bumpDay('puzzles', solved);
+    recordUse('bourka');
   }
 
   /** Obtížnost roste s počtem vyřešených úloh: 700 → ~2000. */

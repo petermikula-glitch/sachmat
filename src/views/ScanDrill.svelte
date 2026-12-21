@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -148,6 +149,7 @@
     saveScan({ ...r.stats, seen });
     newBest = r.newBest;
     bumpDay('drills');
+    recordUse('sken');
   }
 
   function choose(m: ScanMode, s: number) {

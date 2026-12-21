@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { untrack, tick } from 'svelte';
   import { Chess, type Square, type Move } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -137,6 +138,7 @@
       if (score > best) stats.drillBest = { ...stats.drillBest, [type!]: score };
       saveStats();
       bumpDay('drills');
+      recordUse('propocet');
       return;
     }
     startRound();

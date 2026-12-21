@@ -5,6 +5,7 @@
   import WeekCard from '../components/WeekCard.svelte';
   import TeacherCards from '../components/TeacherCards.svelte';
   import StructuresCard from '../components/StructuresCard.svelte';
+  import HelpsCard from '../components/HelpsCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { fastShare, FAST_MS } from '../lib/tempo';
@@ -250,6 +251,8 @@
   {/if}
 
   <TeacherCards />
+
+  <HelpsCard />
 
   <StructuresCard />
 

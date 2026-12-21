@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount } from 'svelte';
   import Board from '../components/Board.svelte';
   import { keepAwake } from '../lib/device';
@@ -100,6 +101,7 @@
     saveLineEnd({ ...r.stats, seen });
     newBest = r.newBest;
     bumpDay('drills');
+    recordUse('konec');
   }
 
   onMount(() => {

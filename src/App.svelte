@@ -2,8 +2,6 @@
   import { route } from './lib/store.svelte';
   import { updateState } from './lib/pwa.svelte';
   import Home from './views/Home.svelte';
-  import Game from './views/Game.svelte';
-  import Puzzles from './views/Puzzles.svelte';
   import Training from './views/Training.svelte';
   import Onboarding from './components/Onboarding.svelte';
   import Lazy from './components/Lazy.svelte';
@@ -29,8 +27,11 @@
 
   initTheme();
 
-  // méně časté obrazovky se načítají až při otevření
+  // obrazovky se načítají až při otevření (menší první načtení); partie a úlohy (i se šachovnicí a rozborem)
+  // se navíc stáhnou na pozadí chvíli po startu, ať karty „Hra“ a „Úlohy“ naskočí hned
   const V = {
+    Game: () => import('./views/Game.svelte'),
+    Puzzles: () => import('./views/Puzzles.svelte'),
     Book: () => import('./views/Book.svelte'),
     Settings: () => import('./views/Settings.svelte'),
     Report: () => import('./views/Report.svelte'),
@@ -60,6 +61,7 @@
     Diagnostic: () => import('./views/Diagnostic.svelte'),
     OnlineEvent: () => import('./views/OnlineEvent.svelte'),
     Profile: () => import('./views/Profile.svelte'),
+    MonthReport: () => import('./views/MonthReport.svelte'),
     Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
@@ -70,11 +72,17 @@
     Replay: () => import('./views/Replay.svelte'),
     MasterPlans: () => import('./views/MasterPlans.svelte'),
     Structures: () => import('./views/Structures.svelte'),
+    Admin: () => import('./views/Admin.svelte'),
   };
+
+  $effect(() => {
+    const t = setTimeout(() => void Promise.all([V.Game(), V.Puzzles()]).catch(() => {}), 2500);
+    return () => clearTimeout(t);
+  });
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'problem' || section === 'novinky' || section === 'zarizeni' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
+  const navKey = $derived(section === 'problem' || section === 'novinky' || section === 'zarizeni' || section === 'sprava' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -108,9 +116,9 @@
     <SessionBar />
     {#key section}
       {#if section === 'hra'}
-        <Game />
+        <Lazy load={V.Game} />
       {:else if section === 'ulohy'}
-        {#key route.path}<Puzzles daily={parts[1] === 'dnes'} />{/key}
+        {#key route.path}<Lazy load={V.Puzzles} props={{ daily: parts[1] === 'dnes' }} />{/key}
       {:else if section === 'trenink'}
         {#if parts[1] === 'chyby'}
           <Lazy load={V.Mistakes} />
@@ -171,6 +179,8 @@
         {#key route.path}<Lazy load={V.Replay} props={{ id: parts[1], ply: Number(parts[3]) }} />{/key}
       {:else if section === 'partie'}
         {#key parts[1]}<Lazy load={V.Archive} props={{ id: parts[1] }} />{/key}
+      {:else if section === 'profil' && parts[1] === 'mesic'}
+        {#key parts[2]}<Lazy load={V.MonthReport} props={{ month: parts[2] }} />{/key}
       {:else if section === 'profil'}
         <Lazy load={V.Profile} />
       {:else if section === 'pokrok'}
@@ -199,6 +209,9 @@
         <Lazy load={V.WhatsNew} />
       {:else if section === 'zarizeni'}
         <Lazy load={V.DeviceCheck} />
+      {:else if section === 'sprava'}
+        <!-- správa hráčů: jen pro správce (klíč ADMIN_KEY), z aplikace se na ni nevede žádný odkaz -->
+        <Lazy load={V.Admin} />
       {:else}
         <Home />
       {/if}

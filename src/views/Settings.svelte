@@ -3,9 +3,13 @@
   import { checkAiCode } from '../lib/aicoach';
   import SyncCard from '../components/SyncCard.svelte';
   import AccountCard from '../components/AccountCard.svelte';
+  import { forgetOnServer } from '../lib/account.svelte';
+  import { identity } from '../lib/online';
   import PushCard from '../components/PushCard.svelte';
   import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
+  import { todayBudget } from '../lib/todayPlan.svelte';
+  import { PLAN_LENGTHS, type PlanLength } from '../lib/plan';
   import { help, currentHelpLevel, setHelpLevel, setHelpAuto } from '../lib/teacher.svelte';
   import { HELP_LEVELS, MAX_HELP } from '../lib/teacher';
   import { LEVELS } from '../lib/engine';
@@ -31,6 +35,8 @@
   const PREVIEW = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
 
   const built = new Date(__BUILD_TIME__).toLocaleString('cs-CZ');
+  /** automatická délka denního plánu – kolik by to dnes bylo */
+  const autoMinutes = $derived(todayBudget('auto').minutes);
 
   let backupMsg = $state('');
 
@@ -120,12 +126,21 @@
     else backupMsg = 'Zálohu se nepodařilo načíst.';
   }
 
-  function resetAll() {
-    if (!confirm('Smazat všechna data (postup, statistiky, rozehranou partii)?')) return;
+  async function resetAll() {
+    const me = identity();
+    const text = me?.login
+      ? `Smazat z tohoto zařízení všechna data (postup, statistiky, rozehranou partii)? Zařízení se odhlásí z účtu „${me.login}“ – účet a data v něm zůstanou (smazat účet jde v kartě Účet).`
+      : me
+        ? 'Smazat všechna data (postup, statistiky, rozehranou partii)? Smaže se i tvoje online přezdívka a data na serveru (pokud je nepoužívá jiné propojené zařízení).'
+        : 'Smazat všechna data (postup, statistiky, rozehranou partii)?';
+    if (!confirm(text)) return;
+    // nejdřív server: hráč bez účtu se smaže, zařízení s účtem se odhlásí (viz forgetOnServer)
+    if (!(await forgetOnServer()) && !confirm('Nepodařilo se spojit se serverem, data na serveru se teď nesmažou. Smazat aspoň data v tomto zařízení?'))
+      return;
     // před smazáním ještě jedna automatická záloha – dá se z ní vrátit (Nastavení → Záloha)
-    void autoSnapshot(Date.now(), true)
-      .then(() => replaceAll({}))
-      .then(() => location.reload());
+    await autoSnapshot(Date.now(), true);
+    await replaceAll({});
+    location.reload();
   }
 </script>
 
@@ -330,6 +345,27 @@
 
   <div class="card">
     <h2>Aplikace</h2>
+    <label class="field">
+      Délka denního plánu
+      <select
+        value={String(settings.planMinutes ?? 'auto')}
+        onchange={(e) => {
+          const v = e.currentTarget.value;
+          settings.planMinutes = (v === 'auto' ? 'auto' : Number(v)) as PlanLength;
+          saveSettings();
+        }}
+      >
+        {#each PLAN_LENGTHS as l (l)}
+          <option value={String(l)}>{l === 'auto' ? `Automaticky (teď ≈ ${autoMinutes} min)` : `${l} minut`}</option>
+        {/each}
+      </select>
+    </label>
+    <p class="muted small">Automaticky podle toho, kolik v posledních dvou týdnech opravdu trénuješ – o kousek víc, ať se posouváš. Po pauze začne zlehka.</p>
+    <label class="switch">
+      <input type="checkbox" checked={settings.showAllDrills === true} onchange={(e) => ((settings.showAllDrills = e.currentTarget.checked), saveSettings())} />
+      Ukazovat všechna cvičení
+    </label>
+    <p class="muted small">Jinak Trénink schová pod „Další“ cvičení, která zatím neděláš a která nemíří na tvé nejčastější chyby z partií. Nic nezmizí – stačí rozbalit „Další“.</p>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.badgeDue} onchange={saveSettings} />
       Číslo na ikoně: kolik chyb čeká na zopakování

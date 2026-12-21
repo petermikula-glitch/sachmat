@@ -6,30 +6,33 @@
   import { course } from '../lib/course.svelte';
   import { retestDue } from '../lib/courseutil';
   import { unseenWeekReport } from '../lib/weekReportState';
-  import { stats, today, streak } from '../lib/store.svelte';
+  import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
-  import { planProgress } from '../lib/plan';
-  import { todaySteps, startSession, session } from '../lib/todayPlan.svelte';
+  import { planProgress, PLAN_LENGTHS, type PlanLength } from '../lib/plan';
+  import { todayPlan, startSession, session } from '../lib/todayPlan.svelte';
   import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
   import { estimateRating, tierOf } from '../lib/level';
   import InstallCard from '../components/InstallCard.svelte';
   import JournalCard from '../components/JournalCard.svelte';
   import Icon from '../components/Icon.svelte';
-  import Board from '../components/Board.svelte';
   import { dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { tryMove } from '../lib/chessutil';
   import { help, evaluateHelp, dismissHelpNotice, undoHelpNotice, cycle } from '../lib/teacher.svelte';
   import { HELP_LEVELS, cycleDue } from '../lib/teacher';
+  import { monthNoticeNow } from '../lib/coachProgress.svelte';
+  import { monthName } from '../lib/monthReport';
+  import { account, wipeHere } from '../lib/account.svelte';
 
   const days = $derived(streak());
   const R = 34;
   const CIRC = 2 * Math.PI * R;
 
-  let daily = $state<{ p: Puzzle; fen: string } | null>(null);
+  // malá šachovnice (chessground) se načte až spolu s úlohou dne – první vykreslení úvodu nezdržuje
+  let daily = $state<{ p: Puzzle; fen: string; Board: typeof import('../components/Board.svelte').default } | null>(null);
   const dailyDone = $derived(stats.dailyDone.includes(today()));
-  dailyPuzzle(today()).then((p) => {
+  Promise.all([dailyPuzzle(today()), import('../components/Board.svelte')]).then(([p, { default: Board }]) => {
     const r = p.pre ? tryMove(p.fen, p.pre) : null;
-    daily = { p, fen: r ? r.chess.fen() : p.fen };
+    daily = { p, fen: r ? r.chess.fen() : p.fen, Board };
   });
 
   const day = $derived(stats.days[today()] ?? { puzzles: 0, games: 0 });
@@ -43,7 +46,14 @@
       return false;
     }
   })();
-  const steps = $derived(todaySteps());
+  const plan = $derived(todayPlan());
+  const steps = $derived(plan.steps);
+  const extra = $derived(plan.extra && plan.extra.done < plan.extra.goal ? plan.extra : undefined);
+  const minutesWord = (n: number) => (n === 1 ? 'minutu' : n < 5 ? 'minuty' : 'minut');
+  function setLength(v: string) {
+    settings.planMinutes = (v === 'auto' ? 'auto' : Number(v)) as PlanLength;
+    saveSettings();
+  }
 
   // zapamatovaný účet na Lichess / Chess.com: jednou denně zjistit nové partie (na pozadí)
   void checkNewGames();
@@ -63,20 +73,31 @@
   /** nejvýš jedno upozornění najednou – podle důležitosti */
   // učitel: podle posledních partií s trenérem ubere pomoc, nebo navrhne ji vrátit
   evaluateHelp();
-  const notice = $derived<'games' | 'help' | 'report' | 'cycle' | 'retest' | null>(
+  /** měsíc, za který je nepřečtená měsíční zpráva (jen v prvních dnech nového měsíce) */
+  const monthReport = $derived(monthNoticeNow());
+  const notice = $derived<'games' | 'help' | 'report' | 'month' | 'cycle' | 'retest' | null>(
     importState.fresh
       ? 'games'
       : help.notice
         ? 'help'
         : unseenWeekReport(today())
           ? 'report'
-          : cycleDue(cycle.current, today())
-            ? 'cycle'
-            : retestDue(course, today())
-              ? 'retest'
-              : null,
+          : monthReport
+            ? 'month'
+            : cycleDue(cycle.current, today())
+              ? 'cycle'
+              : retestDue(course, today())
+                ? 'retest'
+                : null,
   );
   let moreOpen = $state(false);
+  /** zařízení odhlášené odjinud: smazat z něj data (cizí počítač) */
+  let wiping = $state(false);
+  async function wipeSignedOut() {
+    if (!confirm('Smazat z tohoto zařízení všechna data aplikace? V účtu zůstane, co se do něj stihlo uložit.')) return;
+    wiping = true;
+    await wipeHere();
+  }
   const minutesLeft = $derived(steps.filter((s) => s.done < s.goal).reduce((a, s) => a + s.minutes, 0));
 
   const greeting = (() => {
@@ -113,6 +134,29 @@
     </div>
   </header>
 
+  {#if account.expired}
+    <div class="card resume account-notice" role="alert">
+      <span class="ico"><Icon name="shield" size={24} /></span>
+      <span class="grow">
+        <strong>Toto zařízení bylo odhlášeno.</strong>
+        <span class="muted small">Přihlas se znovu, nebo smaž data z tohoto zařízení.</span>
+        <span class="row">
+          <a class="button small-btn primary" href="#/nastaveni">Přihlásit se</a>
+          <button class="small-btn" onclick={wipeSignedOut} disabled={wiping}>{wiping ? 'Mažu…' : 'Smazat data'}</button>
+        </span>
+      </span>
+    </div>
+  {:else if account.login && account.mustChangePassword}
+    <a class="card resume account-notice" href="#/nastaveni">
+      <span class="ico"><Icon name="shield" size={24} /></span>
+      <span class="grow">
+        <strong>Zvol si vlastní heslo</strong>
+        <span class="muted small">Přihlásil ses dočasným heslem od správce. Nastav si nové v Nastavení → Účet.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {/if}
+
   <InstallCard />
 
   {#if hasGame}
@@ -126,8 +170,14 @@
   <div class="card plan">
     <h2>
       {progress >= 1 ? 'Dnešní plán splněn! 🎉' : 'Tvůj plán na dnes'}
-      {#if progress < 1}<span class="chip">≈ {minutesLeft} min</span>{/if}
+      {#if progress > 0 && progress < 1}<span class="chip">zbývá ≈ {minutesLeft} min</span>{/if}
     </h2>
+    <div class="planhead">
+      <p class="muted small summary">{plan.summary}</p>
+      <select class="len" aria-label="Délka plánu" value={String(settings.planMinutes ?? 'auto')} onchange={(e) => setLength(e.currentTarget.value)}>
+        {#each PLAN_LENGTHS as l (l)}<option value={String(l)}>{l === 'auto' ? 'Auto' : `${l} min`}</option>{/each}
+      </select>
+    </div>
     {#if progress < 1}
       <button class="primary run" onclick={runSession}>▶ {progress > 0 || session.on ? 'Pokračovat v tréninku' : 'Spustit dnešní trénink'}</button>
       <p class="muted small runhint">Provedu tě kroky jeden po druhém. Můžeš si ale vybrat i sám.</p>
@@ -142,12 +192,22 @@
               <!-- zdůvodnění jen u kroku, který je právě na řadě – ostatní stačí jedním řádkem -->
               {#if s.id === nextStepId}<span class="muted small">{s.why}</span>{/if}
             </span>
-            <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `${s.minutes} min`}</span>
+            <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `≈ ${s.minutes} min`}</span>
           </a>
           {#if s.goal > 1}<progress max={s.goal} value={s.done}></progress>{/if}
         </li>
       {/each}
     </ol>
+    {#if progress >= 1 && extra}
+      <!-- tichá nabídka navíc: jeden krok z další největší potřeby -->
+      <a class="extra" href={extra.href}>
+        <span class="txt">
+          <span class="muted small">Ještě {extra.minutes} {minutesWord(extra.minutes)}?</span>
+          <strong>{extra.label}</strong>
+        </span>
+        <span class="go" aria-hidden="true">→</span>
+      </a>
+    {/if}
   </div>
 
   {#if notice === 'games'}
@@ -166,6 +226,15 @@
       <span class="grow">
         <strong>Trenér ti napsal zprávu za minulý týden</strong>
         <span class="muted small">Co se povedlo, kde chybuješ a tři úkoly na tento týden.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {:else if notice === 'month' && monthReport}
+    <a class="card resume month-notice" href="#/profil/mesic/{monthReport}">
+      <span class="ico"><Icon name="chart" size={24} /></span>
+      <span class="grow">
+        <strong>Měsíční zpráva: {monthName(monthReport)}</strong>
+        <span class="muted small">Jak se změnily chyby v partiích, co z tréninku pomáhá a na co se zaměřit tento měsíc.</span>
       </span>
       <span class="go" aria-hidden="true">→</span>
     </a>
@@ -214,7 +283,7 @@
 
   {#if daily}
     <a class="card daily" href="#/ulohy/dnes">
-      <div class="mini"><Board fen={daily.fen} orientation={daily.fen.split(' ')[1] === 'w' ? 'white' : 'black'} coordinates={false} /></div>
+      <div class="mini"><daily.Board fen={daily.fen} orientation={daily.fen.split(' ')[1] === 'w' ? 'white' : 'black'} coordinates={false} /></div>
       <span class="grow">
         <strong>Taktika dne {#if dailyDone}<span class="ok">✓</span>{/if}</strong>
         <span class="muted small">
@@ -337,6 +406,38 @@
     gap: 0.5rem;
     margin: 0 0 0.6rem;
     font-size: 1.15rem;
+  }
+  .planhead {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: -0.3rem 0 0.6rem;
+  }
+  .summary {
+    flex: 1;
+    margin: 0;
+    min-width: 0;
+  }
+  select.len {
+    flex: none;
+    inline-size: auto;
+    padding: 0.15rem 0.4rem;
+    font-size: 0.85rem;
+  }
+  .extra {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .extra:hover,
+  .extra:focus-visible {
+    background: var(--panel-2);
   }
   .steps {
     list-style: none;
@@ -473,7 +574,14 @@
   .resume {
     border-left: 4px solid var(--accent);
   }
-  .help-notice .row {
+  .account-notice {
+    border-left-color: var(--warn);
+  }
+  .account-notice .ico {
+    color: var(--warn);
+  }
+  .help-notice .row,
+  .account-notice .row {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;

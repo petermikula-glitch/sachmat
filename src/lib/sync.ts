@@ -9,6 +9,7 @@ import { mergeReplays } from './replay';
 import { mergeGate, type GateState } from './tilt';
 import { mergeResults as mergeMasterPlans } from './masterPlanResults';
 import { mergeDefend } from './defend';
+import { isSignedOut, noteResponse, clearSignedOut } from './signedOut';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -103,6 +104,8 @@ async function call<T>(path: string, init: RequestInit = {}, token = identity()?
     throw new ApiError(0, 'Nejsi připojený k internetu.');
   }
   const data = await res.json().catch(() => ({}));
+  // 401 na přihlášeném zařízení: odhlášeno odjinud → upozornění na úvodu a konec dalších pokusů o synchronizaci
+  noteResponse(res.status, token, identity());
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   return data as T;
 }
@@ -148,6 +151,8 @@ export const COUNTER_KEYS = new Set([
   'sachmat.themeDays',
   'sachmat.precheck',
   'sachmat.tiltStats',
+  // použití cvičení (den → cvičení → počet)
+  'sachmat.usage',
 ]);
 /** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
 const NOT_COUNTER = /best|rating|streak|record|max/i;
@@ -166,7 +171,9 @@ export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
   if (isObj(a) && isObj(b)) {
     const bs = isObj(base) ? base : {};
     const out: Obj = { ...a };
-    for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], bs[k], `${path}.${k}`) : b[k];
+    // klíč, který v základu ještě nebyl (třeba nový den), přibyl na obou zařízeních → základ je nula a sečte se
+    const baseOf = (k: string) => (k in bs ? bs[k] : isObj(base) ? zeroBase(a[k]) : undefined);
+    for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], baseOf(k), `${path}.${k}`) : b[k];
     return out;
   }
   // text a jiné hodnoty, které nejsou počítadla (např. naposledy zvolený režim): platí strana, která se od
@@ -562,7 +569,11 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.themeDays':
     case 'sachmat.precheck':
     case 'sachmat.tiltStats':
+    case 'sachmat.usage':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
+    case 'sachmat.monthSeen':
+      // měsíční zpráva, kterou hráč už viděl („YYYY-MM“): platí pozdější měsíc
+      return typeof a === 'string' && typeof b === 'string' ? (a > b ? a : b) : undefined;
     case 'sachmat.scan':
     case 'sachmat.lineend': {
       // „Rychlý sken“ a „Jak to skončí?“: součty se sečtou, rekordy platí vyšší, historie kol se sjednotí
@@ -675,7 +686,8 @@ function readBases(): Record<string, string> {
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
   const token = identity()?.token;
-  if (!m.enabled || !token) return false;
+  // zařízení odhlášené odjinud: token neplatí, další pokusy nemají smysl (do nového přihlášení)
+  if (!m.enabled || !token || isSignedOut()) return false;
   const gen = generation;
   /** identita se mezitím nezměnila (jinak skončit a nic nezapisovat) */
   const alive = () => gen === generation;
@@ -852,6 +864,8 @@ export async function adoptAccount(
 ): Promise<boolean> {
   // rozběhnutá synchronizace patří ke staré identitě: doběhnout (nebo ji zneplatnit) dřív, než se cokoli změní
   await settleSync();
+  // nový token: zařízení už není odhlášené
+  clearSignedOut();
   const same = identity()?.id === session.id;
   if (mode === 'replace') for (const k of kv.keys()) if (k.startsWith('sachmat.') && !DEVICE_ONLY.has(k)) kv.removeItem(k);
   kv.setItem('sachmat.online', JSON.stringify({ id: session.id, name: session.name, token: session.token, login: session.login }));
@@ -923,6 +937,7 @@ export async function claimLinkCode(code: string): Promise<void> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   await settleSync();
+  clearSignedOut();
   kv.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
   // prázdné otisky = všechna místní data se berou jako změněná a sloučí se s daty z druhého zařízení
   saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });
