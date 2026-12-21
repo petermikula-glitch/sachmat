@@ -174,6 +174,41 @@ describe('přihlášená zařízení', () => {
     expect(rows[0].last_seen_at).not.toBeNull();
   });
 
+  it('starší odběry upozornění bez tokenu zařízení se zruší s odhlášením jednoho zařízení (aplikace je ohlásí znovu)', async () => {
+    const a = await account();
+    const pc = await loginToken(a.login);
+    const ep = (x: string) => `https://fcm.googleapis.com/fcm/send/${x}-${a.id}`;
+    await call('push/subscribe', { token: a.token, body: { subscription: { endpoint: ep('telefon'), keys: { p256dh: 'x', auth: 'y' } } } });
+    await call('push/subscribe', { token: pc, body: { subscription: { endpoint: ep('pc'), keys: { p256dh: 'x', auth: 'y' } } } });
+    await query('INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth) VALUES ($1, $2, $3, $3)', [ep('stary'), a.id, 'x']);
+    expect((await call('account/logout', { token: pc, body: {} }))[0]).toBe(200);
+    const subs = await query<{ endpoint: string }>('SELECT endpoint FROM push_subscriptions WHERE player_id = $1', [a.id]);
+    expect(subs.map((x) => x.endpoint)).toEqual([ep('telefon')]);
+    // znovu ohlášený odběr (po spuštění aplikace) dostane token zařízení
+    await call('push/subscribe', { token: a.token, body: { subscription: { endpoint: ep('telefon'), keys: { p256dh: 'x', auth: 'y' } } } });
+    expect(await count('push_subscriptions', 'endpoint = $1 AND token_hash = $2', [ep('telefon'), sha(a.token)])).toBe(1);
+  });
+
+  it('seznam zařízení upozorní na nepřestěhovaný původní token; „odhlásit ostatní“ ho zruší', async () => {
+    const a = await account();
+    expect((await call('account/devices', { token: a.token }))[1]).not.toHaveProperty('legacy');
+    await query('UPDATE players SET token_hash = $1 WHERE id = $2', [sha('7e'.repeat(32)), a.id]);
+    const [, r] = await call('account/devices', { token: a.token });
+    expect(r.legacy).toBe(true);
+    expect(r.devices).toHaveLength(1);
+    await call('account/logout-others', { token: a.token, body: { password: PASSWORD } });
+    expect((await call('account/devices', { token: a.token }))[1]).not.toHaveProperty('legacy');
+  });
+
+  it('souběžné první použití původního tokenu: obě žádosti projdou, token je jen v player_tokens', async () => {
+    const token = '5c'.repeat(32);
+    const [p] = await query<{ id: string }>("INSERT INTO players (token_hash, name, login) VALUES ($1, 'Souběh', $2) RETURNING id", [sha(token), uniq('soubeh')]);
+    const res = await Promise.all([call('account', { token }), call('account', { token }), call('remind', { token })]);
+    expect(res.map((x) => x[0])).toEqual([200, 200, 200]);
+    expect(await count('player_tokens', 'token_hash = $1 AND player_id = $2', [sha(token), p.id])).toBe(1);
+    expect((await query<Json>('SELECT token_hash FROM players WHERE id = $1', [p.id]))[0].token_hash).toBeNull();
+  });
+
   it('odhlášení ostatních zruší i nepřestěhovaný původní token', async () => {
     const a = await account();
     const legacy = 'cd'.repeat(32);
@@ -291,6 +326,37 @@ describe('smazání účtu', () => {
     // rating soupeře se za vzdané partie započítal
     const [bRow] = await query<Json>('SELECT rated_games FROM players WHERE id = $1', [b.id]);
     expect(bRow.rated_games).toBe(2);
+  });
+
+  it('smazaný hráč (deleted_at) se nepřihlásí zbylým tokenem ani kódem pro propojení', async () => {
+    const a = await account();
+    const [, lc] = await call('link', { token: a.token, body: { password: PASSWORD } });
+    const legacy = '9a'.repeat(32);
+    await query('UPDATE players SET deleted_at = NOW(), token_hash = $1 WHERE id = $2', [sha(legacy), a.id]);
+    // token v player_tokens i nepřestěhovaný původní token neplatí
+    expect((await call('account', { token: a.token }))[0]).toBe(401);
+    expect((await call('account', { token: legacy }))[0]).toBe(401);
+    expect(await count('player_tokens', 'token_hash = $1', [sha(legacy)])).toBe(0);
+    // kód pro propojení nové zařízení nepřipojí
+    const [s, r] = await call('link/claim', { body: { code: lc.code } });
+    expect([s, r.error]).toEqual([404, 'Kód neplatí. Vytvoř na druhém zařízení nový.']);
+    expect(await count('player_tokens', 'player_id = $1', [a.id])).toBe(1);
+  });
+
+  it('smazání nejdřív najednou zruší přihlášení, účet i data – pak uklízí sdílené věci', async () => {
+    const a = await account();
+    const b = await account();
+    const pc = await loginToken(a.login);
+    await call('sync', { token: a.token, body: { items: [{ key: 'sachmat.stats', value: '{"games":1}' }], base: null } });
+    const [, lc] = await call('link', { token: a.token, body: { password: PASSWORD } });
+    await game(`F${a.id.slice(0, 5).toUpperCase()}`, a.id, b.id, 'finished');
+    const [s, r] = await call('account/delete', { token: pc, body: { login: a.login, password: PASSWORD } });
+    expect([s, r.deleted]).toEqual([200, 'anonymized']);
+    expect((await call('link/claim', { body: { code: lc.code } }))[0]).toBe(404);
+    for (const t of [a.token, pc]) expect((await call('account', { token: t }))[0]).toBe(401);
+    for (const t of ['player_tokens', 'player_data', 'link_codes']) expect(await count(t, 'player_id = $1', [a.id]), t).toBe(0);
+    // podruhé už smazat nejde (hráč neexistuje)
+    expect((await call('account/delete', { token: pc, body: { login: a.login, password: PASSWORD } }))[0]).toBe(401);
   });
 
   it('bez sdílené historie se hráč smaže celý', async () => {
@@ -429,18 +495,57 @@ describe('správa hráčů (ADMIN_KEY)', () => {
     expect(again).toBe(401);
     expect((await call('account', { token: l.token }))[1]).toEqual({ login: a.login, otherDevices: 0, mustChangePassword: true });
     // změna hesla (současné = dočasné) příznak zruší
-    const [cs] = await call('account/password', { token: l.token, body: { currentPassword: r.tempPassword, newPassword: 'vlastni-heslo-9' } });
+    const [cs, cr] = await call('account/password', { token: l.token, body: { currentPassword: r.tempPassword, newPassword: 'vlastni-heslo-9' } });
     expect(cs).toBe(200);
     expect((await call('account', { token: l.token }))[1]).toEqual({ login: a.login, otherDevices: 0 });
     expect(await loginToken(a.login, UA.macSafari, 'vlastni-heslo-9')).toMatch(/^[0-9a-f]{64}$/);
-    // nový záchranný kód funguje
-    const [rs, rr] = await call('account/recover', { body: { login: a.login, recoveryCode: r.recoveryCode, newPassword: 'jeste-jine-heslo' } });
+    // záchranný kód z vlastního hesla funguje (ten od správce se tím vyměnil)
+    const [rs, rr] = await call('account/recover', { body: { login: a.login, recoveryCode: cr.recoveryCode, newPassword: 'jeste-jine-heslo' } });
     expect(rs).toBe(200);
-    expect(rr.recoveryCode).not.toBe(r.recoveryCode);
+    expect(rr.recoveryCode).not.toBe(cr.recoveryCode);
     // obnova kódem zruší i příznak dočasného hesla (po další obnově správcem)
     const [, r2] = await call(`admin/accounts/${a.id}/reset-password`, { admin: KEY, ip, body: {} });
     const [, rec] = await call('account/recover', { body: { login: a.login, recoveryCode: r2.recoveryCode, newPassword: 'moje-dalsi-heslo' } });
     expect((await call('account', { token: rec.token }))[1].mustChangePassword).toBeUndefined();
+    delete env.ADMIN_KEY;
+  });
+
+  it('vlastní heslo po dočasném: nový záchranný kód (ten od správce neplatí); běžná změna hesla kód nemění', async () => {
+    env.ADMIN_KEY = KEY;
+    const ip = '10.6.6.7';
+    const a = await account();
+    const [, r] = await call(`admin/accounts/${a.id}/reset-password`, { admin: KEY, ip, body: {} });
+    const [, l] = await call('account/login', { body: { login: a.login, password: r.tempPassword } });
+    const [cs, cr] = await call('account/password', { token: l.token, body: { currentPassword: r.tempPassword, newPassword: 'vlastni-heslo-8' } });
+    expect(cs).toBe(200);
+    expect(cr.recoveryCode).toMatch(/^[0-9A-Z]{5}(-[0-9A-Z]{5}){3}$/);
+    expect(cr.recoveryCode).not.toBe(r.recoveryCode);
+    // kód, který viděl správce, už neplatí; nový ano
+    expect((await call('account/recover', { body: { login: a.login, recoveryCode: r.recoveryCode, newPassword: 'jine-heslo-11' } }))[0]).toBe(401);
+    // další (běžná) změna hesla kód nevrací ani nemění
+    const [, again] = await call('account/password', { token: l.token, body: { currentPassword: 'vlastni-heslo-8', newPassword: 'vlastni-heslo-9' } });
+    expect(again).not.toHaveProperty('recoveryCode');
+    const [rs] = await call('account/recover', { body: { login: a.login, recoveryCode: cr.recoveryCode, newPassword: 'jine-heslo-12' } });
+    expect(rs).toBe(200);
+    delete env.ADMIN_KEY;
+  });
+
+  it('dočasné heslo platí jen 72 hodin', async () => {
+    env.ADMIN_KEY = KEY;
+    const ip = '10.6.6.8';
+    const a = await account();
+    const [, r] = await call(`admin/accounts/${a.id}/reset-password`, { admin: KEY, ip, body: {} });
+    await query("UPDATE players SET pw_changed_at = NOW() - INTERVAL '73 hours' WHERE id = $1", [a.id]);
+    const [s, e] = await call('account/login', { body: { login: a.login, password: r.tempPassword } });
+    expect(s).toBe(401);
+    expect(e.error).toContain('Dočasné heslo od správce už neplatí');
+    expect(await count('player_tokens', 'player_id = $1', [a.id])).toBe(0);
+    // ani podruhé (a špatné heslo dál hlásí obecnou chybu)
+    expect((await call('account/login', { body: { login: a.login, password: r.tempPassword } }))[1].error).toBe('Špatné jméno nebo heslo.');
+    // čerstvé dočasné heslo projde
+    const [, r2] = await call(`admin/accounts/${a.id}/reset-password`, { admin: KEY, ip, body: {} });
+    await query("UPDATE players SET pw_changed_at = NOW() - INTERVAL '71 hours' WHERE id = $1", [a.id]);
+    expect((await call('account/login', { body: { login: a.login, password: r2.tempPassword } }))[0]).toBe(200);
     delete env.ADMIN_KEY;
   });
 

@@ -134,7 +134,16 @@
   const SHOWN = 2;
   /** Co ti pomáhá: cvičení, která podle partií pomáhají na nejčastější chyby, mají přednost v doporučení */
   const effects = $derived(effectNow());
-  const layout = $derived(trainingLayout());
+  /**
+   * Cvičení, na která odkazuje dnešní plán – v Tréninku se nesmí schovat pod „Další“. Krok plánu může vést
+   * i do podstránky (#/trenink/propocet/kandidati) → pak patří k cvičení nadřazené stránky (Propočet).
+   */
+  const planIds = $derived(
+    steps
+      .map((s) => exerciseByHref(s.href)?.id ?? exerciseByHref(s.href.split('?')[0].replace(/\/[^/]*$/, ''))?.id)
+      .filter((id): id is string => !!id),
+  );
+  const layout = $derived(trainingLayout(planIds));
   /**
    * Doporučení skupiny: cvičení ze skupiny, které míří na nejčastější chybu a vypadá, že pomáhá,
    * jinak pravidlo skupiny. Vrací odkaz a krátké zdůvodnění.
@@ -146,7 +155,7 @@
     );
     if (helping) {
       const t = tiles.find((x) => exerciseByHref(x.href)?.id === helping.id)!;
-      return { href: t.href, why: `pomáhá: ${effectNumbers(helping)}` };
+      return { href: t.href, why: `vypadá, že pomáhá: ${effectNumbers(helping)}` };
     }
     return g.pick();
   }

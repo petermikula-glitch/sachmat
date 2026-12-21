@@ -9,6 +9,8 @@
   let { login, version = 0 }: { login: string; /** změna = načíst seznam znovu (po odhlášení ostatních) */ version?: number } = $props();
 
   let devices = $state<DeviceInfo[] | null>(null);
+  /** k účtu je ještě starší přihlášení z doby před seznamem zařízení */
+  let legacy = $state(false);
   let loadErr = $state('');
   /** zařízení, u kterého je otevřené odhlášení */
   let pick = $state<string | null>(null);
@@ -20,7 +22,9 @@
   async function load() {
     loadErr = '';
     try {
-      devices = await listDevices();
+      const r = await listDevices();
+      devices = r.devices;
+      legacy = r.legacy;
     } catch (e) {
       loadErr = (e as Error).message || 'Seznam zařízení se nepodařilo načíst.';
     }
@@ -94,9 +98,18 @@
     <li class="muted small">Načítám…</li>
   {/if}
 </ul>
+{#if devices && legacy}
+  <p class="muted small legacy">
+    K účtu může být přihlášené ještě starší zařízení z doby před aktualizací – v seznamu není, dokud ho znovu nepoužije.
+    Zruší ho „Odhlásit všechna ostatní zařízení“.
+  </p>
+{/if}
 {#if msg}<p class="good-text small" role="status">{msg}</p>{/if}
 
 <style>
+  .legacy {
+    margin: 0.5rem 0 0;
+  }
   .devices {
     list-style: none;
     margin: 0.6rem 0 0;

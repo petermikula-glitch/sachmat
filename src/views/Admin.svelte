@@ -151,8 +151,8 @@
           <dd><code class="secret">{reset.recoveryCode}</code></dd>
         </dl>
         <p class="muted small">
-          Dočasné heslo platí na jedno přihlášení; aplikace pak hráče požádá o vlastní heslo. Všechna jeho zařízení jsou
-          odhlášená.
+          Dočasné heslo platí na jedno přihlášení a nejvýš 72 hodin; aplikace pak hráče požádá o vlastní heslo a dá mu
+          i nový záchranný kód (tento pak přestane platit). Všechna jeho zařízení jsou odhlášená.
         </p>
         <div class="row"><button class="primary" onclick={() => (reset = null)}>Hotovo, předal jsem je</button></div>
       </div>

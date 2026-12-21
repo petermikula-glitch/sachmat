@@ -171,7 +171,9 @@ export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
   if (isObj(a) && isObj(b)) {
     const bs = isObj(base) ? base : {};
     const out: Obj = { ...a };
-    for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], bs[k], `${path}.${k}`) : b[k];
+    // klíč, který v základu ještě nebyl (třeba nový den), přibyl na obou zařízeních → základ je nula a sečte se
+    const baseOf = (k: string) => (k in bs ? bs[k] : isObj(base) ? zeroBase(a[k]) : undefined);
+    for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], baseOf(k), `${path}.${k}`) : b[k];
     return out;
   }
   // text a jiné hodnoty, které nejsou počítadla (např. naposledy zvolený režim): platí strana, která se od

@@ -19,6 +19,13 @@ export const HELP_ABS = 0.15;
 export const HELP_REL = 0.2;
 /** „nezabírá“: chyba se pořád objevuje aspoň takhle často na partii a neklesla */
 export const STILL_THERE = 0.2;
+/** „pomáhá“: v dřívějším období aspoň tolik chyb (z jedné nebo dvou se pokles poznat nedá)… */
+export const HELP_MIN_EVENTS = 4;
+/** …a pokles aspoň 1,5× větší než běžné kolísání (směrodatná odchylka počtu chyb na partii, Poisson) */
+export const HELP_SE = 1.5;
+/** „nezabírá“: v novějším období aspoň tolik chyb a partií */
+export const NO_EFFECT_MIN_EVENTS = 3;
+export const NO_EFFECT_MIN_GAMES = 8;
 
 export type Verdict = 'helps' | 'unclear' | 'no-effect' | 'no-data';
 
@@ -81,8 +88,21 @@ export function classify(r: { before: number | null; now: number | null; gamesBe
   if (r.gamesBefore < MIN_GAMES || r.gamesNow < MIN_GAMES || r.before === null || r.now === null) return { verdict: 'no-data', reason: 'games' };
   if (r.useDays < MIN_USE_DAYS) return { verdict: 'no-data', reason: 'uses' };
   const diff = r.now - r.before;
-  if (diff <= -HELP_ABS && r.now <= r.before * (1 - HELP_REL)) return { verdict: 'helps' };
-  if (diff > -0.05 && r.now >= STILL_THERE && r.useDays >= NO_EFFECT_DAYS) return { verdict: 'no-effect' };
+  // počty chyb (měřítko je průměr na partii) a běžné kolísání rozdílu dvou průměrů: počet chyb v partii bereme
+  // jako Poissonův (rozptyl průměru = průměr / počet partií)
+  const eventsBefore = Math.round(r.before * r.gamesBefore);
+  const eventsNow = Math.round(r.now * r.gamesNow);
+  const se = Math.sqrt(r.before / r.gamesBefore + r.now / r.gamesNow);
+  if (eventsBefore >= HELP_MIN_EVENTS && diff <= -HELP_ABS && r.now <= r.before * (1 - HELP_REL) && -diff >= HELP_SE * se)
+    return { verdict: 'helps' };
+  if (
+    eventsNow >= NO_EFFECT_MIN_EVENTS &&
+    r.gamesNow >= NO_EFFECT_MIN_GAMES &&
+    diff > -0.05 &&
+    r.now >= STILL_THERE &&
+    r.useDays >= NO_EFFECT_DAYS
+  )
+    return { verdict: 'no-effect' };
   return { verdict: 'unclear' };
 }
 
@@ -163,7 +183,8 @@ export function suggestExercise(
   if (!k) return null;
   const helping = rows.find((r) => r.verdict === 'helps' && EXERCISES.find((e) => e.id === r.id)?.targets.includes(k));
   if (helping) return { id: helping.id, label: helping.label, href: helping.href, text: `Pokračuj v cvičení „${helping.label}“ – míří na tvou nejčastější chybu z partií (${KIND_SHORT[k]}) a vypadá to, že pomáhá.` };
-  const blocked = new Set(rows.filter((r) => r.verdict === 'no-effect').map((r) => r.id));
+  // „nezabírá“ se počítá jen u cvičení na tuto chybu (jiné cvičení, které nezabírá na něco jiného, sem nepatří)
+  const blocked = new Set(rows.filter((r) => r.verdict === 'no-effect' && EXERCISES.find((e) => e.id === r.id)?.targets.includes(k)).map((r) => r.id));
   const fits = EXERCISES.filter((e) => e.targets.includes(k) && !blocked.has(e.id) && !['kontrola', 'zapis', 'chyby', 'ulohy'].includes(e.id));
   const pick = (blocked.size ? fits.find((e) => !used(e.id)) : undefined) ?? fits.find((e) => used(e.id)) ?? fits[0];
   if (!pick) return null;

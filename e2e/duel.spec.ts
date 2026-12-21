@@ -79,5 +79,5 @@ test('hlášení problému dorazí na server a přečte ho jen správce s klíč
   await page.getByRole('button', { name: 'Odeslat hlášení' }).click();
   await expect(page.locator('main')).toContainText('hlášení dorazilo');
   const denied = await page.request.get('/api/reports', { headers: { 'x-admin-key': 'spatny-klic-0123456789' } });
-  expect(denied.status()).toBe(404);
+  expect(denied.status()).toBe(401);
 });

@@ -247,7 +247,15 @@ test('správa hráčů: klíč, přehled, obnova hesla → přihlášení dočas
   await pwForm.scrollIntoViewIfNeeded();
   await shot(pc, 'docasne-heslo-zmena');
   await pwForm.getByRole('button', { name: 'Uložit nové heslo' }).click();
+  // záchranný kód od správce se vyměnil za nový – ukáže se jako při založení účtu
+  const rc = pc.getByRole('dialog', { name: 'Tvůj záchranný kód' });
+  await expect(rc).toBeVisible();
+  const newCode = (await rc.getByLabel('Záchranný kód').textContent())?.trim() ?? '';
+  expect(newCode).toMatch(/^[0-9A-Z]{5}(-[0-9A-Z]{5}){3}$/);
+  await rc.getByRole('button', { name: 'Mám ho uložený' }).click();
+  await expect(rc).toHaveCount(0);
   await expect(card.getByRole('status')).toContainText('Heslo je změněné');
+  await expect(card.getByRole('status')).toContainText('Záchranný kód je nový');
   await expect(card).not.toContainText('Přihlásil ses dočasným heslem');
   expect((await state.identity(pc)) as Record<string, unknown>).not.toHaveProperty('mustChangePassword');
   await open(pc);

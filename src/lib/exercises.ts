@@ -111,12 +111,13 @@ export interface TileLayout<T> {
  * Rozdělení dlaždic skupiny: doporučená (`pick`) je vždy první a vždy vidět. Dalších `shown − 1` míst
  * dostanou jen cvičení, která hráč používá nebo která míří na jeho slabiny; ostatní jdou pod „Další“
  * (nikdy nezmizí úplně). Dokud slabiny neznáme (`active` = false), platí původní pořadí, a když hráč
- * zapne „Ukazovat všechna cvičení“ (`showAll`), je vidět všechno.
+ * zapne „Ukazovat všechna cvičení“ (`showAll`), je vidět všechno. Cvičení, na která odkazuje dnešní plán, by měla
+ * být `relevant` a `prefer` (dostanou volné místo dřív než ostatní).
  */
 export function arrangeTiles<T extends { href: string }>(
   tiles: T[],
   pick: string,
-  o: { showAll: boolean; active: boolean; relevant: (id: string) => boolean; shown?: number },
+  o: { showAll: boolean; active: boolean; relevant: (id: string) => boolean; shown?: number; prefer?: (id: string) => boolean },
 ): TileLayout<T> {
   const shown = o.shown ?? 2;
   const path = (h: string) => h.split('?')[0];
@@ -125,7 +126,9 @@ export function arrangeTiles<T extends { href: string }>(
   if (o.showAll) return { main: ordered, rest: [], hidden: [] };
   if (!o.active) return { main: ordered.slice(0, shown), rest: ordered.slice(shown), hidden: [] };
   const idOf = (t: T) => exerciseByHref(t.href)?.id ?? path(t.href);
-  const [first, ...others] = ordered;
+  const [first, ...rest0] = ordered;
+  // cvičení z dnešního plánu (`prefer`) dostanou volná místa jako první
+  const others = o.prefer ? [...rest0.filter((t) => o.prefer!(idOf(t))), ...rest0.filter((t) => !o.prefer!(idOf(t)))] : rest0;
   const main = first ? [first] : [];
   const rest: T[] = [];
   const hidden: string[] = [];

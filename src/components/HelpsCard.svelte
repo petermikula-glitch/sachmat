@@ -66,7 +66,7 @@
 
   <p class="muted small note">
     Je to souvislost, ne důkaz – partie ovlivňují i soupeři a forma. „Pomáhá“ říkám, až když chyba ubyde aspoň o pětinu, z aspoň {MIN_GAMES}
-    partií v obou obdobích a po aspoň {MIN_USE_DAYS} dnech cvičení.
+    partií v obou obdobích a po aspoň {MIN_USE_DAYS} dnech cvičení a pokles je větší než běžné kolísání.
   </p>
   {#if lastMonth}
     <a class="month-link" href="#/profil/mesic/{lastMonth}">Měsíční zpráva: {monthName(lastMonth)} →</a>

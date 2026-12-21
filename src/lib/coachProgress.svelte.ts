@@ -41,14 +41,22 @@ export function helpfulForPlan(t = today()): { row: EffectRow; numbers: string }
 
 /**
  * Rozložení Tréninku: schovávat nepoužívaná cvičení, která nemíří na slabiny? Jen když slabiny známe
- * a hráč nechce vidět všechno.
+ * a hráč nechce vidět všechno. `planIds` = cvičení, na která odkazuje dnešní plán (Trénink je zná z todayPlan;
+ * tady se neimportuje, aby nevznikl kruh) – ta se neschovávají a dostanou místo přednostně.
  */
-export function trainingLayout(): { showAll: boolean; active: boolean; relevant: (id: string) => boolean } {
+export function trainingLayout(planIds: string[] = []): {
+  showAll: boolean;
+  active: boolean;
+  relevant: (id: string) => boolean;
+  prefer: (id: string) => boolean;
+} {
   const weak = weaknessesNow();
+  const inPlan = (id: string) => planIds.includes(id);
   return {
     showAll: settings.showAllDrills === true,
     active: weak.length > 0,
-    relevant: (id: string) => hasUsed(id) || targetsWeakness(id, weak),
+    relevant: (id: string) => inPlan(id) || hasUsed(id) || targetsWeakness(id, weak),
+    prefer: inPlan,
   };
 }
 

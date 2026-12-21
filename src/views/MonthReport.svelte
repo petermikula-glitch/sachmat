@@ -88,8 +88,7 @@
       </table>
       {#if !r.enough}
         <p class="small note">
-          Za tento měsíc je málo partií na srovnání – na férové srovnání chyb potřebuju aspoň {MONTH_MIN_GAMES} partií v obou měsících
-          (teď {r.before.games} a {r.cur.games}).
+          Na férové srovnání chyb potřebuju aspoň {MONTH_MIN_GAMES} partií v každém z obou měsíců (teď {r.before.games} a {r.cur.games}).
         </p>
       {/if}
       {#if r.ratings.puzzle || r.ratings.game}

@@ -16,7 +16,8 @@ ALTER TABLE players ALTER COLUMN token_hash DROP NOT NULL;
 INSERT INTO player_tokens (token_hash, player_id, created_at, last_seen_at)
   SELECT token_hash, id, created_at, last_seen FROM players WHERE token_hash IS NOT NULL AND login IS NULL
   ON CONFLICT (token_hash) DO NOTHING;
-UPDATE players SET token_hash = NULL WHERE token_hash IS NOT NULL AND login IS NULL;
+-- u hráče se smaže jen token, který už v player_tokens opravdu je
+UPDATE players SET token_hash = NULL WHERE login IS NULL AND token_hash IN (SELECT token_hash FROM player_tokens);
 
 -- Odběr upozornění patří zařízení (token), aby se dal zrušit s odhlášením jednoho zařízení.
 ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS token_hash TEXT;
@@ -24,7 +25,7 @@ ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS token_hash TEXT;
 -- Smazaný hráč, který má dohrané partie, zápasy nebo souboje se soupeři: řádek zůstává bez jména, účtu
 -- a dat jako „Smazaný hráč“, aby soupeřům nezmizela historie. Bez sdílené historie se hráč maže celý.
 ALTER TABLE players ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
--- Dočasné heslo od správce: 'new' = ještě nepoužité, 'used' = už se jím jednou přihlásil (podruhé neplatí);
+-- Dočasné heslo od správce: 'new' = ještě nepoužité (platí 72 hodin od pw_changed_at), 'used' = už se jím jednou přihlásil (podruhé neplatí);
 -- hráč si musí zvolit vlastní heslo. NULL = běžné heslo.
 ALTER TABLE players ADD COLUMN IF NOT EXISTS pw_temp TEXT;
 

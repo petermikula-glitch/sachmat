@@ -67,6 +67,20 @@ describe('záznam použití cvičení', () => {
     expect(m3['2026-12-01'].sken).toBe(7);
   });
 
+  it('synchronizace: nový den na obou zařízeních (v základu ještě není) – použití se sečtou', () => {
+    const base = { '2026-12-01': { sken: 2 } };
+    const local = { '2026-12-01': { sken: 2 }, '2026-12-02': { sken: 2, jetu: 1 } };
+    const remote = { '2026-12-01': { sken: 2 }, '2026-12-02': { sken: 3, strazce: 1 } };
+    const m = JSON.parse(mergeValue('sachmat.usage', JSON.stringify(local), JSON.stringify(remote), JSON.stringify(base)));
+    expect(m).toEqual({ '2026-12-01': { sken: 2 }, '2026-12-02': { sken: 5, jetu: 1, strazce: 1 } });
+    // a stejně u statistik po dnech (sachmat.stats → days)
+    const sb = { days: { '2026-12-01': { puzzles: 4 } }, puzzleRating: 1200 };
+    const sl = { days: { '2026-12-01': { puzzles: 4 }, '2026-12-02': { puzzles: 3 } }, puzzleRating: 1210 };
+    const sr = { days: { '2026-12-01': { puzzles: 4 }, '2026-12-02': { puzzles: 5 } }, puzzleRating: 1205 };
+    const ms = JSON.parse(mergeValue('sachmat.stats', JSON.stringify(sl), JSON.stringify(sr), JSON.stringify(sb)));
+    expect(ms.days['2026-12-02'].puzzles).toBe(8);
+  });
+
   it('synchronizace: přečtená měsíční zpráva – platí pozdější měsíc, nesčítá se', () => {
     expect(COUNTER_KEYS.has('sachmat.monthSeen')).toBe(false);
     expect(JSON.parse(mergeValue('sachmat.monthSeen', '"2026-11"', '"2026-12"', '"2026-10"'))).toBe('2026-12');
@@ -82,11 +96,21 @@ const TODAY = '2026-12-21';
 const gamesOn = (date: string, n: number, extra: Partial<EffectGame> = {}): EffectGame[] => Array.from({ length: n }, () => ({ date, blunders: 1, ...extra }));
 
 describe('účinek cvičení: prahy', () => {
-  const ok = { before: 1, now: 0.5, gamesBefore: MIN_GAMES, gamesNow: MIN_GAMES, useDays: MIN_USE_DAYS };
+  const ok = { before: 1, now: 0.5, gamesBefore: 20, gamesNow: 20, useDays: MIN_USE_DAYS };
   it('pomáhá: pokles aspoň o 0,15 na partii a o pětinu', () => {
     expect(classify(ok).verdict).toBe('helps');
     expect(classify({ ...ok, now: 0.86 }).verdict).toBe('unclear'); // jen o 0,14
     expect(classify({ ...ok, before: 2, now: 1.7 }).verdict).toBe('unclear'); // o 0,3, ale jen o 15 %
+  });
+  it('pomáhá jen, když je pokles větší než běžné kolísání a chyb bylo dost', () => {
+    // 5 chyb v 5 partiích → 3 chyby v 5 partiích: náhoda (kolísání ~0,5 na partii)
+    expect(classify({ ...ok, gamesBefore: MIN_GAMES, gamesNow: MIN_GAMES, now: 0.6 }).verdict).toBe('unclear');
+    // stejný pokles ve 40 + 40 partiích už je vidět (ve 20 + 20 ještě ne)
+    expect(classify({ ...ok, now: 0.6 }).verdict).toBe('unclear');
+    expect(classify({ ...ok, now: 0.6, gamesBefore: 40, gamesNow: 40 }).verdict).toBe('helps');
+    // z 3 chyb na 0: málo chyb na to, aby se dalo cokoli říct
+    expect(classify({ ...ok, before: 0.6, now: 0, gamesBefore: MIN_GAMES, gamesNow: 20 }).verdict).toBe('unclear');
+    expect(classify({ ...ok, before: 0.8, now: 0, gamesBefore: MIN_GAMES, gamesNow: 20 }).verdict).toBe('helps');
   });
   it('málo partií nebo málo dní cvičení → zatím nevíme (no-data)', () => {
     expect(classify({ ...ok, gamesBefore: MIN_GAMES - 1 })).toEqual({ verdict: 'no-data', reason: 'games' });
@@ -98,6 +122,10 @@ describe('účinek cvičení: prahy', () => {
     expect(classify({ ...ok, now: 1, useDays: NO_EFFECT_DAYS - 1 }).verdict).toBe('unclear');
     // chyba skoro není – není co zlepšovat, nic netvrdíme
     expect(classify({ ...ok, before: 0.1, now: 0.1, useDays: 10 }).verdict).toBe('unclear');
+    // málo partií nebo chyb v novějším období → ještě nic netvrdíme
+    expect(classify({ ...ok, now: 1, gamesNow: 7, useDays: NO_EFFECT_DAYS }).verdict).toBe('unclear');
+    expect(classify({ ...ok, before: 0.25, now: 0.25, gamesNow: 8, useDays: NO_EFFECT_DAYS }).verdict).toBe('unclear'); // 2 chyby
+    expect(classify({ ...ok, before: 0.375, now: 0.375, gamesNow: 8, useDays: NO_EFFECT_DAYS }).verdict).toBe('no-effect'); // 3 chyby
   });
 });
 
@@ -153,6 +181,11 @@ describe('účinek cvičení: měření v partiích', () => {
     expect(s?.id).toBe('zmena');
     expect(s?.text).toContain('Rychlý sken');
     expect(suggestExercise(rows, [], () => false)).toBeNull();
+    // cvičení, které nezabírá na jinou chybu, návrh pro tuto slabinu neovlivní
+    const other = EXERCISES.find((e) => e.measure && !e.targets.includes('visici'))!;
+    const s2 = suggestExercise([{ ...rows[0], id: other.id, verdict: 'no-effect' as const }], ['visici'], (id) => id === 'strazce');
+    expect(s2?.text).not.toContain('nezabírá');
+    expect(s2?.id).toBe('strazce');
   });
 });
 
@@ -226,6 +259,15 @@ describe('Trénink: schovaná cvičení', () => {
     // používané cvičení zůstane vidět
     const c = arrangeTiles(tiles, '#/trenink/chyby', { showAll: false, active: true, relevant: (id) => id === 'sken' });
     expect(hrefs(c.main)).toEqual(['chyby', 'sken']);
+  });
+
+  it('cvičení z dnešního plánu se neschová a dostane místo přednostně', () => {
+    const inPlan = (id: string) => id === 'zmena';
+    const relevant = (id: string) => inPlan(id) || targetsWeakness(id, ['visici']);
+    const a = arrangeTiles(tiles, '#/trenink/chyby', { showAll: false, active: true, relevant, prefer: inPlan });
+    expect(hrefs(a.main)).toEqual(['chyby', 'zmena']);
+    expect(a.hidden).toEqual(['jetu']);
+    expect(hrefs(a.rest)).toEqual(['strazce', 'jetu', 'sken']);
   });
 
   it('„Ukazovat všechna cvičení“: všechno vidět', () => {
@@ -320,9 +362,9 @@ describe('měsíční zpráva', () => {
     const vis = r.kindChanges.find((k) => k.kind === 'visici')!;
     expect(vis).toMatchObject({ n: 3, nBefore: 9, perGame: 0.5, perGameBefore: 1.5, trend: -1 });
     expect(r.kindChanges.find((k) => k.kind === 'vidlicka')!.trend).toBe(0);
-    // začátek: poslední záznam z týdne, který začal nejpozději 1. 12.; konec: aktuální stav (zpráva za minulý měsíc)
-    expect(r.ratings.puzzle).toEqual({ from: 1260, to: 1300 });
-    expect(r.ratings.game).toEqual({ from: 1060, to: 1100 });
+    // začátek: poslední záznam z týdne, který začal nejpozději 1. 12.; konec: totéž pro 1. 1. (týden od 28. 12.)
+    expect(r.ratings.puzzle).toEqual({ from: 1260, to: 1290 });
+    expect(r.ratings.game).toEqual({ from: 1060, to: 1090 });
     expect(r.topUsed.map((u) => u.id)).toEqual(['sken', 'jetu']);
     expect(r.topUsed[0]).toMatchObject({ label: 'Rychlý sken', days: 5, count: 15 });
     expect(r.effects.find((e) => e.id === 'sken')?.verdict).toBe('helps');
@@ -336,6 +378,19 @@ describe('měsíční zpráva', () => {
     // konec října = záznam z týdne, který začal nejpozději 1. 11.
     expect(r.ratings.puzzle).toEqual({ from: 1200, to: 1240 });
     expect(r.ratings.game).toBeNull();
+  });
+
+  it('minulý měsíc uprostřed dalšího: konec z přelomu měsíců, ne dnešní rating; bez záznamu z přelomu aktuální', () => {
+    const profileLog = { '2026-10-26': { pr: 1200, gr: 1000 }, '2026-11-30': { pr: 1230, gr: 1020 }, '2026-12-14': { pr: 1280, gr: 1060 } };
+    const nov = buildMonthReport(input({ month: '2026-11', today: '2026-12-21', games: [g('2026-11-05', 1)], profileLog }));
+    expect(nov.ratings.puzzle).toEqual({ from: 1200, to: 1230 });
+    expect(nov.ratings.game).toEqual({ from: 1000, to: 1020 });
+    // běžící měsíc: aktuální stav
+    const dec = buildMonthReport(input({ month: '2026-12', today: '2026-12-21', games: [g('2026-12-05', 1)], profileLog }));
+    expect(dec.ratings.puzzle).toEqual({ from: 1230, to: 1300 });
+    // právě skončený měsíc bez záznamu z přelomu: aktuální stav
+    const noEnd = buildMonthReport(input({ month: '2026-11', today: '2026-12-03', games: [g('2026-11-05', 1)], profileLog: { '2026-10-26': { pr: 1200 } } }));
+    expect(noEnd.ratings.puzzle).toEqual({ from: 1200, to: 1300 });
   });
 
   it('měsíc bez dat', () => {

@@ -563,7 +563,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Pěšcový řetěz d4–e5 dává bílému prostor na královském křídle, a tam patří jeho útok. Adams zahrál f4 a f5 a po …f6 vyměnil na f6. Pak připojil i pěšce g (g5, f6) a rozbil pěšce před černým králem.',
+      'Pěšcový řetěz d4–e5 dává bílému prostor na královském křídle, a tam patří jeho útok. Adams zahrál f4 a f5 a po …f6 vyměnil na f6. Pak připojil i pěšce g (g5), zahrál f6 a rozbil pěšce před černým králem.',
     key: ['f4', 'f5', 'exf6', 'g5', 'f6'],
     level: 1,
   },
@@ -648,13 +648,13 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Ja4 – vynutit výměnu dam a hrát koncovku s prostorem navíc.',
         correct: true,
-        why: 'Jezdec uhne a bílá dáma tím napadne černou dámu, takže ta musí měnit. Bez dam černý nemá protihru a bílý král je ve středu blízko hry.',
+        why: 'Jezdec uhne a bílá dáma tím napadne černou dámu, takže černý musí dámy vyměnit, nebo ustoupit. Bez dam černý nemá protihru a bílý král je ve středu blízko hry.',
         first: 'Na4',
       },
       {
         text: 'Pěšcový útok f3–f4 a e4–e5.',
         correct: false,
-        why: 'Pěšec f3 drží pevnost: kryje e4 a pole g4. Po f4 by se e4 oslabil a černé figury by dostaly pole g4 a e4.',
+        why: 'Pěšec f3 drží pevnost: kryje e4 a pole g4. Po f4 by pěšec e4 ztratil oporu a pole g4 by už nehlídal žádný pěšec.',
         first: 'f4',
       },
       {
@@ -698,7 +698,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Proti Maroczyho pevnosti má černý dva pěšcové údery: …b5 a …d5. Jansa zahrál …b5, po výměně na c4 postavil věž na sloupec b a střelcem přes b5 vyměnil bílého jezdce. Když pak bílý střelec odešel z e2, černý jezdec vzal pěšce g4 se šachem.',
+      'Proti Maroczyho pevnosti má černý dva pěšcové údery: …b5 a …d5. Jansa zahrál …b5, postavil věž na sloupec b, po výměně na c4 vyměnil střelcem přes b5 bílého jezdce. Když pak bílý střelec odešel z e2, černý jezdec vzal pěšce g4 se šachem.',
     key: ['b5', 'Rab8', 'bxc4', 'Bb5', 'Nxg4+'],
     level: 3,
   },
@@ -869,7 +869,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Když soupeř útočí na křídle, nejlepší obranou bývá protiúder ve středu. Kasparov zahrál …d5, po e5 vyměnil jezdce na e4 a jeho pěšec e4 rozdělil bílou pozici. Černé věže se pak obrátily na sloupec d proti jezdci d4 a Kasparov partii nakonec vyhrál.',
+      'Když soupeř útočí na křídle, nejlepší obranou bývá protiúder ve středu. Kasparov zahrál …d5, po e5 vyměnil jezdce na e4 a jeho pěšec e4 rozdělil bílou pozici. Černá věž se pak postavila na sloupec d proti jezdci d4 a Kasparov partii nakonec vyhrál.',
     key: ['d5', 'Ne4', 'dxe4', 'Red8'],
     level: 3,
   },
@@ -953,7 +953,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Úder …d5 a převaha ve středu.',
         correct: true,
-        why: 'Černé figury jsou vyvinuté a pole d5 kryje jezdec f6 i dáma d8. Po …d5 černý získá prostor ve středu a později může pokračovat …d4.',
+        why: 'Černé figury jsou vyvinuté. Po …d5 bude pěšce krýt jezdec f6 i dáma d8 a černý získá prostor ve středu; později může pokračovat …d4.',
         first: 'd5',
       },
       {
@@ -965,7 +965,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Jezdec přes d7 na c5 a tlak na pěšce d3.',
         correct: false,
-        why: 'Jezdce na c5 by bílý snadno vyhnal pěšcem b4 a střed by zůstal klidný. Bez úderu pěšcem černý bílému nic nevnutí.',
+        why: 'Jezdce na c5 by bílý vyhnal pěšcem (d3–d4, po odchodu dámy i b4) a střed by zůstal klidný. Bez úderu pěšcem černý bílému nic nevnutí.',
         first: 'Nd7',
       },
     ],
@@ -1023,7 +1023,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Hned Jd5.',
         correct: false,
-        why: 'Na d5 by se jezdec hned vyměnil (vzít ho může jezdec f6 i střelec c4) a bílý by pak na d5 neměl další figuru. Pole je potřeba nejdřív ovládnout více figurami.',
+        why: 'Na d5 by se jezdec hned vyměnil (…Jxd5 nebo …Sxd5) a po exd5 by bílý silné pole zavřel vlastním pěšcem. Pole je potřeba nejdřív ovládnout víc figurami.',
         first: 'Nd5',
       },
       {
@@ -1075,7 +1075,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Visící pěšci potřebují aktivní figury: když soupeř zatlačí černého do obrany, stanou se slabinou. Kasparov zahrál …a5, jezdcem přes d7 posílil pěšce a věže postavil na sloupec b. Postup …c4 přišel až ve chvíli, kdy napadl bílou věž, a po výměnách černá věž vnikla na b2.',
+      'Visící pěšci potřebují aktivní figury: když soupeř zatlačí černého do obrany, stanou se slabinou. Kasparov zahrál …a5, jezdcem na d7 posílil pěšce c5 a věže postavil na sloupec b. Postup …c4 přišel až ve chvíli, kdy napadl bílou věž, a po výměnách černá věž vnikla na b2.',
     key: ['a5', 'Nd7', 'Rcb8', 'c4', 'Rxb2'],
     level: 3,
   },

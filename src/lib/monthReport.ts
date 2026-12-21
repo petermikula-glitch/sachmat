@@ -161,8 +161,8 @@ function side(i: MonthInput, month: string): MonthSide {
 
 /**
  * Rating na začátku a na konci měsíce z týdenních záznamů profilu: začátek = poslední záznam z týdne,
- * který začal nejpozději prvního, jinak první záznam v měsíci; konec = totéž pro první den dalšího měsíce,
- * u právě skončeného nebo běžícího měsíce aktuální hodnota. Null, když není z čeho počítat.
+ * který začal nejpozději prvního, jinak první záznam v měsíci; konec = totéž pro první den dalšího měsíce
+ * (u běžícího měsíce aktuální hodnota; u právě skončeného bez takového záznamu taky). Null, když není z čeho počítat.
  */
 function ratingChange(i: MonthInput, month: string, field: 'pr' | 'gr', current: number): { from: number; to: number } | null {
   const snaps = Object.entries(i.profileLog)
@@ -174,9 +174,10 @@ function ratingChange(i: MonthInput, month: string, field: 'pr' | 'gr', current:
   const fromSnap = [...snaps].reverse().find(([k]) => k <= start) ?? snaps.find(([k]) => k >= start && k < next);
   if (!fromSnap) return null;
   const toSnap = [...snaps].reverse().find(([k]) => k <= next && k > fromSnap[0]);
-  // u posledního měsíce (běžícího nebo právě skončeného) platí aktuální stav
+  // u běžícího měsíce platí aktuální stav; u minulého záznam z přelomu měsíců (bez něj, u právě skončeného měsíce,
+  // aspoň aktuální stav)
   const recent = monthOf(i.today) <= shiftMonth(month, 1);
-  const to = recent ? current : toSnap ? toSnap[1][field]! : null;
+  const to = month === monthOf(i.today) ? current : toSnap ? toSnap[1][field]! : recent ? current : null;
   if (to === null) return null;
   return { from: fromSnap[1][field]!, to };
 }

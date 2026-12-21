@@ -242,16 +242,19 @@ describe('hlášení problémů a úklid', () => {
     expect((await call('report', undefined, { message: ' a ' }))[0]).toBe(400);
 
     // bez nastaveného klíče výpis neexistuje
-    const list = async (key?: string) => {
+    const list = async (key?: string, ip = '10.44.0.1') => {
       const req = new Request('http://localhost/api/reports?limit=5', { headers: key ? { 'x-admin-key': key } : {} });
-      const res = await handler(req, { params: { '0': 'reports' }, waitUntil: () => {} });
+      const res = await handler(req, { params: { '0': 'reports' }, waitUntil: () => {}, ip });
       return [res.status, await res.json()] as [number, Json];
     };
     expect((await list('cokoli-dost-dlouhe-1234'))[0]).toBe(404);
     env.ADMIN_KEY = 'tajny-klic-spravce-0001';
-    expect((await list())[0]).toBe(404);
-    expect((await list('tajny-klic-spravce-0002'))[0]).toBe(404);
-    const [s2, out] = await list('tajny-klic-spravce-0001');
+    expect((await list())[0]).toBe(401);
+    expect((await list('tajny-klic-spravce-0002'))[0]).toBe(401);
+    // stejný limit špatných pokusů jako správa hráčů: po 10 chybách z adresy už ani správný klíč neprojde
+    for (let i = 0; i < 8; i++) expect((await list(`spatny-klic-spravce-${i}`))[0]).toBe(401);
+    expect((await list('tajny-klic-spravce-0001'))[0]).toBe(429);
+    const [s2, out] = await list('tajny-klic-spravce-0001', '10.44.0.2');
     expect(s2).toBe(200);
     expect(out.reports[0]).toMatchObject({ message: 'V úloze se nedalo táhnout', route: 'ulohy', version: '0.14.0' });
     expect(out.reports[0].detail.screen).toBe('402×874');

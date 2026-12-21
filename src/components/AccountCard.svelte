@@ -57,6 +57,8 @@
   let code = $state<string | null>(null);
   /** po založení účtu přišla ze serveru novější data → po zavření kódu načíst aplikaci znovu */
   let reloadAfterCode = false;
+  /** zpráva po zavření záchranného kódu (po změně dočasného hesla) */
+  let afterCode = '';
   /** odhlášení: změny, které se nepodařilo odeslat (null = ještě se nezkoušelo) */
   let unsent = $state<string[] | null>(null);
   let offline = $state(false);
@@ -119,13 +121,18 @@
     }
     return run(async () => {
       const others = logoutOthersToo;
-      await changePassword(current, pw, others);
+      const newCode = await changePassword(current, pw, others);
       open = null;
       current = pw = pw2 = '';
       if (others) otherWarn = 0;
-      msg = others
+      const done = others
         ? 'Heslo je změněné. Ostatní zařízení jsou odhlášená – přihlas se na nich novým heslem.'
         : 'Heslo je změněné. Na ostatních zařízeních zůstáváš přihlášený.';
+      // po dočasném heslu od správce je i nový záchranný kód (starý znal správce) – ukáže se jako při založení účtu
+      if (newCode) {
+        afterCode = `${done} Záchranný kód je nový – ten od správce už neplatí.`;
+        code = newCode;
+      } else msg = done;
     });
   };
 
@@ -176,7 +183,9 @@
   function codeDone() {
     code = null;
     if (reloadAfterCode) void kvFlush().then(() => location.reload());
+    else if (afterCode) msg = afterCode;
     else msg = account.login ? 'Účet je hotový. Na jiném zařízení se přihlas stejným jménem a heslem.' : '';
+    afterCode = '';
   }
 </script>
 

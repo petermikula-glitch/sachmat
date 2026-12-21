@@ -188,15 +188,24 @@ export async function finishLogin(s: Session, mode: 'merge' | 'replace'): Promis
   location.reload();
 }
 
-/** Změna hesla; `logoutOthers` = odhlásit ostatní zařízení (toto zůstane přihlášené i s upozorněními). */
-export async function changePassword(currentPassword: string, newPassword: string, logoutOthers: boolean): Promise<void> {
-  await request('account/password', { currentPassword, newPassword, logoutOthers, endpoint: await pushEndpoint() });
+/**
+ * Změna hesla; `logoutOthers` = odhlásit ostatní zařízení (toto zůstane přihlášené i s upozorněními).
+ * Vrací nový záchranný kód, když ho server vyměnil (změna dočasného hesla od správce), jinak null.
+ */
+export async function changePassword(currentPassword: string, newPassword: string, logoutOthers: boolean): Promise<string | null> {
+  const r = await request<{ recoveryCode?: string }>('account/password', { currentPassword, newPassword, logoutOthers, endpoint: await pushEndpoint() });
   saveMustChange(false);
+  // po dočasném heslu od správce server vymění i záchranný kód (starý znal správce) → ukázat nový
+  return r?.recoveryCode ?? null;
 }
 
-/** Přihlášená zařízení účtu (toto je první). */
-export async function listDevices(): Promise<DeviceInfo[]> {
-  return (await request<{ devices: DeviceInfo[] }>('account/devices')).devices;
+/**
+ * Přihlášená zařízení účtu (toto je první). `legacy`: k účtu je ještě starší přihlášení z doby před seznamem
+ * zařízení (v seznamu není; zruší ho „Odhlásit všechna ostatní zařízení“).
+ */
+export async function listDevices(): Promise<{ devices: DeviceInfo[]; legacy: boolean }> {
+  const r = await request<{ devices: DeviceInfo[]; legacy?: boolean }>('account/devices');
+  return { devices: r.devices, legacy: !!r.legacy };
 }
 
 /** Odhlásí jedno jiné zařízení (s heslem, stejně jako „Odhlásit všechna ostatní“). */

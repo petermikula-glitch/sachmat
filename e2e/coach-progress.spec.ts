@@ -83,14 +83,14 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(main.locator('.used')).toContainText('Rychlý sken');
     await expect(main.locator('.used')).toContainText('vypadá to, že pomáhá');
     await expect(main.locator('.recs li')).not.toHaveCount(0);
-    await expect(main).not.toContainText('málo partií');
+    await expect(main).not.toContainText('férové srovnání');
     await shot(page, `month-report-${theme}`);
     expect(await ls(page, 'sachmat.monthSeen')).toBe('2026-12');
 
     // listopad: předchozí měsíc (říjen) nemá partie → poctivě bez srovnání
     await main.locator('select').selectOption('2026-11');
     await expect(page).toHaveURL(/#\/profil\/mesic\/2026-11$/);
-    await expect(main).toContainText('Za tento měsíc je málo partií na srovnání');
+    await expect(main).toContainText('Na férové srovnání chyb potřebuju aspoň');
     await shot(page, `month-little-${theme}`);
 
     // přečtená zpráva už na úvodu nestraší
