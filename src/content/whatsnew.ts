@@ -16,6 +16,32 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.19',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Co ti pomáhá',
+        text: 'V profilu nová karta: aplikace porovná tvoje chyby v partiích s tím, co trénuješ, a ukáže, které cvičení vypadá, že pomáhá, a které zatím nezabírá. Denní plán a Trénink se podle toho přizpůsobí – cvičení, která nepoužíváš, jsou schovaná pod „Další“.',
+        href: '#/profil',
+      },
+      {
+        title: 'Měsíční zpráva o pokroku',
+        text: 'Na začátku měsíce tě čeká přehled: hrubé chyby na partii, přesnost, rating, nejčastější typy chyb a co dál trénovat – vše ve srovnání s předchozím měsícem.',
+        href: '#/profil',
+      },
+      {
+        title: 'Najdi plán: 32 úloh',
+        text: '16 nových úloh z mistrovských partií (Karpov, Kasparov, Carlsen, Anand, Korčnoj…). Každá pěšcová struktura teď má své úlohy a všechny jsou ověřené motorem.',
+        href: '#/trenink/najdi-plan',
+      },
+      {
+        title: 'Zařízení a smazání účtu',
+        text: 'V Nastavení → Účet vidíš, kde všude jsi přihlášený, a jednotlivá zařízení můžeš odhlásit. Účet jde také celý smazat. Když tě někdo odhlásí odjinud, aplikace to hned při spuštění řekne.',
+        href: '#/nastaveni',
+      },
+    ],
+  },
+  {
     version: '0.18',
     date: 'prosinec 2026',
     items: [
