@@ -91,6 +91,29 @@ test('Najdi plán: filtr podle struktury a správný plán napoprvé', async ({ 
   expect(await hash(page)).toBe('/trenink/najdi-plan');
 });
 
+test('Najdi plán: úloha z partie mimo knížku (Stonewall) – zdroj zápisu místo odkazu do knížky', async ({ page }) => {
+  await seed(page);
+  await open(page, 'trenink/najdi-plan/stonewall');
+  const main = page.locator('main');
+  await expect(main).toContainText(`Vyřešeno 0 z ${MASTER_PLANS.filter((p) => p.structure === 'stonewall').length}`);
+  await expect(main.getByRole('heading', { name: 'Dobrý střelec černého' })).toBeVisible();
+  await expect(main).toContainText('Jan Timman – Nigel Short · Brusel, 1987 · hraješ za bílého');
+  await expect(main).toContainText('Struktura: Stonewall');
+  await main.locator('button.opt', { hasText: 'vyměnit černopolné střelce' }).click();
+  await expect(main).toContainText('✓ Přesně tak');
+  await expect(main.locator('aside.idea')).toContainText('Timman zahrál Dc1 a Sa3');
+  expect((await ls(page, 'sachmat.masterPlans'))['timman-short-vymena-strelcu']).toEqual({ tries: 1, first: true, done: true });
+  // pokračování 10. Dc1 … 15… Vfe8 bez komentáře z knížky
+  const pos = main.locator('.nav .pos');
+  await main.getByRole('button', { name: 'Další tah' }).click();
+  await expect(pos).toHaveText('10. Dc1');
+  await expect(main.locator('.note')).toHaveCount(0);
+  await main.getByRole('button', { name: 'Na konec' }).click();
+  await expect(pos).toHaveText('15… Vfe8');
+  await expect(main).toContainText('Zápis partie pochází z databáze mistrovských partií Lichess');
+  await expect(main.locator('a[href^="#/knizka/partie/"]')).toHaveCount(0);
+});
+
 // ---------------------------------------------------------------- Moje typické pozice
 
 const uci = (moves: string[]) => {

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { FAMOUS_GAMES } from '../src/content/games';
 import { MASTER_PLANS } from '../src/content/masterPlans';
+import { PLAN_GAMES } from '../src/content/planGames';
 import { STRUCTURES } from '../src/content/structures';
 import { classifyFen, STRUCTURE_IDS } from '../src/lib/structures';
 import {
@@ -15,23 +16,41 @@ import {
   pickNext,
   planProgress,
   moveLabel,
+  PLAN_SOURCE_GAMES,
+  isBookGame,
 } from '../src/lib/masterPlans';
 import { mergeValue } from '../src/lib/sync';
 
 describe('úlohy Najdi plán – data', () => {
-  it('je jich 15–25, id jsou jedinečná a odkazují na existující partie', () => {
-    expect(MASTER_PLANS.length).toBeGreaterThanOrEqual(15);
-    expect(MASTER_PLANS.length).toBeLessThanOrEqual(25);
+  it('je jich 30–45, id jsou jedinečná a odkazují na existující partie', () => {
+    expect(MASTER_PLANS.length).toBeGreaterThanOrEqual(30);
+    expect(MASTER_PLANS.length).toBeLessThanOrEqual(45);
     expect(new Set(MASTER_PLANS.map((p) => p.id)).size).toBe(MASTER_PLANS.length);
     for (const p of MASTER_PLANS) {
-      expect(FAMOUS_GAMES.some((g) => g.id === p.game), p.id).toBe(true);
+      expect(PLAN_SOURCE_GAMES.some((g) => g.id === p.game), p.id).toBe(true);
       expect(p.id).toMatch(/^[a-z0-9-]+$/);
     }
   });
 
+  it('partie jen pro úlohy: jedinečná id, zdroj, legální tahy a každá je v nějaké úloze', () => {
+    const ids = PLAN_SOURCE_GAMES.map((g) => g.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const g of PLAN_GAMES) {
+      expect(g.id).toMatch(/^[a-z0-9-]+$/);
+      expect(g.lichessId, g.id).toMatch(/^[A-Za-z0-9]{8}$/);
+      expect(isBookGame(g)).toBe(false);
+      const c = new Chess();
+      for (const m of g.moves) expect(() => c.move(m), `${g.id}: ${m}`).not.toThrow();
+      // remíza nebo vzdání, ne mat zapsaný jako výhra druhé strany
+      if (c.isCheckmate()) expect(g.result).toBe(c.turn() === 'w' ? '0-1' : '1-0');
+      expect(MASTER_PLANS.some((p) => p.game === g.id), g.id).toBe(true);
+    }
+    for (const g of FAMOUS_GAMES) expect(isBookGame(g)).toBe(true);
+  });
+
   it('každé pokračování se dá přehrát z výchozí pozice a všechny tahy jsou legální', () => {
     for (const p of MASTER_PLANS) {
-      const game = FAMOUS_GAMES.find((g) => g.id === p.game)!;
+      const game = PLAN_SOURCE_GAMES.find((g) => g.id === p.game)!;
       // výchozí pozice z partie
       const c = new Chess();
       for (const m of game.moves.slice(0, p.ply)) expect(() => c.move(m), `${p.id}: ${m}`).not.toThrow();
@@ -61,6 +80,17 @@ describe('úlohy Najdi plán – data', () => {
       }
       // hned první tah partie patří k plánu
       expect(p.key[0], p.id).toBe(line.sans[0]);
+    }
+  });
+
+  it('první tahy plánů pro kontrolu motorem: legální, různé, u správného plánu první tah partie', () => {
+    for (const p of MASTER_PLANS.filter((x) => x.options.some((o) => o.first))) {
+      const line = planLine(p);
+      const firsts = p.options.map((o) => o.first);
+      expect(firsts.every(Boolean), p.id).toBe(true);
+      expect(new Set(firsts).size, p.id).toBe(3);
+      for (const f of firsts) expect(() => new Chess(line.fen).move(f!), `${p.id}: ${f}`).not.toThrow();
+      expect(p.options.find((o) => o.correct)!.first, p.id).toBe(line.sans[0]);
     }
   });
 
@@ -95,6 +125,15 @@ describe('úlohy Najdi plán – data', () => {
       expect(ids, p.id).toContain(p.structure);
       // úloha se dá najít z přehledu struktur
       expect(STRUCTURES[p.structure].links.some((l) => l.href === `#/trenink/najdi-plan/${p.structure}`), p.id).toBe(true);
+    }
+  });
+
+  it('každá struktura má úlohy a odkaz na ně; odkaz nikdy nevede na prázdný výběr', () => {
+    for (const id of STRUCTURE_IDS) {
+      const n = MASTER_PLANS.filter((p) => p.structure === id).length;
+      expect(n, id).toBeGreaterThanOrEqual(1);
+      for (const l of STRUCTURES[id].links.filter((x) => x.href.startsWith('#/trenink/najdi-plan/')))
+        expect(l.href, id).toBe(`#/trenink/najdi-plan/${id}`);
     }
   });
 

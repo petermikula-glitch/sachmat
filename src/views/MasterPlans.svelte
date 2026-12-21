@@ -11,7 +11,7 @@
   import { cz } from '../lib/chessutil';
   import { isTyping } from '../lib/device';
   import { sound } from '../lib/sound';
-  import { cleanResults, recordAttempt, parseStructure, planQueue, pickNext, planProgress, planLine, moveLabel } from '../lib/masterPlans';
+  import { cleanResults, recordAttempt, parseStructure, planQueue, pickNext, planProgress, planLine, moveLabel, isBookGame } from '../lib/masterPlans';
   import type { StructureId } from '../lib/structures';
 
   /** struktura z adresy (#/trenink/najdi-plan/<struktura>); bez ní všechny úlohy */
@@ -65,7 +65,7 @@
   const correct = $derived(ex.options.findIndex((o) => o.correct));
   const orientation = $derived<'white' | 'black'>(line.side === 'w' ? 'white' : 'black');
   /** komentář z knížky ke zahranému tahu pokračování */
-  const note = $derived(step > 0 ? line.game.notes[ex.ply + step - 1] : undefined);
+  const note = $derived(step > 0 && isBookGame(line.game) ? line.game.notes[ex.ply + step - 1] : undefined);
 
   function pick(i: number) {
     if (solved || wrong.includes(i)) return;
@@ -189,7 +189,9 @@
     {#if solved}
       <div class="card cont">
         <h2>Jak partie pokračovala</h2>
-        <p class="muted small">Projdi si tahy tlačítky pod šachovnicí nebo klepnutím na tah. U některých tahů je komentář z knížky.</p>
+        <p class="muted small">
+          Projdi si tahy tlačítky pod šachovnicí nebo klepnutím na tah.{isBookGame(line.game) ? ' U některých tahů je komentář z knížky.' : ''}
+        </p>
         <div class="moves" aria-label="Pokračování partie">
           {#each pairs as pr}
             <span class="pair">
@@ -201,9 +203,13 @@
           {/each}
         </div>
         {#if step >= line.sans.length}
-          <p class="muted small">
-            Tady ukázka končí. Celou partii s komentářem najdeš v knížce: <a href="#/knizka/partie/{line.game.id}">{line.game.title}</a>.
-          </p>
+          {#if isBookGame(line.game)}
+            <p class="muted small">
+              Tady ukázka končí. Celou partii s komentářem najdeš v knížce: <a href="#/knizka/partie/{line.game.id}">{line.game.title}</a>.
+            </p>
+          {:else}
+            <p class="muted small">Tady ukázka končí. Zápis partie pochází z databáze mistrovských partií Lichess.</p>
+          {/if}
         {/if}
       </div>
       <div class="row">

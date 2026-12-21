@@ -3,10 +3,17 @@
 import { Chess } from 'chess.js';
 import { FAMOUS_GAMES, type FamousGame } from '../content/games';
 import { MASTER_PLANS, type MasterPlanExercise } from '../content/masterPlans';
+import { PLAN_GAMES, type PlanGame } from '../content/planGames';
 import { STRUCTURE_IDS, type StructureId } from './structures';
 
+/** partie úlohy: vzorová partie z knížky (s komentářem) nebo partie z databáze mistrovských partií */
+export type PlanSourceGame = FamousGame | PlanGame;
+export const PLAN_SOURCE_GAMES: PlanSourceGame[] = [...FAMOUS_GAMES, ...PLAN_GAMES];
+/** partie je v knížce (má komentář a vlastní stránku) */
+export const isBookGame = (g: PlanSourceGame): g is FamousGame => 'notes' in g;
+
 export interface PlanLine {
-  game: FamousGame;
+  game: PlanSourceGame;
   /** výchozí pozice úlohy */
   fen: string;
   /** strana na tahu (za tu hráč vybírá plán) */
@@ -25,7 +32,7 @@ export interface PlanLine {
  * Pozice a pokračování úlohy z tahů partie. Nelegální tah (chyba v datech) vyhodí výjimku – test ji
  * zachytí dřív, než se úloha dostane k hráči.
  */
-export function planLine(ex: MasterPlanExercise, games: FamousGame[] = FAMOUS_GAMES): PlanLine {
+export function planLine(ex: MasterPlanExercise, games: PlanSourceGame[] = PLAN_SOURCE_GAMES): PlanLine {
   const game = games.find((g) => g.id === ex.game);
   if (!game) throw new Error(`Úloha ${ex.id}: partie ${ex.game} neexistuje`);
   if (ex.ply + ex.length > game.moves.length) throw new Error(`Úloha ${ex.id}: pokračování je delší než partie`);
