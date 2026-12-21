@@ -78,7 +78,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
     otherPlans: [
       'Protihra na královském křídle: jezdec na e4, přesun figur ke králi.',
       'Na minoritní útok se připrav tak, aby po výměnách zbyla co nejmenší slabina.',
-      'Hlídej pole e4 a c4 – jsou pro tvé figury opěrnými body.',
+      'Využij pole e4 (a c4) – kryje je pěšec d5 a jsou to opěrné body pro tvé figury.',
     ],
     links: [plan('carlsbad'), game('smyslov-keres', 'Smyslov – Keres'), TYPICAL, BOOK_PLANS],
   },
@@ -112,8 +112,8 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Když soupeř brání dámské křídlo, otevři druhou frontu.',
     ],
     otherPlans: [
-      'Hraj na královském křídle, kam míří tvůj řetěz: …f5, …f4, …g5 a útok na krále.',
-      'Na dámském křídle se braň figurami a nepouštěj soupeřovy věže na sedmou řadu.',
+      'V královské indické hraj na královském křídle, kam míří tvůj řetěz: …f5, …f4, …g5 a útok na krále. Na dámském křídle se braň figurami a nepouštěj soupeřovy věže na sedmou řadu.',
+      'V zavřené španělské bývá útok …f5 vzácný – černý tam hraje spíš na dámském křídle: …c5–c4, …a5.',
       'Rozhoduje rychlost – každý tah mimo plán je dárek pro soupeře.',
     ],
     links: [plan('kid'), game('tajmanov-najdorf', 'Tajmanov – Najdorf'), game('karpov-unzicker', 'Karpov – Unzicker'), TYPICAL, BOOK_PLANS],
@@ -197,7 +197,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
     ownerPlans: [
       'Bílý připravuje úder d3–d4 (po c3) nebo f2–f4, černý …d6–d5 nebo …f7–f5.',
       'Kdo otevře střed ve chvíli, kdy má lepší vývin, získá iniciativu.',
-      'Typické jsou přesuny jezdce (Jb1–d2–f1–g3, u černého …Jb8–d7–f8–g6) před úderem ve středu.',
+      'Typické jsou přesuny jezdce (Jb1–d2–f1–g3, u černého …Jc6–e7–g6) před úderem ve středu.',
     ],
     links: [{ href: '#/knizka/italska', label: 'Knížka: Italská hra bílými' }, BOOK_PLANS],
   },

@@ -173,11 +173,18 @@ export function breakText(step: DefendStep, me: Color): { title: string; text: s
     const reply = step.reply ? tryMove(played.chess.fen(), step.reply) : null;
     if (now.length) {
       const h = now[0];
-      parts.push(`${cap(NOM[h.type])} na ${h.sq} ${FEM.has(h.type) ? 'zůstala' : 'zůstal'} bez ochrany.`);
+      const fem = FEM.has(h.type);
+      const by = played.chess.get(h.attacker);
+      if (played.chess.attackers(h.sq, me).length && by) {
+        // krytá figura napadená levnější figurou (hangingPieces ji počítá taky)
+        parts.push(
+          `${cap(NOM[h.type])} na ${h.sq} je ${fem ? 'napadená' : 'napadený'} levnější figurou (${NOM[by.type]} ${h.attacker}) – nestačí, že je ${fem ? 'krytá' : 'krytý'}.`,
+        );
+      } else parts.push(`${cap(NOM[h.type])} na ${h.sq} ${fem ? 'zůstala' : 'zůstal'} bez ochrany.`);
     } else if (reply?.move.captured) {
       parts.push(`Soupeř odpoví ${cz(reply.move.san)} a vezme ${ACC[reply.move.captured]}.`);
     } else if (reply && reply.chess.inCheck()) {
-      parts.push(`Soupeř odpoví šachem ${cz(reply.move.san)} a útok se rozjede.`);
+      parts.push(`Soupeř odpoví šachem ${cz(reply.move.san)}.`);
     } else if (reply) {
       parts.push(`Soupeř odpoví ${cz(reply.move.san)}.`);
     }

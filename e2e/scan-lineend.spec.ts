@@ -154,7 +154,7 @@ test('Jak to skončí?: kolo dvou variant – odpovědi, odhalení konečné poz
   expect(await pieceAt(page, 'd8')).toBe('black rook');
   const show = page.getByRole('button', { name: /Odpověz na všechny otázky|Ukázat konec varianty/ });
   await expect(show).toBeDisabled();
-  await q('material').getByRole('button', { name: 'Bílý o 5 bodů (věž)' }).click();
+  await q('material').getByRole('button', { name: 'Bílý má o 5 bodů víc (≈ věž)' }).click();
   await q('end').getByRole('button', { name: 'Mat', exact: true }).click();
   await shot(page, 'konec-otazky');
   await noOverflow(page);
@@ -175,12 +175,12 @@ test('Jak to skončí?: kolo dvou variant – odpovědi, odhalení konečné poz
   // 2) šach, ne mat, a visící dáma – materiál špatně
   await expect(section).toHaveAttribute('data-task', 'lq');
   await expect(page.locator('.line')).toHaveText(/1\.\s*Sxf7\+\s*Kxf7\s*2\.\s*Dd5\+/);
-  await q('material').getByRole('button', { name: 'Bílý o 8 bodů' }).click();
+  await q('material').getByRole('button', { name: 'Bílý má o 8 bodů víc' }).click();
   await q('end').getByRole('button', { name: 'Šach, ale ne mat' }).click();
   await q('hang').getByRole('button', { name: 'Dáma d5' }).click();
   await page.getByRole('button', { name: 'Ukázat konec varianty' }).click();
-  await expect(q('material').locator('.bad-text')).toContainText('Na konci: bílý o 6 bodů');
-  await expect(q('material').locator('button.right')).toHaveText('Bílý o 6 bodů');
+  await expect(q('material').locator('.bad-text')).toContainText('Na konci: bílý má o 6 bodů víc');
+  await expect(q('material').locator('button.right')).toHaveText('Bílý má o 6 bodů víc');
   await expect(q('hang').locator('.good-text')).toContainText('Dáma d5 visí: napadá ji věž d8');
   await boardInView(page);
   await expect.poll(() => pieceAt(page, 'd5')).toBe('white queen');

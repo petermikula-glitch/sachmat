@@ -47,14 +47,18 @@ function points(n: number): string {
   return `${n} ${n === 1 ? 'bod' : n >= 2 && n <= 4 ? 'body' : 'bodů'}`;
 }
 
-const GLOSS: Record<number, string> = { 1: 'pěšec', 2: 'dva pěšci', 3: 'figura', 5: 'věž', 9: 'dáma' };
+/** hodnota v bodech odpovídá jedné figuře (jde ale i o jiný materiál, třeba jezdce a dva pěšce) */
+const GLOSS: Record<number, string> = { 3: '≈ lehká figura', 5: '≈ věž', 9: '≈ dáma' };
 
-/** Popis materiálové bilance (bílý minus černý): „Bílý o 5 bodů (věž)“, „Vyrovnaný materiál“. */
+/** Popis materiálové bilance (bílý minus černý): „Bílý má o 5 bodů víc (≈ věž)“, „Vyrovnaný materiál“. */
 export function materialLabel(diff: number): string {
   if (diff === 0) return 'Vyrovnaný materiál';
   const n = Math.abs(diff);
-  return `${cap(side(diff > 0 ? 'w' : 'b'))} o ${points(n)}${GLOSS[n] ? ` (${GLOSS[n]})` : ''}`;
+  return `${cap(side(diff > 0 ? 'w' : 'b'))} má o ${points(n)} víc${GLOSS[n] ? ` (${GLOSS[n]})` : ''}`;
 }
+
+/** proměna pěšce: „v dámu“, „ve věž“, „v jezdce“, „ve střelce“ */
+const INTO: Partial<Record<PieceSymbol, string>> = { q: 'v dámu', r: 've věž', n: 'v jezdce', b: 've střelce' };
 
 /**
  * Čtyři možnosti bilance (bílý minus černý), seřazené od nejlepší pro bílého. Špatné odpovědi jsou
@@ -161,7 +165,11 @@ function materialQuestion(t: { startDiff: number; endDiff: number; fens: string[
   const parts: string[] = [];
   for (const c of ['w', 'b'] as Color[]) {
     if (caps[c].length) parts.push(`${cap(side(c))} sebral ${accList(caps[c])}.`);
-    if (promos[c].length) parts.push(`${cap(side(c))} proměnil pěšce (${promos[c].map((p) => NAME[p]).join(', ')}).`);
+    const pr = promos[c];
+    if (pr.length) {
+      const pawns = pr.length === 1 ? 'pěšce' : `${pr.length} ${pr.length <= 4 ? 'pěšce' : 'pěšců'}`;
+      parts.push(`${cap(side(c))} proměnil ${pawns} ${list(pr.map((p) => INTO[p] ?? NAME[p]))}.`);
+    }
   }
   if (!parts.length) parts.push('Ve variantě se nic nebere.');
   const start = t.startDiff === t.endDiff ? '' : ` Před variantou: ${materialLabel(t.startDiff).toLowerCase()}.`;
@@ -179,7 +187,7 @@ function endQuestion(final: Chess, lastSan: string): EndQuestion {
   const ending: Ending = final.isCheckmate() ? 'mat' : final.inCheck() ? 'sach' : 'nic';
   const loser = side(final.turn());
   let explain: string;
-  if (ending === 'mat') explain = `${lastSan} je mat – ${loser} král nemá kam uhnout a šach nejde ničím zakrýt.`;
+  if (ending === 'mat') explain = `${lastSan} je mat – ${loser} král nemá kam uhnout, šach nejde zakrýt a šachující figuru nejde sebrat.`;
   else if (ending === 'sach') {
     const reply = final.moves()[0];
     explain = `Po ${lastSan} je ${loser} král v šachu, ale mat to není – ${loser} má odpověď (např. ${cz(reply)}).`;
@@ -405,7 +413,7 @@ export function lineEndAdvice(s: LineEndSummary): string {
     return 'Nejvíc chyb je v materiálu. Při čtení varianty si u každého braní řekni, kdo co sebral, a na konci to sečti.';
   if (worst === 'hang')
     return 'Uniká ti, co na konci visí. Po poslední ráně se v představě zastav a zeptej se: na co soupeř útočí a co je nekryté?';
-  return 'Pozor na konec varianty: je to opravdu mat, nebo má král kam utéct? Projdi v hlavě všechna pole kolem krále.';
+  return 'Pozor na konec varianty: je to opravdu mat, nebo má král kam utéct? Projdi v hlavě všechna pole kolem krále a zkontroluj, jestli jde šach zakrýt nebo šachující figuru sebrat.';
 }
 
 export interface LineEndLog {

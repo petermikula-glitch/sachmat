@@ -122,8 +122,12 @@ describe('kde se obrana zlomila', () => {
     const fen3 = 'r5k1/5ppp/8/8/8/8/2R2PPP/6K1 w - - 0 1';
     const t3 = breakText({ n: 4, fen: fen3, played: 'g2g3', before: -100, after: -300, best: 'c2c8', reply: 'a8a1' }, 'w');
     expect(t3.text).toBe(
-      'Ve 4. tahu: po g3 kleslo hodnocení z −1,0 na −3,0. Soupeř odpoví šachem Va1+ a útok se rozjede. Lepší obrana byla Vc8+ – aktivní obrana se šachem, soupeř musí reagovat.',
+      'Ve 4. tahu: po g3 kleslo hodnocení z −1,0 na −3,0. Soupeř odpoví šachem Va1+. Lepší obrana byla Vc8+ – aktivní obrana se šachem, soupeř musí reagovat.',
     );
+    // krytá věž napadená pěšcem: „bez ochrany“ by nebyla pravda
+    const fen4 = '6k1/5ppp/8/3p4/8/8/2R2PPP/2R3K1 w - - 0 1';
+    const t4 = breakText({ n: 2, fen: fen4, played: 'c2c4', before: -100, after: -300 }, 'w');
+    expect(t4.text).toBe('Ve 2. tahu: po Vc4 kleslo hodnocení z −1,0 na −3,0. Věž na c4 je napadená levnější figurou (pěšec d5) – nestačí, že je krytá.');
     // bez hodnocení a bez lepšího tahu
     expect(breakText({ n: 5, fen: fen2, played: 'g2g3', before: null, after: null }, 'w').text).toBe('V 5. tahu: po g3 se pozice zhoršila.');
   });

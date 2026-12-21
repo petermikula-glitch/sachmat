@@ -88,6 +88,8 @@ describe('šachy a braní', () => {
       'Jezdec e2 sice na soupeřovu figuru míří, ale takový tah teď není povolený (vazba nebo šach).',
     );
     expect(explainSquare(CHECKS, 'utok', 'e1', 'wrong')).toBe('Král e1 nemůže dát šach ani nic sebrat.');
+    // král míří na krytého jezdce: brát nesmí (žádná vazba ani šach)
+    expect(explainSquare('4k3/8/8/8/8/2b5/3n4/4K3 w - - 0 1', 'utok', 'e1', 'wrong')).toBe('Král e1 nemůže brát krytou figuru.');
     expect(explainSquare(CHECKS, 'utok', 'h1', 'missed')).toBe('Věž h1: Vh8+');
     // černý na tahu po 1. e4 d5 2. exd5: Dxd5 a Jf6 nic – bere jen dáma
     const c = new Chess();
@@ -152,6 +154,23 @@ describe('vyhodnocení', () => {
     expect(m.log.map((l: { at: string }) => l.at)).toEqual(['1', '2', '3']);
     expect([...m.seen].sort()).toEqual(['x', 'y']);
     expect(m.last).toBe('utok-5');
+  });
+
+  it('synchronizace: místní změna volby „last“ se nepřepíše, když ji druhé zařízení nezměnilo', () => {
+    const base = { ...EMPTY_SCAN, sessions: 2, last: 'nekryte-10' };
+    const local = { ...base, sessions: 3, last: 'utok-5' };
+    const remote = { ...base, sessions: 4 };
+    const m = JSON.parse(mergeValue('sachmat.scan', JSON.stringify(local), JSON.stringify(remote), JSON.stringify(base)));
+    expect(m.last).toBe('utok-5');
+    expect(m.sessions).toBe(5);
+    // změna jen na druhém zařízení platí; změna na obou: přednost má místní
+    const m2 = JSON.parse(mergeValue('sachmat.scan', JSON.stringify(base), JSON.stringify({ ...base, last: 'utok-10' }), JSON.stringify(base)));
+    expect(m2.last).toBe('utok-10');
+    const m3 = JSON.parse(mergeValue('sachmat.scan', JSON.stringify(local), JSON.stringify({ ...base, last: 'utok-10' }), JSON.stringify(base)));
+    expect(m3.last).toBe('utok-5');
+    // bez základu (první sloučení) platí jako dřív verze z jiného zařízení
+    const m4 = JSON.parse(mergeValue('sachmat.scan', JSON.stringify(local), JSON.stringify({ ...base, last: 'utok-10' })));
+    expect(m4.last).toBe('utok-10');
   });
 });
 

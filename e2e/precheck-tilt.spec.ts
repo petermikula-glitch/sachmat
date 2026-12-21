@@ -67,7 +67,7 @@ test.describe('Kontrola před tahem', () => {
 
     await open(page, 'profil');
     await expect(page.locator('main')).toContainText(
-      'Kontrola před tahem. Soupeřovu nejlepší odpověď jsi sám našel v 1 z 1 případu. Když tah něco kazil (1×), hrozbu jsi odhalil 1×. Po kontrole jsi tah změnil 1×.',
+      'Kontrola před tahem. Správně jsi odhadl soupeřovu odpověď v 1 z 1 případu. Když tah něco kazil (1×), hrozbu jsi odhalil 1×. Po kontrole jsi tah změnil 1×.',
     );
   });
 
@@ -89,6 +89,30 @@ test.describe('Kontrola před tahem', () => {
     await expect(page.getByRole('dialog', { name: /Zastav se/ })).toHaveCount(0);
     expect(await ls(page, 'sachmat.precheck')).toEqual({ checks: 1, found: 0, threats: 1, threatsFound: 0, changed: 0 });
     expect((await state.stats(page)).blundersSaved ?? 0).toBe(0);
+  });
+
+  test('stejný odmítnutý tah zahraný znovu: zachráněná hrubá chyba se nepočítá dvakrát', async ({ page }) => {
+    test.slow();
+    await seed(page, { 'sachmat.settings': SETTINGS, 'sachmat.game': queensGame() });
+    await open(page, 'hra');
+    await boardReady(page);
+    await clickMove(page, 'h2', 'h3');
+    await expect(panel(page)).toBeVisible({ timeout: 30_000 });
+    await panel(page).getByRole('button', { name: 'Nic nebezpečného' }).click();
+    await expect(panel(page)).toContainText('Pozor, něco tu je', { timeout: 30_000 });
+    await panel(page).getByRole('button', { name: 'Vybrat jiný tah' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    expect((await game(page)).guarded).toBe(1);
+    expect((await state.stats(page)).blundersSaved).toBe(1);
+    // přesto stejný tah: kontrola se znovu nespustí, zastaví ho Strážce – záchrana se počítá jen jednou
+    await boardInView(page);
+    await expect.poll(() => pieceAt(page, 'h2')).toContain('white pawn');
+    await clickMove(page, 'h2', 'h3');
+    await expect(page.getByRole('dialog', { name: /Zastav se/ })).toBeVisible({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Vrátit tah a přemýšlet' }).click();
+    await expect.poll(async () => (await game(page)).moves).toEqual([]);
+    expect((await game(page)).guarded).toBe(1);
+    expect((await state.stats(page)).blundersSaved).toBe(1);
   });
 
   test('obnovení stránky během kontroly: partie zůstane, jak byla, a hraje se dál', async ({ page }) => {
@@ -262,6 +286,48 @@ test.describe('Po prohře nejdřív krátký rozbor', () => {
     await page.reload();
     await boardReady(page);
     await expect(gateEl(page)).toHaveCount(0);
+  });
+
+  test('„Zpět k partii“ a pak pozice z partie: brána zmizí a nad rozehranou partií se neotevře', async ({ page }) => {
+    test.slow();
+    await seed(page, lossSeed());
+    await open(page, 'hra');
+    await boardReady(page);
+    await (await startNewGame(page)).getByRole('button', { name: 'Začít' }).click();
+    await expect(gateEl(page)).toContainText('Pozice 1 z 2');
+    await gateEl(page).getByRole('button', { name: 'Zpět k partii' }).click();
+    await expect(gateEl(page)).toHaveCount(0);
+    await page.getByRole('button', { name: /Projít partii s trenérem/ }).click();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    await page.getByRole('button', { name: 'Zahrát si tuto pozici znovu' }).click();
+    await expect.poll(async () => (await game(page)).result).toBeNull();
+    expect((await game(page)).startFen).not.toBe(START_FEN);
+    // hra z pozice bránu zruší (jinak by „Začít partii“ tuto partii zahodilo)
+    expect((await ls(page, 'sachmat.tiltGate')).open).toBeUndefined();
+    await page.reload();
+    await boardReady(page);
+    await expect(gateEl(page)).toHaveCount(0);
+  });
+
+  test('rozdělaná brána se po návratu neotevře nad rozehranou partií; „Nová partie“ ji otevře', async ({ page }) => {
+    test.slow();
+    const data = lossSeed();
+    const at = data['sachmat.history'][0].at;
+    const pos = { id: 'g:q', fen: QUEENS, best: 'd1d5', bestSan: 'Dxd5', playedSan: 'h3', from: 'game' };
+    const gs = {
+      done: 0,
+      open: { for: at, items: [{ kind: 'pos', pos }, { kind: 'pos', pos: { ...pos, id: 'g:b', fen: BLUNDER_FEN, best: 'h5f3', bestSan: 'Df3', playedSan: 'Dxe5+' } }], solved: 1, opts: { mode: 'coach', color: 'w', level: 2, style: 'engine', clock: '15+10' } },
+    };
+    const playing = { startFen: START_FEN, moves: ['e2e4', 'e7e5'], myColor: 'w', level: 2, reviews: [null, null], result: null, tips: [], counted: false, mode: 'coach', style: 'engine', at: Date.now() };
+    await seed(page, { ...data, 'sachmat.game': playing, 'sachmat.tiltGate': gs });
+    await open(page, 'hra');
+    await boardReady(page);
+    await expect(gateEl(page)).toHaveCount(0);
+    expect((await game(page)).moves).toEqual(['e2e4', 'e7e5']);
+    // brána zůstala uložená a „Nová partie“ ji otevře na stejném místě
+    expect((await ls(page, 'sachmat.tiltGate')).open.solved).toBe(1);
+    await (await startNewGame(page)).getByRole('button', { name: 'Začít' }).click();
+    await expect(gateEl(page)).toContainText('Pozice 2 z 2');
   });
 
   test('vypnutá v nastavení: nová partie začne hned', async ({ page }) => {

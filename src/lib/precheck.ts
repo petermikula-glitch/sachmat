@@ -151,6 +151,21 @@ export function threatLines(lines: string[]): string[] {
   return lines.filter((l) => !/^(Lepší bylo|Přehlédl jsi mat)/.test(l));
 }
 
+/** Tah, který hráč po kontrole odmítl („Vybrat jiný tah“) a za který se připsala zachráněná hrubá chyba. */
+export interface RejectedMove {
+  /** pozice před tahem */
+  fen: string;
+  uci: string;
+}
+
+/**
+ * Zahrál hráč po „Vybrat jiný tah“ ve stejné pozici přesto odmítnutý tah? Pak se zachráněná hrubá chyba
+ * nepočítá (jinak by ji započítal ještě Strážce, nebo by byla zachráněná i zahraná zároveň).
+ */
+export function replaysRejected(r: RejectedMove | null | undefined, fen: string, uci: string): boolean {
+  return !!r && r.fen === fen && r.uci === uci;
+}
+
 // ---------- statistika (sachmat.precheck, synchronizuje se jako počítadla) ----------
 
 export interface PrecheckStats {
@@ -182,7 +197,7 @@ export function addPrecheck(s: PrecheckStats, r: Pick<PrecheckResult, 'found' | 
 /** Řádek do profilu, nebo null bez dokončené kontroly. */
 export function precheckSummary(s: PrecheckStats): string | null {
   if (!s.checks) return null;
-  let out = `Soupeřovu nejlepší odpověď jsi sám našel ${vOf(s.found)} ${s.found} ${zOf(s.checks)} ${s.checks} ${s.checks === 1 ? 'případu' : 'případů'}.`;
+  let out = `Správně jsi odhadl soupeřovu odpověď ${vOf(s.found)} ${s.found} ${zOf(s.checks)} ${s.checks} ${s.checks === 1 ? 'případu' : 'případů'}.`;
   if (s.threats) out += ` Když tah něco kazil (${s.threats}×), hrozbu jsi odhalil ${s.threatsFound}×.`;
   out += s.changed ? ` Po kontrole jsi tah změnil ${s.changed}×.` : ' Tah jsi po kontrole zatím nikdy nezměnil.';
   return out;

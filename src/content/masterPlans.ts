@@ -63,7 +63,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'V karlovarské struktuře má bílý na dámském křídle dva pěšce proti třem, a právě tam může útočit. Smyslov zahrál Vab1, b4, b5 a bxc6. Když černý vzal střelcem, nabídl výměnu střelců (Sb5) a černý nakonec musel brát pěšcem – slabý pěšec c6 vydržel až do koncovky.',
+      'V karlovarské struktuře má bílý na dámském křídle dva pěšce proti třem, a právě tam může útočit. Smyslov zahrál Vab1, b4, b5 a bxc6. Když černý vzal střelcem, nabídl výměnu střelců (Sb5) a černý nakonec musel brát pěšcem. Slabý pěšec c6 svazoval černé figury a bílé věže dostaly otevřený sloupec b.',
     key: ['Rab1', 'b4', 'b5', 'bxc6', 'Bb5'],
     level: 2,
   },
@@ -93,7 +93,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Minoritní útok nekončí slabým pěšcem – teď se musí využít otevřený sloupec. Smyslov postavil věž na b7 a druhou věží sloupec zdvojil. Černý musel věže vyměnit, bílá věž zůstala aktivní a slabí černí pěšci (a5 a h4) později padli.',
+      'Minoritní útok nekončí slabým pěšcem – teď se musí využít otevřený sloupec. Smyslov postavil věž na b7 a druhou věží sloupec zdvojil. Černý věže vyměnil, bílá věž ale zůstala aktivní a slabí černí pěšci (a5 a h4) později padli.',
     key: ['Rb7', 'Rcb1'],
     level: 2,
   },
@@ -116,7 +116,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Minoritní útok pěšci a a b.',
         correct: false,
-        why: 'Minoritní útok patří do karlovarské struktury, kde má soupeř na dámském křídle slabého pěšce c6. Tady na dámském křídle žádný cíl není.',
+        why: 'Minoritní útok potřebuje dva pěšce proti třem (karlovarská struktura). Tady stojí na dámském křídle dva proti dvěma a cíl chybí.',
       },
       {
         text: 'Útok na krále: jezdec na e5, dáma a věže ke královskému křídlu, potom pěšec f.',
@@ -155,7 +155,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Proti izolovanému pěšci platí: zablokuj ho, napadni ho a měň figury. Botvinnik zdvojil věže na sloupci d a jezdcem na e5 nabídl výměnu posledního černého jezdce. Bez lehkých figur černý ztratil útočné šance a jeho pěšec d5 zůstal trvalým cílem.',
+      'Proti izolovanému pěšci platí: zablokuj ho, napadni ho a měň figury. Botvinnik zdvojil věže na sloupci d a jezdcem na e5 nabídl výměnu posledního černého jezdce. Bez jezdce černý ztratil útočné šance a jeho pěšec d5 zůstal trvalým cílem.',
     key: ['Rfd1', 'Rad1', 'Ne5'],
     level: 2,
   },
@@ -206,7 +206,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Vyměnit černopolné střelce (Sc5) a pole c5 obsadit jezdcem.',
         correct: true,
-        why: 'Pole c5 hlídá jen černý střelec e7. Po jeho výměně bude jezdec na c5 nedotknutelný a bude tlačit na pěšce a6 i na střelce e6.',
+        why: 'Pole c5 hlídá jen černý střelec e7. Po jeho výměně jezdce na c5 už žádný černý pěšec nevyžene a bude odtud tlačit na pěšce a6 i na střelce e6.',
       },
       {
         text: 'Pěšcový útok g4–g5 na královském křídle.',
@@ -452,7 +452,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       {
         text: 'Vyměnit jejich obránce (Jd4 a Jxe6) a úderem e3–e4 je donutit k rozhodnutí.',
         correct: true,
-        why: 'Střelec e6 kryje pěšce d5. Po jeho výměně úder e4 napadne d5 a černý musí buď měnit, nebo postoupit – a po postupu vzniknou slabá pole.',
+        why: 'Střelec e6 kryje pěšce d5. Po jeho výměně úder e4 napadne d5 a černý se musí rozhodnout (Spasskij postoupil …d4) – po postupu vzniknou slabá pole.',
       },
       {
         text: 'Postavit figury před pěšce a nic neměnit.',
@@ -474,7 +474,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
     length: 12,
     structure: 'open',
     title: 'Dvojice střelců',
-    question: 'Střed je otevřený a černý má dvojici střelců. Jak s ní hrát?',
+    question: 'Černý má dvojici střelců. Dámy stojí proti sobě na sloupci d. Měnit, nebo uhnout?',
     options: [
       {
         text: 'Vyměnit dámy, pěšci sebrat jezdci opěrná pole (…b6, …c5) a hrát koncovku.',
@@ -482,9 +482,9 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
         why: 'Dva střelci jsou nejsilnější v otevřené koncovce. Bez dam černý nemusí řešit obranu krále a pěšci postupně vezmou bílému jezdci dobrá pole.',
       },
       {
-        text: 'Nechat dámy na šachovnici a hned útočit na krále.',
+        text: 'Uhnout dámou, nechat dámy na šachovnici a útočit na krále.',
         correct: false,
-        why: 'Bílý král je dobře krytý a černý nemá na královském křídle převahu. Dvojice střelců je dlouhodobá výhoda – nepotřebuje rychlý útok.',
+        why: 'Černá dáma je napadená – bez výměny by musela ustoupit a bílý by získal tempo. Bílý král je navíc dobře krytý a dvojice střelců je dlouhodobá výhoda, rychlý útok nepotřebuje.',
       },
       {
         text: 'Co nejdřív vyměnit střelce za jezdce a zjednodušit.',
@@ -523,7 +523,7 @@ export const MASTER_PLANS: MasterPlanExercise[] = [
       },
     ],
     explanation:
-      'Kdo má dvojici střelců, má pěšci brát soupeřovým jezdcům pole. Steinitz zahrál …a5–a4, jezdec musel ustoupit na c1 a bílý se dál jen bránil. Když byly bílé figury úplně pasivní, Steinitz výhodu proměnil výměnou jednoho střelce (…Sg5).',
+      'Kdo má dvojici střelců, má pěšci brát soupeřovým jezdcům pole. Po …a5 jezdec raději ustoupil na c1 a …a4 mu vzalo další pole. Bílý se pak dál jen bránil. Když byly bílé figury úplně pasivní, Steinitz výhodu proměnil výměnou jednoho střelce (…Sg5).',
     key: ['a5', 'a4', 'Bg5'],
     level: 3,
   },

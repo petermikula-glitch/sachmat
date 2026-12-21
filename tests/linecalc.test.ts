@@ -115,6 +115,7 @@ describe('judgeLine – kde se výpočet rozešel', () => {
     expect(small).toMatchObject({ ok: false, kind: 'reply', replyLoss: 100 });
     expect(verdictText(PIN, PIN_SOL, line, small).text).toContain('Tahle obrana je pro soupeře lepší asi o jednoho pěšce –');
     expect([20, 90, 150, 200, 340].map(pawns)).toEqual(['půl pěšce', 'jednoho pěšce', '1,5 pěšce', '2 pěšce', '3,5 pěšce']);
+    expect([400, 480, 525, 900].map(pawns)).toEqual(['4 pěšce', '5 pěšců', '5,5 pěšce', '9 pěšců']);
     // po řešení vyhrávám, po zapsané obraně mám mat – obrana soupeře v zápisu je jasně horší
     expect(await judgeLine(PIN, PIN_SOL, line, { evaluate: at(830, 9990) })).toMatchObject({ ok: false, kind: 'reply' });
   });
@@ -179,6 +180,12 @@ describe('judgeLine – kde se výpočet rozešel', () => {
     expect(inMove(4)).toBe('ve 4. tahu');
     expect(inMove(5)).toBe('v 5. tahu');
     expect(inMove(12)).toBe('ve 12. tahu');
+    expect(inMove(15)).toBe('v 15. tahu');
+    expect(inMove(20)).toBe('ve 20. tahu');
+    expect(inMove(25)).toBe('ve 25. tahu');
+    expect(inMove(34)).toBe('ve 34. tahu');
+    expect(inMove(44)).toBe('ve 44. tahu');
+    expect(inMove(50)).toBe('v 50. tahu');
   });
 });
 
@@ -223,6 +230,7 @@ describe('statistika zapsaných variant', () => {
     expect(s).toEqual({ total: 5, ok: 2, own: 0, reply: 2, short: 1, fair: 1 });
     expect(lineCalcSummary(s)).toMatchObject({ total: 5, pct: 40, common: 'reply', commonText: 'odpověď soupeře' });
     expect(lineCalcLine(s)).toBe('Celá varianta správně: 2 z 5 (40 %) · nejčastěji se rozchází: odpověď soupeře');
+    expect(lineCalcLine({ ...s, reply: 0, short: 3 })).toBe('Celá varianta správně: 2 z 5 (40 %) · nejčastěji se rozchází: předčasný konec výpočtu');
     expect(lineCalcLine(EMPTY_LINECALC)).toBe('');
     expect(lineCalcLine(addLineVerdict(EMPTY_LINECALC, ok))).toBe('Celá varianta správně: 1 z 1 (100 %)');
     // nesmysly v uložených datech se nepočítají

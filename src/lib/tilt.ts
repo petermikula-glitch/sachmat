@@ -40,6 +40,43 @@ export function tiltTrigger<T extends TiltGame>(games: T[], now: number, done: n
   return last.outcome === 'loss' || (last.blunders ?? 0) >= TILT_BLUNDERS ? last : null;
 }
 
+/** Partie na obrazovce (Game.svelte) pro bránu: dohraná, s počtem tahů a časem konce. */
+export interface ScreenGame {
+  result: string | null;
+  moves: number;
+  /** čas konce partie; u starších uložených partií chybí – pak čas posledního uložení */
+  endedAt?: number;
+  at?: number;
+  outcome?: 'win' | 'loss' | 'draw';
+  blunders: number;
+}
+
+/**
+ * Dohrané partie pro bránu: historie a právě dohraná partie na obrazovce (naostro se do historie zapíše až po
+ * rozboru). Záznam v historii nese stejný čas konce (`at` = endedAt), takže jde o tutéž partii i po rozboru.
+ */
+export function tiltGamesOf(history: TiltGame[], cur: ScreenGame): TiltGame[] {
+  const list: TiltGame[] = history.map((h) => ({ at: h.at, outcome: h.outcome, blunders: h.blunders, source: h.source }));
+  if (cur.result && cur.moves >= 10) list.push({ at: cur.endedAt ?? cur.at, outcome: cur.outcome, blunders: cur.blunders, source: 'hra' });
+  return list;
+}
+
+/**
+ * Je spouštěcí partie brány přesně ta partie z obrazovky (dohraná v `endedAt`)? Jen pak jdou do brány pozice
+ * z jejího rozboru – po prohře online je na obrazovce jiná partie.
+ */
+export function isScreenGame(trig: TiltGame, endedAt: number | undefined): boolean {
+  return trig.source === 'hra' && typeof endedAt === 'number' && trig.at === endedAt;
+}
+
+/**
+ * Má se rozdělaná brána po návratu na obrazovku partie znovu ukázat? Jen nad dohranou partií nebo novou
+ * partií bez tahů – rozehranou partii (třeba pozici, kterou hráč mezitím začal) by „Začít partii“ zahodilo.
+ */
+export function gateRestorable(cur: { result: string | null; moves: number }): boolean {
+  return !!cur.result || cur.moves === 0;
+}
+
 /** Úvodní věta brány podle toho, proč se otevřela. */
 export function tiltReason(g: TiltGame): string {
   const b = g.blunders ?? 0;

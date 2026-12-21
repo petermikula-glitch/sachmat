@@ -390,6 +390,15 @@ describe('počítadla ze dvou zařízení se sčítají (v0.15)', () => {
     expect(sync.sumMerge({ drillBest: { a: 5 } }, { drillBest: { a: 7 } }, { drillBest: { a: 4 } })).toEqual({ drillBest: { a: 7 } });
     expect(sync.sumMerge({ list: ['a'] }, { list: ['b'] }, { list: [] })).toEqual({ list: ['a', 'b'] });
   });
+
+  it('sumMerge: text (ne počítadlo) – platí strana změněná od základu, místní změna má přednost', () => {
+    expect(sync.sumMerge({ n: 3, last: 'a' }, { n: 4, last: 'z' }, { n: 2, last: 'z' })).toEqual({ n: 5, last: 'a' });
+    expect(sync.sumMerge({ last: 'z' }, { last: 'b' }, { last: 'z' })).toEqual({ last: 'b' });
+    expect(sync.sumMerge({ last: 'a' }, { last: 'b' }, { last: 'z' })).toEqual({ last: 'a' });
+    expect(sync.sumMerge({ on: false }, { on: true }, { on: true })).toEqual({ on: false });
+    // klíč, který v základu není: verze z jiného zařízení (jako dřív)
+    expect(sync.sumMerge({ last: 'a' }, { last: 'b' }, {})).toEqual({ last: 'b' });
+  });
 });
 
 describe('synchronizace proti serveru v0.11 (bez časů zápisu)', () => {

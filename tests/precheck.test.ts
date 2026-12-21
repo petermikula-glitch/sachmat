@@ -17,6 +17,7 @@ import {
   addPrecheck,
   precheckSummary,
   EMPTY_PRECHECK,
+  replaysRejected,
   type PrecheckWhen,
 } from '../src/lib/precheck';
 import { HELP_LEVELS, MAX_HELP, helpLevelOf } from '../src/lib/teacher';
@@ -146,6 +147,17 @@ describe('výsledek kontroly', () => {
   });
 });
 
+describe('odmítnutý tah', () => {
+  it('stejný tah ve stejné pozici po „Vybrat jiný tah“ zruší připsanou záchranu; jiný tah nebo pozice ne', () => {
+    const fen = '6k1/5ppp/8/3q4/8/8/5PPP/3Q2K1 w - - 0 1';
+    const r = { fen, uci: 'h2h3' };
+    expect(replaysRejected(r, fen, 'h2h3')).toBe(true);
+    expect(replaysRejected(r, fen, 'd1d5')).toBe(false);
+    expect(replaysRejected(r, fen.replace(' w ', ' b '), 'h2h3')).toBe(false);
+    expect(replaysRejected(null, fen, 'h2h3')).toBe(false);
+  });
+});
+
 describe('statistika kontrol', () => {
   it('počítá kontroly, správné odpovědi, nalezené hrozby a změněné tahy', () => {
     let s = EMPTY_PRECHECK;
@@ -154,13 +166,13 @@ describe('statistika kontrol', () => {
     s = addPrecheck(s, precheckResult('none', false, 'x'), false);
     expect(s).toEqual({ checks: 3, found: 2, threats: 2, threatsFound: 1, changed: 1 });
     expect(precheckSummary(s)).toBe(
-      'Soupeřovu nejlepší odpověď jsi sám našel ve 2 ze 3 případů. Když tah něco kazil (2×), hrozbu jsi odhalil 1×. Po kontrole jsi tah změnil 1×.',
+      'Správně jsi odhadl soupeřovu odpověď ve 2 ze 3 případů. Když tah něco kazil (2×), hrozbu jsi odhalil 1×. Po kontrole jsi tah změnil 1×.',
     );
   });
   it('bez kontrol žádný řádek; jedna kontrola česky správně', () => {
     expect(precheckSummary(EMPTY_PRECHECK)).toBeNull();
     expect(precheckSummary(addPrecheck(EMPTY_PRECHECK, precheckResult('none', false, 'x'), false))).toBe(
-      'Soupeřovu nejlepší odpověď jsi sám našel v 1 z 1 případu. Tah jsi po kontrole zatím nikdy nezměnil.',
+      'Správně jsi odhadl soupeřovu odpověď v 1 z 1 případu. Tah jsi po kontrole zatím nikdy nezměnil.',
     );
     expect(precheckSummary({ checks: 10, found: 7, threats: 0, threatsFound: 0, changed: 3 })).toContain('ve 7 z 10 případů');
   });

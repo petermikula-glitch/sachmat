@@ -9,6 +9,9 @@ import {
   pickGeneral,
   mergeGate,
   tiltSummary,
+  tiltGamesOf,
+  isScreenGame,
+  gateRestorable,
   EMPTY_TILT,
   type GateState,
 } from '../src/lib/tilt';
@@ -51,6 +54,43 @@ describe('kdy se brána otevře', () => {
     expect(tiltReason({ outcome: 'loss' })).toBe('Po prohře se chyby sčítají.');
     expect(tiltReason({ outcome: 'win', blunders: 3 })).toContain('V partii byly 3 hrubé chyby');
     expect(tiltReason({ outcome: 'draw', blunders: 5 })).toContain('V partii bylo 5 hrubých chyb');
+  });
+});
+
+describe('partie na obrazovce a rozdělaná brána', () => {
+  const cur = { result: 'Vzdal ses.', moves: 40, endedAt: NOW - 3 * MIN, at: NOW - MIN, outcome: 'loss' as const, blunders: 1 };
+
+  it('naostro: záznam z rozboru (zapsaný později, s časem konce partie) je stále stejná partie', () => {
+    // brána otevřená, ještě než rozbor partii zapsal do historie
+    const before = tiltTrigger(tiltGamesOf([], cur), NOW, 0);
+    expect(before?.at).toBe(cur.endedAt);
+    // rozbor doběhl: záznam v historii nese čas konce partie, ne čas rozboru
+    const rec = { at: cur.endedAt, outcome: 'loss' as const, blunders: 1, source: 'hra' };
+    const after = tiltTrigger(tiltGamesOf([rec], cur), NOW, 0);
+    expect(after?.at).toBe(before?.at);
+    // krátká nebo nedohraná partie se nepočítá
+    expect(tiltGamesOf([], { ...cur, moves: 9 })).toEqual([]);
+    expect(tiltGamesOf([], { ...cur, result: null })).toEqual([]);
+    // starší uložená partie bez času konce: čas uložení
+    expect(tiltGamesOf([], { ...cur, endedAt: undefined })[0].at).toBe(cur.at);
+  });
+
+  it('pozice z partie na obrazovce jen tehdy, když bránu otevřela právě ona', () => {
+    const own = { at: cur.endedAt, outcome: 'loss' as const, source: 'hra' };
+    expect(isScreenGame(own, cur.endedAt)).toBe(true);
+    // prohra online krátce po partii s počítačem: pozice z obrazovky nepatří k ní
+    expect(isScreenGame({ ...own, source: 'online', at: cur.endedAt + MIN }, cur.endedAt)).toBe(false);
+    expect(isScreenGame({ ...own, source: 'online' }, cur.endedAt)).toBe(false);
+    // jiná partie s počítačem (dohraná o chvíli dřív)
+    expect(isScreenGame({ ...own, at: cur.endedAt - 2 * MIN }, cur.endedAt)).toBe(false);
+    expect(isScreenGame(own, undefined)).toBe(false);
+  });
+
+  it('rozdělaná brána se po návratu ukáže jen nad dohranou partií nebo partií bez tahů', () => {
+    expect(gateRestorable({ result: 'Vzdal ses.', moves: 40 })).toBe(true);
+    expect(gateRestorable({ result: null, moves: 0 })).toBe(true);
+    // rozehraná partie (třeba pozice „Hrát odsud“): „Začít partii“ by ji zahodilo
+    expect(gateRestorable({ result: null, moves: 3 })).toBe(false);
   });
 });
 

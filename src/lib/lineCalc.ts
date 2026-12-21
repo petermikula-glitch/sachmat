@@ -121,9 +121,12 @@ async function safe(e: Evaluate, fen: string) {
 
 // ---------- texty ----------
 
-/** „v 1. tahu“, „ve 2. tahu“ (ve před dvě, tři, čtyři a dvanáct až čtrnáct) */
+/**
+ * „v 1. tahu“, „ve 2. tahu“: „ve“ před slovem na dv-, tř-, čt- – druhém až čtvrtém, dvanáctém až čtrnáctém
+ * a dvacátém až čtyřicátém devátém (ve dvacátém pátém tahu).
+ */
 export function inMove(n: number): string {
-  return `${[2, 3, 4, 12, 13, 14].includes(n) ? 've' : 'v'} ${n}. tahu`;
+  return `${[2, 3, 4, 12, 13, 14].includes(n) || (n >= 20 && n <= 49) ? 've' : 'v'} ${n}. tahu`;
 }
 
 /** Tah v české notaci; tah soupeře s „…“ na začátku. */
@@ -212,12 +215,13 @@ function rest(fen: string, solution: string[], at: number): string {
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** „půl pěšce“, „jednoho pěšce“, „1,5 pěšce“, „3 pěšce“ (4. pád) */
+/** „půl pěšce“, „jednoho pěšce“, „1,5 pěšce“, „3 pěšce“, „5 pěšců“ (4. pád) */
 export function pawns(cp: number): string {
   const p = Math.round(cp / 50) / 2;
   if (p <= 0.5) return 'půl pěšce';
   if (p === 1) return 'jednoho pěšce';
-  return `${Number.isInteger(p) ? String(p) : p.toFixed(1).replace('.', ',')} pěšce`;
+  if (!Number.isInteger(p)) return `${p.toFixed(1).replace('.', ',')} pěšce`;
+  return `${p} ${p <= 4 ? 'pěšce' : 'pěšců'}`;
 }
 
 // ---------- statistika ----------
@@ -254,7 +258,7 @@ export function addLineVerdict(s: LineCalcStats, v: LineVerdict): LineCalcStats 
 const KIND_TEXT: Record<DivergeKind, string> = {
   own: 'vlastní tah',
   reply: 'odpověď soupeře',
-  short: 'výpočet končíš předčasně',
+  short: 'předčasný konec výpočtu',
 };
 
 const KIND_ADVICE: Record<DivergeKind, string> = {

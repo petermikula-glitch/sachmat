@@ -169,8 +169,12 @@ export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
     for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], bs[k], `${path}.${k}`) : b[k];
     return out;
   }
+  // text a jiné hodnoty, které nejsou počítadla (např. naposledy zvolený režim): platí strana, která se od
+  // základu změnila – přednost má změna tady; když se tady nic nezměnilo, platí verze z jiného zařízení
+  if (base !== undefined && isScalar(a) && isScalar(base) && a !== undefined && a !== base) return a;
   return b ?? a;
 }
+const isScalar = (x: Json): boolean => x === null || typeof x !== 'object';
 
 /** Historie dokončených kol ze dvou zařízení: sjednocení podle času dokončení `at`, od nejstaršího, posledních `max`. */
 export function mergeRoundLog(a: Json, b: Json, max = 60): Json[] {

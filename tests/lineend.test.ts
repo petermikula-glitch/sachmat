@@ -33,11 +33,11 @@ const LOOSE_QUEEN = { id: 'lq', fen: '3r3k/5p2/8/8/2B5/8/PP6/3Q2K1 b - - 0 1', p
 describe('bilance materiálu', () => {
   it('popis bilance', () => {
     expect(materialLabel(0)).toBe('Vyrovnaný materiál');
-    expect(materialLabel(5)).toBe('Bílý o 5 bodů (věž)');
-    expect(materialLabel(-1)).toBe('Černý o 1 bod (pěšec)');
-    expect(materialLabel(4)).toBe('Bílý o 4 body');
-    expect(materialLabel(-3)).toBe('Černý o 3 body (figura)');
-    expect(materialLabel(-9)).toBe('Černý o 9 bodů (dáma)');
+    expect(materialLabel(5)).toBe('Bílý má o 5 bodů víc (≈ věž)');
+    expect(materialLabel(-1)).toBe('Černý má o 1 bod víc');
+    expect(materialLabel(4)).toBe('Bílý má o 4 body víc');
+    expect(materialLabel(-3)).toBe('Černý má o 3 body víc (≈ lehká figura)');
+    expect(materialLabel(-9)).toBe('Černý má o 9 bodů víc (≈ dáma)');
   });
 
   it('možnosti: správná, bilance v průběhu varianty, vyrovnaná – seřazené od nejlepší pro bílého', () => {
@@ -72,6 +72,11 @@ describe('konec varianty', () => {
 });
 
 describe('zadání z úlohy', () => {
+  it('proměna pěšce: „proměnil pěšce v dámu“', () => {
+    const t = lineEndTask({ id: 'pr', fen: '7k/1P4p1/7p/8/8/8/5PPP/6K1 b - - 0 1', pre: 'g7g6', moves: ['b7b8q', 'h8h7', 'b8b7'], rating: 1400 }, seeded(1))!;
+    expect(t.questions[0].explain).toBe('Bílý proměnil pěšce v dámu. Před variantou: bílý má o 2 body víc. Na konci: bílý má o 10 bodů víc.');
+  });
+
   it('mat na poslední řadě: tahy, materiál, mat a nic nevisí', () => {
     const t = lineEndTask(BACK_RANK, seeded(1))!;
     expect(t).not.toBeNull();
@@ -84,8 +89,8 @@ describe('zadání z úlohy', () => {
     const [mat, end, hang] = t.questions;
     expect(mat.id).toBe('material');
     expect(mat.correct).toBe('5');
-    expect(mat.options.map((o) => o.label)).toEqual(['Bílý o 5 bodů (věž)', 'Bílý o 1 bod (pěšec)', 'Vyrovnaný materiál', 'Černý o 4 body']);
-    expect(mat.explain).toBe('Bílý sebral dámu a věž. Černý sebral věž. Před variantou: černý o 4 body. Na konci: bílý o 5 bodů (věž).');
+    expect(mat.options.map((o) => o.label)).toEqual(['Bílý má o 5 bodů víc (≈ věž)', 'Bílý má o 1 bod víc', 'Vyrovnaný materiál', 'Černý má o 4 body víc']);
+    expect(mat.explain).toBe('Bílý sebral dámu a věž. Černý sebral věž. Před variantou: černý má o 4 body víc. Na konci: bílý má o 5 bodů víc (≈ věž).');
     expect(end).toMatchObject({ id: 'end', correct: 'mat' });
     expect(end.explain).toContain('Vxd8# je mat');
     // i po matu se ptáme, co visí – jinak by počet otázek prozradil mat

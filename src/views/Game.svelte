@@ -56,9 +56,23 @@
     precheckResult,
     precheckAdvice,
     threatLines,
+    replaysRejected,
     type PrecheckResult,
+    type RejectedMove,
   } from '../lib/precheck';
-  import { tiltTrigger, tiltReason, gamePositions, pickGatePositions, pickGeneral, TILT_PUZZLES, type TiltGame, type GateState } from '../lib/tilt';
+  import {
+    tiltTrigger,
+    tiltReason,
+    tiltGamesOf,
+    isScreenGame,
+    gateRestorable,
+    gamePositions,
+    pickGatePositions,
+    pickGeneral,
+    TILT_PUZZLES,
+    type TiltGame,
+    type GateState,
+  } from '../lib/tilt';
   import { recordPrecheck, gate, saveGate, closeGate, bumpTilt } from '../lib/attention.svelte';
   import { currentHelpLevel } from '../lib/teacher.svelte';
   import { MAX_HELP } from '../lib/teacher';
@@ -438,6 +452,7 @@
     if (p.no !== gameNo || game.result || liveFen !== p.fenBefore) return;
     const r = tryMove(p.fenBefore, p.uci);
     if (!r) return;
+    settleRejected(p.fenBefore, p.uci);
     if (p.result) recordPrecheck(p.result, false);
     if (!p.review || !p.after) {
       // trenér tah neposoudil – běžná cesta (rozbor, Strážce)
@@ -460,18 +475,35 @@
     }
   }
 
+  /**
+   * Hrubá chyba odmítnutá při kontrole („Vybrat jiný tah“), za kterou se už připsala záchrana. Když hráč ve
+   * stejné pozici přesto zahraje týž tah, záchrana se odečte (počítá ho Strážce, nebo hodnocení tahu).
+   */
+  let rejected: RejectedMove | null = null;
+  function settleRejected(fenBefore: string, uci: string) {
+    const r = rejected;
+    rejected = null;
+    if (!replaysRejected(r, fenBefore, uci)) return;
+    game.guarded = Math.max(0, (game.guarded ?? 0) - 1);
+    stats.blundersSaved = Math.max(0, stats.blundersSaved - 1);
+    saveStats();
+  }
+
   /** „Vybrat jiný tah“: zpátky do pozice před tahem */
   function precheckChange() {
     const p = pc;
     if (!p) return;
     pc = null;
     pcAfter = null;
+    // ukazatel hodnocení: zpátky na pozici před odmítnutým tahem
+    liveScore = p.before;
     if (p.result && p.review) {
       recordPrecheck(p.result, true);
       // míra pomoci: hrubá chyba zachráněná kontrolou se počítá jako zachráněná Strážcem (teacher.ts)
       if (p.review.cls === 'blunder') {
         game.guarded = (game.guarded ?? 0) + 1;
         stats.blundersSaved++;
+        rejected = { fen: p.fenBefore, uci: p.uci };
         saveStats();
         save();
       }
@@ -519,6 +551,7 @@
     clearPopups();
     resetHelpers();
     viewPly = null;
+    settleRejected(fenBefore, uci);
     game.moves.push(uci);
     if (ms !== undefined) {
       game.times ??= [];
@@ -881,7 +914,16 @@
       }
       addGameRecord(
         game.reviews,
-        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach', rules: game.rules ?? [], ...(game.guarded ? { guarded: game.guarded } : {}) },
+        {
+          source: 'hra',
+          outcome,
+          label: LEVELS[game.level]?.label,
+          mode: game.mode ?? 'coach',
+          rules: game.rules ?? [],
+          ...(game.guarded ? { guarded: game.guarded } : {}),
+          // čas konce partie (ne rozboru): brána po prohře tak i po rozboru naostro pozná stejnou partii
+          ...(game.endedAt ? { at: game.endedAt } : {}),
+        },
         game.times ? $state.snapshot(game.times) : undefined,
       );
       saveToArchive();
@@ -1089,10 +1131,14 @@
 
   /** Dohrané partie pro bránu: historie a právě dohraná partie (naostro se do historie zapíše až po rozboru). */
   function tiltGames(): TiltGame[] {
-    const list: TiltGame[] = history.map((h) => ({ at: h.at, outcome: h.outcome, blunders: h.blunders, source: h.source }));
-    if (game.result && game.moves.length >= 10)
-      list.push({ at: game.endedAt ?? game.at, outcome: game.outcome, blunders: game.reviews.filter((r) => r?.cls === 'blunder').length, source: 'hra' });
-    return list;
+    return tiltGamesOf(history, {
+      result: game.result,
+      moves: game.moves.length,
+      endedAt: game.endedAt,
+      at: game.at,
+      outcome: game.outcome,
+      blunders: game.reviews.filter((r) => r?.cls === 'blunder').length,
+    });
   }
 
   // rada k přestávce (fatigue.ts) je v okně nové partie spolu s upozorněním na bránu (jedno okénko, viz NewGameDialog)
@@ -1100,37 +1146,46 @@
     gateWhy = tiltReason(trig);
   }
 
+  /** brána se právě sestavuje (načítají se úlohy) – druhé rychlé „Začít“ ji nesmí otevřít podruhé */
+  let gateOpening = false;
   async function openGate(trig: TiltGame) {
-    const opts = { mode: newMode, color: newColor, level: newLevel, style: newStyle, clock: newClock };
     showNew = false;
-    gateTexts(trig);
-    if (gate.open && gate.open.for === trig.at) {
-      gate.open.opts = opts;
-    } else {
-      // pozice z právě dohrané partie, když je to ta, po které se brána otevřela
-      const curAt = game.endedAt ?? game.at ?? 0;
-      const fromGame = game.result && Math.abs(curAt - (trig.at ?? 0)) <= 5 * 60_000 ? gamePositions(game.reviews) : [];
-      const items: GateItem[] = pickGatePositions(fromGame, mistakes).map((pos) => ({ kind: 'pos', pos }));
-      if (items.length < TILT_PUZZLES) {
-        try {
-          const skip = new Set<string>();
-          for (const p of pickGeneral(await loadBasePuzzles(), stats.puzzleRating, TILT_PUZZLES - items.length, skip)) items.push({ kind: 'puzzle', id: p.id });
-        } catch {
-          /* bez úloh */
+    if (gateOpening) return;
+    gateOpening = true;
+    try {
+      gateTexts(trig);
+      // volby z okna nové partie (až po načtení úloh – platí poslední „Začít“)
+      const opts = () => ({ mode: newMode, color: newColor, level: newLevel, style: newStyle, clock: newClock });
+      if (gate.open && gate.open.for === trig.at) {
+        gate.open.opts = opts();
+      } else {
+        // pozice z právě dohrané partie, jen když je to přesně ta, po které se brána otevřela
+        const fromGame = game.result && isScreenGame(trig, game.endedAt ?? game.at) ? gamePositions(game.reviews) : [];
+        const items: GateItem[] = pickGatePositions(fromGame, mistakes).map((pos) => ({ kind: 'pos', pos }));
+        if (items.length < TILT_PUZZLES) {
+          try {
+            const skip = new Set<string>();
+            for (const p of pickGeneral(await loadBasePuzzles(), stats.puzzleRating, TILT_PUZZLES - items.length, skip)) items.push({ kind: 'puzzle', id: p.id });
+          } catch {
+            /* bez úloh */
+          }
         }
+        if (destroyed) return;
+        if (!items.length) {
+          // není co řešit – partie začne hned
+          closeGate();
+          startNew();
+          return;
+        }
+        gate.open = { for: trig.at ?? Date.now(), items, solved: 0, opts: opts() };
+        bumpTilt('gates');
       }
-      if (!items.length) {
-        // není co řešit – partie začne hned
-        closeGate();
-        startNew();
-        return;
-      }
-      gate.open = { for: trig.at ?? Date.now(), items, solved: 0, opts };
-      bumpTilt('gates');
+      saveGate();
+      gateShown = true;
+      window.scrollTo(0, 0);
+    } finally {
+      gateOpening = false;
     }
-    saveGate();
-    gateShown = true;
-    window.scrollTo(0, 0);
   }
 
   function gateProgress(n: number) {
@@ -1154,11 +1209,15 @@
     startNew();
   }
 
-  /** Po obnovení stránky: rozdělaná brána se otevře znovu (dokud k ní patří čerstvá partie). */
+  /**
+   * Po obnovení stránky: rozdělaná brána se otevře znovu (dokud k ní patří čerstvá partie) – ale jen nad
+   * dohranou partií nebo partií bez tahů. Rozehranou partii by „Začít partii“ zahodilo; brána počká na „Nová partie“.
+   */
   function restoreGate() {
     if (!gate.open) return;
     const trig = gateOn ? tiltTrigger(tiltGames(), Date.now(), gate.done) : null;
     if (trig && trig.at === gate.open.for) {
+      if (!gateRestorable({ result: game.result, moves: game.moves.length })) return;
       const o = gate.open.opts;
       newMode = o.mode;
       newColor = o.color;
@@ -1188,6 +1247,13 @@
       saveSettings();
     }
     const ck = mode === 'real' ? clockFor(newClock) : undefined;
+    // hra z pozice obchází bránu po prohře: rozdělaná brána by se jinak otevřela nad touto partií
+    if (fromPosition && gate.open) {
+      delete gate.open;
+      saveGate();
+      gateShown = false;
+    }
+    rejected = null;
     reviewSignal.cancelled = true;
     reviewProgress = null;
     reviewFailed = false;

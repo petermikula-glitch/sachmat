@@ -253,9 +253,10 @@ export function explainSquare(fen: string, mode: ScanMode, sq: Square, status: S
     const s = strikingPieces(fen).find((x) => x.sq === sq);
     return `${name}: ${s ? s.moves.join(', ') : ''}`;
   }
-  // míří na soupeřovu figuru, ale povolený tah to není (vazba nebo šach)
-  const aims = piecesOf(chess, opposite(p.color)).some((t) => chess.attackers(t.sq, p.color).includes(sq));
-  return aims
+  // míří na soupeřovu figuru, ale povolený tah to není (vazba nebo šach; král nesmí brát krytou figuru)
+  const targets = piecesOf(chess, opposite(p.color)).filter((t) => chess.attackers(t.sq, p.color).includes(sq));
+  if (p.type === 'k' && targets.length && targets.every((t) => chess.attackers(t.sq, opposite(p.color)).length > 0)) return `${name} nemůže brát krytou figuru.`;
+  return targets.length
     ? `${name} sice na soupeřovu figuru míří, ale takový tah teď není povolený (vazba nebo šach).`
     : `${name} nemůže dát šach ani nic sebrat.`;
 }
@@ -301,7 +302,7 @@ export function scanAdvice(s: ScanSummary, mode: ScanMode): string {
   if (s.wrong > s.answers - s.found)
     return mode === 'nekryte'
       ? 'Častěji ses spletl u krytých figur. Pozor na krytí na dálku – střelec nebo věž z druhé strany šachovnice, i král.'
-      : 'Častěji jsi označil figuru, která nic nebere. Ověř si cestu: nestojí jí něco v cestě, není svázaná?';
+      : 'Častěji jsi označil figuru, která nemůže dát šach ani nic sebrat. Ověř si cestu: nestojí jí něco v cestě, není svázaná?';
   return 'Dobrá práce. Sken před každým tahem je návyk – čím rychlejší, tím méně přehlédnutí v partii.';
 }
 
