@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { untrack } from 'svelte';
   import Diagram from '../components/Diagram.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -149,6 +150,7 @@
     if (p) recordThemes(p.tags, ok);
     if (ok) score++;
     bumpDay('puzzles');
+    recordUse('kurz');
     if (lesson) addPractice(lesson.id);
     saveProg(k + 1);
   }
@@ -214,6 +216,7 @@
     if (p) recordThemes(p.tags, ok);
     if (ok) score++;
     bumpDay('puzzles');
+    recordUse('kurz');
   }
 
   function nextReview() {
@@ -225,6 +228,7 @@
     if (!lesson) return;
     reviewOk = recordReview(lesson.id, score, total);
     bumpDay('drills');
+    recordUse('kurz');
     phase = 'reviewResult';
   }
 
@@ -259,6 +263,7 @@
     clearResume(rkey);
     passed = recordTest(lesson.id, score, lesson.test.pass);
     bumpDay('drills');
+    recordUse('kurz');
     phase = 'result';
   }
 

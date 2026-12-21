@@ -18,6 +18,10 @@
   import { todaySteps } from '../lib/todayPlan.svelte';
   import { PUZZLE_TOTAL_TEXT } from '../content/puzzles';
   import { rules } from '../lib/rules.svelte';
+  import { arrangeTiles, exerciseByHref, KIND_SHORT } from '../lib/exercises';
+  import { effectNow, topKindsNow, trainingLayout } from '../lib/coachProgress.svelte';
+  import { effectNumbers } from '../lib/effect';
+  import type { MistakeKind } from '../lib/coach';
 
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const drillToday = $derived(drill.days[today()]);
@@ -39,20 +43,28 @@
   }
   /** podíl chyb zahraných ve spěchu – podle něj se v Pozornosti a Propočtu doporučuje cvičení */
   const haste = $derived(fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
+  /** nejčastější chyba z partií (bez strategických) – zdůvodnění doporučení v Pozornosti */
+  const top = $derived(topKindsNow()[0]);
   const steps = $derived(todaySteps());
   const planDone = $derived(steps.filter((s) => s.done >= s.goal).length);
   const nextStep = $derived(steps.find((s) => s.done < s.goal));
 
   /**
-   * Čtyři skupiny podle toho, co chce hráč zlepšit. V každé je nahoře jedno doporučené cvičení (`pick` = adresa),
-   * další dvě jsou vidět a zbytek je sbalený pod „Další“ – obrazovka zůstane krátká.
+   * Čtyři skupiny podle toho, co chce hráč zlepšit. V každé je nahoře jedno doporučené cvičení se zdůvodněním
+   * (`pick`), vedle něj nejvýš jedno další a zbytek je sbalený pod „Další“ – obrazovka zůstane krátká.
+   * Které další je vidět, rozhoduje `arrangeTiles` (lib/exercises): když známe slabiny, jen používané nebo na ně mířící.
    */
-  const GROUPS: { id: string; title: string; hint: string; pick: () => string; tiles: () => Tile[] }[] = [
+  const GROUPS: { id: string; title: string; hint: string; pick: () => { href: string; why: string }; tiles: () => Tile[] }[] = [
     {
       id: 'pozornost',
       title: 'Pozornost',
       hint: 'proti přehlédnutím',
-      pick: () => (due ? '#/trenink/chyby' : haste && haste.pct >= 50 ? '#/trenink/jetu' : '#/trenink/strazce'),
+      pick: () =>
+        due
+          ? { href: '#/trenink/chyby', why: `${due} ${due === 1 ? 'pozice čeká' : due < 5 ? 'pozice čekají' : 'pozic čeká'} na zopakování` }
+          : haste && haste.pct >= 50
+            ? { href: '#/trenink/jetu', why: `${haste.pct} % chyb hraješ ve spěchu` }
+            : { href: '#/trenink/strazce', why: top ? `proti chybě: ${KIND_SHORT[top]}` : 'základ proti přehlédnutím' },
       tiles: () => [
         { href: '#/trenink/chyby', icon: 'target', title: 'Moje chyby', sub: due ? `${due} na řadě` : 'z tvých partií' },
         { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
@@ -65,7 +77,10 @@
       id: 'propocet',
       title: 'Taktika a propočet',
       hint: 'kombinace a varianty',
-      pick: () => (haste && haste.pct < 25 ? '#/trenink/propocet/varianta' : '#/ulohy'),
+      pick: () =>
+        haste && haste.pct < 25
+          ? { href: '#/trenink/propocet/varianta', why: 'chybuješ i po rozmyslu – trénuj propočet' }
+          : { href: '#/ulohy', why: weak && weak.rate < 0.7 ? `slabší téma: ${weak.label.split(':')[0].toLowerCase()}` : 'denní dávka taktiky' },
       tiles: () => [
         {
           href: weak ? `#/ulohy?filtr=${weak.id}` : '#/ulohy',
@@ -84,7 +99,7 @@
       id: 'strategie',
       title: 'Strategie',
       hint: 'plány a struktury',
-      pick: () => (curLesson ? '#/kurz' : '#/trenink/plany'),
+      pick: () => (curLesson ? { href: '#/kurz', why: !course.diagnosis ? 'zjisti, kde začít' : 'další lekce na řadě' } : { href: '#/trenink/plany', why: 'plány místo tahů' }),
       tiles: () => [
         {
           href: '#/kurz',
@@ -103,7 +118,10 @@
       id: 'zahajeni-koncovky',
       title: 'Zahájení a koncovky',
       hint: 'začátek a konec partie',
-      pick: () => (egSolved < ENDGAMES.length ? '#/trenink/koncovky' : '#/trenink/repertoar'),
+      pick: () =>
+        egSolved < ENDGAMES.length
+          ? { href: '#/trenink/koncovky', why: ownNew ? 'koncovky z tvých partií' : `zbývá ${ENDGAMES.length - egSolved} koncovek` }
+          : { href: '#/trenink/repertoar', why: 'udržuj repertoár' },
       tiles: () => [
         { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
         { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: ownNew ? `${ownNew} z tvých partií · ${egSolved}/${ENDGAMES.length}` : `zvládnuto ${egSolved}/${ENDGAMES.length}` },
@@ -114,11 +132,28 @@
   ];
   /** kolik dlaždic je ve skupině vidět bez rozbalení (doporučená je vždy první) */
   const SHOWN = 2;
-  const ordered = (g: (typeof GROUPS)[number]) => {
+  /** Co ti pomáhá: cvičení, která podle partií pomáhají na nejčastější chyby, mají přednost v doporučení */
+  const effects = $derived(effectNow());
+  const layout = $derived(trainingLayout());
+  /**
+   * Doporučení skupiny: cvičení ze skupiny, které míří na nejčastější chybu a vypadá, že pomáhá,
+   * jinak pravidlo skupiny. Vrací odkaz a krátké zdůvodnění.
+   */
+  function pickOf(g: (typeof GROUPS)[number], tiles: Tile[]): { href: string; why: string } {
+    const tops = topKindsNow();
+    const helping = effects.find(
+      (r) => r.verdict === 'helps' && tiles.some((t) => exerciseByHref(t.href)?.id === r.id) && exerciseByHref(r.href)?.targets.some((k) => tops.includes(k as MistakeKind)),
+    );
+    if (helping) {
+      const t = tiles.find((x) => exerciseByHref(x.href)?.id === helping.id)!;
+      return { href: t.href, why: `pomáhá: ${effectNumbers(helping)}` };
+    }
+    return g.pick();
+  }
+  const arranged = (g: (typeof GROUPS)[number]) => {
     const tiles = g.tiles();
-    const pick = g.pick().split('?')[0];
-    const i = tiles.findIndex((t) => t.href.split('?')[0] === pick);
-    return i > 0 ? [tiles[i], ...tiles.slice(0, i), ...tiles.slice(i + 1)] : tiles;
+    const pick = pickOf(g, tiles);
+    return { ...arrangeTiles(tiles, pick.href, { ...layout, shown: SHOWN }), why: pick.why };
   };
 
   /** rozbor a partie: řádky, ne dlaždice – chodí se sem méně často */
@@ -146,23 +181,26 @@
   </a>
 
   {#each GROUPS as g (g.id)}
-    {@const tiles = ordered(g)}
+    {@const a = arranged(g)}
     <h2 class="sec">{g.title} <span class="muted hint">{g.hint}</span></h2>
     <nav class="tiles" aria-label={g.title}>
-      {#each tiles.slice(0, SHOWN) as t, i}
+      {#each a.main as t, i}
         <a class="tile card" class:pick={i === 0} href={t.href}>
           <span class="ico"><Icon name={t.icon} size={22} /></span>
           <strong>{t.title}</strong>
           <span class="muted sub">{t.sub}</span>
-          {#if i === 0}<span class="chip rec-chip">doporučuji</span>{/if}
+          {#if i === 0}<span class="chip rec-chip" title="Proč doporučuji: {a.why}"><span>doporučuji</span><span class="rec-why">{a.why}</span></span>{/if}
         </a>
       {/each}
     </nav>
-    {#if tiles.length > SHOWN}
+    {#if a.rest.length}
       <details class="rest">
-        <summary>Další ({tiles.length - SHOWN})</summary>
+        <summary>Další ({a.rest.length})</summary>
+        {#if a.hidden.length}
+          <p class="muted small hidden-note">Některá cvičení jsou tady, protože je zatím neděláš a nemíří na tvé nejčastější chyby. Mít je všechna vidět jde v <a href="#/nastaveni">Nastavení</a>.</p>
+        {/if}
         <nav class="tiles" aria-label="{g.title} – další cvičení">
-          {#each tiles.slice(SHOWN) as t}
+          {#each a.rest as t}
             <a class="tile card" href={t.href}>
               <span class="ico"><Icon name={t.icon} size={22} /></span>
               <strong>{t.title}</strong>
@@ -228,8 +266,24 @@
   }
   .rec-chip {
     justify-self: start;
-    margin-top: 0.25rem;
+    display: grid;
+    gap: 0.05rem;
+    margin-top: 0.3rem;
     font-size: 0.7rem;
+    line-height: 1.25;
+    white-space: normal;
+    max-width: 100%;
+    border-radius: 0.6rem;
+    padding: 0.25rem 0.6rem;
+  }
+  .rec-chip > span:first-child {
+    font-weight: 700;
+  }
+  .rec-why {
+    font-weight: 400;
+  }
+  .hidden-note {
+    margin: 0 0 0.5rem;
   }
   .tile strong {
     font-size: 0.98rem;

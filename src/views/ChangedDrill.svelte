@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -202,6 +203,7 @@
   function finish() {
     phase = 'summary';
     bumpDay('drills');
+    recordUse('zmena');
     best.sessions++;
     best.ok += correct;
     best.total += asked;

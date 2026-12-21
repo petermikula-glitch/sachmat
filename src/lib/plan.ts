@@ -23,6 +23,11 @@ export interface PlanInput {
   stuck?: { kind: MistakeKind; trained: number };
   /** měsíční plán: zaměření (filtr úloh) a týden */
   cycle?: { focus: string; label: string; week: number };
+  /**
+   * Cvičení, které míří na nejčastější chybu z partií a podle partií vypadá, že pomáhá („Co ti pomáhá“,
+   * ./effect). Dostane místo cvičení na zlozvyk – před pravidly podle typu chyby a spěchu.
+   */
+  helpful?: { id: string; label: string; href: string; numbers: string; done: boolean };
 }
 
 export interface PlanStep {
@@ -164,6 +169,16 @@ export function buildPlan(p: PlanInput): PlanStep[] {
       href: (p.dayIndex ?? 0) % 2 ? '#/trenink/zmena' : '#/trenink/jetu',
       done: Math.min((p.dayIndex ?? 0) % 2 ? 8 : GUARD_GOAL, p.today.guard),
       goal: (p.dayIndex ?? 0) % 2 ? 8 : GUARD_GOAL,
+    });
+  } else if (p.helpful) {
+    steps.push({
+      id: 'cviceni',
+      label: `${p.helpful.label} – jedno kolo`,
+      why: `Míří na to, co ti v partiích utíká nejčastěji, a vypadá to, že pomáhá (${p.helpful.numbers}).`,
+      minutes: 4,
+      href: p.helpful.href,
+      done: p.helpful.done ? 1 : 0,
+      goal: 1,
     });
   } else if (topKind?.kind === 'prilezitost' || topKind?.kind === 'prehlednuty-mat') {
     steps.push({

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -76,6 +77,7 @@
       recorded = true;
       recordTechnique(mode, pos.index, won && undos === 0);
       bumpDay('drills');
+      recordUse('technika');
     }
   }
 

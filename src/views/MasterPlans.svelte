@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   // „Najdi plán“: pozice z mistrovské partie, výběr ze tří plánů a přehrání skutečného pokračování.
   import { untrack } from 'svelte';
   import Board from '../components/Board.svelte';
@@ -78,6 +79,7 @@
     results = recordAttempt(results, ex.id, wrong.length === 0);
     persist(KEY, results);
     if (++sessionSolved === 3) bumpDay('drills');
+    recordUse('najdi-plan');
   }
 
   function stepTo(n: number) {

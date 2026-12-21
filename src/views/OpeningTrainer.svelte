@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { untrack } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -211,6 +212,7 @@
     const ok = mistakes === 0;
     grade(line, ok);
     sessionDone++;
+    recordUse('repertoar');
     if (sessionDone === 3) bumpDay('drills');
     if (ok) sound.good();
   }

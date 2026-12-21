@@ -331,6 +331,11 @@
   <div class="card">
     <h2>Aplikace</h2>
     <label class="switch">
+      <input type="checkbox" checked={settings.showAllDrills === true} onchange={(e) => ((settings.showAllDrills = e.currentTarget.checked), saveSettings())} />
+      Ukazovat všechna cvičení
+    </label>
+    <p class="muted small">Jinak Trénink schová pod „Další“ cvičení, která zatím neděláš a která nemíří na tvé nejčastější chyby z partií. Nic nezmizí – stačí rozbalit „Další“.</p>
+    <label class="switch">
       <input type="checkbox" bind:checked={settings.badgeDue} onchange={saveSettings} />
       Číslo na ikoně: kolik chyb čeká na zopakování
     </label>

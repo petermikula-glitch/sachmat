@@ -11,6 +11,7 @@ import { applyPlayedDates, insertByDate } from './played';
 import { archive } from './archive.svelte';
 import { rules } from './rules.svelte';
 import { brokenRules } from './teacher';
+import { recordUse } from './usage.svelte';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -132,6 +133,7 @@ export function gradeMistake(id: string, success: boolean) {
   schedule(m, success, today());
   saveMistakes();
   bumpDay('mistakes');
+  recordUse('chyby');
 }
 
 export function removeMistake(id: string) {

@@ -9,6 +9,8 @@ import { course, currentLesson } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
+import { helpfulForPlan } from './coachProgress.svelte';
+import { usedToday } from './usage.svelte';
 
 /** Lekce k zopakování: první na řadě, nebo ta, která se dnes už opakovala. */
 function lessonReviewInput(t: string) {
@@ -16,6 +18,12 @@ function lessonReviewInput(t: string) {
   for (const [id, s] of Object.entries(course.lessons)) if (s.reviews?.includes(t) || s.reviewFail === t) return { id, title: title(id), done: true };
   const due = dueReviews(course.lessons, t).find((d) => LESSONS.some((x) => x.id === d.id));
   return due ? { id: due.id, title: title(due.id), done: false } : undefined;
+}
+
+/** Cvičení, které vypadá, že pomáhá na nejčastější chybu (Co ti pomáhá). */
+function helpfulInput(t: string) {
+  const h = helpfulForPlan(t);
+  return h ? { id: h.row.id, label: h.row.label, href: h.row.href, numbers: h.numbers, done: usedToday(h.row.id) } : undefined;
 }
 
 function stuckInput(t: string) {
@@ -50,6 +58,7 @@ export function todaySteps(): PlanStep[] {
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),
     stuck: stuckInput(t),
+    helpful: helpfulInput(t),
     cycle: cycle.current && !cycle.current.closed ? { focus: cycle.current.focus, label: cycle.current.label, week: cycleWeek(cycle.current, t) } : undefined,
     dayIndex: Math.floor(new Date(t + 'T12:00:00').getTime() / 86_400_000),
   });

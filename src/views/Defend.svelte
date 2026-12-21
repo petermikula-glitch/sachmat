@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   // Cvičení „Ubraň horší pozici“: zřetelně horší, ale udržitelná pozice proti Stockfishi.
   // Logika verdiktu, zlomu obrany a výběru pozic je v lib/defend.ts – tady jen průběh partie.
   import { onDestroy } from 'svelte';
@@ -117,6 +118,7 @@
     if (!v.ok) broke = breakingPoint(steps);
     if (pos) saveDefend(recordDefend(defendStats, { id: pos.id, at: new Date().toISOString(), ok: v.ok, status: v.status, moves: steps.length }));
     bumpDay('drills');
+    recordUse('obrana');
   }
 
   function push(fen: string, uci: string, san: string) {

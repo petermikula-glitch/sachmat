@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import EvalQuiz from '../components/EvalQuiz.svelte';
   import { loadPositions, pickFresh, type EvalPosition } from '../content/positions';
   import { evalStats, recordEval } from '../lib/drills.svelte';
@@ -42,6 +43,7 @@
     if (r.ok) hits++;
     const missed = r.key.filter((k) => !r.chosen.includes(k.id)).map((k) => k.id);
     recordEval(cur.index, r.ok, r.points, missed);
+    recordUse('hodnoceni');
   }
 
   function next() {

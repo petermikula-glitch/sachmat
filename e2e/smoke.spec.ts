@@ -12,6 +12,7 @@ const ROUTES = [
   'profil', 'trenink/zmena', 'partie', 'trenink/koncovky', 'trenink/import', 'trenink/jetu', 'trenink/propocet/varianta', 'trenink/zasady',
   'problem', 'online/s', 'online/s/NEEXIST', 'ulohy?filtr=zakladni-rada', 'trenink/koncovky/opozice-vyhra',
   'novinky', 'zarizeni', 'trenink/sken', 'trenink/propocet/konec', 'trenink/najdi-plan', 'trenink/najdi-plan/iqp', 'trenink/struktury', 'trenink/obrana',
+  'profil/mesic', 'profil/mesic/2026-12',
 ];
 
 // Známé vodorovné přetečení na šířce 402 px (formulář „Lichess / Chess.com / Načíst“ je o 7 px širší než okno).

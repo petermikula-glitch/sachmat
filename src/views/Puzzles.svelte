@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount } from 'svelte';
   import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
@@ -189,6 +190,7 @@
     const v = await judgeLine(sf, p.moves, line, { accept: p.accept, evaluate });
     // do statistiky se počítá, i když hráč mezitím přešel na další úlohu
     if (record) saveLineCalc(addLineVerdict(lineCalcStats, v));
+    if (record) recordUse('zapis');
     if (puzzle.id !== p.id || locked !== line) return;
     verdict = v;
   }
@@ -265,6 +267,7 @@
     updateRating(win);
     saveStats();
     bumpDay('puzzles');
+    recordUse('ulohy');
   }
 
   function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {

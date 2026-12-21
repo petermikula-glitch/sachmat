@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount, onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -328,6 +329,7 @@
     newBest = r.newBest && jetuStats.sessions > 0;
     saveJetu(r.stats);
     bumpDay('drills');
+    recordUse('jetu');
   }
 
   /** Načte úlohy a klidné pozice (při neúspěchu jde zkusit znovu) a spustí kolo. */

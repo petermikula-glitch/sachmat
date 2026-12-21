@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount } from 'svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import { loadBasePuzzles, findPuzzles, type Puzzle } from '../content/puzzles';
@@ -94,6 +95,7 @@
     else cycle.failed = [...cycle.failed, puzzle.id];
     recordThemes(puzzle.tags, ok);
     bumpDay('puzzles');
+    recordUse('datel');
     if (++sessionCount === 10) bumpDay('drills');
     saveWoodpecker();
   }

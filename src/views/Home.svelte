@@ -20,6 +20,8 @@
   import { tryMove } from '../lib/chessutil';
   import { help, evaluateHelp, dismissHelpNotice, undoHelpNotice, cycle } from '../lib/teacher.svelte';
   import { HELP_LEVELS, cycleDue } from '../lib/teacher';
+  import { monthNoticeNow } from '../lib/coachProgress.svelte';
+  import { monthName } from '../lib/monthReport';
 
   const days = $derived(streak());
   const R = 34;
@@ -63,18 +65,22 @@
   /** nejvýš jedno upozornění najednou – podle důležitosti */
   // učitel: podle posledních partií s trenérem ubere pomoc, nebo navrhne ji vrátit
   evaluateHelp();
-  const notice = $derived<'games' | 'help' | 'report' | 'cycle' | 'retest' | null>(
+  /** měsíc, za který je nepřečtená měsíční zpráva (jen v prvních dnech nového měsíce) */
+  const monthReport = $derived(monthNoticeNow());
+  const notice = $derived<'games' | 'help' | 'report' | 'month' | 'cycle' | 'retest' | null>(
     importState.fresh
       ? 'games'
       : help.notice
         ? 'help'
         : unseenWeekReport(today())
           ? 'report'
-          : cycleDue(cycle.current, today())
-            ? 'cycle'
-            : retestDue(course, today())
-              ? 'retest'
-              : null,
+          : monthReport
+            ? 'month'
+            : cycleDue(cycle.current, today())
+              ? 'cycle'
+              : retestDue(course, today())
+                ? 'retest'
+                : null,
   );
   let moreOpen = $state(false);
   const minutesLeft = $derived(steps.filter((s) => s.done < s.goal).reduce((a, s) => a + s.minutes, 0));
@@ -166,6 +172,15 @@
       <span class="grow">
         <strong>Trenér ti napsal zprávu za minulý týden</strong>
         <span class="muted small">Co se povedlo, kde chybuješ a tři úkoly na tento týden.</span>
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {:else if notice === 'month' && monthReport}
+    <a class="card resume month-notice" href="#/profil/mesic/{monthReport}">
+      <span class="ico"><Icon name="chart" size={24} /></span>
+      <span class="grow">
+        <strong>Měsíční zpráva: {monthName(monthReport)}</strong>
+        <span class="muted small">Jak se změnily chyby v partiích, co z tréninku pomáhá a na co se zaměřit tento měsíc.</span>
       </span>
       <span class="go" aria-hidden="true">→</span>
     </a>

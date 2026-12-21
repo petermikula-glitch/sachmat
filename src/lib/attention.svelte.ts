@@ -7,6 +7,7 @@ import { kv } from './kv';
 import { persist } from './store.svelte';
 import { addPrecheck, EMPTY_PRECHECK, type PrecheckResult, type PrecheckStats } from './precheck';
 import { EMPTY_TILT, type GateState, type TiltStats } from './tilt';
+import { recordUse } from './usage.svelte';
 
 function load<T extends object>(key: string, fallback: T): T {
   try {
@@ -24,6 +25,7 @@ export const precheckStats = $state<PrecheckStats>(load('sachmat.precheck', EMPT
 export function recordPrecheck(r: Pick<PrecheckResult, 'found' | 'danger' | 'threatFound'>, changed: boolean) {
   Object.assign(precheckStats, addPrecheck(precheckStats, r, changed));
   persist('sachmat.precheck', precheckStats);
+  recordUse('kontrola');
 }
 
 export const tiltStats = $state<TiltStats>(load('sachmat.tiltStats', EMPTY_TILT));

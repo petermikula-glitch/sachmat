@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -106,6 +107,7 @@
     if (game && counted) {
       recordGuess(game.id, { points, max, exact, moves: counted });
       bumpDay('reading');
+      recordUse('hadej');
     }
   }
 

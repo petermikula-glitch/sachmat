@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount, onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -227,6 +228,7 @@
     newBest = r.newBest && fullLineStats.sessions > 0;
     saveFullLine(r.stats);
     bumpDay('drills');
+    recordUse('varianta');
   }
 
   onMount(() => void begin());

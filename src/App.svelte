@@ -60,6 +60,7 @@
     Diagnostic: () => import('./views/Diagnostic.svelte'),
     OnlineEvent: () => import('./views/OnlineEvent.svelte'),
     Profile: () => import('./views/Profile.svelte'),
+    MonthReport: () => import('./views/MonthReport.svelte'),
     Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
@@ -171,6 +172,8 @@
         {#key route.path}<Lazy load={V.Replay} props={{ id: parts[1], ply: Number(parts[3]) }} />{/key}
       {:else if section === 'partie'}
         {#key parts[1]}<Lazy load={V.Archive} props={{ id: parts[1] }} />{/key}
+      {:else if section === 'profil' && parts[1] === 'mesic'}
+        {#key parts[2]}<Lazy load={V.MonthReport} props={{ month: parts[2] }} />{/key}
       {:else if section === 'profil'}
         <Lazy load={V.Profile} />
       {:else if section === 'pokrok'}

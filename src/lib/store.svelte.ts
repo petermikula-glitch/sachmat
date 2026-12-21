@@ -85,6 +85,8 @@ export interface Settings {
   weekReportAuto?: boolean;
   /** úlohy: před řešením zapsat celou variantu (režim „Zapiš celou variantu“) */
   puzzleLine?: boolean;
+  /** Trénink: ukazovat všechna cvičení (jinak se nepoužívaná, která nemíří na slabiny, schovají pod „Další“) */
+  showAllDrills?: boolean;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';

@@ -148,6 +148,8 @@ export const COUNTER_KEYS = new Set([
   'sachmat.themeDays',
   'sachmat.precheck',
   'sachmat.tiltStats',
+  // použití cvičení (den → cvičení → počet)
+  'sachmat.usage',
 ]);
 /** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
 const NOT_COUNTER = /best|rating|streak|record|max/i;
@@ -562,7 +564,11 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.themeDays':
     case 'sachmat.precheck':
     case 'sachmat.tiltStats':
+    case 'sachmat.usage':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
+    case 'sachmat.monthSeen':
+      // měsíční zpráva, kterou hráč už viděl („YYYY-MM“): platí pozdější měsíc
+      return typeof a === 'string' && typeof b === 'string' ? (a > b ? a : b) : undefined;
     case 'sachmat.scan':
     case 'sachmat.lineend': {
       // „Rychlý sken“ a „Jak to skončí?“: součty se sečtou, rekordy platí vyšší, historie kol se sjednotí

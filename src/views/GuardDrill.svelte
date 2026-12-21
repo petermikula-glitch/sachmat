@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordUse } from '../lib/usage.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { keepAwake } from '../lib/device';
   import type { Square } from 'chess.js';
@@ -95,6 +96,7 @@
     if (n >= ROUNDS) {
       phase = 'summary';
       bumpDay('drills');
+      recordUse('strazce');
       if (correct > drill.best) {
         drill.best = correct;
         saveDrill();
