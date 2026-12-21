@@ -9,11 +9,13 @@
     recover,
     finishLogin,
     abandonSession,
-    needsDataChoice,
+    dataChoice,
+    hasLocalProgress,
     normalizeLogin,
     passwordProblem,
     normalizePassword,
     type Session,
+    type DataChoice,
   } from '../../lib/account.svelte';
 
   let { idPrefix = 'li' }: { idPrefix?: string } = $props();
@@ -30,10 +32,14 @@
   /** ověřené přihlášení čekající na záchranný kód nebo volbu dat */
   let pending = $state<Session | null>(null);
   let showCode = $state(false);
-  let choosing = $state(false);
+  /** otázka, co s daty tohoto zařízení (null = žádná) */
+  let choosing = $state<DataChoice | null>(null);
+  /** hráč a účet, které jsou teď na zařízení (pro text otázky) */
+  let prev = $state<{ name: string; login?: string } | null>(null);
+  let progress = $state(false);
 
   async function done(s: Session, how: 'merge' | 'replace') {
-    choosing = false;
+    choosing = null;
     busy = true;
     msg = 'Přihlášeno! Načítám data z účtu…';
     try {
@@ -45,16 +51,17 @@
     }
   }
 
-  /** Po ověření: stejný hráč → sloučit; jinak data tady → zeptat se; prázdné zařízení → vzít data z účtu. */
+  /** Po ověření: stejný hráč → sloučit; prázdné zařízení → vzít data z účtu; jinak se zeptat (viz dataChoice). */
   function proceed(s: Session) {
-    if (identity()?.id === s.id) return done(s, 'merge');
-    if (needsDataChoice(s)) {
-      pending = s;
-      choosing = true;
-      busy = false;
-      return;
-    }
-    return done(s, 'replace');
+    const kind = dataChoice(s);
+    if (kind === 'same') return done(s, 'merge');
+    if (kind === 'empty') return done(s, 'replace');
+    const me = identity();
+    prev = me ? { name: me.name, login: me.login } : null;
+    progress = hasLocalProgress();
+    pending = s;
+    choosing = kind;
+    busy = false;
   }
 
   async function submitLogin(e: SubmitEvent) {
@@ -94,22 +101,48 @@
 
   async function cancelChoice() {
     const s = pending;
-    choosing = false;
+    choosing = null;
     pending = null;
     if (s) await abandonSession(s);
   }
 </script>
 
 {#if choosing && pending}
+  {@const acc = pending.login}
   <div class="choice" role="group" aria-labelledby="{idPrefix}-choice-h">
-    <h3 id="{idPrefix}-choice-h">Na tomto zařízení už jsou nějaká data.</h3>
-    <p>Přidat je do účtu, nebo je nahradit daty z účtu?</p>
-    <button class="primary" onclick={() => pending && done(pending, 'merge')}>
-      Přidat do účtu
-    </button>
-    <p class="muted small">Partie, úlohy a statistiky z tohoto zařízení se spojí s tím, co už je v účtu.</p>
-    <button onclick={() => pending && done(pending, 'replace')}>Nahradit daty z účtu</button>
-    <p class="muted small">Data z tohoto zařízení se smažou a uvidíš jen to, co je v účtu.</p>
+    {#if choosing === 'other-login'}
+      <h3 id="{idPrefix}-choice-h">Na tomto zařízení jsou data jiného účtu{prev?.login ? ` („${prev.login}“)` : ''}.</h3>
+      <p>
+        Do účtu „{acc}“ se přidat nedají. Po přihlášení se z tohoto zařízení smažou a načtou se data účtu „{acc}“. V původním
+        účtu zůstává to, co se do něj stihlo uložit.
+      </p>
+      <button class="primary" onclick={() => pending && done(pending, 'replace')}>Nahradit daty z účtu</button>
+    {:else}
+      {#if choosing === 'anon'}
+        <h3 id="{idPrefix}-choice-h">Na tomto zařízení hraješ bez účtu jako „{prev?.name}“.</h3>
+        <p class="warn">
+          Po přihlášení k účtu „{acc}“ se toto zařízení přepne na hráče z účtu. <strong>Online partie, rating, přátelé a turnaje</strong>
+          hráče „{prev?.name}“ se do účtu přenést nedají – tady je už neuvidíš.
+        </p>
+        {#if progress}
+          <p>Tréninková data z tohoto zařízení (úlohy, Moje chyby, statistiky, lekce) můžeš přidat do účtu, nebo je nahradit daty z účtu.</p>
+        {/if}
+      {:else}
+        <h3 id="{idPrefix}-choice-h">Na tomto zařízení už jsou nějaká data.</h3>
+        <p>Přidat je do účtu, nebo je nahradit daty z účtu?</p>
+      {/if}
+      {#if choosing === 'local' || progress}
+        <button class="primary" onclick={() => pending && done(pending, 'merge')}>Přidat do účtu</button>
+        <p class="muted small">
+          Moje chyby, partie a lekce z tohoto zařízení se spojí s tím, co už je v účtu, a počty (vyřešené úlohy, odehrané partie…) se
+          k účtu přičtou.
+        </p>
+        <button onclick={() => pending && done(pending, 'replace')}>Nahradit daty z účtu</button>
+        <p class="muted small">Data z tohoto zařízení se smažou a uvidíš jen to, co je v účtu.</p>
+      {:else}
+        <button class="primary" onclick={() => pending && done(pending, 'replace')}>Přihlásit se k účtu „{acc}“</button>
+      {/if}
+    {/if}
     <button class="link" onclick={cancelChoice}>Zrušit přihlášení</button>
   </div>
 {:else if mode === 'login'}
@@ -193,6 +226,7 @@
   <RecoveryCodeDialog
     login={pending.login}
     code={pending.recoveryCode ?? ''}
+    note="Heslo je změněné a všechna ostatní zařízení jsou odhlášená – přihlas se na nich novým heslem."
     onDone={() => {
       showCode = false;
       if (pending) void proceed(pending);
@@ -236,6 +270,10 @@
   }
   .choice p {
     margin: 0 0 0.3rem;
+  }
+  .choice .warn {
+    border-left: 3px solid var(--bad, #c0392b);
+    padding-left: 0.6rem;
   }
   .choice button:not(.link) {
     justify-self: start;

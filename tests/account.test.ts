@@ -11,6 +11,8 @@ import {
   RECOVERY_ALPHABET,
   hasProgress,
   recoveryFileText,
+  isCommonPassword,
+  COMMON_PASSWORD,
 } from '../src/lib/accountRules';
 
 describe('jméno účtu', () => {
@@ -34,14 +36,40 @@ describe('jméno účtu', () => {
   });
 });
 
+describe('jméno účtu: jen vyjmenované znaky', () => {
+  it('česká a slovenská písmena projdou, ostatní znaky (i podobně vypadající) ne', () => {
+    for (const ok of ['áčďéěíľĺňóôŕřšťúůýžä', 'ondřej.k', 'ľubo_ä-1']) expect(loginProblem(normalizeLogin(ok)), ok).toBeNull();
+    for (const bad of ['ɑnna', 'ᴀnna', 'straße', 'İstanbul', 'jürgen', 'łukasz', 'ñandu', 'anna!', 'аnna'])
+      expect(loginProblem(normalizeLogin(bad)), bad).toMatch(/jen písmena/);
+  });
+  it('NFKC: široká písmena a ligatury se převedou na obyčejná, dlouhý vstup se ořízne', () => {
+    expect(normalizeLogin('ＡＮＮＡ')).toBe('anna');
+    expect(normalizeLogin('oﬀice')).toBe('office');
+    expect(normalizeLogin('Ǉubo')).toBe('ljubo');
+    expect(normalizeLogin('x'.repeat(5000))).toHaveLength(200);
+  });
+});
+
+describe('běžná hesla', () => {
+  it('odmítne nejběžnější hesla i s velkými písmeny a diakritikou', () => {
+    for (const p of ['12345678', 'password1', 'Heslo123', 'heslo1234', 'sachmat', 'Šachmat123', 'qwertz123', 'QWERTZUIOP', 'sachy1234', 'iloveyou', 'aaaaaaaaaa'])
+      expect(isCommonPassword(p), p).toBe(true);
+    expect(passwordProblem('heslo12345', 'jan')).toBe(COMMON_PASSWORD);
+    expect(COMMON_PASSWORD).toBe('Tohle heslo je moc běžné, zvol jiné.');
+  });
+  it('neodmítne delší vlastní heslo', () => {
+    for (const p of ['moje-tajne-heslo', 'sachy-1234-k', 'kůň skáče do L', 'heslo-heslo']) expect(isCommonPassword(p), p).toBe(false);
+  });
+});
+
 describe('heslo', () => {
   it('aspoň 8 a nejvýš 200 znaků, ne stejné jako jméno', () => {
     expect(passwordProblem('1234567', 'jan')).toMatch(/aspoň 8/);
-    expect(passwordProblem('12345678', 'jan')).toBeNull();
+    expect(passwordProblem('k7-věž-d4', 'jan')).toBeNull();
     expect(passwordProblem('x'.repeat(201), 'jan')).toMatch(/nejvýš 200/);
     expect(passwordProblem('Tomáš.Novák', 'tomáš.novák')).toBe('Heslo nesmí být stejné jako jméno.');
     // délka po znacích: 8 písmen s háčky je 8 znaků
-    expect(passwordProblem('řřřřřřřř', 'jan')).toBeNull();
+    expect(passwordProblem('řžčřžčřž', 'jan')).toBeNull();
   });
   it('sjednotí jen zápis znaků, ne mezery ani velikost písmen', () => {
     expect(normalizePassword(' Pr\u030Ci ')).toBe(' P\u0159i ');

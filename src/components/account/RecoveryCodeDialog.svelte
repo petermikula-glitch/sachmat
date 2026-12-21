@@ -3,7 +3,8 @@
   import { modal } from '../../lib/modal';
   import { recoveryFileText } from '../../lib/account.svelte';
 
-  let { login, code, onDone }: { login: string; code: string; onDone: () => void } = $props();
+  /** `note`: důležité upozornění pod kódem (odhlášená zařízení, další zařízení připojená k datům) */
+  let { login, code, note = '', onDone }: { login: string; code: string; note?: string; onDone: () => void } = $props();
   let copied = $state(false);
   let saved = $state(false);
 
@@ -40,6 +41,7 @@
       <button onclick={download}>{saved ? '✓ Staženo' : 'Stáhnout jako soubor'}</button>
     </div>
     <p class="muted small">Ulož si ho třeba do správce hesel, vyfoť nebo opiš na papír. Kód nikomu neposílej.</p>
+    {#if note}<p class="rc-note" role="alert">{note}</p>{/if}
     <div class="row">
       <button class="primary" onclick={onDone}>Mám ho uložený</button>
     </div>
@@ -57,6 +59,10 @@
   }
   .rc .row {
     margin-top: 0;
+  }
+  .rc-note {
+    border-left: 3px solid var(--bad, #c0392b);
+    padding-left: 0.6rem;
   }
   .rc-code {
     font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;

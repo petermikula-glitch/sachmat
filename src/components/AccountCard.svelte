@@ -2,6 +2,7 @@
   // Karta „Účet“ v Nastavení: založení účtu, přihlášení a správa (heslo, záchranný kód, odhlášení).
   import { onMount } from 'svelte';
   import { kvFlush } from '../lib/kv';
+  import { identity } from '../lib/online';
   import LoginPanel from './account/LoginPanel.svelte';
   import PasswordInput from './account/PasswordInput.svelte';
   import RecoveryCodeDialog from './account/RecoveryCodeDialog.svelte';
@@ -14,6 +15,8 @@
     logoutOthers,
     flushChanges,
     logoutHere,
+    wipeHere,
+    otherDevicesWarning,
     normalizeLogin,
     loginProblem,
     normalizePassword,
@@ -23,7 +26,7 @@
   onMount(() => void refreshAccount());
 
   /** který formulář je otevřený */
-  let open = $state<'create' | 'login' | 'password' | 'code' | 'others' | 'logout' | null>(null);
+  let open = $state<'create' | 'login' | 'password' | 'code' | 'others' | 'logout' | 'wipe' | null>(null);
   let busy = $state(false);
   let err = $state('');
   let msg = $state('');
@@ -32,6 +35,12 @@
   let pw = $state('');
   let pw2 = $state('');
   let current = $state('');
+  /** změna hesla: odhlásit i ostatní zařízení (výchozí) */
+  let logoutOthersToo = $state(true);
+  /** po založení účtu: kolik dalších zařízení je připojeno ke stejným datům (upozornění) */
+  let otherWarn = $state(0);
+  /** online přezdívka (jméno účtu je jen pro přihlášení) */
+  const nick = $derived(account.login ? (identity()?.name ?? '') : '');
   /** záchranný kód k zobrazení (po založení účtu nebo na vyžádání) */
   let code = $state<string | null>(null);
   /** po založení účtu přišla ze serveru novější data → po zavření kódu načíst aplikaci znovu */
@@ -47,6 +56,7 @@
     pw = '';
     pw2 = '';
     current = '';
+    logoutOthersToo = true;
     unsent = null;
     offline = false;
   }
@@ -81,6 +91,7 @@
     return run(async () => {
       const r = await createAccount(name, pw);
       reloadAfterCode = r.reload;
+      otherWarn = r.otherDevices;
       code = r.code;
       open = null;
       pw = pw2 = '';
@@ -95,10 +106,14 @@
       return;
     }
     return run(async () => {
-      await changePassword(current, pw);
+      const others = logoutOthersToo;
+      await changePassword(current, pw, others);
       open = null;
       current = pw = pw2 = '';
-      msg = 'Heslo je změněné. Na ostatních zařízeních zůstáváš přihlášený.';
+      if (others) otherWarn = 0;
+      msg = others
+        ? 'Heslo je změněné. Ostatní zařízení jsou odhlášená – přihlas se na nich novým heslem.'
+        : 'Heslo je změněné. Na ostatních zařízeních zůstáváš přihlášený.';
     });
   };
 
@@ -117,6 +132,7 @@
       await logoutOthers(current);
       open = null;
       current = '';
+      otherWarn = 0;
       msg = 'Ostatní zařízení jsou odhlášená. Přihlášené zůstává jen toto.';
     });
   };
@@ -138,6 +154,12 @@
       await logoutHere();
     });
 
+  const wipe = () =>
+    run(async () => {
+      msg = 'Mažu data z tohoto zařízení…';
+      await wipeHere();
+    });
+
   function codeDone() {
     code = null;
     if (reloadAfterCode) void kvFlush().then(() => location.reload());
@@ -151,7 +173,11 @@
     <p>Jsi přihlášený jako <strong class="login">{account.login}</strong>.</p>
     <p class="muted small">
       Postup, statistiky i nastavení se ukládají do účtu. Na jiném zařízení se stačí přihlásit stejným jménem a heslem.
+      {#if nick}Jméno účtu slouží jen k přihlášení – ostatní hráči ho nevidí. Online hraješ pod přezdívkou „{nick}“.{/if}
     </p>
+    {#if otherWarn > 0}
+      <p class="bad-text warn-box" role="alert">{otherDevicesWarning(otherWarn)}</p>
+    {/if}
     <div class="row">
       <button onclick={() => toggle('password')} aria-expanded={open === 'password'}>Změnit heslo</button>
       <button onclick={() => toggle('code')} aria-expanded={open === 'code'}>Nový záchranný kód</button>
@@ -163,6 +189,12 @@
         <PasswordInput id="ac-cur" name="current-password" label="Současné heslo" autocomplete="current-password" bind:value={current} />
         <PasswordInput id="ac-new" name="new-password" label="Nové heslo" autocomplete="new-password" bind:value={pw} />
         <PasswordInput id="ac-new2" name="new-password-2" label="Nové heslo znovu" autocomplete="new-password" bind:value={pw2} />
+        <label class="check"><input type="checkbox" bind:checked={logoutOthersToo} /> Odhlásit ostatní zařízení</label>
+        <p class="muted small">
+          {logoutOthersToo
+            ? 'Všechna ostatní zařízení (i ta propojená kódem) se odhlásí a přihlásíš se na nich novým heslem. Přihlášené zůstane jen toto.'
+            : 'Na ostatních zařízeních zůstaneš přihlášený.'}
+        </p>
         <div class="row"><button class="primary" type="submit" disabled={busy}>Uložit nové heslo</button></div>
       </form>
     {:else if open === 'code'}
@@ -219,8 +251,25 @@
       Toto zařízení je odhlášené z účtu (třeba z jiného zařízení přes „Odhlásit všechna ostatní zařízení“). Data tady
       zůstala, ale nesynchronizují se.
     </p>
-    <p class="muted small">Přihlas se znovu – data z tohoto zařízení se spojí s účtem.</p>
+    <p class="muted small">
+      Přihlas se znovu – po přihlášení ke stejnému účtu se data z tohoto zařízení spojí s účtem. K jinému účtu se nepřidají,
+      ale smažou. Není to tvoje zařízení? Smaž z něj data.
+    </p>
     <LoginPanel idPrefix="ac-re" />
+    <div class="row">
+      <button onclick={() => toggle('wipe')} aria-expanded={open === 'wipe'}>Smazat data z tohoto zařízení</button>
+    </div>
+    {#if open === 'wipe'}
+      <div class="acc-form logout" role="group" aria-label="Smazat data z tohoto zařízení">
+        <p>
+          Z tohoto zařízení se <strong>smažou všechna data aplikace</strong> (postup, partie, nastavení). V účtu zůstane to, co se do
+          něj stihlo uložit před odhlášením.
+        </p>
+        <div class="row">
+          <button class="primary" onclick={wipe} disabled={busy}>Smazat data z tohoto zařízení</button>
+        </div>
+      </div>
+    {/if}
   {:else}
     <p>S účtem si data otevřeš na jakémkoli zařízení – stačí se přihlásit jménem a heslem.</p>
     <p class="muted small">
@@ -247,8 +296,14 @@
             required
             bind:value={name}
           />
-          <span id="ac-login-hint" class="muted small">3–30 znaků: písmena, číslice a . _ - (bez mezer). Velikost písmen nehraje roli.</span>
+          <span id="ac-login-hint" class="muted small"
+            >3–30 znaků: písmena (i s háčky a čárkami), číslice a . _ - (bez mezer). Velikost písmen nehraje roli. Jméno slouží jen k
+            přihlášení – soupeři online ho neuvidí.</span
+          >
         </div>
+        {#if account.otherDevices > 0}
+          <p class="bad-text small warn-box" role="alert">{otherDevicesWarning(account.otherDevices)}</p>
+        {/if}
         <PasswordInput id="ac-pw" name="new-password" label="Heslo (aspoň 8 znaků)" autocomplete="new-password" bind:value={pw} />
         <PasswordInput id="ac-pw2" name="new-password-2" label="Heslo znovu" autocomplete="new-password" bind:value={pw2} />
         <div class="row"><button class="primary" type="submit" disabled={busy}>{busy ? 'Zakládám…' : 'Založit účet'}</button></div>
@@ -263,7 +318,7 @@
 </div>
 
 {#if code}
-  <RecoveryCodeDialog login={account.login ?? ''} {code} onDone={codeDone} />
+  <RecoveryCodeDialog login={account.login ?? ''} {code} note={otherWarn > 0 ? otherDevicesWarning(otherWarn) : ''} onDone={codeDone} />
 {/if}
 
 <style>
@@ -300,6 +355,17 @@
     gap: 0.3rem;
   }
   .field label {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .warn-box {
+    border-left: 3px solid var(--bad, #c0392b);
+    padding-left: 0.6rem;
+  }
+  .check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
     font-weight: 600;
     font-size: 0.92rem;
   }

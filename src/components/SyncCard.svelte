@@ -4,6 +4,7 @@
   import { syncEnabled, lastSync, syncNow, enableSync, disableSync, createLinkCode, claimLinkCode } from '../lib/sync';
   import { identity } from '../lib/online';
   import { account } from '../lib/account.svelte';
+  import PasswordInput from './account/PasswordInput.svelte';
 
   let enabled = $state(syncEnabled());
   let last = $state(lastSync());
@@ -13,6 +14,9 @@
   let link = $state<{ code: string; expiresAt: string } | null>(null);
   let codeInput = $state('');
   let showJoin = $state(false);
+  /** přihlášené zařízení: kód pro propojení jen po zadání hesla */
+  let askPw = $state(false);
+  let linkPw = $state('');
   let now = $state(Date.now());
   const timer = setInterval(() => (now = Date.now()), 1000);
   // založení účtu na téže obrazovce (karta Účet) synchronizaci zapne – ukázat to hned
@@ -49,10 +53,20 @@
     busy = false;
   }
 
-  const newCode = () =>
-    run(async () => {
-      link = await createLinkCode();
+  const newCode = () => {
+    // u účtu chce server heslo (kód by jinak mohl vyrobit kdokoli s tímto zařízením v ruce)
+    if (account.login && !askPw) {
+      askPw = true;
+      err = '';
+      msg = '';
+      return;
+    }
+    return run(async () => {
+      link = await createLinkCode(account.login ? linkPw : undefined);
+      askPw = false;
+      linkPw = '';
     });
+  };
 
   const join = () =>
     run(async () => {
@@ -116,6 +130,27 @@
       <p class="code">{link.code}</p>
       <p class="muted small">Kód platí ještě {leftText} a jde použít jednou.</p>
     </div>
+  {/if}
+
+  {#if askPw && account.login}
+    <form
+      class="pw"
+      aria-label="Heslo pro propojení"
+      onsubmit={(e) => {
+        e.preventDefault();
+        newCode();
+      }}
+    >
+      <p class="muted small">
+        Na zařízení s účtem stačí se na druhém zařízení přihlásit jménem a heslem. Když chceš přesto kód, zadej heslo k účtu.
+      </p>
+      <input type="text" name="username" autocomplete="username" value={account.login} readonly hidden />
+      <PasswordInput id="sy-pw" name="password" label="Heslo" autocomplete="current-password" bind:value={linkPw} />
+      <div class="row">
+        <button class="primary" type="submit" disabled={busy || !linkPw}>Vytvořit kód</button>
+        <button type="button" class="link" onclick={() => ((askPw = false), (linkPw = ''))}>Zrušit</button>
+      </div>
+    </form>
   {/if}
 
   <div class="row">
@@ -187,6 +222,14 @@
     font-variant-numeric: tabular-nums;
     text-align: center;
     color: var(--accent);
+  }
+  .pw {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  .pw p {
+    margin: 0;
   }
   .join {
     display: flex;

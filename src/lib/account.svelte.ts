@@ -3,7 +3,7 @@
 // stejnou synchronizací jako u propojení zařízení kódem (sync.ts).
 import { kv, kvFlush, wipeAll } from './kv';
 import { ApiError, identity, register, disablePush } from './online';
-import { adoptAccount, enableSync, pushOnly, syncNow, unsyncedKeys } from './sync';
+import { adoptAccount, enableSync, pushOnly, settleSync, syncNow, unsyncedKeys } from './sync';
 
 import { hasProgress } from './accountRules';
 export { formatRecoveryCode, normalizeLogin, loginProblem, passwordProblem, normalizePassword, recoveryFileText } from './accountRules';
@@ -20,9 +20,27 @@ export interface Session {
 
 /**
  * Stav účtu na tomto zařízení (pro kartu v Nastavení). `expired` = zařízení bylo odhlášené odjinud
- * („Odhlásit všechna ostatní zařízení“) – data tu zůstala, po novém přihlášení se sloučí s účtem.
+ * („Odhlásit všechna ostatní zařízení“, změna nebo obnova hesla) – data tu zůstala; po novém přihlášení
+ * ke stejnému účtu se sloučí, k jinému účtu se smažou. `otherDevices` = kolik dalších zařízení je
+ * připojeno ke stejným datům (propojení kódem nebo přihlášení).
  */
-export const account = $state<{ login: string | null; expired: boolean }>({ login: identity()?.login ?? null, expired: false });
+export const account = $state<{ login: string | null; expired: boolean; otherDevices: number }>({
+  login: identity()?.login ?? null,
+  expired: false,
+  otherDevices: 0,
+});
+
+/** „ještě 1 další zařízení“, „ještě 2 další zařízení“, „ještě 5 dalších zařízení“ (s tvarem slovesa). */
+export function otherDevicesText(n: number): string {
+  if (n === 1) return 'je připojené ještě 1 další zařízení';
+  if (n >= 2 && n <= 4) return `jsou připojená ještě ${n} další zařízení`;
+  return `je připojeno ještě ${n} dalších zařízení`;
+}
+
+/** Varování: k datům jsou připojená i jiná zařízení (třeba propojená kódem) – mohl by je používat někdo jiný. */
+export function otherDevicesWarning(n: number): string {
+  return `K těmto datům ${otherDevicesText(n)}. Pokud je nepoužíváš ty, odhlas je tlačítkem Odhlásit všechna ostatní zařízení.`;
+}
 
 /** Volání /api/account…; `token: null` = bez přihlášení (přihlášení na novém zařízení). */
 async function request<T>(path: string, body?: unknown, token: string | null | undefined = identity()?.token): Promise<T> {
@@ -60,8 +78,9 @@ export async function refreshAccount(): Promise<void> {
     return;
   }
   try {
-    const r = await request<{ login: string | null }>('account');
+    const r = await request<{ login: string | null; otherDevices?: number }>('account');
     if (r.login !== (identity()?.login ?? null)) saveLogin(r.login);
+    account.otherDevices = r.otherDevices ?? 0;
     account.expired = false;
   } catch (e) {
     // token zařízení už neplatí (odhlášeno z jiného zařízení) → nabídnout nové přihlášení
@@ -74,13 +93,15 @@ export async function refreshAccount(): Promise<void> {
 }
 
 /**
- * Založí účet pro hráče tohoto zařízení (když ještě žádný hráč není, vznikne pod jménem účtu).
+ * Založí účet pro hráče tohoto zařízení. Když tu ještě žádný hráč není, vznikne pod obvyklou přezdívkou
+ * „Hráč“ – jméno účtu je jen pro přihlášení a soupeři online ho nevidí.
  * Data zůstávají – účet se jen připojí k hráči a zapne se synchronizace (data se nahrají do účtu).
- * Vrací záchranný kód (ukáže se jednou) a jestli ze serveru přišla novější data (aplikaci pak načíst znovu).
+ * Vrací záchranný kód (ukáže se jednou), jestli ze serveru přišla novější data (aplikaci pak načíst znovu)
+ * a kolik dalších zařízení je k datům připojeno (na ně se upozorní).
  */
-export async function createAccount(login: string, password: string): Promise<{ code: string; reload: boolean }> {
-  if (!identity()) await register(login.trim().slice(0, 24) || 'Hráč');
-  const r = await request<{ login: string; recoveryCode: string }>('account/register', { login, password });
+export async function createAccount(login: string, password: string): Promise<{ code: string; reload: boolean; otherDevices: number }> {
+  if (!identity()) await register('Hráč');
+  const r = await request<{ login: string; recoveryCode: string; otherDevices?: number }>('account/register', { login, password });
   const me = identity();
   if (me) kv.setItem('sachmat.online', JSON.stringify({ ...me, login: r.login }));
   let reload = false;
@@ -90,7 +111,8 @@ export async function createAccount(login: string, password: string): Promise<{ 
     // bez připojení se data nahrají při příští synchronizaci (přihlášené zařízení ji má zapnutou vždy)
   }
   account.login = r.login;
-  return { code: r.recoveryCode, reload };
+  account.otherDevices = r.otherDevices ?? 0;
+  return { code: r.recoveryCode, reload, otherDevices: r.otherDevices ?? 0 };
 }
 
 /** Přihlášení na tomto zařízení – zatím jen ověří jméno a heslo; identitu uloží až `finishLogin`. */
@@ -112,15 +134,29 @@ export async function abandonSession(s: Session): Promise<void> {
 export const hasLocalProgress = (): boolean => hasProgress((k) => kv.getItem(k));
 
 /**
- * Je potřeba se ptát „přidat, nebo nahradit“? Jen když tu už jsou data jiného hráče
- * (stejný hráč – třeba zařízení propojené kódem – se jen sloučí).
+ * Co se stane s daty tohoto zařízení po přihlášení k účtu `s`:
+ * - `same`: stejný hráč (zařízení odhlášené odjinud, propojené kódem) → jen se sloučí, bez otázky,
+ * - `empty`: žádný hráč ani postup → vezmou se data z účtu, bez otázky,
+ * - `local`: postup bez online hráče → zeptat se: přidat do účtu, nebo nahradit,
+ * - `anon`: online hráč bez účtu (jiný než v účtu) → upozornit, že jeho online partie, rating a přátelé
+ *   se do účtu nepřenesou; tréninková data jde přidat nebo nahradit,
+ * - `other-login`: data jiného účtu (třeba odhlášeného odjinud) → jen nahradit, nikdy nesloučit
+ *   (data předchozího uživatele nesmí skončit v cizím účtu).
  */
-export function needsDataChoice(s: Session): boolean {
-  return identity()?.id !== s.id && hasLocalProgress();
+export type DataChoice = 'same' | 'empty' | 'local' | 'anon' | 'other-login';
+
+export function dataChoice(s: Session): DataChoice {
+  const me = identity();
+  if (me?.id === s.id) return 'same';
+  if (me?.login) return 'other-login';
+  if (me) return 'anon';
+  return hasLocalProgress() ? 'local' : 'empty';
 }
 
 /** Dokončí přihlášení: uloží identitu, zapne synchronizaci, stáhne data účtu a načte aplikaci znovu. */
 export async function finishLogin(s: Session, mode: 'merge' | 'replace'): Promise<void> {
+  // data jiného účtu se do tohoto nikdy nepřidávají
+  if (dataChoice(s) === 'other-login') mode = 'replace';
   await adoptAccount(s, mode);
   account.login = s.login;
   account.expired = false;
@@ -130,8 +166,9 @@ export async function finishLogin(s: Session, mode: 'merge' | 'replace'): Promis
   location.reload();
 }
 
-export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  return request('account/password', { currentPassword, newPassword });
+/** Změna hesla; `logoutOthers` = odhlásit ostatní zařízení (toto zůstane přihlášené i s upozorněními). */
+export async function changePassword(currentPassword: string, newPassword: string, logoutOthers: boolean): Promise<void> {
+  await request('account/password', { currentPassword, newPassword, logoutOthers, endpoint: await pushEndpoint() });
 }
 
 export async function newRecoveryCode(password: string): Promise<string> {
@@ -175,8 +212,24 @@ export async function logoutHere(): Promise<void> {
   if (await pushEndpoint()) await disablePush().catch(() => {});
   // bez připojení zůstane token na serveru platný; v zařízení ale zmizí (a dá se zrušit „Odhlásit ostatní“)
   await request('account/logout', {}).catch(() => {});
+  await wipeDevice();
+}
+
+/** Smaže z tohoto zařízení všechna data aplikace (rozběhnutou synchronizaci nejdřív zastaví) a načte ji načisto. */
+async function wipeDevice(): Promise<void> {
+  await settleSync();
   await wipeAll();
   account.login = null;
+  account.expired = false;
   location.replace(location.pathname + '#/');
   location.reload();
+}
+
+/**
+ * Zařízení odhlášené odjinud: smaže data předchozího uživatele z tohoto zařízení (v účtu zůstává,
+ * co se stihlo synchronizovat). Hodí se na cizím počítači, kde se někdo zapomněl odhlásit.
+ */
+export async function wipeHere(): Promise<void> {
+  if (await pushEndpoint()) await disablePush().catch(() => {});
+  await wipeDevice();
 }

@@ -133,8 +133,11 @@ test('účet: založení, přihlášení na druhém zařízení z úvodu, obnova
   }
   await expect(phone.locator('main')).toContainText('Kvíz hotový');
   const code = await createAccount(phone, login);
-  const me = (await state.identity(phone))!;
+  let me = (await state.identity(phone))!;
   expect(me.login).toBe(login.toLowerCase());
+  // jméno účtu není online přezdívka (hráč vznikl s obvyklou přezdívkou „Hráč“)
+  expect(me.name).toBe('Hráč');
+  await expect(phone.locator('.card.account')).toContainText('Online hraješ pod přezdívkou „Hráč“');
   expect((await state.sync(phone)).enabled).toBe(true);
   // v databázi jen otisk hesla
   const [row] = await serverSql(phone, 'SELECT login, pw_hash FROM players WHERE id = $1', [me.id]);
@@ -205,6 +208,20 @@ test('účet: založení, přihlášení na druhém zařízení z úvodu, obnova
   expect(await tryLogin(PASSWORD)).toBe(401);
   expect(await tryLogin('nove-heslo-123')).toBe(200);
 
+  // obnova hesla odhlásila všechna dosavadní zařízení: telefon to pozná a přihlásí se znovu (stejný účet → data zůstanou)
+  expect(await tokenStatus(phone, me.token)).toBe(401);
+  await phone.reload();
+  const phoneCard = await accountCard(phone);
+  await expect(phoneCard).toContainText('Toto zařízení je odhlášené z účtu');
+  await phoneCard.getByLabel('Jméno účtu').fill(login);
+  await phoneCard.getByLabel('Heslo', { exact: true }).fill('nove-heslo-123');
+  await mark(phone);
+  await phoneCard.getByRole('button', { name: 'Přihlásit se' }).click();
+  await reloaded(phone);
+  me = (await state.identity(phone))!;
+  expect(me).toMatchObject({ id: pcMe.id, login: login.toLowerCase() });
+  expect(await state.stats(phone)).toMatchObject(STATS);
+
   // změna na počítači doputuje na telefon
   await open(pc, 'nastaveni');
   await pc.locator('select').first().selectOption('light');
@@ -250,11 +267,13 @@ test('přihlášení na zařízení s jinými daty: přidat do účtu, nebo nahr
   let card = await loginFromSettings(tablet, login);
   await expect(card).toContainText('Na tomto zařízení už jsou nějaká data.');
   await expect(card).toContainText('Přidat je do účtu, nebo je nahradit daty z účtu?');
+  await expect(card).toContainText('se k účtu přičtou');
   await card.getByRole('button', { name: 'Přidat do účtu' }).click();
   await reloaded(tablet);
   expect((await state.identity(tablet))!.id).toBe(me.id);
   expect((await state.mistakes(tablet)).map((m) => m.id).sort()).toEqual(['a1', 'a2', 'c1']);
-  expect(await state.stats(tablet)).toMatchObject({ games: 3, puzzlesSolved: 7 });
+  // počty z tabletu se k účtu přičtou (3 + 1 partie, 7 + 2 úlohy); rating úloh je ze zařízení s víc úlohami
+  expect(await state.stats(tablet)).toMatchObject({ games: 4, wins: 2, puzzlesSolved: 9, puzzlesFailed: 4, puzzleRating: 1234 });
   // sloučená data odejdou do účtu a telefon je dostane
   await sync(tablet);
   await sync(phone);
@@ -317,4 +336,86 @@ test('přihlášení na zařízení s jinými daty: přidat do účtu, nebo nahr
   expect(await state.identity(tablet)).toBeNull();
   expect(await state.mistakes(tablet)).toEqual([]);
   expect(await tokenStatus(phone, tabletMe.token)).toBe(401);
+});
+
+test('účet: hráč bez účtu, data jiného účtu, změna hesla a propojení kódem', async ({ page: phone, newDevice }) => {
+  test.slow();
+  const login = uniqueLogin('cyril');
+  await seed(phone, USED);
+  await createAccount(phone, login);
+
+  // zařízení s online hráčem bez účtu: varování, že jeho online partie a rating se do účtu nepřenesou
+  const anon = await newDevice(OTHER);
+  await open(anon);
+  await anon.evaluate(async () => {
+    const r = await fetch('/api/player', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Cizí hráč' }) });
+    localStorage.setItem('sachmat.online', JSON.stringify(await r.json()));
+  });
+  let card = await loginFromSettings(anon, login);
+  await expect(card).toContainText('Na tomto zařízení hraješ bez účtu jako „Cizí hráč“');
+  await expect(card).toContainText('Online partie, rating, přátelé a turnaje');
+  await expect(card.getByRole('button', { name: 'Přidat do účtu' })).toBeVisible();
+  await card.getByRole('button', { name: 'Zrušit přihlášení' }).click();
+  expect((await state.identity(anon))!.name).toBe('Cizí hráč');
+
+  // tablet se přihlásí (nahradí svá data daty účtu)
+  const tablet = await newDevice(OTHER);
+  card = await loginFromSettings(tablet, login);
+  await card.getByRole('button', { name: 'Nahradit daty z účtu' }).click();
+  await reloaded(tablet);
+  const tabletMe = (await state.identity(tablet))!;
+
+  // změna hesla na telefonu: „Odhlásit ostatní zařízení“ je zaškrtnuté → tablet se odhlásí
+  const phoneCard = await accountCard(phone);
+  await phoneCard.getByRole('button', { name: 'Změnit heslo' }).click();
+  const pwForm = phoneCard.getByRole('form', { name: 'Změnit heslo' });
+  await expect(pwForm.getByLabel('Odhlásit ostatní zařízení')).toBeChecked();
+  await pwForm.getByLabel('Současné heslo').fill(PASSWORD);
+  await pwForm.getByLabel('Nové heslo', { exact: true }).fill('heslo123');
+  await pwForm.getByLabel('Nové heslo znovu').fill('heslo123');
+  await pwForm.getByRole('button', { name: 'Uložit nové heslo' }).click();
+  await expect(phoneCard.getByRole('alert')).toHaveText('Tohle heslo je moc běžné, zvol jiné.');
+  await pwForm.getByLabel('Nové heslo', { exact: true }).fill('druhe-tajne-heslo');
+  await pwForm.getByLabel('Nové heslo znovu').fill('druhe-tajne-heslo');
+  await pwForm.getByRole('button', { name: 'Uložit nové heslo' }).click();
+  await expect(phoneCard.getByRole('status')).toContainText('Ostatní zařízení jsou odhlášená');
+  expect(await tokenStatus(phone, tabletMe.token)).toBe(401);
+
+  // tablet (odhlášený odjinud) a přihlášení k JINÉMU účtu: data předchozího účtu se nesmí přidat, jen nahradit
+  const other = uniqueLogin('dana');
+  await tablet.evaluate(async (l) => {
+    const json = { 'content-type': 'application/json' };
+    const p = await (await fetch('/api/player', { method: 'POST', headers: json, body: JSON.stringify({ name: 'Dana' }) })).json();
+    await fetch('/api/account/register', { method: 'POST', headers: { ...json, authorization: `Bearer ${p.token}` }, body: JSON.stringify({ login: l, password: 'danino-heslo-1' }) });
+  }, other);
+  card = await accountCard(tablet);
+  await expect(card).toContainText('Toto zařízení je odhlášené z účtu');
+  await card.getByLabel('Jméno účtu').fill(other);
+  await card.getByLabel('Heslo', { exact: true }).fill('danino-heslo-1');
+  await card.getByRole('button', { name: 'Přihlásit se' }).click();
+  await expect(card).toContainText(`Na tomto zařízení jsou data jiného účtu („${login.toLowerCase()}“)`);
+  await expect(card.getByRole('button', { name: 'Přidat do účtu' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Nahradit daty z účtu' })).toBeVisible();
+  await card.getByRole('button', { name: 'Zrušit přihlášení' }).click();
+  // cizí počítač: data předchozího uživatele jde smazat
+  await card.getByRole('button', { name: 'Smazat data z tohoto zařízení' }).first().click();
+  await mark(tablet);
+  await card.getByRole('group', { name: 'Smazat data z tohoto zařízení' }).getByRole('button', { name: 'Smazat data z tohoto zařízení' }).click();
+  await tablet.waitForFunction(() => !(window as Marked).__e2eOld, null, { timeout: 30_000 });
+  await expect(tablet.getByRole('dialog', { name: 'Vítej v Šachmatu!' })).toBeVisible();
+  expect(await state.identity(tablet)).toBeNull();
+  expect(await state.mistakes(tablet)).toEqual([]);
+
+  // kód pro propojení dalšího zařízení chce u účtu heslo
+  await open(phone, 'nastaveni');
+  await phone.locator('details.group summary', { hasText: 'Data a zařízení' }).click();
+  const sync = phone.locator('.card.sync');
+  await sync.getByRole('button', { name: 'Propojit další zařízení' }).click();
+  const linkForm = sync.getByRole('form', { name: 'Heslo pro propojení' });
+  await linkForm.getByLabel('Heslo', { exact: true }).fill(PASSWORD);
+  await linkForm.getByRole('button', { name: 'Vytvořit kód' }).click();
+  await expect(sync.getByRole('alert')).toHaveText('Heslo nesouhlasí.');
+  await linkForm.getByLabel('Heslo', { exact: true }).fill('druhe-tajne-heslo');
+  await linkForm.getByRole('button', { name: 'Vytvořit kód' }).click();
+  await expect(sync.locator('.code')).toHaveText(/^[A-Z0-9]{6}$/);
 });
