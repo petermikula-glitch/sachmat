@@ -114,7 +114,8 @@
   // ---------- režim „Zapiš celou variantu“ ----------
   // Před řešením hráč zapíše celé řešení (své tahy i odpovědi soupeře), variantu zamkne a pak úlohu
   // normálně vyřeší. Na konci se zapsaná varianta porovná s řešením (viz lib/lineCalc.ts).
-  let lineMode = $state(!!settings.puzzleLine);
+  // odkaz z denního plánu „Zapiš variantu“ (&zapis=1) zapne režim jen pro tuto návštěvu
+  let lineMode = $state(params.get('zapis') === '1' || !!settings.puzzleLine);
   /** rozepsaná varianta (UCI) */
   let written = $state<string[]>([]);
   /** zamčená varianta této úlohy (null = úloha bez zápisu) */

@@ -20,6 +20,11 @@ export const WHATS_NEW: NewsBlock[] = [
     date: 'prosinec 2026',
     items: [
       {
+        title: 'Denní plán na míru',
+        text: 'Plán má teď délku, jakou opravdu trénuješ (nebo si ji zvolíš: 10, 20, 30, 45 minut), a skládá se podle tvých potřeb: nejvíc času dostane to, kde v partiích chybuješ nejčastěji, a propočet se strategií se pravidelně střídají. V záhlaví plánu je napsané proč.',
+        href: '#/',
+      },
+      {
         title: 'Co ti pomáhá',
         text: 'V profilu nová karta: aplikace porovná tvoje chyby v partiích s tím, co trénuješ, a ukáže, které cvičení vypadá, že pomáhá, a které zatím nezabírá. Denní plán a Trénink se podle toho přizpůsobí – cvičení, která nepoužíváš, jsou schovaná pod „Další“.',
         href: '#/profil',

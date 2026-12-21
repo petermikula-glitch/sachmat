@@ -1,16 +1,17 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
-import { stats, today } from './store.svelte';
+import { stats, today, settings } from './store.svelte';
 import { BOOK } from '../content/book';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { fastShare } from './tempo';
-import { buildPlan, type PlanStep } from './plan';
+import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
 import { course, currentLesson } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
 import { helpfulForPlan } from './coachProgress.svelte';
-import { usedToday } from './usage.svelte';
+import { usedToday, usage } from './usage.svelte';
+import { fullLineStats, lineCalcStats } from './linedrills.svelte';
 
 /** Lekce k zopakování: první na řadě, nebo ta, která se dnes už opakovala. */
 function lessonReviewInput(t: string) {
@@ -31,8 +32,49 @@ function stuckInput(t: string) {
   return r ? { kind: r.kind, trained: r.trained } : undefined;
 }
 
-/** Kroky dnešního plánu. Volej uvnitř $derived – čte reaktivní úložiště. */
-export function todaySteps(): PlanStep[] {
+/**
+ * Posledních `n` dní (bez dneška) jako záznam pro plán: použití cvičení + dny s partií ('partie') a čtením
+ * ('cteni'; „Hádej tah“ se do čtení nepočítá, je ve záznamu zvlášť).
+ */
+function recentLog(t: string, n = 30): RecentLog {
+  const out: RecentLog = {};
+  const from = shiftDay(t, -n);
+  for (const [d, ids] of Object.entries(usage)) if (d >= from && d < t && ids) out[d] = { ...ids };
+  for (const [d, s] of Object.entries(stats.days)) {
+    if (d < from || d >= t || !s) continue;
+    const day = (out[d] ??= {});
+    if (s.games) day.partie = s.games;
+    const reading = (s.reading ?? 0) - (day.hadej ?? 0);
+    if (reading > 0) day.cteni = reading;
+  }
+  // partie hrané jinde (Lichess, Chess.com) jsou také partie
+  for (const h of history) if (h.date >= from && h.date < t && (h.source !== 'import' || h.dated)) (out[h.date] ??= {}).partie ||= 1;
+  return out;
+}
+
+/** Odhad minut tréninku po dnech (posledních 60 dní, bez dneška) – podklad pro automatickou délku plánu. */
+function minutesByDay(t: string, gameMin: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  const from = shiftDay(t, -60);
+  const days = new Set([...Object.keys(usage), ...Object.keys(stats.days)]);
+  for (const d of days) if (d >= from && d < t) out[d] = dayMinutes(usage[d], stats.days[d], gameMin);
+  return out;
+}
+
+/** Dnešní rozpočet minut (podle nastavení, nebo automaticky). */
+export function todayBudget(setting: PlanLength = settings.planMinutes ?? 'auto'): Budget {
+  const t = today();
+  return planBudget(setting, minutesByDay(t, gameMinutes(history)), t);
+}
+
+/** Propočet ve cvičeních: celé varianty správně (Zapiš variantu + Varianta naráz). */
+function calcInput() {
+  const n = lineCalcStats.total + fullLineStats.total;
+  return n ? { rate: (lineCalcStats.ok + fullLineStats.perfect) / n, n } : undefined;
+}
+
+/** Dnešní plán (kroky, shrnutí, krok navíc). Volej uvnitř $derived – čte reaktivní úložiště. */
+export function todayPlan(): DailyPlan {
   void kindLog;
   const t = today();
   const day = stats.days[t] ?? { puzzles: 0, games: 0 };
@@ -40,7 +82,9 @@ export function todaySteps(): PlanStep[] {
   const doneToday = course.active === t;
   const l = currentLesson(LESSONS, course);
   const lesson = !course.diagnosis ? { id: 'test', title: 'Vstupní test', doneToday, diagnostic: true } : l ? { id: l.id, title: l.title, doneToday } : undefined;
-  return buildPlan({
+  const gameMin = gameMinutes(history);
+  const budget = todayBudget();
+  return dailyPlan({
     dueMistakes: mistakes.filter((m) => m.due <= t).length,
     themeStats,
     kinds: kindTotals(3),
@@ -61,7 +105,19 @@ export function todaySteps(): PlanStep[] {
     helpful: helpfulInput(t),
     cycle: cycle.current && !cycle.current.closed ? { focus: cycle.current.focus, label: cycle.current.label, week: cycleWeek(cycle.current, t) } : undefined,
     dayIndex: Math.floor(new Date(t + 'T12:00:00').getTime() / 86_400_000),
+    budget: budget.minutes,
+    comeback: budget.comeback,
+    gameMin,
+    used: { ...(usage[t] ?? {}) },
+    recent: recentLog(t),
+    date: t,
+    calc: calcInput(),
   });
+}
+
+/** Kroky dnešního plánu. Volej uvnitř $derived – čte reaktivní úložiště. */
+export function todaySteps(): PlanStep[] {
+  return todayPlan().steps;
 }
 
 /** Řízený trénink: běží, dokud ho hráč neukončí nebo nesplní plán (jen pro dnešek). */

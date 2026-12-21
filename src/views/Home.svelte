@@ -6,10 +6,10 @@
   import { course } from '../lib/course.svelte';
   import { retestDue } from '../lib/courseutil';
   import { unseenWeekReport } from '../lib/weekReportState';
-  import { stats, today, streak } from '../lib/store.svelte';
+  import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
-  import { planProgress } from '../lib/plan';
-  import { todaySteps, startSession, session } from '../lib/todayPlan.svelte';
+  import { planProgress, PLAN_LENGTHS, type PlanLength } from '../lib/plan';
+  import { todayPlan, startSession, session } from '../lib/todayPlan.svelte';
   import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
   import { estimateRating, tierOf } from '../lib/level';
   import InstallCard from '../components/InstallCard.svelte';
@@ -46,7 +46,14 @@
       return false;
     }
   })();
-  const steps = $derived(todaySteps());
+  const plan = $derived(todayPlan());
+  const steps = $derived(plan.steps);
+  const extra = $derived(plan.extra && plan.extra.done < plan.extra.goal ? plan.extra : undefined);
+  const minutesWord = (n: number) => (n === 1 ? 'minutu' : n < 5 ? 'minuty' : 'minut');
+  function setLength(v: string) {
+    settings.planMinutes = (v === 'auto' ? 'auto' : Number(v)) as PlanLength;
+    saveSettings();
+  }
 
   // zapamatovaný účet na Lichess / Chess.com: jednou denně zjistit nové partie (na pozadí)
   void checkNewGames();
@@ -163,8 +170,14 @@
   <div class="card plan">
     <h2>
       {progress >= 1 ? 'Dnešní plán splněn! 🎉' : 'Tvůj plán na dnes'}
-      {#if progress < 1}<span class="chip">≈ {minutesLeft} min</span>{/if}
+      {#if progress > 0 && progress < 1}<span class="chip">zbývá ≈ {minutesLeft} min</span>{/if}
     </h2>
+    <div class="planhead">
+      <p class="muted small summary">{plan.summary}</p>
+      <select class="len" aria-label="Délka plánu" value={String(settings.planMinutes ?? 'auto')} onchange={(e) => setLength(e.currentTarget.value)}>
+        {#each PLAN_LENGTHS as l (l)}<option value={String(l)}>{l === 'auto' ? 'Auto' : `${l} min`}</option>{/each}
+      </select>
+    </div>
     {#if progress < 1}
       <button class="primary run" onclick={runSession}>▶ {progress > 0 || session.on ? 'Pokračovat v tréninku' : 'Spustit dnešní trénink'}</button>
       <p class="muted small runhint">Provedu tě kroky jeden po druhém. Můžeš si ale vybrat i sám.</p>
@@ -179,12 +192,22 @@
               <!-- zdůvodnění jen u kroku, který je právě na řadě – ostatní stačí jedním řádkem -->
               {#if s.id === nextStepId}<span class="muted small">{s.why}</span>{/if}
             </span>
-            <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `${s.minutes} min`}</span>
+            <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `≈ ${s.minutes} min`}</span>
           </a>
           {#if s.goal > 1}<progress max={s.goal} value={s.done}></progress>{/if}
         </li>
       {/each}
     </ol>
+    {#if progress >= 1 && extra}
+      <!-- tichá nabídka navíc: jeden krok z další největší potřeby -->
+      <a class="extra" href={extra.href}>
+        <span class="txt">
+          <span class="muted small">Ještě {extra.minutes} {minutesWord(extra.minutes)}?</span>
+          <strong>{extra.label}</strong>
+        </span>
+        <span class="go" aria-hidden="true">→</span>
+      </a>
+    {/if}
   </div>
 
   {#if notice === 'games'}
@@ -383,6 +406,38 @@
     gap: 0.5rem;
     margin: 0 0 0.6rem;
     font-size: 1.15rem;
+  }
+  .planhead {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: -0.3rem 0 0.6rem;
+  }
+  .summary {
+    flex: 1;
+    margin: 0;
+    min-width: 0;
+  }
+  select.len {
+    flex: none;
+    inline-size: auto;
+    padding: 0.15rem 0.4rem;
+    font-size: 0.85rem;
+  }
+  .extra {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .extra:hover,
+  .extra:focus-visible {
+    background: var(--panel-2);
   }
   .steps {
     list-style: none;

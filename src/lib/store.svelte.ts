@@ -87,6 +87,8 @@ export interface Settings {
   puzzleLine?: boolean;
   /** Trénink: ukazovat všechna cvičení (jinak se nepoužívaná, která nemíří na slabiny, schovají pod „Další“) */
   showAllDrills?: boolean;
+  /** délka denního plánu v minutách; 'auto' (výchozí) = podle toho, kolik hráč opravdu trénuje */
+  planMinutes?: 'auto' | 10 | 20 | 30 | 45;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';

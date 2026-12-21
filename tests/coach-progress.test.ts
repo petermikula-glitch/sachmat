@@ -212,7 +212,9 @@ describe('přizpůsobený plán', () => {
     expect(buildPlan({ ...base, helpful: { ...helpful, done: true } }).find((x) => x.id === 'cviceni')!.done).toBe(1);
   });
   it('bez něj plán beze změny; slabina, na kterou nic nezabírá, má přednost', () => {
-    expect(buildPlan(base).map((s) => s.id)).toEqual(['ulohy', 'strazce', 'partie', 'cteni']);
+    const plain = buildPlan(base);
+    expect(plain.some((s) => s.id === 'cviceni')).toBe(false);
+    expect(plain.find((s) => s.id === 'ulohy')?.href).toBe('#/ulohy?filtr=pozornost');
     const steps = buildPlan({ ...base, helpful, stuck: { kind: 'visici', trained: 50 } });
     expect(steps.find((x) => x.id === 'strazce')).toBeTruthy();
     expect(steps.find((x) => x.id === 'cviceni')).toBeUndefined();

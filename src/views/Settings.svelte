@@ -8,6 +8,8 @@
   import PushCard from '../components/PushCard.svelte';
   import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
+  import { todayBudget } from '../lib/todayPlan.svelte';
+  import { PLAN_LENGTHS, type PlanLength } from '../lib/plan';
   import { help, currentHelpLevel, setHelpLevel, setHelpAuto } from '../lib/teacher.svelte';
   import { HELP_LEVELS, MAX_HELP } from '../lib/teacher';
   import { LEVELS } from '../lib/engine';
@@ -33,6 +35,8 @@
   const PREVIEW = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
 
   const built = new Date(__BUILD_TIME__).toLocaleString('cs-CZ');
+  /** automatická délka denního plánu – kolik by to dnes bylo */
+  const autoMinutes = $derived(todayBudget('auto').minutes);
 
   let backupMsg = $state('');
 
@@ -341,6 +345,22 @@
 
   <div class="card">
     <h2>Aplikace</h2>
+    <label class="field">
+      Délka denního plánu
+      <select
+        value={String(settings.planMinutes ?? 'auto')}
+        onchange={(e) => {
+          const v = e.currentTarget.value;
+          settings.planMinutes = (v === 'auto' ? 'auto' : Number(v)) as PlanLength;
+          saveSettings();
+        }}
+      >
+        {#each PLAN_LENGTHS as l (l)}
+          <option value={String(l)}>{l === 'auto' ? `Automaticky (teď ≈ ${autoMinutes} min)` : `${l} minut`}</option>
+        {/each}
+      </select>
+    </label>
+    <p class="muted small">Automaticky podle toho, kolik v posledních dvou týdnech opravdu trénuješ – o kousek víc, ať se posouváš. Po pauze začne zlehka.</p>
     <label class="switch">
       <input type="checkbox" checked={settings.showAllDrills === true} onchange={(e) => ((settings.showAllDrills = e.currentTarget.checked), saveSettings())} />
       Ukazovat všechna cvičení
