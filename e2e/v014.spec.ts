@@ -32,6 +32,8 @@ const DATA = {
   'sachmat.history': HISTORY,
   'sachmat.stats': { games: 4, losses: 3, wins: 1, accuracySum: 300, accuracyGames: 4, puzzleRating: 1250, puzzlesSolved: 40, puzzlesFailed: 20, days: DAYS },
   'sachmat.course': { lessons: {}, diagnosis: diag(day(30), 1150, 2), diagHistory: [diag(day(65), 1050, 1), diag(day(30), 1150, 2)] },
+  // medaile (výhra naostro před týdnem) už hráč zná – jinak by upozornění na ni předběhlo kontrolní test
+  'sachmat.milestonesSeen': ['test-zlepseni', 'vyhra-naostro'],
 };
 
 test('týdenní zpráva trenéra se napíše sama a jen jednou; profil ukáže uspěchané chyby; kontrolní test je na řadě', async ({ page }) => {

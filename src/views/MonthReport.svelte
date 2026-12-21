@@ -4,6 +4,7 @@
   import { today, go } from '../lib/store.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { KIND_INFO } from '../lib/coach';
+  import KindIcon from '../components/KindIcon.svelte';
   import { availableMonths, monthReportFor } from '../lib/coachProgress.svelte';
   import { markMonthSeen } from '../lib/usage.svelte';
   import { monthName, monthIn, monthOf, prevMonth, MONTH_MIN_GAMES } from '../lib/monthReport';
@@ -111,7 +112,7 @@
         <ul class="kinds">
           {#each r.kindChanges.filter((k) => k.n > 0 || k.nBefore > 0).slice(0, 5) as k (k.kind)}
             <li>
-              <span>{KIND_INFO[k.kind].label}</span>
+              <span class="kl"><KindIcon kind={k.kind} size={28} />{KIND_INFO[k.kind].label}</span>
               <span class="chg">
                 <span class="muted">{k.nBefore}×</span> → <strong>{k.n}×</strong>
                 {#if k.trend === -1}<span class="better"> ubylo</span>{:else if k.trend === 1}<span class="worse"> přibylo</span>{:else if k.trend === 0}<span class="muted"> stejně</span>{/if}
@@ -125,8 +126,11 @@
       {/if}
       {#if r.weakest}
         <p class="weak">
+          <KindIcon kind={r.weakest.kind} size={36} />
+          <span>
           <strong>Zůstává nejslabší:</strong> {KIND_INFO[r.weakest.kind].label.toLowerCase()}
           ({r.weakest.n}×{r.weakest.perGame !== null ? `, ${cz1(r.weakest.perGame)} na partii` : ''}). {KIND_INFO[r.weakest.kind].tip}
+          </span>
         </p>
       {/if}
     </div>
@@ -254,6 +258,14 @@
   }
   .weak {
     margin-top: 0.8rem;
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+  }
+  .kl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .recs ol {
     margin: 0;

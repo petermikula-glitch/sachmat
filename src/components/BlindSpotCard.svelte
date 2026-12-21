@@ -1,6 +1,7 @@
 <script lang="ts">
   import { KIND_INFO, KIND_WEEK } from '../lib/coach';
   import { kindDays, weeklyBlindSpot } from '../lib/training.svelte';
+  import KindIcon from './KindIcon.svelte';
 
   /** téma úloh, které už dnes nabízí denní plán – stejnou věc neříkáme dvakrát */
   let { skipFilter }: { skipFilter?: string } = $props();
@@ -12,7 +13,7 @@
 
 {#if spot && w && !(skipFilter && w.filter === skipFilter)}
   <a class="card spot" {href}>
-    <span class="eye" aria-hidden="true">👁</span>
+    <KindIcon kind={spot.kind} size={40} />
     <span class="grow">
       <strong>Tvé slepé místo tento týden</strong>
       <span>Nejčastěji ti utíkaly {w.phrase} ({spot.n}×).</span>
@@ -30,10 +31,6 @@
     text-decoration: none;
     color: inherit;
     border-left: 4px solid var(--warn);
-  }
-  .eye {
-    font-size: 1.5rem;
-    line-height: 1;
   }
   .grow {
     display: grid;

@@ -1,5 +1,6 @@
 // Profil hráče: odhad úrovně, šest dovedností (0–100) a vývoj v čase.
 // Čistá logika bez přístupu k úložišti – data dodá obrazovka Profil.
+import type { IllustrationName } from '../content/illustrations';
 import { hasPlayedDate } from './played';
 
 export interface LevelGame {
@@ -82,6 +83,9 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
   const rating = Math.round(parts.reduce((a, x) => a + x.v * x.w, 0) / w / 10) * 10;
   return { rating: Math.max(400, rating), confidence: w >= 3.5 ? 2 : 1 };
 }
+
+/** odznak úrovně (design/ilustrace/uroven-1..6.png) podle pořadí v TIERS */
+export const tierBadge = (index: number): IllustrationName => `uroven-${Math.min(TIERS.length, Math.max(1, index + 1))}` as IllustrationName;
 
 export function tierOf(rating: number) {
   let i = 0;

@@ -1,6 +1,15 @@
 // Vygenerováno skriptem scripts/build-illustrations.mjs – neupravovat ručně.
 // ratio = šířka / výška oříznutého obrázku, widths = šířky souborů public/ilustrace/<jméno>-<šířka>.webp
 export const ILLUSTRATIONS = {
+  'chyba-mat': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-pozicni': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-prehlednuty-mat': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-prilezitost': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-sach': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-spech': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-vidlicka': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-visici': { ratio: 1.0000, widths: [64, 128, 192] },
+  'chyba-zakladni-rada': { ratio: 1.0000, widths: [64, 128, 192] },
   'kazdy-den': { ratio: 1.7253, widths: [320, 640] },
   'koncovky': { ratio: 1.0000, widths: [240, 480] },
   'mesicni-zprava': { ratio: 1.0000, widths: [240, 480] },
@@ -15,6 +24,20 @@ export const ILLUSTRATIONS = {
   'vitej': { ratio: 1.2271, widths: [320, 640] },
   'zadne-chyby': { ratio: 1.0000, widths: [240, 480] },
   'zahajeni': { ratio: 1.0000, widths: [240, 480] },
+  'milnik-mesicni-plan': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-serie-100': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-serie-30': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-serie-7': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-test-zlepseni': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-ulohy-100': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-ulohy-1000': { ratio: 1.0000, widths: [64, 128, 192] },
+  'milnik-vyhra-naostro': { ratio: 1.0000, widths: [64, 128, 192] },
+  'uroven-1': { ratio: 1.0000, widths: [64, 128, 192] },
+  'uroven-2': { ratio: 1.0000, widths: [64, 128, 192] },
+  'uroven-3': { ratio: 1.0000, widths: [64, 128, 192] },
+  'uroven-4': { ratio: 1.0000, widths: [64, 128, 192] },
+  'uroven-5': { ratio: 1.0000, widths: [64, 128, 192] },
+  'uroven-6': { ratio: 1.0000, widths: [64, 128, 192] },
 } as const;
 
 export type IllustrationName = keyof typeof ILLUSTRATIONS;

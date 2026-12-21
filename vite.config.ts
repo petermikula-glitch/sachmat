@@ -75,7 +75,7 @@ export default defineConfig({
             // ilustrace: stáhnou se poprvé, když jsou vidět, pak fungují i offline (soubory se nemění – nová verze = nové jméno cache)
             urlPattern: ({ url }) => url.pathname.startsWith('/ilustrace/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'ilustrace-v1', expiration: { maxEntries: 40 } },
+            options: { cacheName: 'ilustrace-v1', expiration: { maxEntries: 120 } },
           },
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/puzzles/'),
