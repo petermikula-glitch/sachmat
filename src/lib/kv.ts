@@ -196,6 +196,26 @@ export async function replaceAll(data: Record<string, string>): Promise<void> {
   await kvFlush();
 }
 
+/**
+ * Smaže z tohoto zařízení všechna data aplikace: localStorage, sessionStorage i IndexedDB včetně
+ * automatických záloh (odhlášení z půjčeného počítače). Data jiných stránek nechává být.
+ */
+export async function wipeAll(): Promise<void> {
+  const l = ls();
+  if (l) for (const k of Object.keys(l)) if (k.startsWith('sachmat.')) l.removeItem(k);
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith('sachmat')) sessionStorage.removeItem(k);
+  } catch {
+    /* bez sessionStorage */
+  }
+  mem.clear();
+  if (db) {
+    await write(KV, (s) => s.clear());
+    await write(SNAP, (s) => s.clear());
+  }
+  await kvFlush();
+}
+
 // ---------- automatické zálohy v zařízení ----------
 
 function dayOf(ms: number): string {

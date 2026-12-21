@@ -3,6 +3,8 @@
   import { onDestroy } from 'svelte';
   import { syncEnabled, lastSync, syncNow, enableSync, disableSync, createLinkCode, claimLinkCode } from '../lib/sync';
   import { identity } from '../lib/online';
+  import { account } from '../lib/account.svelte';
+  import PasswordInput from './account/PasswordInput.svelte';
 
   let enabled = $state(syncEnabled());
   let last = $state(lastSync());
@@ -12,8 +14,18 @@
   let link = $state<{ code: string; expiresAt: string } | null>(null);
   let codeInput = $state('');
   let showJoin = $state(false);
+  /** přihlášené zařízení: kód pro propojení jen po zadání hesla */
+  let askPw = $state(false);
+  let linkPw = $state('');
   let now = $state(Date.now());
   const timer = setInterval(() => (now = Date.now()), 1000);
+  // založení účtu na téže obrazovce (karta Účet) synchronizaci zapne – ukázat to hned
+  $effect(() => {
+    if (account.login) {
+      enabled = syncEnabled();
+      last = lastSync();
+    }
+  });
   onDestroy(() => clearInterval(timer));
 
   const left = $derived(link ? Math.max(0, new Date(link.expiresAt).getTime() - now) : 0);
@@ -41,10 +53,20 @@
     busy = false;
   }
 
-  const newCode = () =>
-    run(async () => {
-      link = await createLinkCode();
+  const newCode = () => {
+    // u účtu chce server heslo (kód by jinak mohl vyrobit kdokoli s tímto zařízením v ruce)
+    if (account.login && !askPw) {
+      askPw = true;
+      err = '';
+      msg = '';
+      return;
+    }
+    return run(async () => {
+      link = await createLinkCode(account.login ? linkPw : undefined);
+      askPw = false;
+      linkPw = '';
     });
+  };
 
   const join = () =>
     run(async () => {
@@ -95,12 +117,40 @@
     </p>
   {/if}
 
+  {#if !account.login}
+    <p class="hint small">
+      💡 Jednodušší je <button class="link" onclick={() => document.getElementById('ucet')?.scrollIntoView({ behavior: 'smooth' })}>účet</button>
+      (nahoře v Nastavení): na jiném zařízení se jen přihlásíš jménem a heslem, bez opisování kódu.
+    </p>
+  {/if}
+
   {#if link && left > 0}
     <div class="code-box" role="status">
       <p>Na druhém zařízení otevři <strong>Nastavení → Mám kód z jiného zařízení</strong> a zadej:</p>
       <p class="code">{link.code}</p>
       <p class="muted small">Kód platí ještě {leftText} a jde použít jednou.</p>
     </div>
+  {/if}
+
+  {#if askPw && account.login}
+    <form
+      class="pw"
+      aria-label="Heslo pro propojení"
+      onsubmit={(e) => {
+        e.preventDefault();
+        newCode();
+      }}
+    >
+      <p class="muted small">
+        Na zařízení s účtem stačí se na druhém zařízení přihlásit jménem a heslem. Když chceš přesto kód, zadej heslo k účtu.
+      </p>
+      <input type="text" name="username" autocomplete="username" value={account.login} readonly hidden />
+      <PasswordInput id="sy-pw" name="password" label="Heslo" autocomplete="current-password" bind:value={linkPw} />
+      <div class="row">
+        <button class="primary" type="submit" disabled={busy || !linkPw}>Vytvořit kód</button>
+        <button type="button" class="link" onclick={() => ((askPw = false), (linkPw = ''))}>Zrušit</button>
+      </div>
+    </form>
   {/if}
 
   <div class="row">
@@ -137,10 +187,25 @@
 
   {#if msg}<p class="good-text small" role="status">{msg}</p>{/if}
   {#if err}<p class="bad-text small" role="alert">{err}</p>{/if}
-  {#if enabled}<button class="link small" onclick={turnOff}>Vypnout synchronizaci na tomto zařízení</button>{/if}
+  {#if enabled && account.login}
+    <p class="muted small">Na zařízení přihlášeném k účtu je synchronizace zapnutá vždy.</p>
+  {:else if enabled}<button class="link small" onclick={turnOff}>Vypnout synchronizaci na tomto zařízení</button>{/if}
 </div>
 
 <style>
+  .hint {
+    background: var(--panel-2);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+    margin: 0.5rem 0 0;
+  }
+  .hint .link {
+    display: inline;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding: 0;
+    font-size: inherit;
+  }
   .code-box {
     background: var(--panel-2);
     border-radius: var(--radius);
@@ -157,6 +222,14 @@
     font-variant-numeric: tabular-nums;
     text-align: center;
     color: var(--accent);
+  }
+  .pw {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  .pw p {
+    margin: 0;
   }
   .join {
     display: flex;

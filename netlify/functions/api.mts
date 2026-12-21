@@ -1,11 +1,24 @@
 // API pro online partie mezi přáteli.
-// Hráč nemá účet: zařízení si při prvním použití vytvoří hráče a dostane tajný token,
-// který posílá v hlavičce Authorization. V databázi je uložen jen jeho hash.
+// Zařízení si při prvním použití vytvoří hráče a dostane tajný token, který posílá v hlavičce Authorization.
+// V databázi je uložen jen jeho hash. Hráč si k tomu může založit účet (jméno a heslo) a přihlásit se
+// na jakémkoli zařízení – každé přihlášené zařízení dostane vlastní token (viz „Účet“ níže).
 import type { Config, Context } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
 import { Chess } from 'chess.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { isPushEndpoint, notify, turnOf, vapid } from '../lib/push.mts';
+import { scrypt as scryptCb, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  normalizeLogin,
+  loginProblem,
+  normalizePassword,
+  passwordProblem,
+  PASSWORD_MAX,
+  newRecoveryCode,
+  formatRecoveryCode,
+  normalizeRecoveryCode,
+  LOGIN_MAX,
+} from '../../src/lib/accountRules.ts';
 
 const db = getDatabase();
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -85,8 +98,7 @@ function cleanName(raw: unknown): string {
 }
 
 async function auth(req: Request): Promise<Player> {
-  const h = req.headers.get('authorization') ?? '';
-  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const token = bearer(req);
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, 'Chybí přihlášení hráče.');
   const hash = await sha256(token);
   // původní token je přímo u hráče, tokeny dalších propojených zařízení v player_tokens
@@ -1024,8 +1036,14 @@ async function syncPush(me: Player, items: unknown, base: unknown) {
   return { saved, conflicts, times, rejected };
 }
 
-/** Kód pro propojení dalšího zařízení (platí 10 minut, jednorázový). */
-async function createLinkCode(me: Player) {
+/**
+ * Kód pro propojení dalšího zařízení (platí 10 minut, jednorázový). Hráč s účtem musí zadat heslo –
+ * jinak by kdokoli s tokenem jednoho zařízení (třeba zapomenuté přihlášení na cizím počítači) mohl
+ * vyrábět další přihlášená zařízení a hádat heslo z každého zvlášť.
+ */
+async function createLinkCode(me: Player, body: Record<string, unknown>, tokenHash: string) {
+  const row = await accountById(me.id);
+  if (row.login && row.pw_hash) await confirmPassword({ id: row.id, pw_hash: row.pw_hash }, body.password, tokenHash);
   await db.sql`DELETE FROM link_codes WHERE player_id = ${me.id} OR expires_at < NOW()`;
   for (let i = 0; i < 5; i++) {
     const code = randomCode(6);
@@ -1047,6 +1065,368 @@ async function claimLinkCode(raw: unknown) {
   await db.sql`INSERT INTO player_tokens (token_hash, player_id) VALUES (${await sha256(token)}, ${rows[0].player_id})`;
   const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${rows[0].player_id}`;
   return { id: p.id, name: p.name, token };
+}
+
+// ---------- Účet: přihlášení jménem a heslem ----------
+// Účet je nepovinný. Jméno a heslo patří k existujícímu hráči (zakládá se na zařízení, které hráč už používá),
+// přihlášení na dalším zařízení mu přidá vlastní token v player_tokens – stejně jako propojení kódem.
+// Hesla ani kódy se nikam nezapisují (ani do logu); v databázi jsou jen otisky.
+
+/** scrypt podle doporučení OWASP: N = 2^17, r = 8, p = 1 (128 MiB paměti; jeden otisk ~0,3 s na běžném 4jádrovém stroji). */
+const SCRYPT_N = 2 ** 17;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 32;
+/**
+ * Okno a limity pokusů. Limity jsou schválně rozdělené tak, aby útočník, který zná jen jméno, nemohl
+ * pokusy zablokovat přihlášení majiteli účtu:
+ * - přihlášení: 10 chyb na dvojici (jméno, adresa), 30 z jedné adresy na jakákoli jména a 100 na jedno jméno
+ *   ze všech adres dohromady (pojistka proti hádání z mnoha adres – z jedné adresy se k ní útočník nedostane),
+ * - obnova kódem: jen limit na adresu (záchranný kód má 100 bitů, hádat se nedá),
+ * - ověření hesla u změn účtu: na hráče a token zařízení (kdo token nemá, ho nevyčerpá).
+ * Adresa IPv6 se počítá po sítích /64 (jedna domácnost jich má jinak k dispozici biliony).
+ */
+const AUTH_WINDOW = '15 minutes';
+const LOGIN_FAILS_PER_LOGIN_IP = 10;
+const LOGIN_FAILS_PER_IP = 30;
+const LOGIN_FAILS_PER_LOGIN = 100;
+const RECOVER_PER_IP = 20;
+const CONFIRM_FAILS_PER_DEVICE = 10;
+/** zakládání účtů z jedné adresy (každý pokus, i s obsazeným jménem – proti zjišťování jmen) */
+const REGISTER_PER_IP = 20;
+const BAD_LOGIN = 'Špatné jméno nebo heslo.';
+const BAD_RECOVERY = 'Špatné jméno nebo záchranný kód.';
+const TOO_MANY = 'Příliš mnoho pokusů, zkus to za chvíli.';
+
+function scryptAsync(password: string, salt: Buffer, n: number, r: number, p: number, keylen: number): Promise<Buffer> {
+  return new Promise((resolve, reject) =>
+    scryptCb(password, salt, keylen, { N: n, r, p, maxmem: 256 * n * r }, (e, key) => (e ? reject(e) : resolve(key))),
+  );
+}
+
+/** Otisk hesla ve tvaru `scrypt$N$r$p$sůl$otisk` (sůl a otisk v base64). */
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const key = await scryptAsync(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P, SCRYPT_KEYLEN);
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('base64')}$${key.toString('base64')}`;
+}
+
+/** Ověří heslo proti uloženému otisku (parametry bere z otisku, porovnává v konstantním čase). */
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+  const [n, r, p] = parts.slice(1, 4).map(Number);
+  // rozumné meze, ať poškozený záznam nezahltí funkci
+  if (!(n >= 2 ** 10 && n <= 2 ** 20 && (n & (n - 1)) === 0 && r >= 1 && r <= 32 && p >= 1 && p <= 16)) return false;
+  const salt = Buffer.from(parts[4], 'base64');
+  const expected = Buffer.from(parts[5], 'base64');
+  if (!salt.length || expected.length < 16) return false;
+  const got = await scryptAsync(password, salt, n, r, p, expected.length);
+  return timingSafeEqual(got, expected);
+}
+
+/**
+ * Otisk, se kterým se porovnává heslo neexistujícího účtu (odpověď trvá stejně dlouho jako u existujícího,
+ * i hned po startu funkce). Spočítaný jednou předem z náhodného hesla, které nikdo nezná.
+ */
+const DUMMY_HASH = 'scrypt$131072$8$1$zfZdu+kO7bXzTHo2ykvAlg==$XHrr6qdFBUm8hzakvQbIVfHDywjdqkvhT2TWVfQryTk=';
+
+const recoveryHash = (code: string) => sha256(`recovery:${code}`);
+
+/** Porovnání dvou otisků (hex) v konstantním čase. */
+function sameHash(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/**
+ * Klíč adresy pro limity: IPv4 celá, IPv6 jen síť /64 (prvních 64 bitů). Adresa IPv4 zapsaná jako IPv6
+ * (::ffff:1.2.3.4) se bere jako IPv4. Vrací null, když adresa chybí.
+ */
+export function ipKey(ip: string | undefined | null): string | null {
+  let s = String(ip ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (s.startsWith('[')) s = s.slice(1, s.indexOf(']') > 0 ? s.indexOf(']') : undefined);
+  s = s.replace(/%.*$/, '');
+  if (!s.includes(':')) return s;
+  const mapped = s.match(/^::(?:ffff:(?:0:)?)?(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mapped) return mapped[1];
+  // IPv4 na konci IPv6 adresy → dvě skupiny hex
+  s = s.replace(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/, (_, a, b, c, d) =>
+    `${((+a << 8) | +b).toString(16)}:${((+c << 8) | +d).toString(16)}`,
+  );
+  const halves = s.split('::');
+  if (halves.length > 2) return s;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const groups = halves.length === 2 ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => (parseInt(g, 16) || 0).toString(16))
+    .join(':')}::/64`;
+}
+
+interface Bucket {
+  kind: string;
+  key: string;
+  limit: number;
+}
+
+async function bucket(kind: string, id: string, limit: number): Promise<Bucket> {
+  return { kind, key: await sha256(`auth:${kind}:${id}`), limit };
+}
+
+/**
+ * Započítá pokus do všech košů (předem, aby souběžné hádání limit neobešlo) a vyhodí 429, když je některý
+ * nad limitem. Vrací `clear(kind)` (vynuluje koš) a `refund(kind)` (vrátí tento jeden pokus) pro úspěch.
+ */
+async function takeAttempts(buckets: Bucket[]) {
+  // nejdřív zápis, pak (samostatným dotazem) počet: souběžné pokusy se tak navzájem vidí
+  const counts = await Promise.all(
+    buckets.map(async (b) => {
+      await db.sql`INSERT INTO auth_attempts (kind, key) VALUES (${b.kind}, ${b.key})`;
+      const [{ n }] = await db.sql<{ n: number }>`
+        SELECT COUNT(*)::int AS n FROM auth_attempts
+        WHERE kind = ${b.kind} AND key = ${b.key} AND at > NOW() - ${AUTH_WINDOW}::interval`;
+      return n;
+    }),
+  );
+  // úklid starých pokusů (občas)
+  if (Math.random() < 0.05) await db.sql`DELETE FROM auth_attempts WHERE at < NOW() - INTERVAL '1 day'`;
+  if (buckets.some((b, i) => counts[i] > b.limit)) throw new HttpError(429, TOO_MANY);
+  const find = (kind: string) => buckets.find((b) => b.kind === kind);
+  return {
+    async clear(kind: string) {
+      const b = find(kind);
+      if (b) await db.sql`DELETE FROM auth_attempts WHERE kind = ${b.kind} AND key = ${b.key}`;
+    },
+    async refund(kind: string) {
+      const b = find(kind);
+      if (b)
+        await db.sql`
+          DELETE FROM auth_attempts WHERE ctid IN (
+            SELECT ctid FROM auth_attempts WHERE kind = ${b.kind} AND key = ${b.key} ORDER BY at DESC LIMIT 1)`;
+    },
+  };
+}
+
+/**
+ * Odhlásí všechna ostatní zařízení hráče: zruší jejich tokeny (i původní token u hráče, když to není
+ * `keepHash`), nepoužité kódy pro propojení a odběry upozornění kromě `keepEndpoint`.
+ */
+async function revokeOtherSessions(playerId: string, keepHash: string | null, keepEndpoint = '') {
+  await db.sql`DELETE FROM player_tokens WHERE player_id = ${playerId} AND token_hash <> ${keepHash ?? ''}`;
+  await db.sql`UPDATE players SET token_hash = ${await sha256(randomToken())} WHERE id = ${playerId} AND token_hash <> ${keepHash ?? ''}`;
+  await db.sql`DELETE FROM link_codes WHERE player_id = ${playerId}`;
+  await db.sql`DELETE FROM push_subscriptions WHERE player_id = ${playerId} AND endpoint <> ${keepEndpoint}`;
+}
+
+/** Kolik dalších zařízení (tokenů) má hráč kromě tohoto. */
+async function otherDevices(playerId: string, tokenHash: string): Promise<number> {
+  const [{ n }] = await db.sql<{ n: number }>`
+    SELECT (SELECT COUNT(*) FROM player_tokens WHERE player_id = ${playerId} AND token_hash <> ${tokenHash})::int
+         + (SELECT COUNT(*) FROM players WHERE id = ${playerId} AND token_hash <> ${tokenHash})::int AS n`;
+  return n;
+}
+
+interface AccountRow {
+  id: string;
+  name: string;
+  login: string | null;
+  pw_hash: string | null;
+  recovery_hash: string | null;
+}
+
+async function accountById(id: string): Promise<AccountRow> {
+  const [row] = await db.sql<AccountRow>`SELECT id, name, login, pw_hash, recovery_hash FROM players WHERE id = ${id}`;
+  if (!row) throw new HttpError(401, 'Neznámý hráč.');
+  return row;
+}
+
+/** Účet podle jména (jméno je už normalizované); příliš dlouhé jméno se ani nehledá. */
+async function accountByLogin(login: string): Promise<AccountRow | undefined> {
+  const n = [...login].length;
+  if (!n || n > LOGIN_MAX) return undefined;
+  const [row] = await db.sql<AccountRow>`SELECT id, name, login, pw_hash, recovery_hash FROM players WHERE login = ${login}`;
+  return row;
+}
+
+/** Hráč s účtem (pro akce, které bez účtu nedávají smysl). */
+async function requireAccount(me: Player): Promise<AccountRow & { login: string; pw_hash: string }> {
+  const row = await accountById(me.id);
+  if (!row.login || !row.pw_hash) throw new HttpError(400, 'Toto zařízení není přihlášené k účtu.');
+  return row as AccountRow & { login: string; pw_hash: string };
+}
+
+/**
+ * Ověří heslo přihlášeného hráče (změna hesla, nový kód, odhlášení ostatních, kód pro propojení).
+ * Limit pokusů je na hráče a token tohoto zařízení – kdo zná jen jméno účtu, ho vyčerpat nemůže.
+ */
+async function confirmPassword(row: { id: string; pw_hash: string }, raw: unknown, tokenHash: string) {
+  const password = normalizePassword(raw);
+  if (!password) throw new HttpError(400, 'Zadej heslo.');
+  const attempt = await takeAttempts([await bucket('confirm', `${row.id}|${tokenHash}`, CONFIRM_FAILS_PER_DEVICE)]);
+  if ([...password].length > PASSWORD_MAX || !(await verifyPassword(password, row.pw_hash)))
+    throw new HttpError(403, 'Heslo nesouhlasí.');
+  await attempt.clear('confirm');
+}
+
+function newPasswordOrThrow(raw: unknown, login: string): string {
+  const password = normalizePassword(raw);
+  const problem = passwordProblem(password, login);
+  if (problem) throw new HttpError(400, problem);
+  return password;
+}
+
+/** Token pro další zařízení hráče (stejně jako u propojení kódem). */
+async function deviceToken(playerId: string): Promise<string> {
+  const token = randomToken();
+  await db.sql`INSERT INTO player_tokens (token_hash, player_id) VALUES (${await sha256(token)}, ${playerId})`;
+  return token;
+}
+
+const isUniqueViolation = (e: unknown) =>
+  (e as { code?: string })?.code === '23505' || /duplicate key|unique/i.test(String((e as Error)?.message ?? ''));
+
+/** POST /api/account/register – připojí jméno a heslo k hráči tohoto zařízení (data zůstávají). */
+async function accountRegister(body: Record<string, unknown>, me: Player, ip: string | undefined, tokenHash: string) {
+  const login = normalizeLogin(body.login);
+  const loginErr = loginProblem(login);
+  if (loginErr) throw new HttpError(400, loginErr);
+  const password = newPasswordOrThrow(body.password, login);
+  const ik = ipKey(ip);
+  if (ik) await takeAttempts([await bucket('reg', ik, REGISTER_PER_IP)]);
+  const current = await accountById(me.id);
+  if (current.login) throw new HttpError(409, `Toto zařízení už je přihlášené k účtu „${current.login}“.`);
+  const [taken] = await db.sql`SELECT 1 FROM players WHERE login = ${login}`;
+  if (taken) throw new HttpError(409, 'Toto jméno už někdo používá.');
+  const code = newRecoveryCode();
+  const pwHash = await hashPassword(password);
+  let rows: unknown[];
+  try {
+    rows = await db.sql`
+      UPDATE players SET login = ${login}, pw_hash = ${pwHash}, recovery_hash = ${await recoveryHash(code)}, pw_changed_at = NOW()
+      WHERE id = ${me.id} AND login IS NULL RETURNING id`;
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new HttpError(409, 'Toto jméno už někdo používá.');
+    throw e;
+  }
+  if (!rows.length) throw new HttpError(409, 'Toto zařízení už je přihlášené k účtu.');
+  // K hráči můžou být připojená další zařízení (propojená kódem). Účet patří i jim – a kdo ho zakládá
+  // na propojeném zařízení, může pak ostatní odhlásit. Aplikace na ně proto upozorní.
+  return { login, recoveryCode: formatRecoveryCode(code), otherDevices: await otherDevices(me.id, tokenHash) };
+}
+
+/** POST /api/account/login – bez přihlášení; nové zařízení dostane vlastní token. */
+async function accountLogin(body: Record<string, unknown>, ip: string | undefined) {
+  const login = normalizeLogin(body.login);
+  const password = normalizePassword(body.password);
+  if (!login || !password) throw new HttpError(400, 'Zadej jméno i heslo.');
+  const ik = ipKey(ip);
+  const attempt = await takeAttempts([
+    await bucket('login-ip', `${login}|${ik ?? ''}`, LOGIN_FAILS_PER_LOGIN_IP),
+    await bucket('login', login, LOGIN_FAILS_PER_LOGIN),
+    ...(ik ? [await bucket('ip', ik, LOGIN_FAILS_PER_IP)] : []),
+  ]);
+  const row = await accountByLogin(login);
+  // neznámé jméno: stejně dlouhé ověření proti vymyšlenému otisku, ať odpověď neprozradí, že účet neexistuje
+  const tooLong = [...password].length > PASSWORD_MAX;
+  const ok = await verifyPassword(tooLong ? '' : password, row?.pw_hash ?? DUMMY_HASH);
+  if (!row?.pw_hash || tooLong || !ok) throw new HttpError(401, BAD_LOGIN);
+  await attempt.clear('login-ip');
+  await attempt.refund('login');
+  await attempt.refund('ip');
+  return { id: row.id, name: row.name, login: row.login, token: await deviceToken(row.id) };
+}
+
+/** POST /api/account/recover – nové heslo pomocí záchranného kódu; kód se tím vymění za nový. */
+async function accountRecover(body: Record<string, unknown>, ip: string | undefined) {
+  const login = normalizeLogin(body.login);
+  if (!login) throw new HttpError(400, 'Zadej jméno účtu.');
+  const password = newPasswordOrThrow(body.newPassword, login);
+  // jen limit na adresu: kód má 100 bitů náhody a limit na jméno by útočníkovi dovolil obnovu zablokovat
+  const ik = ipKey(ip);
+  const attempt = await takeAttempts(ik ? [await bucket('recover-ip', ik, RECOVER_PER_IP)] : []);
+  const code = normalizeRecoveryCode(body.recoveryCode);
+  const row = await accountByLogin(login);
+  const given = await recoveryHash(code ?? randomToken());
+  const ok = sameHash(given, row?.recovery_hash ?? (await sha256('neexistuje')));
+  if (!row?.recovery_hash || !code || !ok) throw new HttpError(401, BAD_RECOVERY);
+  await attempt.refund('recover-ip');
+  const next = newRecoveryCode();
+  const pwHash = await hashPassword(password);
+  // jen když kód mezitím nikdo jiný nepoužil
+  const updated = await db.sql`
+    UPDATE players SET pw_hash = ${pwHash}, recovery_hash = ${await recoveryHash(next)}, pw_changed_at = NOW()
+    WHERE id = ${row.id} AND recovery_hash = ${row.recovery_hash} RETURNING id`;
+  if (!updated.length) throw new HttpError(401, BAD_RECOVERY);
+  // Kdo obnovuje heslo, často ho ztratil nebo prozradil: všechna dosavadní zařízení se odhlásí
+  // (stejně jako „Odhlásit všechna ostatní zařízení“); přihlášené zůstane jen toto.
+  await revokeOtherSessions(row.id, null);
+  return {
+    id: row.id,
+    name: row.name,
+    login: row.login,
+    token: await deviceToken(row.id),
+    recoveryCode: formatRecoveryCode(next),
+  };
+}
+
+function bearer(req: Request): string {
+  const h = req.headers.get('authorization') ?? '';
+  return h.startsWith('Bearer ') ? h.slice(7) : '';
+}
+
+/** Akce přihlášeného hráče: /api/account… */
+async function accountAction(req: Request, parts: string[], body: Record<string, unknown>, me: Player, ip: string | undefined) {
+  const method = req.method;
+  const tokenHash = await sha256(bearer(req));
+  const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
+  if (!parts[1] && method === 'GET') {
+    const row = await accountById(me.id);
+    // otherDevices: kolik dalších zařízení je připojeno ke stejným datům (aplikace na ně upozorní při zakládání účtu)
+    return { login: row.login, otherDevices: await otherDevices(me.id, tokenHash) };
+  }
+  if (method !== 'POST') throw new HttpError(404, 'Nenalezeno.');
+  switch (parts[1]) {
+    case 'register':
+      return accountRegister(body, me, ip, tokenHash);
+    case 'password': {
+      const row = await requireAccount(me);
+      const password = newPasswordOrThrow(body.newPassword, row.login);
+      await confirmPassword(row, body.currentPassword, tokenHash);
+      await db.sql`UPDATE players SET pw_hash = ${await hashPassword(password)}, pw_changed_at = NOW() WHERE id = ${me.id}`;
+      // ostatní zařízení se odhlásí, pokud to hráč výslovně nevypne (aplikace má volbu zaškrtnutou)
+      const loggedOut = body.logoutOthers !== false;
+      if (loggedOut) await revokeOtherSessions(me.id, tokenHash, endpoint);
+      return { ok: true, loggedOut };
+    }
+    case 'recovery-code': {
+      const row = await requireAccount(me);
+      await confirmPassword(row, body.password, tokenHash);
+      const code = newRecoveryCode();
+      await db.sql`UPDATE players SET recovery_hash = ${await recoveryHash(code)} WHERE id = ${me.id}`;
+      return { recoveryCode: formatRecoveryCode(code) };
+    }
+    case 'logout': {
+      await requireAccount(me);
+      const removed = await db.sql`DELETE FROM player_tokens WHERE token_hash = ${tokenHash} AND player_id = ${me.id} RETURNING token_hash`;
+      // původní token zařízení, kde hráč začínal: nahradí se náhodným, který nikdo nezná (účet zůstává dostupný přihlášením)
+      if (!removed.length)
+        await db.sql`UPDATE players SET token_hash = ${await sha256(randomToken())} WHERE id = ${me.id} AND token_hash = ${tokenHash}`;
+      return { ok: true };
+    }
+    case 'logout-others': {
+      const row = await requireAccount(me);
+      await confirmPassword(row, body.password, tokenHash);
+      // upozornění pošle jen tomuto zařízení (když ho poslalo), ostatní odběry hráče zmizí
+      await revokeOtherSessions(me.id, tokenHash, endpoint);
+      return { ok: true };
+    }
+    default:
+      throw new HttpError(404, 'Neznámá akce.');
+  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1081,7 +1461,7 @@ async function countSignup(ip: string | undefined) {
   let count = 0;
   try {
     await ensureSignupTable();
-    const ipHash = await sha256(`signup:${ip}`);
+    const ipHash = await sha256(`signup:${ipKey(ip)}`);
     const [row] = await db.sql<{ count: number }>`
       INSERT INTO signup_usage (ip_hash, day, count) VALUES (${ipHash}, CURRENT_DATE, 1)
       ON CONFLICT (ip_hash, day) DO UPDATE SET count = signup_usage.count + 1
@@ -1349,6 +1729,10 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     return Response.json(await claimLinkCode(body.code), { status: 201 });
   }
 
+  // POST /api/account/login | recover – přihlášení na novém zařízení (bez tokenu)
+  if (parts[0] === 'account' && parts[1] === 'login' && method === 'POST') return Response.json(await accountLogin(body, context.ip));
+  if (parts[0] === 'account' && parts[1] === 'recover' && method === 'POST') return Response.json(await accountRecover(body, context.ip));
+
   // GET /api/push/key – veřejný klíč VAPID pro odběr upozornění
   if (parts[0] === 'push' && parts[1] === 'key' && method === 'GET') {
     return Response.json({ publicKey: (await vapid()).publicKey });
@@ -1356,8 +1740,14 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
 
   const me = await auth(req);
 
+  // GET /api/account | POST /api/account/register | password | recovery-code | logout | logout-others
+  if (parts[0] === 'account') {
+    const res = await accountAction(req, parts, body, me, context.ip);
+    return Response.json(res, { status: parts[1] === 'register' ? 201 : 200 });
+  }
+
   // POST /api/link – kód pro propojení dalšího zařízení
-  if (parts[0] === 'link' && !parts[1] && method === 'POST') return Response.json(await createLinkCode(me));
+  if (parts[0] === 'link' && !parts[1] && method === 'POST') return Response.json(await createLinkCode(me, body, await sha256(bearer(req))));
 
   // GET /api/sync?since=… | POST /api/sync {items}
   if (parts[0] === 'sync') {

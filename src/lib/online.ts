@@ -200,10 +200,12 @@ export function formatLeft(ms: number): string {
   return `${Math.max(1, min)} min`;
 }
 
-interface Identity {
+export interface Identity {
   id: string;
   name: string;
   token: string;
+  /** jméno účtu, když je zařízení přihlášené k účtu (jinak chybí) */
+  login?: string;
 }
 
 const KEY = 'sachmat.online';

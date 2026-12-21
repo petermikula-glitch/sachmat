@@ -2,6 +2,7 @@
   import { dumpAll, replaceAll, autoSnapshot, listSnapshots, restoreSnapshot, storageEstimate, type Snapshot } from '../lib/kv';
   import { checkAiCode } from '../lib/aicoach';
   import SyncCard from '../components/SyncCard.svelte';
+  import AccountCard from '../components/AccountCard.svelte';
   import PushCard from '../components/PushCard.svelte';
   import { isIOS } from '../lib/device';
   import { settings, saveSettings } from '../lib/store.svelte';
@@ -130,6 +131,8 @@
 
 <section class="settings">
   <h1>Nastavení</h1>
+
+  <AccountCard />
 
   <div class="card">
     <h2>Vzhled</h2>

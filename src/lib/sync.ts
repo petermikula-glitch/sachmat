@@ -90,14 +90,14 @@ function syncKeys(): string[] {
   return kv.keys().filter((k) => k.startsWith('sachmat.') && !EXCLUDED.has(k));
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const me = identity();
-  if (!me) throw new ApiError(401, 'Chybí identita zařízení.');
+/** `token`: identita, pod kterou synchronizace začala (ne ta, která je v zařízení zrovna teď). */
+async function call<T>(path: string, init: RequestInit = {}, token = identity()?.token): Promise<T> {
+  if (!token) throw new ApiError(401, 'Chybí identita zařízení.');
   let res: Response;
   try {
     res = await fetch(`/api/${path}`, {
       ...init,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${me.token}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     });
   } catch {
     throw new ApiError(0, 'Nejsi připojený k internetu.');
@@ -175,6 +175,14 @@ export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
   return b ?? a;
 }
 const isScalar = (x: Json): boolean => x === null || typeof x !== 'object';
+
+/** Stejná struktura jako `x`, ale všechna čísla 0 (pole prázdná) – základ pro sečtení celých hodnot. */
+export function zeroBase(x: Json): Json {
+  if (typeof x === 'number') return 0;
+  if (Array.isArray(x)) return [];
+  if (isObj(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, zeroBase(v)]));
+  return undefined;
+}
 
 /** Historie dokončených kol ze dvou zařízení: sjednocení podle času dokončení `at`, od nejstaršího, posledních `max`. */
 export function mergeRoundLog(a: Json, b: Json, max = 60): Json[] {
@@ -405,6 +413,8 @@ export function mergeValue(key: string, local: string, remote: string, base?: st
   } catch {
     c = undefined;
   }
+  // prázdný základ `{}` = „všechno přibylo od nuly“ (data jiného hráče přidaná do účtu): počítadla se sečtou celá
+  if (COUNTER_KEYS.has(key) && isObj(c) && !Object.keys(c).length) c = zeroBase(a);
   try {
     const merged = mergeParsed(key, a, b, c);
     return merged === undefined ? remote : JSON.stringify(merged);
@@ -600,6 +610,25 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
 
 let running: Promise<boolean> | null = null;
 let runningFull = false;
+/**
+ * Číslo „identity“ synchronizace: zvýší se při každé změně identity zařízení (přihlášení, odhlášení,
+ * propojení kódem). Synchronizace, která začala pod starou identitou, po návratu z každého požadavku
+ * skončí – nezapíše stažená data po smazání, nepřepíše nová metadata a neodešle data minulého hráče.
+ */
+let generation = 0;
+
+/**
+ * Před změnou identity zařízení: počká na běžící synchronizaci (nejdéle `maxMs`) a zneplatní ji.
+ * Co by po té době ještě doběhlo, už nic nezapíše (viz `generation`).
+ */
+export async function settleSync(maxMs = 10_000): Promise<void> {
+  const until = Date.now() + maxMs;
+  while (running && Date.now() < until) {
+    const left = until - Date.now();
+    await Promise.race([running.catch(() => false), new Promise((r) => setTimeout(r, left))]);
+  }
+  generation++;
+}
 
 /**
  * Úplná synchronizace: stáhne změny, sloučí je a odešle vlastní.
@@ -645,7 +674,11 @@ function readBases(): Record<string, string> {
 
 async function doSync(pull: boolean): Promise<boolean> {
   const m = meta();
-  if (!m.enabled || !identity()) return false;
+  const token = identity()?.token;
+  if (!m.enabled || !token) return false;
+  const gen = generation;
+  /** identita se mezitím nezměnila (jinak skončit a nic nezapisovat) */
+  const alive = () => gen === generation;
   let changedLocal = false;
   // základy počítadel: verze, kterou server naposledy potvrdil nebo poslal
   const bases = readBases();
@@ -724,11 +757,16 @@ async function doSync(pull: boolean): Promise<boolean> {
     const first = items.slice(0, BATCH);
     rest = items.slice(BATCH);
     const since = m.lastPull ?? '';
-    const r = await call<PushResult & { serverTime?: string; pulled?: PulledItem[] }>('sync', {
-      method: 'POST',
-      // `since` = společný požadavek (stažení + odeslání); `base` pro starší server, který ho nezná
-      body: JSON.stringify({ items: first, since, base: m.lastPull }),
-    });
+    const r = await call<PushResult & { serverTime?: string; pulled?: PulledItem[] }>(
+      'sync',
+      {
+        method: 'POST',
+        // `since` = společný požadavek (stažení + odeslání); `base` pro starší server, který ho nezná
+        body: JSON.stringify({ items: first, since, base: m.lastPull }),
+      },
+      token,
+    );
+    if (!alive()) return false;
     let serverTime: string;
     if (typeof r.serverTime === 'string') {
       // Stažené hodnoty server četl před naším zápisem → posuzují se proti stavu před odesláním
@@ -739,7 +777,8 @@ async function doSync(pull: boolean): Promise<boolean> {
     } else {
       // starší server společný požadavek nezná (jen uloží, co nekoliduje) → stáhneme zvlášť a zbytek odešleme znovu
       applySaved(first, r);
-      const p = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(since)}`);
+      const p = await call<{ serverTime: string; items: PulledItem[] }>(`sync?since=${encodeURIComponent(since)}`, {}, token);
+      if (!alive()) return false;
       applyPulled(p.items);
       serverTime = p.serverTime;
       rest = [...first.filter((it) => !r.saved.includes(it.key)), ...rest];
@@ -756,11 +795,17 @@ async function doSync(pull: boolean): Promise<boolean> {
 
   for (let i = 0; i < rest.length; i += BATCH) {
     const batch = rest.slice(i, i + BATCH);
-    const r = await call<PushResult>('sync', {
-      method: 'POST',
-      // `base` u položky: verze klíče, kterou zařízení zná; `base` celkově: pro starší server
-      body: JSON.stringify({ items: batch, base: m.lastPull }),
-    });
+    if (!alive()) return false;
+    const r = await call<PushResult>(
+      'sync',
+      {
+        method: 'POST',
+        // `base` u položky: verze klíče, kterou zařízení zná; `base` celkově: pro starší server
+        body: JSON.stringify({ items: batch, base: m.lastPull }),
+      },
+      token,
+    );
+    if (!alive()) return false;
     applySaved(batch, r);
   }
   m.skipped = skipped;
@@ -768,6 +813,74 @@ async function doSync(pull: boolean): Promise<boolean> {
   saveBases();
   saveMeta(m);
   return changedLocal;
+}
+
+/**
+ * Klíče, jejichž změny ještě nejsou na serveru (porovnání s otisky z poslední synchronizace).
+ * Prázdné pole = všechno je odeslané. Při vypnuté synchronizaci jsou neodeslaná všechna data.
+ */
+export function unsyncedKeys(): string[] {
+  const m = meta();
+  return syncKeys().filter((k) => {
+    const v = kv.getItem(k);
+    return v !== null && (!m.enabled || hash(v) !== m.hashes[k]);
+  });
+}
+
+/** Přihlášené zařízení má synchronizaci vždy zapnutou (data účtu mají být všude aktuální). */
+export function ensureAccountSync() {
+  if (!identity()?.login) return;
+  const m = meta();
+  if (m.enabled) return;
+  saveMeta({ ...m, enabled: true });
+}
+
+/** Volby jen pro toto zařízení, které se při „nahradit daty z účtu“ nemažou. */
+const DEVICE_ONLY = new Set(['sachmat.build', 'sachmat.installHint', 'sachmat.pushOff', 'sachmat.seenVersion']);
+
+/**
+ * Přihlásí toto zařízení k účtu: převezme identitu, zapne synchronizaci a stáhne data účtu.
+ * `replace` = místní data se nejdřív smažou (kromě voleb tohoto zařízení), `merge` = sloučí se s účtem.
+ * - Stejný hráč (zařízení odhlášené odjinud, propojené kódem): otisky i základy počítadel platí dál,
+ *   takže se sloučí jen to, co se tady od poslední synchronizace změnilo.
+ * - Data jiného hráče (`merge`): počítadla se k účtu přičtou celá (základ `{}`), ostatní se sloučí.
+ * Vrací, jestli se stažení povedlo (jinak se dotáhne při dalším spuštění).
+ */
+export async function adoptAccount(
+  session: { id: string; name: string; login: string; token: string },
+  mode: 'merge' | 'replace',
+): Promise<boolean> {
+  // rozběhnutá synchronizace patří ke staré identitě: doběhnout (nebo ji zneplatnit) dřív, než se cokoli změní
+  await settleSync();
+  const same = identity()?.id === session.id;
+  if (mode === 'replace') for (const k of kv.keys()) if (k.startsWith('sachmat.') && !DEVICE_ONLY.has(k)) kv.removeItem(k);
+  kv.setItem('sachmat.online', JSON.stringify({ id: session.id, name: session.name, token: session.token, login: session.login }));
+  if (mode === 'merge' && same) {
+    saveMeta({ ...meta(), enabled: true });
+  } else {
+    // základy počítadel patřily jinému hráči; přidávaná data se k účtu přičtou od nuly
+    if (mode === 'merge') {
+      const zero: Record<string, string> = {};
+      for (const k of syncKeys()) if (COUNTER_KEYS.has(k)) zero[k] = '{}';
+      kv.setItem(BASES, JSON.stringify(zero));
+    } else kv.removeItem(BASES);
+    // prázdné otisky = místní data se berou jako změněná a sloučí se s daty účtu
+    saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });
+  }
+  let ok = true;
+  try {
+    await syncNow();
+  } catch {
+    ok = false;
+  }
+  // nastavení přišlo s účtem; úvodní průvodce se na přihlášeném zařízení už neukazuje
+  try {
+    const st = JSON.parse(kv.getItem('sachmat.settings') ?? '{}');
+    if (!st.onboarded) kv.setItem('sachmat.settings', JSON.stringify({ ...st, onboarded: true }));
+  } catch {
+    kv.setItem('sachmat.settings', JSON.stringify({ onboarded: true }));
+  }
+  return ok;
 }
 
 /** Zapne synchronizaci na tomto zařízení (případně založí identitu) a odešle data. */
@@ -786,9 +899,10 @@ export function disableSync() {
   saveMeta({ ...EMPTY, hashes: {}, bases: {}, skipped: [] });
 }
 
-export async function createLinkCode(): Promise<{ code: string; expiresAt: string }> {
+/** Kód pro propojení dalšího zařízení; hráč s účtem musí zadat heslo. */
+export async function createLinkCode(password?: string): Promise<{ code: string; expiresAt: string }> {
   await enableSync();
-  return call('link', { method: 'POST' });
+  return call('link', { method: 'POST', body: JSON.stringify(password ? { password } : {}) });
 }
 
 /**
@@ -808,6 +922,7 @@ export async function claimLinkCode(code: string): Promise<void> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
+  await settleSync();
   kv.setItem('sachmat.online', JSON.stringify({ id: data.id, name: data.name, token: data.token }));
   // prázdné otisky = všechna místní data se berou jako změněná a sloučí se s daty z druhého zařízení
   saveMeta({ ...EMPTY, enabled: true, hashes: {}, bases: {}, skipped: [] });

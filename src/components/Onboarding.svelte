@@ -3,6 +3,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import { settings, saveSettings, stats, saveStats, go } from '../lib/store.svelte';
   import { modal } from '../lib/modal';
+  import LoginPanel from './account/LoginPanel.svelte';
 
   const LEVELS = [
     { label: 'Učím se', sub: 'Znám pravidla, hraju málo', level: 1, rating: 800 },
@@ -36,6 +37,8 @@
 
   let step = $state(0);
   let level = $state<number | null>(null);
+  /** „Už mám účet“: přihlášení místo průvodce (nastavení i postup přijdou s účtem) */
+  let loggingIn = $state(false);
 
   function finish() {
     if (level !== null) {
@@ -60,7 +63,12 @@
 
 <div class="overlay ob" role="dialog" aria-modal="true" aria-labelledby="ob-h" use:modal>
   <div class="card box">
-    {#if step === 0}
+    {#if loggingIn}
+      <h2 id="ob-h">Přihlášení k účtu</h2>
+      <p>Přihlas se jménem a heslem, které sis zvolil na jiném zařízení. Načtou se tvoje data a nastavení.</p>
+      <LoginPanel idPrefix="ob-li" />
+      <button class="link" onclick={() => (loggingIn = false)}>← Zpět na úvod</button>
+    {:else if step === 0}
       <h2 id="ob-h">Vítej v Šachmatu!</h2>
       <p>Tvůj osobní šachový trenér. Pomůže ti méně přehlížet, lépe počítat a rozumět plánům.</p>
       <p><strong>Jak silně hraješ?</strong> Podle toho nastavím soupeře a úlohy.</p>
@@ -76,6 +84,7 @@
         <button class="primary" onclick={() => (step = 1)}>Pokračovat</button>
         <button class="link" onclick={finish}>Přeskočit</button>
       </div>
+      <p class="account-link"><button class="link" onclick={() => (loggingIn = true)}>Už mám účet – přihlásit se</button></p>
     {:else}
       {@const s = STEPS[step - 1]}
       <div class="ico"><Icon name={s.icon} size={40} /></div>
@@ -106,6 +115,8 @@
     max-width: 28rem;
     width: 100%;
     display: grid;
+    /* široký obsah (formulář přihlášení) nesmí rozšířit sloupec přes okraj */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
     max-height: 90dvh;
     overflow-y: auto;
@@ -155,5 +166,9 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .account-link {
+    border-top: 1px solid var(--line);
+    padding-top: 0.4rem;
   }
 </style>
