@@ -2,6 +2,7 @@
   // Měsíční zpráva o pokroku (#/profil/mesic/2026-12): měsíc proti předchozímu, chyby, cvičení, co pomáhá,
   // co zůstává nejslabší a doporučení na další měsíc. Počítá se v zařízení, funguje offline.
   import { today, go } from '../lib/store.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import { KIND_INFO } from '../lib/coach';
   import { availableMonths, monthReportFor } from '../lib/coachProgress.svelte';
   import { markMonthSeen } from '../lib/usage.svelte';
@@ -53,6 +54,7 @@
 <a class="back" href="#/profil">← Profil</a>
 <section class="month">
   <header class="head">
+    <Illustration name="mesicni-zprava" size={96} decorative />
     <h1>Měsíční zpráva</h1>
     <label class="pick">
       <span class="muted small">Měsíc</span>
@@ -172,15 +174,24 @@
     max-width: 44rem;
     margin: 0 auto;
   }
+  /* ilustrace vlevo, vpravo pod sebou nadpis a výběr měsíce – záhlaví není vyšší než obrázek */
   .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.9rem;
+    row-gap: 0.3rem;
+  }
+  .head :global(.ilu) {
+    grid-row: span 2;
   }
   .head h1 {
     margin: 0;
+    align-self: end;
+  }
+  .head .pick {
+    align-self: start;
+    justify-self: start;
   }
   .pick {
     display: grid;

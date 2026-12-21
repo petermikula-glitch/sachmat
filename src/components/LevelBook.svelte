@@ -11,6 +11,7 @@
   import { levelInput } from '../lib/profileData.svelte';
   import { engine } from '../lib/engine';
   import { winPct } from '../lib/chessutil';
+  import Illustration from './Illustration.svelte';
 
   interface Props {
     rep: Repertoire;
@@ -115,10 +116,13 @@
   {#if status === 'loading'}
     <p class="muted" role="status">Načítám statistiku partií…</p>
   {:else if status === 'offline'}
-    <div class="card" role="status">
-      <strong>Statistiku se nepodařilo stáhnout.</strong>
-      <p class="muted small">Nejspíš jsi bez připojení. Statistika se stahuje až při prvním otevření, pak už funguje i offline.</p>
-      <button class="primary" onclick={() => attempt++}>Zkusit znovu</button>
+    <div class="card offline" role="status">
+      <Illustration name="offline" size={80} decorative />
+      <div>
+        <strong>Statistiku se nepodařilo stáhnout.</strong>
+        <p class="muted small">Nejspíš jsi bez připojení. Statistika se stahuje až při prvním otevření, pak už funguje i offline.</p>
+        <button class="primary" onclick={() => attempt++}>Zkusit znovu</button>
+      </div>
     </div>
   {:else}
     {#each data as d (d.side)}
@@ -195,6 +199,14 @@
 </section>
 
 <style>
+  .offline {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .offline p {
+    margin: 0.2rem 0 0.5rem;
+  }
   .level {
     display: grid;
     gap: 0.6rem;

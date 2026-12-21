@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import { go, settings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { tiltTrigger, TILT_ONLINE_NOTE } from '../lib/tilt';
@@ -22,6 +23,8 @@
   /** kdy byl zobrazený stav naposledy potvrzený serverem (null = čerstvý) */
   let staleSince = $state<number | null>(cached?.at ?? null);
   let error = $state('');
+  /** poslední načtení selhalo, protože zařízení není připojené (ne chyba serveru) */
+  let offline = $state(false);
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
   let newLimit = $state<number | null>(Number(localStorage.getItem('sachmat.moveLimit')) || null);
@@ -63,6 +66,7 @@
       games = await api.myGames();
       updateBadge(games);
       error = '';
+      offline = false;
       staleSince = null;
       saveCache();
       api
@@ -78,7 +82,9 @@
         })
         .catch(() => {});
     } catch (e) {
-      error = (e as Error).message;
+      offline = e instanceof ApiError && e.status === 0;
+      // bez připojení místo červené hlášky klidný stav (níž); ostatní chyby zůstávají vidět
+      error = offline ? '' : (e as Error).message;
     }
     loading = false;
   }
@@ -244,6 +250,17 @@
       <button class="link" onclick={() => (editName = true)}>změnit</button>
       {#if meRating}· rating <strong>{meRating.rating}</strong>{#if meRating.ratedGames < 10}<span class="small">?</span>{/if}{/if}
     </p>
+    {#if offline}
+      <div class="card offline-card" role="status">
+        <Illustration name="offline" size={96} alt="Pěšec pod deštníkem na šachovnici, kolem padají kapky" />
+        <span>
+          <strong>Jsi bez připojení</strong>
+          <span class="muted small">
+            Online partie potřebují internet. {games.length ? 'Ukazuji poslední uložený stav. ' : ''}Až se připojíš, načtu je znovu sám.
+          </span>
+        </span>
+      </div>
+    {/if}
     {#if tiltNote}
       <p class="muted small tilt-note" role="note">☕ {TILT_ONLINE_NOTE} <a href="#/trenink/chyby">Moje chyby →</a></p>
     {/if}
@@ -586,6 +603,15 @@
   }
   .err {
     color: var(--bad);
+  }
+  .offline-card {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .offline-card > span {
+    display: grid;
+    gap: 0.2rem;
   }
   .row {
     display: flex;
