@@ -6,6 +6,9 @@ import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
 import { mergeSyncedArchive } from './archivesync';
 import { mergeReplays } from './replay';
+import { mergeGate, type GateState } from './tilt';
+import { mergeResults as mergeMasterPlans } from './masterPlanResults';
+import { mergeDefend } from './defend';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -137,8 +140,14 @@ export const COUNTER_KEYS = new Set([
   'sachmat.kindDays',
   'sachmat.jetu',
   'sachmat.fullline',
+  'sachmat.lineCalc',
+  'sachmat.defend',
   'sachmat.changed',
+  'sachmat.scan',
+  'sachmat.lineend',
   'sachmat.themeDays',
+  'sachmat.precheck',
+  'sachmat.tiltStats',
 ]);
 /** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
 const NOT_COUNTER = /best|rating|streak|record|max/i;
@@ -160,7 +169,18 @@ export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
     for (const k of Object.keys(b)) out[k] = k in a ? sumMerge(a[k], b[k], bs[k], `${path}.${k}`) : b[k];
     return out;
   }
+  // text a jiné hodnoty, které nejsou počítadla (např. naposledy zvolený režim): platí strana, která se od
+  // základu změnila – přednost má změna tady; když se tady nic nezměnilo, platí verze z jiného zařízení
+  if (base !== undefined && isScalar(a) && isScalar(base) && a !== undefined && a !== base) return a;
   return b ?? a;
+}
+const isScalar = (x: Json): boolean => x === null || typeof x !== 'object';
+
+/** Historie dokončených kol ze dvou zařízení: sjednocení podle času dokončení `at`, od nejstaršího, posledních `max`. */
+export function mergeRoundLog(a: Json, b: Json, max = 60): Json[] {
+  const byAt = new Map<string, Json>();
+  for (const r of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) if (isObj(r) && typeof r.at === 'string') byAt.set(r.at, r);
+  return [...byAt.values()].sort((x, y) => str((x as Obj).at).localeCompare(str((y as Obj).at))).slice(-max);
 }
 
 function mergeByKey(a: Json, b: Json, pick: (x: Json, y: Json) => Json): Json {
@@ -433,6 +453,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.plans':
       // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
       return mergeByKey(a, b, (x, y) => x === true || y === true);
+    case 'sachmat.masterPlans':
+      // Najdi plán: id → pokusy a vyřešení; víc pokusů a „vyřešeno“ z kteréhokoli zařízení
+      return isObj(a) && isObj(b) ? (mergeMasterPlans(a, b) as Json) : undefined;
     case 'sachmat.guess':
       return mergeGuess(a, b);
     case 'sachmat.woodpecker':
@@ -525,8 +548,23 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.changed':
     case 'sachmat.jetu':
     case 'sachmat.fullline':
+    case 'sachmat.lineCalc':
     case 'sachmat.themeDays':
+    case 'sachmat.precheck':
+    case 'sachmat.tiltStats':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
+    case 'sachmat.scan':
+    case 'sachmat.lineend': {
+      // „Rychlý sken“ a „Jak to skončí?“: součty se sečtou, rekordy platí vyšší, historie kol se sjednotí
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const merged = counters(a, b) as Obj;
+      merged.log = mergeRoundLog(a.log, b.log);
+      if (Array.isArray(merged.seen)) merged.seen = merged.seen.slice(-300);
+      return merged;
+    }
+    case 'sachmat.tiltGate':
+      // brána po prohře: platí pozdější vyřešení; rozdělaná brána zůstane, jen když patří k novější partii
+      return isObj(a) && isObj(b) ? mergeGate(a as unknown as GateState, b as unknown as GateState) : undefined;
     case 'sachmat.rules':
       // moje zásady: platí později upravený výběr
       return isObj(a) && isObj(b) ? (str(b.at) > str(a.at) ? b : a) : undefined;
@@ -546,6 +584,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       const cur = current && past.has(str(current.start)) ? null : current;
       return { current: cur, at: [str(a.at), str(b.at)].sort().at(-1) ?? '', past: [...past.values()].sort((x, y) => str((x as Obj).start).localeCompare(str((y as Obj).start))).slice(-12) };
     }
+    case 'sachmat.defend':
+      // „Ubraň horší pozici“: počty pokusů se sečtou, pokusy a viděné pozice se sjednotí (viz defend.ts)
+      return mergeDefend(a, b, base);
     case 'sachmat.replays':
       // „Přehraj si zlom znovu“: pokusy u každého momentu se sečtou (viz replay.ts)
       return mergeReplays(a, b, base);

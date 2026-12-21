@@ -5,8 +5,12 @@
 import { test, expect, seed, open, ls, state, text, game, boardReady, boardInView, clickMove, squareCenter, pieceAt, arrows, flipped, waitForMoves, waitForResult, START_FEN } from './helpers';
 import type { Page } from '@playwright/test';
 
-/** rady ve feedu pod šachovnicí (bez vyskakovacích oken), strážce a otázky vypnuté – každý test si zapne, co zkouší */
-const QUIET = { onboarded: true, color: 'w', coachPopup: false, guard: 'off', askWhy: false, threatPrompt: false, reflect: false };
+/**
+ * rady ve feedu pod šachovnicí (bez vyskakovacích oken), strážce a otázky vypnuté – každý test si zapne, co zkouší;
+ * brána „nejdřív krátký rozbor“ po prohře taky (zkouší ji precheck-tilt.spec.ts) – jinak by nová partie hned po vzdání
+ * začala až po dvou pozicích
+ */
+const QUIET = { onboarded: true, color: 'w', coachPopup: false, guard: 'off', askWhy: false, threatPrompt: false, reflect: false, tiltGate: false };
 
 const saved = (moves: string[], extra: Record<string, unknown> = {}) => ({
   startFen: START_FEN, moves, myColor: 'w', level: 2, reviews: moves.map(() => null), result: null, tips: [], counted: false, mode: 'coach', style: 'engine',

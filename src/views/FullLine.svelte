@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { Chess, type Square } from 'chess.js';
+  import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import LineEntry from '../components/LineEntry.svelte';
   import { keepAwake, haptic } from '../lib/device';
   import { loadPuzzles, type Puzzle } from '../content/puzzles';
   import { THEME, mainTheme } from '../content/themes';
@@ -16,6 +17,7 @@
     FULLLINE_ROUNDS,
     FULLLINE_SEEN,
     addFullLineRound,
+    canExtend,
     checkLine,
     fullLineAdvice,
     lineFens,
@@ -64,14 +66,7 @@
   const enteredTokens = $derived(task ? (lineTokens(task.fen, entered) ?? []) : []);
   const solutionTokens = $derived(task ? (lineTokens(task.fen, task.moves) ?? []) : []);
   /** dá se ještě táhnout? (partie neskončila a varianta není plná) */
-  const canAdd = $derived.by(() => {
-    if (phase !== 'enter' || entered.length >= FULLLINE_MAX_INPUT) return false;
-    try {
-      return !new Chess(fen).isGameOver();
-    } catch {
-      return false;
-    }
-  });
+  const canAdd = $derived(phase === 'enter' && !!task && canExtend(task.fen, entered, FULLLINE_MAX_INPUT));
   // zadávají se tahy obou stran: táhnout smí vždy ta, která je v pozici na tahu
   const movable = $derived<'white' | 'black' | 'none'>(canAdd ? (fen.split(' ')[1] === 'b' ? 'black' : 'white') : 'none');
   const perfect = $derived(results.filter((r) => r.check.ok).length);
@@ -161,15 +156,10 @@
     capture ? sound.capture() : sound.move();
   }
 
-  function undo() {
-    if (phase !== 'enter' || !entered.length) return;
-    entered = entered.slice(0, -1);
-    syncBoard();
-  }
-
-  function clearLine() {
+  /** změna varianty z panelu zadávání (zpět o tah, znovu, tahy napsané textem) */
+  function setLine(next: string[]) {
     if (phase !== 'enter') return;
-    entered = [];
+    entered = next;
     syncBoard();
   }
 
@@ -293,27 +283,7 @@
           Hraješ <strong>{me === 'w' ? 'bílými' : 'černými'}</strong>{#if preSan}, soupeř zahrál <strong>{preSan}</strong>{/if}.
           Najdi kombinaci a zahraj ji celou – své tahy i odpovědi soupeře.
         </p>
-        <p class="moves line" aria-label="Zadaná varianta">
-          {#each enteredTokens as t}
-            <span class="ply">
-              {#if t.num}<span class="num">{t.num}</span>{/if}
-              <span>{t.san}</span>
-            </span>
-          {:else}
-            <span class="muted empty">Zatím žádný tah.</span>
-          {/each}
-        </p>
-        <p class="muted small">
-          {#if canAdd}
-            Teď zadáváš: <strong>{entered.length % 2 === 0 ? 'svůj tah' : 'odpověď soupeře'}</strong>.
-          {:else}
-            Dál už zadávat nejde – variantu zkontroluj, nebo se vrať o tah.
-          {/if}
-        </p>
-        <div class="choices">
-          <button disabled={!entered.length} onclick={undo}>← Zpět o tah</button>
-          <button disabled={!entered.length} onclick={clearLine}>Začít znovu</button>
-        </div>
+        <LineEntry fen={task.fen} {entered} onchange={setLine} />
         <button class="primary wide" disabled={!entered.length} onclick={submit}>Hotovo – zkontrolovat</button>
         {#if !entered.length}<button class="link" onclick={submit}>Nevím – ukázat řešení</button>{/if}
         <p class="muted small note">
@@ -404,13 +374,6 @@
   p {
     margin: 0 0 0.6rem;
   }
-  .choices {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-  }
-  .choices button,
   .wide {
     min-height: 48px;
   }
@@ -433,10 +396,6 @@
     flex-wrap: wrap;
     gap: 0.15rem 0.6rem;
     min-height: 1.8rem;
-  }
-  .empty {
-    font-size: 1rem;
-    font-weight: 400;
   }
   .ply {
     white-space: nowrap;

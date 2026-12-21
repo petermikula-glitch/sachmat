@@ -4,13 +4,20 @@
   import WeekReport from '../components/WeekReport.svelte';
   import WeekCard from '../components/WeekCard.svelte';
   import TeacherCards from '../components/TeacherCards.svelte';
+  import StructuresCard from '../components/StructuresCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { fastShare, FAST_MS } from '../lib/tempo';
   import { critSummary, critSummaryText } from '../lib/critical';
+  import { precheckSummary } from '../lib/precheck';
+  import { tiltSummary } from '../lib/tilt';
+  import { precheckStats, tiltStats } from '../lib/attention.svelte';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { estimateRating, tierOf, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
+  import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
+  import { defendSummary } from '../lib/defend';
 
   snapshotProfile();
 
@@ -150,6 +157,31 @@
         </p>
       {/if}
     {/if}
+    {#if precheckSummary(precheckStats)}
+      <p class="haste precheck">
+        <span aria-hidden="true">🔍</span>
+        <span><strong>Kontrola před tahem.</strong> {precheckSummary(precheckStats)}</span>
+      </p>
+    {/if}
+    {#if tiltSummary(tiltStats)}
+      <p class="haste tilt">
+        <span aria-hidden="true">☕</span>
+        <span><strong>Krátký rozbor po prohře.</strong> {tiltSummary(tiltStats)}</span>
+      </p>
+    {/if}
+    {#if lineCalcStats.total}
+      <!-- úlohy se zapsanou celou variantou: kolik výpočtů sedělo a kde se nejčastěji rozcházejí -->
+      <p class="haste calc">
+        <span aria-hidden="true">✎</span>
+        <span><strong>Propočet celé varianty.</strong> {lineCalcLine(lineCalcStats)}. {lineCalcSummary(lineCalcStats).advice}</span>
+      </p>
+    {/if}
+    {#if defendStats.tries}
+      <p class="haste defend">
+        <span aria-hidden="true">🛡</span>
+        <span><strong>Obrana horších pozic:</strong> {defendSummary(defendStats)}. <a href="#/trenink/obrana">Trénovat</a></span>
+      </p>
+    {/if}
     {#if logKeys.length >= 3}
       <h3>Odhad síly po týdnech</h3>
       <MiniChart values={logKeys.map((k) => profileLog[k].r)} labels={logKeys.map(fmt)} title="Odhad síly po týdnech" />
@@ -218,6 +250,8 @@
   {/if}
 
   <TeacherCards />
+
+  <StructuresCard />
 
   <div class="card">
     <h2>V číslech</h2>

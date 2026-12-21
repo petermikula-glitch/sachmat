@@ -53,6 +53,7 @@
     Glossary: () => import('./views/Glossary.svelte'),
     Evaluation: () => import('./views/Evaluation.svelte'),
     Technique: () => import('./views/Technique.svelte'),
+    Defend: () => import('./views/Defend.svelte'),
     GuessMove: () => import('./views/GuessMove.svelte'),
     Woodpecker: () => import('./views/Woodpecker.svelte'),
     Course: () => import('./views/Course.svelte'),
@@ -63,8 +64,12 @@
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
     FullLine: () => import('./views/FullLine.svelte'),
+    ScanDrill: () => import('./views/ScanDrill.svelte'),
+    LineEnd: () => import('./views/LineEnd.svelte'),
     Rules: () => import('./views/Rules.svelte'),
     Replay: () => import('./views/Replay.svelte'),
+    MasterPlans: () => import('./views/MasterPlans.svelte'),
+    Structures: () => import('./views/Structures.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
@@ -119,6 +124,10 @@
           <Lazy load={V.TacticOrNot} />
         {:else if parts[1] === 'propocet' && parts[2] === 'varianta'}
           <Lazy load={V.FullLine} />
+        {:else if parts[1] === 'propocet' && parts[2] === 'konec'}
+          <Lazy load={V.LineEnd} />
+        {:else if parts[1] === 'sken'}
+          <Lazy load={V.ScanDrill} />
         {:else if parts[1] === 'propocet'}
           {#key parts[2]}<Lazy load={V.Drills} props={{ type: parts[2] }} />{/key}
         {:else if parts[1] === 'bourka'}
@@ -127,6 +136,10 @@
           <Lazy load={V.PlanPuzzles} props={{ theme: parts[2] }} />
         {:else if parts[1] === 'typicke'}
           <Lazy load={V.Typical} />
+        {:else if parts[1] === 'najdi-plan'}
+          {#key parts[2]}<Lazy load={V.MasterPlans} props={{ structure: parts[2] }} />{/key}
+        {:else if parts[1] === 'struktury'}
+          <Lazy load={V.Structures} />
         {:else if parts[1] === 'repertoar'}
           {#key parts[2]}<Lazy load={V.OpeningTrainer} props={{ id: parts[2] }} />{/key}
         {:else if parts[1] === 'editor'}
@@ -135,6 +148,8 @@
           <Lazy load={V.Evaluation} />
         {:else if parts[1] === 'technika'}
           <Lazy load={V.Technique} />
+        {:else if parts[1] === 'obrana'}
+          <Lazy load={V.Defend} />
         {:else if parts[1] === 'hadej'}
           {#key parts[2]}<Lazy load={V.GuessMove} props={{ id: parts[2] }} />{/key}
         {:else if parts[1] === 'zmena'}

@@ -4,7 +4,10 @@
   import { ENDGAMES } from '../content/endgames';
   import Icon, { type IconName } from '../components/Icon.svelte';
   import { woodpecker } from '../lib/drills.svelte';
-  import { jetuStats, fullLineStats } from '../lib/linedrills.svelte';
+  import { jetuStats, fullLineStats, scanStats, lineEndStats, defendStats } from '../lib/linedrills.svelte';
+  import { LINEEND_ROUNDS } from '../lib/lineend';
+  import { SCAN_ROUNDS } from '../lib/scan';
+  import { defendSummary } from '../lib/defend';
   import { JETU_ROUNDS } from '../lib/tacticornot';
   import { FULLLINE_ROUNDS } from '../lib/fullline';
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
@@ -24,6 +27,9 @@
   const weak = $derived(weakestTheme(themeStats));
   /** koncovky nalezené ve vlastních partiích, které hráč ještě nezkusil */
   const ownNew = $derived(own.items.filter((e) => e.tries === 0).length);
+
+  /** nejlepší kolo „Rychlého skenu“ v jakémkoli režimu a čase */
+  const scanBest = () => Math.max(0, ...Object.values(scanStats.best ?? {}));
 
   interface Tile {
     href: string;
@@ -52,6 +58,7 @@
         { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
         { href: '#/trenink/jetu', icon: 'bolt', title: 'Je tu vůbec něco?', sub: jetuStats.best ? `rekord ${jetuStats.best}/${JETU_ROUNDS}` : 'kombinace, nebo klid?' },
         { href: '#/trenink/zmena', icon: 'eye', title: 'Co se změnilo?', sub: 'po tahu soupeře' },
+        { href: '#/trenink/sken', icon: 'clock', title: 'Rychlý sken', sub: scanBest() ? `rekord ${scanBest()}/${SCAN_ROUNDS}` : 'co visí? pár sekund na pozici' },
       ],
     },
     {
@@ -67,6 +74,7 @@
           sub: weak ? `slabší téma: ${weak.label.split(':')[0].toLowerCase()}` : `${PUZZLE_TOTAL_TEXT} · ${stats.puzzleRating}`,
         },
         { href: '#/trenink/propocet/varianta', icon: 'check', title: 'Varianta naráz', sub: fullLineStats.best ? `rekord ${fullLineStats.best}/${FULLLINE_ROUNDS}` : 'celý propočet bez nápovědy' },
+        { href: '#/trenink/propocet/konec', icon: 'scale', title: 'Jak to skončí?', sub: lineEndStats.best ? `rekord ${lineEndStats.best}/${LINEEND_ROUNDS}` : 'konec varianty v hlavě' },
         { href: '#/trenink/propocet', icon: 'brain', title: 'Propočet', sub: 'naslepo, kandidáti, bilance' },
         { href: '#/trenink/bourka', icon: 'clock', title: 'Bouřka úloh', sub: stats.stormBest ? `rekord ${stats.stormBest}` : '3 minuty naplno' },
         { href: '#/trenink/datel', icon: 'repeat', title: 'Woodpecker', sub: woodpecker.set ? `cyklus ${woodpecker.set.cycles.length || 1}` : 'sada dokola' },
@@ -85,6 +93,7 @@
           sub: !course.diagnosis ? 'začni vstupním testem' : curLesson ? `lekce ${coursePassed + 1} z ${LESSONS.length}` : `${coursePassed} / ${LESSONS.length} lekcí`,
         },
         { href: '#/trenink/plany', icon: 'list', title: 'Nejlepší plán', sub: 'strategické úlohy' },
+        { href: '#/trenink/najdi-plan', icon: 'map', title: 'Najdi plán', sub: 'z mistrovských partií' },
         { href: '#/trenink/hodnoceni', icon: 'scale', title: 'Hodnocení pozice', sub: 'kdo stojí lépe?' },
         { href: '#/trenink/typicke', icon: 'compass', title: 'Typické pozice', sub: 'hraj s plánem' },
         { href: '#/trenink/hadej', icon: 'star', title: 'Hádej tah', sub: 'slavné partie' },
@@ -99,6 +108,7 @@
         { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
         { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: ownNew ? `${ownNew} z tvých partií · ${egSolved}/${ENDGAMES.length}` : `zvládnuto ${egSolved}/${ENDGAMES.length}` },
         { href: '#/trenink/technika', icon: 'trophy', title: 'Technika', sub: 'dotáhni výhru' },
+        { href: '#/trenink/obrana', icon: 'shield', title: 'Ubraň horší pozici', sub: defendStats.tries ? defendSummary(defendStats) : 'vydrž proti enginu' },
       ],
     },
   ];
@@ -117,6 +127,7 @@
     { href: '#/trenink/import', icon: 'upload', title: 'Přidat partii', sub: 'z Lichess, Chess.com nebo vlastní zápis' },
     { href: '#/trenink/zasady', icon: 'list', title: 'Moje zásady', sub: rules.active.length ? `${rules.active.length} vybrané – připomenou se před partií` : 'tři pravidla na každou partii' },
     { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
+    { href: '#/trenink/struktury', icon: 'compass', title: 'Moje typické pozice', sub: 'pěšcové struktury z tvých partií' },
     { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy a slabiny' },
     { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'rozbor motorem' },
   ];

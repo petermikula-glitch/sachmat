@@ -213,7 +213,7 @@
         <li>Když vedeš: vyměňuj figury (ne pěšce), aktivuj krále, nespěchej a nedej soupeři protihru.</li>
         <li>Když se bráníš: hledej aktivitu, vyměňuj pěšce, drž věž za volným pěšcem, znej remízové pozice.</li>
       </ul>
-      <span class="muted small">Teorie: kapitola <a href="#/knizka/koncovky">Koncovky</a>.</span>
+      <span class="muted small">Teorie: kapitola <a href="#/knizka/koncovky">Koncovky</a>. Zřetelně horší pozici (−1 až −2,5) zkus ubránit v cvičení <a href="#/trenink/obrana">Ubraň horší pozici</a>.</span>
     </aside>
   </section>
 {:else}

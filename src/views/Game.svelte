@@ -28,7 +28,7 @@
     type MoveReview,
     type Arrow,
   } from '../lib/coach';
-  import { nullMoveFen, parseUci, tryMove, winPct } from '../lib/chessutil';
+  import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
@@ -45,6 +45,40 @@
   import { addMistakes } from '../lib/training.svelte';
   import { hastyNudge } from '../lib/tempo';
   import { isCritical, critSignalNeeded, type PrevMove } from '../lib/critical';
+  import PrecheckPanel from '../components/PrecheckPanel.svelte';
+  import TiltGate from '../components/TiltGate.svelte';
+  import {
+    precheckEnabled,
+    precheckDue,
+    logPrecheck,
+    judgeGuess,
+    isDanger,
+    precheckResult,
+    precheckAdvice,
+    threatLines,
+    replaysRejected,
+    type PrecheckResult,
+    type RejectedMove,
+  } from '../lib/precheck';
+  import {
+    tiltTrigger,
+    tiltReason,
+    tiltGamesOf,
+    isScreenGame,
+    gateRestorable,
+    gamePositions,
+    pickGatePositions,
+    pickGeneral,
+    TILT_PUZZLES,
+    type TiltGame,
+    type GateState,
+  } from '../lib/tilt';
+  import { recordPrecheck, gate, saveGate, closeGate, bumpTilt } from '../lib/attention.svelte';
+  import { currentHelpLevel } from '../lib/teacher.svelte';
+  import { MAX_HELP } from '../lib/teacher';
+  import { loadBasePuzzles } from '../content/puzzles';
+  import { mistakes } from '../lib/training.svelte';
+  import type { Score } from '../lib/engine';
   import {
     START,
     loadGame,
@@ -88,6 +122,10 @@
   let gameNo = $state(0);
   let busy = $state<'none' | 'coach' | 'engine'>('none');
   let guard = $state<{ review: MoveReview; step: number } | null>(null);
+  /** rozdělaná „Kontrola před tahem“ (viz níže) */
+  let pc = $state.raw<Precheck | null>(null);
+  /** tah, o kterém se teprve rozhoduje, jestli ho kontrolovat (čeká se na rozbor pozice) */
+  let candidate = $state.raw<{ fen: string; last: [string, string] } | null>(null);
   let hintLevel = $state(0);
   let extraArrows = $state<Arrow[]>([]);
   let marked = $state<string[]>([]);
@@ -170,7 +208,7 @@
   const fen = $derived(positions.fens[ply]);
   const liveFen = $derived(positions.fens[positions.fens.length - 1]);
   const turn = $derived(liveFen.split(' ')[1] as 'w' | 'b');
-  const myTurn = $derived(turn === game.myColor && !game.result && busy === 'none' && !guard);
+  const myTurn = $derived(turn === game.myColor && !game.result && busy === 'none' && !guard && !pc && !candidate);
 
   // ---- čas na tah: kolik chyb vzniká ze spěchu ----
   const moveTimer = new MoveTimer(() => {
@@ -274,18 +312,252 @@
     marked = [];
   }
 
+  // ---------- „Kontrola před tahem“ (lib/precheck.ts) ----------
+
+  interface Precheck {
+    /** partie, ve které kontrola začala */
+    no: number;
+    fenBefore: string;
+    uci: string;
+    san: string;
+    fenAfter: string;
+    last: [string, string];
+    /** čas nad zvažovaným tahem (ms) */
+    ms: number | null;
+    before: Analysis;
+    step: 'guess' | 'eval' | 'result';
+    /** odpověď, kterou hráč zahrál za soupeře (null = „Nic nebezpečného“) */
+    guess: string | null;
+    guessSan?: string;
+    guessFen?: string;
+    guessLast?: [string, string];
+    after?: Analysis;
+    review?: MoveReview;
+    result?: PrecheckResult;
+    lines?: string[];
+    advice?: string;
+    arrows?: Arrow[];
+    /** trenér pozici neposoudil (engine) */
+    failed?: boolean;
+  }
+  /** rozbor pozice po zvažovaném tahu – počítá se, zatímco hráč hledá soupeřovu odpověď */
+  let pcAfter: Promise<Analysis> | null = null;
+  const precheckOn = $derived(precheckEnabled(settings.precheck, currentHelpLevel(), MAX_HELP));
+
+  const boardFen = $derived(pc ? (pc.step === 'eval' && pc.guessFen ? pc.guessFen : pc.fenAfter) : (candidate?.fen ?? fen));
+  const boardLast = $derived(
+    pc ? (pc.step === 'eval' && pc.guessLast ? pc.guessLast : pc.last) : (candidate?.last ?? positions.lasts[ply]),
+  );
+
+  function startPrecheck(fenBefore: string, uci: string, r: NonNullable<ReturnType<typeof tryMove>>, before: Analysis, ms: number | null) {
+    game.precheck = logPrecheck(game.precheck, game.moves.length);
+    save();
+    clearPopups();
+    resetHelpers();
+    viewPly = null;
+    // otázka „Proč tento tah?“ by byla druhá otázka ke stejnému tahu
+    critical = false;
+    const fenAfter = r.chess.fen();
+    pcAfter = engine.analyse(fenAfter, { depth: 14, movetime: 1500, multipv: 3 });
+    pcAfter.catch(() => {});
+    pc = {
+      no: gameNo,
+      fenBefore,
+      uci,
+      san: cz(r.move.san),
+      fenAfter,
+      last: [r.move.from, r.move.to],
+      ms,
+      before,
+      step: 'guess',
+      guess: null,
+    };
+    sound.warn();
+  }
+
+  /** hráč zahrál za soupeře jeho (domnělou) nejlepší odpověď */
+  function onGuess(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    const p = pc;
+    if (!p || p.step !== 'guess') return;
+    const g = from + to + (promotion ?? '');
+    const rr = tryMove(p.fenAfter, g);
+    if (!rr) return;
+    if (rr.move.captured) sound.capture();
+    else sound.move();
+    pc = { ...p, step: 'eval', guess: g, guessSan: cz(rr.move.san), guessFen: rr.chess.fen(), guessLast: [from, to] };
+    void evaluatePrecheck();
+  }
+
+  function precheckNone() {
+    const p = pc;
+    if (!p || p.step !== 'guess') return;
+    pc = { ...p, step: 'eval', guess: null };
+    void evaluatePrecheck();
+  }
+
+  async function evaluatePrecheck() {
+    const p = pc;
+    if (!p || !pcAfter) return;
+    const opp = p.fenAfter.split(' ')[1] as 'w' | 'b';
+    try {
+      const after = await pcAfter;
+      let gs: Score | null = null;
+      if (p.guess && p.guess !== after.bestmove && !after.lines.some((l) => l.pv[0] === p.guess) && p.guessFen) {
+        const g = tryMove(p.fenAfter, p.guess);
+        if (g?.chess.isCheckmate()) gs = { mate: opp === 'w' ? 1 : -1 };
+        else if (g?.chess.isDraw()) gs = { cp: 0 };
+        else gs = (await engine.analyse(p.guessFen, { depth: 12, movetime: 800 })).lines[0]?.score ?? null;
+      }
+      if (pc !== p || destroyed) return;
+      const kind = judgeGuess(p.guess, after, gs, opp);
+      const review = reviewMove(game.moves.length + 1, p.fenBefore, p.uci, p.before, after, prevMove(game.moves.length));
+      const danger = isDanger(review.cls);
+      const bestSan = after.bestmove ? sanOf(p.fenAfter, after.bestmove) : '–';
+      const result = precheckResult(kind, danger, bestSan);
+      const arrows: Arrow[] = [];
+      if (after.bestmove) {
+        const b = parseUci(after.bestmove);
+        arrows.push({ orig: b.from, dest: b.to, brush: danger ? 'red' : 'blue' });
+      }
+      if (p.guess && p.guess !== after.bestmove) {
+        const g = parseUci(p.guess);
+        arrows.push({ orig: g.from, dest: g.to, brush: 'yellow' });
+      }
+      liveScore = after;
+      pc = {
+        ...p,
+        step: 'result',
+        after,
+        review,
+        result,
+        arrows,
+        lines: danger ? threatLines(review.lines) : [],
+        advice: precheckAdvice(result, review.cls),
+      };
+      if (result.tone === 'warn') sound.warn();
+      else if (result.found) sound.good();
+    } catch (e) {
+      if (pc !== p) return;
+      if ((e as Error).message !== 'zrušeno') console.error(e);
+      pc = { ...p, step: 'result', failed: true };
+    }
+  }
+
+  /** „Zahrát tah“: zvažovaný tah platí (Strážce se už neptá – hráč hrozbu právě viděl) */
+  async function precheckCommit() {
+    const p = pc;
+    if (!p || p.step !== 'result') return;
+    pc = null;
+    pcAfter = null;
+    if (p.no !== gameNo || game.result || liveFen !== p.fenBefore) return;
+    const r = tryMove(p.fenBefore, p.uci);
+    if (!r) return;
+    settleRejected(p.fenBefore, p.uci);
+    if (p.result) recordPrecheck(p.result, false);
+    if (!p.review || !p.after) {
+      // trenér tah neposoudil – běžná cesta (rozbor, Strážce)
+      await playMove(p.fenBefore, p.uci, r, p.ms);
+      return;
+    }
+    game.moves.push(p.uci);
+    game.times ??= [];
+    putMoveTime(game.times, game.moves.length - 1, p.ms);
+    moveTimer.take();
+    if (r.move.captured) sound.capture();
+    else sound.move();
+    busy = 'coach';
+    liveScore = p.after;
+    try {
+      await accept(p.review, r.chess.fen(), true);
+    } catch (e) {
+      busy = 'none';
+      if ((e as Error).message !== 'zrušeno') console.error(e);
+    }
+  }
+
+  /**
+   * Hrubá chyba odmítnutá při kontrole („Vybrat jiný tah“), za kterou se už připsala záchrana. Když hráč ve
+   * stejné pozici přesto zahraje týž tah, záchrana se odečte (počítá ho Strážce, nebo hodnocení tahu).
+   */
+  let rejected: RejectedMove | null = null;
+  function settleRejected(fenBefore: string, uci: string) {
+    const r = rejected;
+    rejected = null;
+    if (!replaysRejected(r, fenBefore, uci)) return;
+    game.guarded = Math.max(0, (game.guarded ?? 0) - 1);
+    stats.blundersSaved = Math.max(0, stats.blundersSaved - 1);
+    saveStats();
+  }
+
+  /** „Vybrat jiný tah“: zpátky do pozice před tahem */
+  function precheckChange() {
+    const p = pc;
+    if (!p) return;
+    pc = null;
+    pcAfter = null;
+    // ukazatel hodnocení: zpátky na pozici před odmítnutým tahem
+    liveScore = p.before;
+    if (p.result && p.review) {
+      recordPrecheck(p.result, true);
+      // míra pomoci: hrubá chyba zachráněná kontrolou se počítá jako zachráněná Strážcem (teacher.ts)
+      if (p.review.cls === 'blunder') {
+        game.guarded = (game.guarded ?? 0) + 1;
+        stats.blundersSaved++;
+        rejected = { fen: p.fenBefore, uci: p.uci };
+        saveStats();
+        save();
+      }
+    }
+    if (p.step === 'result' && p.result?.danger)
+      say('info', ['Dobře, že ses zastavil. Najdi tah, po kterém soupeř takovou odpověď nemá.'], 'Vyber jiný tah');
+  }
+
   async function onUserMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (pc) return onGuess(from, to, promotion);
     if (!myTurn) return;
     if (tasks.task?.kind === 'threat') tasks.close();
     const fenBefore = liveFen;
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fenBefore, uci);
     if (!r) return;
+    const ply = game.moves.length;
+    // kontrola před tahem: jen v rozhodující chvíli – o té rozhodne rozbor pozice (počítá se od soupeřova tahu)
+    const may =
+      game.mode !== 'real' &&
+      precheckDue({ real, enabled: precheckOn, critical: true, needed: critHelp, log: game.precheck, ply, gameOver: r.chess.isGameOver() });
+    let ms: number | null | undefined;
+    if (may) {
+      ms = moveTimer.peek();
+      const no = gameNo;
+      candidate = { fen: r.chess.fen(), last: [from, to] };
+      let before: Analysis | null = null;
+      try {
+        before = await getBefore(fenBefore);
+      } catch {
+        /* bez rozboru se tah zahraje normálně */
+      }
+      candidate = null;
+      if (destroyed || no !== gameNo || game.result || liveFen !== fenBefore || pc || guard) return;
+      if (before && isCritical(fenBefore, before, prevMove(ply))) {
+        startPrecheck(fenBefore, uci, r, before, ms);
+        return;
+      }
+    }
+    await playMove(fenBefore, uci, r, ms);
+  }
+
+  /** Tah platí: zápis, rozbor trenérem (Strážce, otázky) a odpověď soupeře. `ms` = čas nad tahem, když už je změřený. */
+  async function playMove(fenBefore: string, uci: string, r: NonNullable<ReturnType<typeof tryMove>>, ms?: number | null) {
     clearPopups();
     resetHelpers();
     viewPly = null;
+    settleRejected(fenBefore, uci);
     game.moves.push(uci);
-    stampMoveTime();
+    if (ms !== undefined) {
+      game.times ??= [];
+      putMoveTime(game.times, game.moves.length - 1, ms);
+      moveTimer.take();
+    } else stampMoveTime();
     if (r.move.captured) sound.capture();
     else sound.move();
     if (game.mode === 'real') {
@@ -339,7 +611,8 @@
     }
   }
 
-  async function accept(review: MoveReview, fenAfter: string) {
+  /** `prechecked` = tah prošel kontrolou před tahem: „Zpomal“ se už neozve (hráč se právě zastavil) */
+  async function accept(review: MoveReview, fenAfter: string, prechecked = false) {
     game.reviews[game.moves.length - 1] = review;
     const myMoveNo = Math.ceil(game.moves.length / 2);
     if (review.cls === 'blunder') {
@@ -369,7 +642,7 @@
     // „Zpomal“: slabší tah zahraný téměř bez rozmyslu – trenér to řekne, dokud je to čerstvé (nejvýš párkrát za partii)
     const spent = game.times?.[game.moves.length - 1];
     const hasty = hastyNudge(review.cls, spent, myMoveNo, hastyCount);
-    if (settings.slowNudge !== false && hasty) {
+    if (settings.slowNudge !== false && hasty && !prechecked) {
       hastyCount++;
       say('tip', [hasty], 'Zpomal', undefined, true);
     }
@@ -452,7 +725,8 @@
     try {
       const base = await getBefore(fenNow);
       const a = await engine.analyse(nf, { depth: 10, movetime: 600 });
-      if (liveFen !== fenNow) return;
+      // hráč už táhl (nebo právě kontroluje tah) – otázka by přišla pozdě
+      if (liveFen !== fenNow || pc || candidate) return;
       const t = describeThreat(nf, a, game.myColor, baseWin(base));
       // po mé chybě se neptáme – vysvětlení chyby hrozbu už ukazuje a otázka by ho zakryla
       const myLast = game.reviews[game.moves.length - 2];
@@ -591,8 +865,11 @@
   }
 
   function finish(result: string, outcome: Outcome) {
+    pc = null;
+    pcAfter = null;
     game.result = result;
     game.outcome = outcome;
+    game.endedAt = Date.now();
     if (!game.counted) {
       game.counted = true;
       stats.games++;
@@ -637,7 +914,16 @@
       }
       addGameRecord(
         game.reviews,
-        { source: 'hra', outcome, label: LEVELS[game.level]?.label, mode: game.mode ?? 'coach', rules: game.rules ?? [], ...(game.guarded ? { guarded: game.guarded } : {}) },
+        {
+          source: 'hra',
+          outcome,
+          label: LEVELS[game.level]?.label,
+          mode: game.mode ?? 'coach',
+          rules: game.rules ?? [],
+          ...(game.guarded ? { guarded: game.guarded } : {}),
+          // čas konce partie (ne rozboru): brána po prohře tak i po rozboru naostro pozná stejnou partii
+          ...(game.endedAt ? { at: game.endedAt } : {}),
+        },
         game.times ? $state.snapshot(game.times) : undefined,
       );
       saveToArchive();
@@ -807,7 +1093,7 @@
   }
 
   function undo() {
-    if (busy !== 'none' || guard || game.mode === 'real') return;
+    if (busy !== 'none' || guard || pc || candidate || game.mode === 'real') return;
     engine.cancelAll();
     // vrátit až po poslední vlastní tah
     const n = undoTarget(game.startFen, game.moves.length, game.myColor);
@@ -825,7 +1111,125 @@
 
   function confirmNew() {
     if (reviewProgress && !confirm('Trenér ještě rozebírá poslední partii. Když začneš novou, její hodnocení se nezapíše. Začít novou?')) return;
+    // po prohře (nebo partii s víc hrubými chybami) nejdřív krátký rozbor
+    const trig = gateOn ? tiltTrigger(tiltGames(), Date.now(), gate.done) : null;
+    if (trig) {
+      void openGate(trig);
+      return;
+    }
     startNew();
+  }
+
+  // ---------- brána „Po špatném výsledku nejdřív krátký rozbor“ (lib/tilt.ts) ----------
+
+  type GateItem = NonNullable<GateState['open']>['items'][number];
+  let gateShown = $state(false);
+  let gateWhy = $state('');
+  const gateOn = $derived(settings.tiltGate !== false);
+  /** brána se otevře po „Začít“ – okno nové partie pak místo rady k přestávce řekne, co bude následovat */
+  const gateAhead = $derived(showNew && gateOn && !!tiltTrigger(tiltGames(), Date.now(), gate.done));
+
+  /** Dohrané partie pro bránu: historie a právě dohraná partie (naostro se do historie zapíše až po rozboru). */
+  function tiltGames(): TiltGame[] {
+    return tiltGamesOf(history, {
+      result: game.result,
+      moves: game.moves.length,
+      endedAt: game.endedAt,
+      at: game.at,
+      outcome: game.outcome,
+      blunders: game.reviews.filter((r) => r?.cls === 'blunder').length,
+    });
+  }
+
+  // rada k přestávce (fatigue.ts) je v okně nové partie spolu s upozorněním na bránu (jedno okénko, viz NewGameDialog)
+  function gateTexts(trig: TiltGame) {
+    gateWhy = tiltReason(trig);
+  }
+
+  /** brána se právě sestavuje (načítají se úlohy) – druhé rychlé „Začít“ ji nesmí otevřít podruhé */
+  let gateOpening = false;
+  async function openGate(trig: TiltGame) {
+    showNew = false;
+    if (gateOpening) return;
+    gateOpening = true;
+    try {
+      gateTexts(trig);
+      // volby z okna nové partie (až po načtení úloh – platí poslední „Začít“)
+      const opts = () => ({ mode: newMode, color: newColor, level: newLevel, style: newStyle, clock: newClock });
+      if (gate.open && gate.open.for === trig.at) {
+        gate.open.opts = opts();
+      } else {
+        // pozice z právě dohrané partie, jen když je to přesně ta, po které se brána otevřela
+        const fromGame = game.result && isScreenGame(trig, game.endedAt ?? game.at) ? gamePositions(game.reviews) : [];
+        const items: GateItem[] = pickGatePositions(fromGame, mistakes).map((pos) => ({ kind: 'pos', pos }));
+        if (items.length < TILT_PUZZLES) {
+          try {
+            const skip = new Set<string>();
+            for (const p of pickGeneral(await loadBasePuzzles(), stats.puzzleRating, TILT_PUZZLES - items.length, skip)) items.push({ kind: 'puzzle', id: p.id });
+          } catch {
+            /* bez úloh */
+          }
+        }
+        if (destroyed) return;
+        if (!items.length) {
+          // není co řešit – partie začne hned
+          closeGate();
+          startNew();
+          return;
+        }
+        gate.open = { for: trig.at ?? Date.now(), items, solved: 0, opts: opts() };
+        bumpTilt('gates');
+      }
+      saveGate();
+      gateShown = true;
+      window.scrollTo(0, 0);
+    } finally {
+      gateOpening = false;
+    }
+  }
+
+  function gateProgress(n: number) {
+    if (!gate.open) return;
+    gate.open.solved = n;
+    saveGate();
+  }
+
+  function leaveGate(how: 'reviewed' | 'skipped') {
+    const o = gate.open?.opts;
+    bumpTilt(how);
+    closeGate();
+    gateShown = false;
+    if (o) {
+      newMode = o.mode;
+      newColor = o.color;
+      newLevel = o.level;
+      newStyle = o.style;
+      newClock = o.clock;
+    }
+    startNew();
+  }
+
+  /**
+   * Po obnovení stránky: rozdělaná brána se otevře znovu (dokud k ní patří čerstvá partie) – ale jen nad
+   * dohranou partií nebo partií bez tahů. Rozehranou partii by „Začít partii“ zahodilo; brána počká na „Nová partie“.
+   */
+  function restoreGate() {
+    if (!gate.open) return;
+    const trig = gateOn ? tiltTrigger(tiltGames(), Date.now(), gate.done) : null;
+    if (trig && trig.at === gate.open.for) {
+      if (!gateRestorable({ result: game.result, moves: game.moves.length })) return;
+      const o = gate.open.opts;
+      newMode = o.mode;
+      newColor = o.color;
+      newLevel = o.level;
+      newStyle = o.style;
+      newClock = o.clock;
+      gateTexts(trig);
+      gateShown = true;
+    } else {
+      delete gate.open;
+      saveGate();
+    }
   }
 
   function startNew(fenStart = START, fromPosition = false) {
@@ -843,6 +1247,13 @@
       saveSettings();
     }
     const ck = mode === 'real' ? clockFor(newClock) : undefined;
+    // hra z pozice obchází bránu po prohře: rozdělaná brána by se jinak otevřela nad touto partií
+    if (fromPosition && gate.open) {
+      delete gate.open;
+      saveGate();
+      gateShown = false;
+    }
+    rejected = null;
     reviewSignal.cancelled = true;
     reviewProgress = null;
     reviewFailed = false;
@@ -869,6 +1280,9 @@
     gameNo++;
     hastyCount = 0;
     guard = null;
+    pc = null;
+    pcAfter = null;
+    candidate = null;
     viewPly = null;
     flipped = false;
     liveScore = null;
@@ -935,8 +1349,9 @@
         return;
       }
     }
+    restoreGate();
     if (!loadGame()) {
-      showNew = true;
+      if (!gateShown) showNew = true;
       return;
     }
     clock.set(game.clock);
@@ -994,12 +1409,15 @@
   function onKey(e: KeyboardEvent) {
     if (isTyping(e)) return;
     if (e.key === 'Escape') {
-      if (popup) nextPopup();
+      if (gateShown) gateShown = false;
+      else if (pc) {
+        if (pc.step !== 'eval') precheckChange();
+      } else if (popup) nextPopup();
       else if (showNew && loadGame()) showNew = false;
       else if (viewPly !== null) viewPly = null;
       return;
     }
-    if (showNew || guard || reflect) return;
+    if (showNew || guard || reflect || pc || gateShown) return;
     const k = e.key.toLowerCase();
     if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowRight') step(1);
@@ -1016,6 +1434,17 @@
 
 <svelte:window onkeydown={onKey} />
 
+{#if gateShown && gate.open}
+  <TiltGate
+    items={gate.open.items}
+    solved={gate.open.solved}
+    reason={gateWhy}
+    onprogress={gateProgress}
+    ondone={() => leaveGate('reviewed')}
+    onskip={() => leaveGate('skipped')}
+    onclose={() => (gateShown = false)}
+  />
+{:else}
 <section class="game">
   <div class="board-col">
     <div class="board-row">
@@ -1024,11 +1453,21 @@
       {/if}
       <div class="board-box">
         <Board
-          {fen}
+          fen={boardFen}
           {orientation}
-          movable={viewPly === null && myTurn && !(tasks.task && tasks.task.kind !== 'threat') && !(tasks.task?.kind === 'threat' && !tasks.task.result) ? (game.myColor === 'w' ? 'white' : 'black') : 'none'}
-          lastMove={positions.lasts[ply]}
-          shapes={tasks.task ? tasks.shapes : shapes}
+          movable={pc
+            ? pc.step === 'guess'
+              ? game.myColor === 'w'
+                ? 'black'
+                : 'white'
+              : 'none'
+            : viewPly === null && myTurn && !(tasks.task && tasks.task.kind !== 'threat') && !(tasks.task?.kind === 'threat' && !tasks.task.result)
+              ? game.myColor === 'w'
+                ? 'white'
+                : 'black'
+              : 'none'}
+          lastMove={boardLast}
+          shapes={pc ? (pc.step === 'result' ? (pc.arrows ?? []) : []) : tasks.task ? tasks.shapes : shapes}
           marked={tasks.task ? tasks.picked : marked}
           onmove={onUserMove}
           onselect={(sq) => tasks.tap(sq)}
@@ -1048,6 +1487,21 @@
     {#if critFlag}
       <p class="crit-flag" role="status">⚑ Tady se rozhoduje – nespěchej</p>
     {/if}
+    {#if pc}
+      <PrecheckPanel
+        step={pc.step}
+        san={pc.san}
+        guessSan={pc.guessSan}
+        title={pc.result?.title}
+        tone={pc.result?.tone}
+        lines={pc.lines}
+        advice={pc.advice}
+        failed={pc.failed}
+        onnone={precheckNone}
+        oncommit={precheckCommit}
+        onchange={precheckChange}
+      />
+    {:else}
     <GameStatus
       result={game.result}
       {viewPly}
@@ -1062,12 +1516,13 @@
       onlive={() => (viewPly = null)}
       onshow={selectPly}
     />
+    {/if}
     <GameToolbar
       {real}
       canAsk={myTurn && viewPly === null}
       hintShown={hintLevel >= 1}
       threatPulse={!!threatReady && myTurn}
-      canUndo={busy === 'none' && !!game.moves.length}
+      canUndo={busy === 'none' && !pc && !candidate && !!game.moves.length}
       onhint={askHint}
       onthreat={showThreat}
       onundo={undo}
@@ -1111,8 +1566,9 @@
     </div>
   </div>
 </section>
+{/if}
 
-{#if popup && !guard && !showNew && !reflect && !tasks.task}
+{#if popup && !guard && !showNew && !reflect && !tasks.task && !pc && !gateShown}
   {#key popup.id}
     <CoachPopup
       kind={popup.kind}
@@ -1131,11 +1587,11 @@
   {/key}
 {/if}
 
-{#if tasks.task && !guard && !showNew}
+{#if tasks.task && !guard && !showNew && !gateShown}
   <TaskSheet {tasks} task={tasks.task} anchor=".game .board-row" lastSan={positions.sans[positions.sans.length - 1]} onreveal={revealSocratic} />
 {/if}
 
-{#if reflect && !showNew}
+{#if reflect && !showNew && !gateShown}
   <ReflectDialog
     bind:form={reflect}
     moves={myMoveIdx}
@@ -1159,6 +1615,7 @@
     bind:style={newStyle}
     bind:clock={newClock}
     canCancel={!!loadGame()}
+    gated={gateAhead}
     onstart={confirmNew}
     oncancel={() => (showNew = false)}
   />

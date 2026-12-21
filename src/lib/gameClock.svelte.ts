@@ -84,6 +84,11 @@ export class MoveTimer {
     });
   }
 
+  /** Čas od příchodu na tah (ms, nejvýš MAX_MOVE_MS) bez ukončení měření; null = neměří se. */
+  peek(): number | null {
+    return this.#startAt ? Math.min(Date.now() - this.#startAt, MAX_MOVE_MS) : null;
+  }
+
   /** Čas nad právě zahraným tahem (ms, nejvýš MAX_MOVE_MS); null = neměřilo se. Měření tím končí. */
   take(): number | null {
     const ms = this.#startAt ? Math.min(Date.now() - this.#startAt, MAX_MOVE_MS) : null;

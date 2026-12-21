@@ -45,6 +45,10 @@ export interface Settings {
   slowNudge?: boolean;
   /** partie s trenérem: signál „Tady se rozhoduje“ v rozhodujících pozicích (dokud ho hráč potřebuje) */
   critSignal?: boolean;
+  /** partie s trenérem: „Kontrola před tahem“ v rozhodujících chvílích (výchozí zapnuto; na nejvyšší míře pomoci se nespouští) */
+  precheck?: boolean;
+  /** po prohře (nebo partii s víc hrubými chybami) nejdřív dvě krátké pozice, pak další partie (výchozí zapnuto) */
+  tiltGate?: boolean;
   /** barvy šachovnice */
   boardTheme: BoardTheme;
   /** sada figur */
@@ -79,6 +83,8 @@ export interface Settings {
   aiCode?: string;
   /** AI trenér píše týdenní zprávu sám (jednou za týden) */
   weekReportAuto?: boolean;
+  /** úlohy: před řešením zapsat celou variantu (režim „Zapiš celou variantu“) */
+  puzzleLine?: boolean;
 }
 
 export type BoardTheme = 'brown' | 'wood' | 'blue' | 'green' | 'gray' | 'purple';

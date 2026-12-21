@@ -2,10 +2,15 @@
   import { onMount, onDestroy } from 'svelte';
   import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
-  import { go } from '../lib/store.svelte';
+  import { go, settings } from '../lib/store.svelte';
+  import { history } from '../lib/training.svelte';
+  import { tiltTrigger, TILT_ONLINE_NOTE } from '../lib/tilt';
+  import { gate } from '../lib/attention.svelte';
   import OnlineGameView from './OnlineGame.svelte';
   import PushCard from '../components/PushCard.svelte';
 
+  /** po prohře jen jemná poznámka – online partie s lidmi brána „nejdřív krátký rozbor“ nezdržuje (tilt.ts) */
+  const tiltNote = $derived(settings.tiltGate !== false && !!tiltTrigger(history, Date.now(), gate.done));
   let { id }: { id?: string } = $props();
 
   let me = $state(identity());
@@ -239,6 +244,9 @@
       <button class="link" onclick={() => (editName = true)}>změnit</button>
       {#if meRating}· rating <strong>{meRating.rating}</strong>{#if meRating.ratedGames < 10}<span class="small">?</span>{/if}{/if}
     </p>
+    {#if tiltNote}
+      <p class="muted small tilt-note" role="note">☕ {TILT_ONLINE_NOTE} <a href="#/trenink/chyby">Moje chyby →</a></p>
+    {/if}
 
     {#each incoming as g (g.id)}
       <div class="card challenge-in">

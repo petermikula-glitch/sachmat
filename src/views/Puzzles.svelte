@@ -4,9 +4,10 @@
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
+  import LineEntry from '../components/LineEntry.svelte';
   import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
-  import { stats, saveStats, bumpDay, persist, today, route } from '../lib/store.svelte';
+  import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
 
   let { daily = false }: { daily?: boolean } = $props();
   // svelte-ignore state_referenced_locally
@@ -16,6 +17,11 @@
   import { sound } from '../lib/sound';
   import { recordThemes, themeStats } from '../lib/training.svelte';
   import { weakestTheme } from '../lib/plan';
+  import { engine } from '../lib/engine';
+  import { lineTokens } from '../lib/balance';
+  import { FULLLINE_MAX_INPUT, canExtend, lineFens, pushMove } from '../lib/fullline';
+  import { addLineVerdict, judgeLine, lineCalcLine, verdictText, type Evaluate, type LineVerdict } from '../lib/lineCalc';
+  import { lineCalcStats, saveLineCalc } from '../lib/linedrills.svelte';
 
   interface Progress {
     [id: string]: { ok: number; fail: number; due: number };
@@ -93,7 +99,7 @@
   let step = $state(0);
   let fen = $state(OWN_PUZZLES[0].fen);
   let lastMove = $state<[string, string] | null>(null);
-  let status = $state<'intro' | 'play' | 'wrong' | 'solved' | 'failed'>('intro');
+  let status = $state<'intro' | 'write' | 'play' | 'wrong' | 'solved' | 'failed'>('intro');
   let failedOnce = $state(false);
   let marked = $state<string[]>([]);
   let shapes = $state<{ orig: string; dest: string; brush: string }[]>([]);
@@ -103,6 +109,89 @@
 
   const solverColor = $derived(startFen ? (startFen.split(' ')[1] as 'w' | 'b') : 'w');
   const orientation = $derived<'white' | 'black'>(solverColor === 'w' ? 'white' : 'black');
+
+  // ---------- režim „Zapiš celou variantu“ ----------
+  // Před řešením hráč zapíše celé řešení (své tahy i odpovědi soupeře), variantu zamkne a pak úlohu
+  // normálně vyřeší. Na konci se zapsaná varianta porovná s řešením (viz lib/lineCalc.ts).
+  let lineMode = $state(!!settings.puzzleLine);
+  /** rozepsaná varianta (UCI) */
+  let written = $state<string[]>([]);
+  /** zamčená varianta této úlohy (null = úloha bez zápisu) */
+  let locked = $state<string[] | null>(null);
+  let verdict = $state<LineVerdict | null>(null);
+  /** poslední tah soupeře před úlohou – aby šel po zápisu varianty znovu ukázat */
+  let preLast: [string, string] | null = null;
+  const maxInput = $derived(Math.max(FULLLINE_MAX_INPUT, puzzle.moves.length + 2));
+  const canWrite = $derived(status === 'write' && canExtend(startFen, written, maxInput));
+  const writeSide = $derived<'white' | 'black'>(fen.split(' ')[1] === 'b' ? 'black' : 'white');
+  const lockedTokens = $derived(locked && startFen ? (lineTokens(startFen, locked) ?? []) : []);
+  const verdictMsg = $derived(verdict && locked ? verdictText(startFen, puzzle.moves, locked, verdict) : null);
+  const calcLine = $derived(lineCalcLine(lineCalcStats));
+
+  /** po tahu soupeře (nebo hned): zapisuje se varianta, nebo se rovnou řeší */
+  function begin() {
+    status = lineMode ? 'write' : 'play';
+  }
+
+  function setWritten(next: string[]) {
+    if (status !== 'write') return;
+    written = next;
+    const f = lineFens(startFen, written) ?? [startFen];
+    fen = f[f.length - 1];
+    const last = written[written.length - 1];
+    lastMove = last ? [last.slice(0, 2), last.slice(2, 4)] : preLast;
+  }
+
+  function lockLine() {
+    if (status !== 'write' || !written.length) return;
+    locked = [...written];
+    fen = startFen;
+    lastMove = preLast;
+    status = 'play';
+  }
+
+  function skipLine() {
+    if (status !== 'write') return;
+    written = [];
+    fen = startFen;
+    lastMove = preLast;
+    status = 'play';
+  }
+
+  function toggleLine() {
+    settings.puzzleLine = lineMode;
+    saveSettings();
+    // rozřešenou úlohu nepřepínáme – režim platí od další
+    if (lineMode && status === 'play' && step === 0 && !failedOnce && !hinted && !shapes.length) {
+      written = [];
+      status = 'write';
+    } else if (!lineMode && status === 'write') skipLine();
+  }
+
+  /** posudek enginu pro porovnání odpovědí soupeře (hodnocení z pohledu bílého) */
+  const evaluate: Evaluate = async (f) => {
+    const c = new Chess(f);
+    if (c.isCheckmate()) return { cp: c.turn() === 'w' ? -10000 : 10000 };
+    if (c.isDraw()) return { cp: 0 };
+    const a = await engine.analyse(f, { depth: 14, movetime: 800 });
+    const sc = a.lines[0]?.score;
+    if (!sc) return null;
+    const cp = sc.mate !== undefined ? (sc.mate > 0 ? 10000 - sc.mate : -10000 - sc.mate) : (sc.cp ?? 0);
+    return { cp, best: a.bestmove };
+  };
+
+  async function judge() {
+    if (!locked || verdict) return;
+    const p = puzzle;
+    const sf = startFen;
+    const line = locked;
+    const record = !noRecord;
+    const v = await judgeLine(sf, p.moves, line, { accept: p.accept, evaluate });
+    // do statistiky se počítá, i když hráč mezitím přešel na další úlohu
+    if (record) saveLineCalc(addLineVerdict(lineCalcStats, v));
+    if (puzzle.id !== p.id || locked !== line) return;
+    verdict = v;
+  }
 
   function load(p: Puzzle) {
     hinted = false;
@@ -114,6 +203,10 @@
     shapes = [];
     ratingDelta = null;
     preSan = '';
+    written = [];
+    locked = null;
+    verdict = null;
+    preLast = null;
     if (p.pre) {
       const r = tryMove(p.fen, p.pre)!;
       startFen = r.chess.fen();
@@ -125,15 +218,15 @@
         if (puzzle?.id !== p.id) return;
         fen = startFen;
         const m = parseUci(p.pre!);
-        lastMove = [m.from, m.to];
+        lastMove = preLast = [m.from, m.to];
         r.move.captured ? sound.capture() : sound.move();
-        status = 'play';
+        begin();
       }, 700);
     } else {
       startFen = p.fen;
       fen = p.fen;
       lastMove = null;
-      status = 'play';
+      begin();
     }
   }
 
@@ -175,6 +268,15 @@
   }
 
   function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
+    if (status === 'write') {
+      const uci = from + to + (promotion ?? '');
+      const next = pushMove(startFen, written, uci, maxInput);
+      if (!next) return;
+      const capture = tryMove(fen, uci)?.move.captured;
+      setWritten(next);
+      capture ? sound.capture() : sound.move();
+      return;
+    }
     if (status !== 'play' && status !== 'wrong') return;
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fen, uci);
@@ -238,6 +340,7 @@
       sound.good();
       record(true);
     }
+    void judge();
   }
 
   // nápověda: zvýrazní figuru, kterou se táhne (další krok je „Ukaž řešení“)
@@ -340,7 +443,7 @@
     <Board
       {fen}
       {orientation}
-      movable={done || status === 'intro' ? 'none' : orientation}
+      movable={status === 'write' ? (canWrite ? writeSide : 'none') : done || status === 'intro' ? 'none' : orientation}
       {lastMove}
       {marked}
       {shapes}
@@ -379,17 +482,54 @@
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
       {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}{noRecord ? ' · dnes už vyřešena, opakování se nepočítá' : ''}</p>{/if}
-      {#if status === 'intro' || status === 'play'}
+      {#if status === 'write'}
+        <h2>Zapiš celou variantu za {solverColor === 'w' ? 'bílého' : 'černého'}</h2>
+        {#if preSan}<p>Soupeř právě zahrál <strong>{preSan}</strong>.</p>{/if}
+        <p class="muted small">
+          Zahraj na šachovnici (nebo napiš) celé řešení – své tahy i odpovědi soupeře. Pak variantu zamkneš a úlohu
+          vyřešíš jako obvykle.
+        </p>
+        <LineEntry fen={startFen} entered={written} max={maxInput} onchange={setWritten} />
+        <button class="primary wide" disabled={!written.length} onclick={lockLine}>Zamknout variantu a hrát</button>
+        <button class="link skip" onclick={skipLine}>Tuhle úlohu bez zápisu</button>
+      {:else if status === 'intro' || status === 'play'}
         <h2>Najdi nejlepší tah za {solverColor === 'w' ? 'bílého' : 'černého'}</h2>
         {#if preSan && status === 'play'}
           <p>Soupeř právě zahrál <strong>{preSan}</strong>. Co tím chce? A co teď můžeš ty?</p>
         {/if}
-        <p class="muted">Než táhneš: šachy, braní, hrozby. Které figury nikdo nekryje? Propočítej řešení až do konce.</p>
+        {#if locked}
+          <p class="locked">
+            <span class="muted small">Tvoje zamčená varianta</span>
+            <span class="moves">{#each lockedTokens as t}<span class="ply">{#if t.num}<span class="num">{t.num}</span>{/if}{t.san}</span>{/each}</span>
+          </p>
+        {:else}
+          <p class="muted">Než táhneš: šachy, braní, hrozby. Které figury nikdo nekryje? Propočítej řešení až do konce.</p>
+        {/if}
       {:else if status === 'wrong'}
         <h2 class="bad">To není ono</h2>
         <p>Zkus to znovu. Co tvůj tah dovolí soupeři? Neexistuje něco silnějšího – šach, braní, hrozba?</p>
       {:else}
         <h2 class={status === 'solved' ? 'ok' : ''}>{status === 'solved' ? 'Vyřešeno! 🎉' : 'Hotovo'}</h2>
+        {#if locked}
+          <div class="calc" class:hit={verdict?.ok} class:miss={verdict && !verdict.ok} aria-live="polite">
+            {#if !verdictMsg}
+              <p class="muted">Porovnávám tvůj výpočet s řešením…</p>
+            {:else}
+              <h3>{verdictMsg.title}</h3>
+              <p>{verdictMsg.text}</p>
+              <p class="cmp">
+                <span class="muted small">Tvoje varianta</span>
+                <span class="moves">
+                  {#each lockedTokens as t, i}
+                    <span class="ply" class:off={verdict && !verdict.ok && verdict.at !== undefined && i > verdict.at}>
+                      {#if t.num}<span class="num">{t.num}</span>{/if}<span class:wrong={verdict && !verdict.ok && verdict.kind !== 'short' && i === verdict.at}>{t.san}</span>
+                    </span>
+                  {/each}
+                </span>
+              </p>
+            {/if}
+          </div>
+        {/if}
         {#if explanation.title}<h3>{explanation.title}</h3>{/if}
         {#if auto?.concrete}
           <div class="explain">{#each auto.sentences as s}<CoachText text={s} />{/each}</div>
@@ -406,7 +546,7 @@
         {/if}
       {/if}
       <div class="row">
-        {#if !done}
+        {#if !done && status !== 'write'}
           {#if !hinted}<button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
           <button onclick={revealClick} class:ask={askReveal} disabled={status === 'intro'}>
             {askReveal ? 'Opravdu? Počítá se jako nevyřešená' : 'Ukaž řešení'}
@@ -415,15 +555,95 @@
         <button class:primary={done} onclick={next}>Další úloha →</button>
       </div>
     </div>
+    <label class="switch">
+      <input type="checkbox" bind:checked={lineMode} onchange={toggleLine} />
+      <span>Zapiš celou variantu <span class="muted small">– nejdřív celý výpočet, pak tahy</span></span>
+    </label>
     <p class="muted small">
       {#if loading}Načítám databázi úloh…{:else}Úloh v aplikaci: {PUZZLE_TOTAL_TEXT}.{#if filterId === 'vse' && weak}{' '}Víc úloh dostáváš z tématu, kde chybuješ: {weak.label}.{/if}{/if}
       Vyřešeno: {stats.puzzlesSolved}, nevyřešeno: {stats.puzzlesFailed}. Úlohy, ve kterých chybuješ, se ti vrátí.
+      {#if (lineMode || lineCalcStats.total) && calcLine}<span class="calc-stat">Zapsané varianty – {calcLine.charAt(0).toLowerCase() + calcLine.slice(1)}.</span>{/if}
       Velká sada úloh pochází z otevřené databáze Lichess (CC0).
     </p>
   </div>
 </section>
 
 <style>
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-block-size: 44px;
+  }
+  .switch input {
+    width: 1.3rem;
+    height: 1.3rem;
+    flex: none;
+    accent-color: var(--accent);
+  }
+  .wide {
+    width: 100%;
+    min-height: 48px;
+    font-size: 1.05rem;
+  }
+  .skip {
+    display: block;
+    margin: 0.4rem 0 0;
+  }
+  .moves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
+    font-weight: 700;
+  }
+  .ply {
+    white-space: nowrap;
+  }
+  .ply.off {
+    opacity: 0.55;
+  }
+  .num {
+    color: var(--muted);
+    font-weight: 600;
+    margin-right: 0.15rem;
+  }
+  .wrong {
+    color: var(--bad);
+    text-decoration: line-through;
+  }
+  .locked,
+  .cmp {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0.4rem 0;
+  }
+  .calc {
+    border-left: 4px solid var(--muted);
+    padding: 0.2rem 0 0.2rem 0.7rem;
+    margin: 0.5rem 0;
+  }
+  .calc.hit {
+    border-color: var(--good);
+  }
+  .calc.miss {
+    border-color: var(--bad);
+  }
+  .calc.hit h3 {
+    color: var(--good);
+  }
+  .calc.miss h3 {
+    color: var(--bad);
+  }
+  .calc h3 {
+    margin: 0 0 0.3rem;
+  }
+  .calc p {
+    margin: 0 0 0.4rem;
+  }
+  .calc-stat {
+    display: block;
+    margin-top: 0.3rem;
+  }
   button.ask {
     border-color: var(--bad);
     color: var(--bad);

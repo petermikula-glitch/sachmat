@@ -12,7 +12,7 @@ test.describe('bez serveru', () => {
     await expect(hidden).toBeHidden();
     await page.locator('details.rest > summary').first().click();
     await expect(hidden).toBeVisible();
-    await expect(page.locator('.links a')).toHaveCount(6);
+    await expect(page.locator('.links a')).toHaveCount(7);
     await page.locator('a.today').click();
     await expect(page.locator('main h1, main h2').first()).toBeVisible();
 
