@@ -16,6 +16,31 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.21',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Medaile za milníky',
+        text: 'V profilu je nová karta Milníky: osm medailí za sérii tréninku (7, 30 a 100 dní v řadě), 100 a 1000 vyřešených úloh, první výhru naostro, splněný měsíční plán a zlepšení v kontrolním testu. U nezískaných vidíš, kolik ti chybí. Nová medaile se jednou ohlásí na úvodní obrazovce.',
+        href: '#/profil',
+      },
+      {
+        title: 'Obrázky typů chyb a odznaky úrovní',
+        text: 'Každý typ chyby (nekrytá figura, přehlédnutý šach, vidlička, spěch…) má vlastní obrázek – v Pokroku, v Mých chybách, v měsíční zprávě i v rozboru tahu v partii. Tvoje úroveň má odznak v profilu i na úvodní obrazovce.',
+      },
+      {
+        title: 'Obálky Kurzu a Knížky, nová ikona',
+        text: 'Úrovně Kurzu a oddíly Knížky mají obálky, prázdné Moje partie a Online hra mají vlastní obrázek. Aplikace má novou ikonu se zlatým jezdcem a hezký náhled, když pošleš odkaz kamarádovi.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Nové figury „Ilustrované“',
+        text: 'V Nastavení → Vzhled → Figury si můžeš vybrat novou sadu figur ve stylu ilustrací aplikace. Fungují i bez připojení.',
+        href: '#/nastaveni',
+      },
+    ],
+  },
+  {
     version: '0.20',
     date: 'prosinec 2026',
     items: [
