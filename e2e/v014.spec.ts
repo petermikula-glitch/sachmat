@@ -23,8 +23,9 @@ const rec = (n: number, minAgo: number, outcome: string, timedErr: number, fastE
   fastErr,
   avgMs: 5000,
 });
-const HISTORY = [rec(9, 0, 'win', 2, 2, 'a'), rec(8, 0, 'loss', 4, 3, 'b'), rec(0, 25, 'loss', 2, 1, 'c'), rec(0, 5, 'loss', 3, 2, 'd')];
-const DAYS = Object.fromEntries([0, 8, 9, 10, 11].map((n) => [day(n), { games: 1, puzzles: 6 }]));
+// den 7 zpět je vždy v minulém týdnu (zpráva se píše za minulý týden, ať je dnes kterýkoli den)
+const HISTORY = [rec(7, 60, 'win', 2, 2, 'a'), rec(7, 0, 'loss', 4, 3, 'b'), rec(0, 25, 'loss', 2, 1, 'c'), rec(0, 5, 'loss', 3, 2, 'd')];
+const DAYS = Object.fromEntries([0, 7, 8, 9, 10, 11].map((n) => [day(n), { games: 1, puzzles: 6 }]));
 const diag = (d: string, rating: number, ok: number) => ({ date: d, rating, level: 1, areas: { pozornost: { ok, n: 3 }, dvojity: { ok: 1, n: 3 } }, eval: { ok: 3, n: 6 } });
 const DATA = {
   'sachmat.settings': { onboarded: true, aiCode: 'testovaci-kod' },
