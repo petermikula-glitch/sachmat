@@ -92,6 +92,7 @@
           sub: !course.diagnosis ? 'začni vstupním testem' : curLesson ? `lekce ${coursePassed + 1} z ${LESSONS.length}` : `${coursePassed} / ${LESSONS.length} lekcí`,
         },
         { href: '#/trenink/plany', icon: 'list', title: 'Nejlepší plán', sub: 'strategické úlohy' },
+        { href: '#/trenink/najdi-plan', icon: 'map', title: 'Najdi plán', sub: 'z mistrovských partií' },
         { href: '#/trenink/hodnoceni', icon: 'scale', title: 'Hodnocení pozice', sub: 'kdo stojí lépe?' },
         { href: '#/trenink/typicke', icon: 'compass', title: 'Typické pozice', sub: 'hraj s plánem' },
         { href: '#/trenink/hadej', icon: 'star', title: 'Hádej tah', sub: 'slavné partie' },
@@ -124,6 +125,7 @@
     { href: '#/trenink/import', icon: 'upload', title: 'Přidat partii', sub: 'z Lichess, Chess.com nebo vlastní zápis' },
     { href: '#/trenink/zasady', icon: 'list', title: 'Moje zásady', sub: rules.active.length ? `${rules.active.length} vybrané – připomenou se před partií` : 'tři pravidla na každou partii' },
     { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
+    { href: '#/trenink/struktury', icon: 'compass', title: 'Moje typické pozice', sub: 'pěšcové struktury z tvých partií' },
     { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy a slabiny' },
     { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'rozbor motorem' },
   ];

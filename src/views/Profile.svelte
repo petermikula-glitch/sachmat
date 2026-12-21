@@ -4,6 +4,7 @@
   import WeekReport from '../components/WeekReport.svelte';
   import WeekCard from '../components/WeekCard.svelte';
   import TeacherCards from '../components/TeacherCards.svelte';
+  import StructuresCard from '../components/StructuresCard.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { fastShare, FAST_MS } from '../lib/tempo';
@@ -233,6 +234,8 @@
   {/if}
 
   <TeacherCards />
+
+  <StructuresCard />
 
   <div class="card">
     <h2>V číslech</h2>

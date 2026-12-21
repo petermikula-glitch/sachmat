@@ -7,6 +7,7 @@ import { safeRoute } from './saferoute';
 import { mergeSyncedArchive } from './archivesync';
 import { mergeReplays } from './replay';
 import { mergeGate, type GateState } from './tilt';
+import { mergeResults as mergeMasterPlans } from './masterPlanResults';
 
 const META = 'sachmat.sync';
 /** klíče, které se nesynchronizují (identita zařízení, technické údaje, volby platné jen pro toto zařízení) */
@@ -445,6 +446,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.plans':
       // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
       return mergeByKey(a, b, (x, y) => x === true || y === true);
+    case 'sachmat.masterPlans':
+      // Najdi plán: id → pokusy a vyřešení; víc pokusů a „vyřešeno“ z kteréhokoli zařízení
+      return isObj(a) && isObj(b) ? (mergeMasterPlans(a, b) as Json) : undefined;
     case 'sachmat.guess':
       return mergeGuess(a, b);
     case 'sachmat.woodpecker':

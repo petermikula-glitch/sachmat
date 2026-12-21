@@ -67,6 +67,8 @@
     LineEnd: () => import('./views/LineEnd.svelte'),
     Rules: () => import('./views/Rules.svelte'),
     Replay: () => import('./views/Replay.svelte'),
+    MasterPlans: () => import('./views/MasterPlans.svelte'),
+    Structures: () => import('./views/Structures.svelte'),
   };
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
@@ -133,6 +135,10 @@
           <Lazy load={V.PlanPuzzles} props={{ theme: parts[2] }} />
         {:else if parts[1] === 'typicke'}
           <Lazy load={V.Typical} />
+        {:else if parts[1] === 'najdi-plan'}
+          {#key parts[2]}<Lazy load={V.MasterPlans} props={{ structure: parts[2] }} />{/key}
+        {:else if parts[1] === 'struktury'}
+          <Lazy load={V.Structures} />
         {:else if parts[1] === 'repertoar'}
           {#key parts[2]}<Lazy load={V.OpeningTrainer} props={{ id: parts[2] }} />{/key}
         {:else if parts[1] === 'editor'}
