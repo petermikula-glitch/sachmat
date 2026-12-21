@@ -1,7 +1,7 @@
 // Cvičení „Rychlý sken“ (pozornost): čistá logika bez stavu – testovatelná bez prohlížeče.
 // Pozice z úlohy (po úvodním tahu soupeře) je vidět jen pár sekund. Hráč za tu dobu ťuká na figury:
 //  - „Nekryté figury“: figury obou stran (bez králů a pěšců), na jejichž pole nemíří žádná vlastní figura,
-//  - „Šachy a braní“: figury strany na tahu, které můžou dát šach nebo něco sebrat (povolené tahy).
+//  - „Kdo může útočit“: figury strany na tahu, které můžou dát šach nebo něco sebrat (povolené tahy).
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js';
 import { FEMININE, NAME, VALUE, cz, opposite, piecesOf, tryMove } from './chessutil';
 
@@ -15,7 +15,7 @@ export const SCAN_MODES: { id: ScanMode; title: string; text: string }[] = [
   },
   {
     id: 'utok',
-    title: 'Šachy a braní',
+    title: 'Kdo může útočit',
     text: 'Ťukni na všechny figury strany na tahu (i pěšce a krále), které můžou dát šach nebo něco sebrat.',
   },
 ];

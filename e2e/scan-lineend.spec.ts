@@ -108,12 +108,12 @@ test('Rychlý sken: kolo „Nekryté figury“ – přesně, s omylem a po vypr�
   expect(Object.values(drill.days as Record<string, { ok: number; fail: number }>)[0]).toMatchObject({ ok: 1, fail: 2 });
 });
 
-test('Rychlý sken: kolo „Šachy a braní“ bez chyby', async ({ page }) => {
+test('Rychlý sken: kolo „Kdo může útočit“ bez chyby', async ({ page }) => {
   test.slow();
   await seed(page);
   await useFixture(page);
   await open(page, 'trenink/sken');
-  await page.getByRole('radio', { name: /Šachy a braní/ }).click();
+  await page.getByRole('radio', { name: /Kdo může útočit/ }).click();
   await page.getByRole('radio', { name: '15 s' }).click();
   await page.getByRole('button', { name: 'Začít' }).click();
   await boardReady(page);
@@ -132,7 +132,7 @@ test('Rychlý sken: kolo „Šachy a braní“ bez chyby', async ({ page }) => {
   expect(await ls(page, 'sachmat.scan')).toMatchObject({ sessions: 1, perfect: 3, last: 'utok-15' });
   // volba se pamatuje
   await page.getByRole('button', { name: 'Změnit nastavení' }).click();
-  await expect(page.getByRole('radio', { name: /Šachy a braní/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: /Kdo může útočit/ })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('radio', { name: '15 s' })).toHaveAttribute('aria-checked', 'true');
 });
 
