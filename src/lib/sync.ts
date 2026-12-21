@@ -138,6 +138,8 @@ export const COUNTER_KEYS = new Set([
   'sachmat.jetu',
   'sachmat.fullline',
   'sachmat.changed',
+  'sachmat.scan',
+  'sachmat.lineend',
   'sachmat.themeDays',
 ]);
 /** pole, která nejsou počítadla: rekordy, ratingy, série – platí vyšší hodnota */
@@ -161,6 +163,13 @@ export function sumMerge(a: Json, b: Json, base: Json, path = ''): Json {
     return out;
   }
   return b ?? a;
+}
+
+/** Historie dokončených kol ze dvou zařízení: sjednocení podle času dokončení `at`, od nejstaršího, posledních `max`. */
+export function mergeRoundLog(a: Json, b: Json, max = 60): Json[] {
+  const byAt = new Map<string, Json>();
+  for (const r of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) if (isObj(r) && typeof r.at === 'string') byAt.set(r.at, r);
+  return [...byAt.values()].sort((x, y) => str((x as Obj).at).localeCompare(str((y as Obj).at))).slice(-max);
 }
 
 function mergeByKey(a: Json, b: Json, pick: (x: Json, y: Json) => Json): Json {
@@ -527,6 +536,15 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.fullline':
     case 'sachmat.themeDays':
       return isObj(a) && isObj(b) ? counters(a, b) : undefined;
+    case 'sachmat.scan':
+    case 'sachmat.lineend': {
+      // „Rychlý sken“ a „Jak to skončí?“: součty se sečtou, rekordy platí vyšší, historie kol se sjednotí
+      if (!isObj(a) || !isObj(b)) return undefined;
+      const merged = counters(a, b) as Obj;
+      merged.log = mergeRoundLog(a.log, b.log);
+      if (Array.isArray(merged.seen)) merged.seen = merged.seen.slice(-300);
+      return merged;
+    }
     case 'sachmat.rules':
       // moje zásady: platí později upravený výběr
       return isObj(a) && isObj(b) ? (str(b.at) > str(a.at) ? b : a) : undefined;

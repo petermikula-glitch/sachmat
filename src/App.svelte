@@ -63,6 +63,8 @@
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
     FullLine: () => import('./views/FullLine.svelte'),
+    ScanDrill: () => import('./views/ScanDrill.svelte'),
+    LineEnd: () => import('./views/LineEnd.svelte'),
     Rules: () => import('./views/Rules.svelte'),
     Replay: () => import('./views/Replay.svelte'),
   };
@@ -119,6 +121,10 @@
           <Lazy load={V.TacticOrNot} />
         {:else if parts[1] === 'propocet' && parts[2] === 'varianta'}
           <Lazy load={V.FullLine} />
+        {:else if parts[1] === 'propocet' && parts[2] === 'konec'}
+          <Lazy load={V.LineEnd} />
+        {:else if parts[1] === 'sken'}
+          <Lazy load={V.ScanDrill} />
         {:else if parts[1] === 'propocet'}
           {#key parts[2]}<Lazy load={V.Drills} props={{ type: parts[2] }} />{/key}
         {:else if parts[1] === 'bourka'}

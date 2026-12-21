@@ -19,6 +19,7 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `owngame.spec.ts` | vlastní partie: zápis s chybou, rozbor a uložení do Mých partií, tahy na šachovnici a koncept; vlastní varianta v Trenažéru zahájení (editor, trénink, přejmenování, smazání, odpověď na soupeřův tah) |
 | `mistakes.spec.ts` | odstraněná pozice z Mých chyb se nevrací; převod starých anglických názvů zahájení |
 | `newdrills.spec.ts` | celé kolo „Je tu vůbec něco?“ (rozhodnutí, tah, zpětná vazba) a „Varianta naráz“ (zadání celé varianty, kontrola, přehrání řešení); souhrn a uložení výsledku |
+| `scan-lineend.spec.ts` | celé kolo „Rychlý sken“ v obou režimech (ťukání na figury, omyl, vypršení času, vysvětlení, souhrn, uložení a zapamatovaná volba) a „Jak to skončí?“ (odpovědi bez konečné pozice, odhalení a přehrání varianty, souhrn a uložení); pevná sada úloh |
 | `offline.spec.ts` | po uložení do mezipaměti (service worker) fungují bez sítě i neotevřené obrazovky a engine táhne |
 | `online.spec.ts` | **se serverem:** online partie dvou hráčů – pozvání kódem i odkazem, tahy naživo u soupeře, hodiny, odmítnutá remíza, vzdání, mat, výsledek v seznamu partií, u přátel, v žebříčku, v historii a archivu; odveta s prohozenými barvami; tah mimo pořadí a nepovolený tah; divák |
 | `sync.spec.ts` | **se serverem:** propojení zařízení kódem (jednorázový), data z prvního zařízení na druhém a změna zpět; odstraněná chyba se nevrací; změny téže položky na obou zařízeních se sloučí |

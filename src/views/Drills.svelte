@@ -10,8 +10,9 @@
   import { tryMove, cz, NAME } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { haptic } from '../lib/device';
-  import { fullLineStats } from '../lib/linedrills.svelte';
+  import { fullLineStats, lineEndStats } from '../lib/linedrills.svelte';
   import { FULLLINE_ROUNDS } from '../lib/fullline';
+  import { LINEEND_ROUNDS } from '../lib/lineend';
   import {
     BALANCE_LABEL,
     BALANCE_ROUNDS,
@@ -543,6 +544,14 @@
         <strong>Varianta naráz</strong>
         <span class="muted small">Zadej celou variantu – své tahy i odpovědi soupeře – a teprve pak ji nech zkontrolovat. Bez potvrzování po každém tahu, jako v partii.</span>
         {#if fullLineStats.best}<span class="chip">rekord {fullLineStats.best} / {FULLLINE_ROUNDS}</span>{/if}
+      </span>
+    </a>
+    <a class="card link-card" href="#/trenink/propocet/konec">
+      <span class="ic"><Icon name="eye" size={28} /></span>
+      <span>
+        <strong>Jak to skončí?</strong>
+        <span class="muted small">Přečti vynucenou variantu a bez hýbání figurami řekni, jak to dopadne: materiál, šach nebo mat, co visí. Konečnou pozici uvidíš až po odpovědi.</span>
+        {#if lineEndStats.best}<span class="chip">rekord {lineEndStats.best} / {LINEEND_ROUNDS}</span>{/if}
       </span>
     </a>
   </section>
