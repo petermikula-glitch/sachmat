@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.20',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Ilustrace v Tréninku',
+        text: 'Skupiny cvičení (pozornost, taktika, strategie, zahájení a koncovky) mají vedle nadpisu malý obrázek, stejně jako Propočet, Koncovky a Ubraň horší pozici. Obrázky se načítají, až když jsou vidět, takže aplikaci nezpomalí.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Nový vzhled úvodního průvodce',
+        text: 'První kroky průvodce pro nové hráče doprovázejí ilustrace – fungují i bez připojení.',
+      },
+      {
+        title: 'Obrázky ke splněnému plánu a dalším chvílím',
+        text: 'Ilustraci uvidíš u splněného denního plánu, v měsíční zprávě, v prázdných Mých chybách a když je zařízení odhlášené. Online hra bez připojení teď místo červené chyby klidně řekne, že se partie načtou, až budeš zase online.',
+        href: '#/trenink/chyby',
+      },
+    ],
+  },
+  {
     version: '0.19',
     date: 'prosinec 2026',
     items: [

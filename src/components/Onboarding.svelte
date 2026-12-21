@@ -4,6 +4,8 @@
   import { settings, saveSettings, stats, saveStats, go } from '../lib/store.svelte';
   import { modal } from '../lib/modal';
   import LoginPanel from './account/LoginPanel.svelte';
+  import Illustration from './Illustration.svelte';
+  import type { IllustrationName } from '../content/illustrations';
 
   const LEVELS = [
     { label: 'Učím se', sub: 'Znám pravidla, hraju málo', level: 1, rating: 800 },
@@ -12,14 +14,17 @@
     { label: 'Jsem zkušený', sub: 'Turnaje, rating 1600+', level: 5, rating: 1700 },
   ];
 
-  const STEPS: { icon: IconName; title: string; text: string }[] = [
+  /** první kroky mají ilustraci (je v offline mezipaměti), další jen ikonu */
+  const STEPS: { icon: IconName; ilu?: { name: IllustrationName; alt: string }; title: string; text: string }[] = [
     {
       icon: 'knight',
+      ilu: { name: 'pozornost', alt: 'Lupa nad výřezem šachovnice odhaluje nenápadnou hrozbu na nekrytou figuru' },
       title: 'Hra s trenérem',
       text: 'Hraješ proti počítači a trenér ti po každém tahu řekne, co bylo dobře a co ne. **Strážce pozornosti** tě zastaví, když se chystáš udělat hrubou chybu.',
     },
     {
       icon: 'bolt',
+      ilu: { name: 'kazdy-den', alt: 'Šachové hodiny vedle kalendáře se zlatě označenými dny tréninku' },
       title: 'Trénink každý den',
       text: 'Taktické úlohy podle tvé úrovně, cvičení propočtu, strategické úlohy a trenažér zahájení. Chyby z tvých partií se ti vrátí jako úlohy.',
     },
@@ -69,6 +74,7 @@
       <LoginPanel idPrefix="ob-li" />
       <button class="link" onclick={() => (loggingIn = false)}>← Zpět na úvod</button>
     {:else if step === 0}
+      <Illustration class="ob-ilu" name="vitej" size={112} eager alt="Jezdec na výřezu šachovnice vedle otevřeného zápisníku, hrnku čaje a rozsvícené lampy" />
       <h2 id="ob-h">Vítej v Šachmatu!</h2>
       <p>Tvůj osobní šachový trenér. Pomůže ti méně přehlížet, lépe počítat a rozumět plánům.</p>
       <p><strong>Jak silně hraješ?</strong> Podle toho nastavím soupeře a úlohy.</p>
@@ -87,7 +93,11 @@
       <p class="account-link"><button class="link" onclick={() => (loggingIn = true)}>Už mám účet – přihlásit se</button></p>
     {:else}
       {@const s = STEPS[step - 1]}
-      <div class="ico"><Icon name={s.icon} size={40} /></div>
+      {#if s.ilu}
+        {#key s.ilu.name}<Illustration class="ob-ilu" name={s.ilu.name} size={140} eager alt={s.ilu.alt} />{/key}
+      {:else}
+        <div class="ico"><Icon name={s.icon} size={40} /></div>
+      {/if}
       <h2 id="ob-h">{s.title}</h2>
       <p>{@html s.text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>
       <div class="dots" aria-hidden="true">
@@ -150,6 +160,9 @@
   }
   .ico {
     color: var(--accent);
+  }
+  .box :global(.ob-ilu) {
+    justify-self: center;
   }
   .dots {
     display: flex;

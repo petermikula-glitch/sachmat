@@ -3,6 +3,7 @@
   import { untrack, tick } from 'svelte';
   import { Chess, type Square, type Move } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import Icon from '../components/Icon.svelte';
   import { loadPuzzles, type Puzzle } from '../content/puzzles';
   import { engine } from '../lib/engine';
@@ -528,7 +529,10 @@
 
 {#if !drill}
   <section class="hub">
-    <h1>Propočet a vizualizace</h1>
+    <div class="ilu-head">
+      <h1>Propočet a vizualizace</h1>
+      <Illustration name="propocet" size={56} decorative />
+    </div>
     <p class="muted">Krátká cvičení na 2–3 minuty. Trénují to, co při partii děláš v hlavě: představit si pozici a nic nepřehlédnout.</p>
     {#each DRILLS as d}
       <a class="card link-card" href="#/trenink/propocet/{d.id}">

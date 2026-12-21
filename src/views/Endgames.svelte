@@ -4,6 +4,7 @@
   import { keepAwake } from '../lib/device';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { engine } from '../lib/engine';
   import { cz, parseUci, tryMove } from '../lib/chessutil';
@@ -284,7 +285,10 @@
 {#if !eg}
   <a class="back" href="#/trenink">← Trénink</a>
   <section class="narrow">
-    <h1>Koncovky</h1>
+    <div class="ilu-head">
+      <h1>Koncovky</h1>
+      <Illustration name="koncovky" size={56} decorative />
+    </div>
     <p>
       Koncovky se nedají jen přečíst – musí se umět zahrát. Tady je dohráváš proti Stockfishi v plné síle. Když se
       pozice pokazí, upozorním tě a můžeš vrátit tah.

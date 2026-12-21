@@ -3,6 +3,8 @@
   import { mistakes, drill, endgameProgress, themeStats, history } from '../lib/training.svelte';
   import { ENDGAMES } from '../content/endgames';
   import Icon, { type IconName } from '../components/Icon.svelte';
+  import Illustration from '../components/Illustration.svelte';
+  import type { IllustrationName } from '../content/illustrations';
   import { woodpecker } from '../lib/drills.svelte';
   import { jetuStats, fullLineStats, scanStats, lineEndStats, defendStats } from '../lib/linedrills.svelte';
   import { LINEEND_ROUNDS } from '../lib/lineend';
@@ -54,9 +56,10 @@
    * (`pick`), vedle něj nejvýš jedno další a zbytek je sbalený pod „Další“ – obrazovka zůstane krátká.
    * Které další je vidět, rozhoduje `arrangeTiles` (lib/exercises): když známe slabiny, jen používané nebo na ně mířící.
    */
-  const GROUPS: { id: string; title: string; hint: string; pick: () => { href: string; why: string }; tiles: () => Tile[] }[] = [
+  const GROUPS: { id: string; title: string; hint: string; ilu: IllustrationName; pick: () => { href: string; why: string }; tiles: () => Tile[] }[] = [
     {
       id: 'pozornost',
+      ilu: 'pozornost',
       title: 'Pozornost',
       hint: 'proti přehlédnutím',
       pick: () =>
@@ -75,6 +78,7 @@
     },
     {
       id: 'propocet',
+      ilu: 'taktika',
       title: 'Taktika a propočet',
       hint: 'kombinace a varianty',
       pick: () =>
@@ -97,6 +101,7 @@
     },
     {
       id: 'strategie',
+      ilu: 'strategie',
       title: 'Strategie',
       hint: 'plány a struktury',
       pick: () => (curLesson ? { href: '#/kurz', why: !course.diagnosis ? 'zjisti, kde začít' : 'další lekce na řadě' } : { href: '#/trenink/plany', why: 'plány místo tahů' }),
@@ -116,6 +121,7 @@
     },
     {
       id: 'zahajeni-koncovky',
+      ilu: 'zahajeni',
       title: 'Zahájení a koncovky',
       hint: 'začátek a konec partie',
       pick: () =>
@@ -191,7 +197,8 @@
 
   {#each GROUPS as g (g.id)}
     {@const a = arranged(g)}
-    <h2 class="sec">{g.title} <span class="muted hint">{g.hint}</span></h2>
+    <!-- ilustrace jen doprovází nadpis (čtečka ji přeskočí); bez mezer kolem, text nadpisu začíná názvem skupiny -->
+    <h2 class="sec group-h"><span class="gi"><Illustration name={g.ilu} size={52} decorative /></span><span>{g.title} <span class="muted hint">{g.hint}</span></span></h2>
     <nav class="tiles" aria-label={g.title}>
       {#each a.main as t, i}
         <a class="tile card" class:pick={i === 0} href={t.href}>
@@ -309,6 +316,24 @@
     font-size: 1rem;
     color: var(--text);
     margin: 1.2rem 0 0.5rem;
+  }
+  .group-h {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    /* obrázek je vyšší než text nadpisu – zasahuje do okrajů, ať se obrazovka skoro neprodlouží */
+    margin: 0.9rem 0 0.35rem;
+  }
+  /* stejná šířka sloupce pro čtvercové i širší obrázky – nadpisy začínají pod sebou */
+  .gi {
+    flex: none;
+    inline-size: 62px;
+    margin-block: -0.45rem;
+    display: grid;
+    place-items: center;
+  }
+  .group-h .hint {
+    margin-left: 0;
   }
   .hint {
     font-weight: 400;

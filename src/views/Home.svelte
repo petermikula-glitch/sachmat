@@ -15,6 +15,7 @@
   import InstallCard from '../components/InstallCard.svelte';
   import JournalCard from '../components/JournalCard.svelte';
   import Icon from '../components/Icon.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import { dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { tryMove } from '../lib/chessutil';
   import { help, evaluateHelp, dismissHelpNotice, undoHelpNotice, cycle } from '../lib/teacher.svelte';
@@ -136,7 +137,7 @@
 
   {#if account.expired}
     <div class="card resume account-notice" role="alert">
-      <span class="ico"><Icon name="shield" size={24} /></span>
+      <Illustration name="odhlaseno" size={64} decorative />
       <span class="grow">
         <strong>Toto zařízení bylo odhlášeno.</strong>
         <span class="muted small">Přihlas se znovu, nebo smaž data z tohoto zařízení.</span>
@@ -178,7 +179,10 @@
         {#each PLAN_LENGTHS as l (l)}<option value={String(l)}>{l === 'auto' ? 'Auto' : `${l} min`}</option>{/each}
       </select>
     </div>
-    {#if progress < 1}
+    {#if progress >= 1}
+      <!-- místo tlačítka „Spustit“ (plán je hotový) – obrazovka se tím neprodlouží -->
+      <Illustration class="done-ilu" name="plan-splnen" size={96} alt="Král s vavřínovým věncem na šachovnici, kolem zlaté konfety" />
+    {:else}
       <button class="primary run" onclick={runSession}>▶ {progress > 0 || session.on ? 'Pokračovat v tréninku' : 'Spustit dnešní trénink'}</button>
       <p class="muted small runhint">Provedu tě kroky jeden po druhém. Můžeš si ale vybrat i sám.</p>
     {/if}
@@ -331,6 +335,9 @@
   .run {
     width: 100%;
     margin-top: 0.2rem;
+  }
+  .plan :global(.done-ilu) {
+    margin: -0.2rem auto 0.3rem;
   }
   .runhint {
     margin: 0.3rem 0 0.2rem;

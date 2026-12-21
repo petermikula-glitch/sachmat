@@ -3,6 +3,7 @@
   import { keepAwake } from '../lib/device';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import CoachText from '../components/CoachText.svelte';
   import { engine, type Analysis } from '../lib/engine';
   import { CLASS_LABEL, KIND_INFO } from '../lib/coach';
@@ -176,7 +177,8 @@
       </div>
     {/if}
     {#if !mistakes.length}
-      <div class="card">
+      <div class="card empty">
+        <Illustration name="zadne-chyby" size={112} alt="Uklizený stůl se srovnanými figurami a zavřeným zápisníkem" />
         <p>Zatím tu nic není. Zahraj si <a href="#/hra">partii s trenérem</a>, rozeber online partii nebo
           <a href="#/trenink/import">importuj své partie</a> – chyby se sem uloží samy.</p>
       </div>
@@ -186,7 +188,10 @@
           <p><strong>Na řadě je {queue.length}</strong> {queue.length === 1 ? 'pozice' : queue.length < 5 ? 'pozice' : 'pozic'}.</p>
           <button class="primary" onclick={next}>Začít opakování</button>
         {:else}
-          <p>Na dnes je vše zopakováno. {#if nextDue}Další pozice přijdou {formatDate(nextDue)}.{/if}</p>
+          <div class="empty">
+            <Illustration name="zadne-chyby" size={112} alt="Uklizený stůl se srovnanými figurami a zavřeným zápisníkem" />
+            <p>Na dnes je vše zopakováno. {#if nextDue}Další pozice přijdou {formatDate(nextDue)}.{/if}</p>
+          </div>
           {#if !extra}<button onclick={practiseAll}>Procvičit i ty, které ještě nejsou na řadě</button>{/if}
         {/if}
       </div>
@@ -251,6 +256,18 @@
   h2 {
     margin: 0 0 0.5rem;
     font-size: 1.15rem;
+  }
+  /* prázdný stav: obrázek vlevo, text vedle něj */
+  .empty {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .empty p {
+    margin: 0;
+  }
+  .card > .empty + button {
+    margin-top: 0.75rem;
   }
   .boxes {
     list-style: none;

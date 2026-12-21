@@ -3,8 +3,13 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import netlify from '@netlify/vite-plugin';
 import pkg from './package.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const buildTime = new Date().toISOString();
+/** revize souboru do precache = otisk obsahu (změněný obrázek se stáhne znovu) */
+const illustrationRevision = (name: string) =>
+  createHash('md5').update(readFileSync(`public/ilustrace/${name}.webp`)).digest('hex').slice(0, 12);
 /** adresa testovacího serveru API (nastavuje playwright.config.ts) */
 const e2eApi = process.env.E2E_API;
 
@@ -48,11 +53,23 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,wasm,json,webmanifest,woff2}'],
+        // Z ilustrací (WebP, globPatterns je nezahrnují) se předem stahují jen tři z úvodního průvodce – ostatní až při
+        // zobrazení (runtimeCaching níž). Varianta 640 px: tu si telefon (hustota 2–3×) při výšce 112–140 px vybere.
+        additionalManifestEntries: ['vitej-640', 'pozornost-640', 'kazdy-den-640'].map((n) => ({
+          url: `/ilustrace/${n}.webp`,
+          revision: illustrationRevision(n),
+        })),
         // rozšířená sada úloh (~5 MB) a „lidská“ kniha zahájení se nestahují předem – jen co hráč použije
         // zkušební soupeř Maia (model 10,7 MB + běhové prostředí ONNX 14,8 MB) si soubory stáhne a uloží sám,
         // až když si ho hráč vybere (src/lib/maia.worker.ts) – do instalace aplikace nepatří
         globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*', 'maia/**', '**/ort-wasm*'],
         runtimeCaching: [
+          {
+            // ilustrace: stáhnou se poprvé, když jsou vidět, pak fungují i offline (soubory se nemění – nová verze = nové jméno cache)
+            urlPattern: ({ url }) => url.pathname.startsWith('/ilustrace/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'ilustrace-v1', expiration: { maxEntries: 40 } },
+          },
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/data/puzzles/'),
             handler: 'StaleWhileRevalidate',

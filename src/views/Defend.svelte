@@ -5,6 +5,7 @@
   import { onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
+  import Illustration from '../components/Illustration.svelte';
   import { engine, LEVELS, ENGINE_UNAVAILABLE, type Score } from '../lib/engine';
   import { cz, tryMove, parseUci } from '../lib/chessutil';
   import { sound } from '../lib/sound';
@@ -247,7 +248,10 @@
 {#if phase === 'menu' || phase === 'loading' || !pos}
   <a class="back" href="#/trenink">← Trénink</a>
   <section class="narrow">
-    <h1>Ubraň horší pozici</h1>
+    <div class="ilu-head">
+      <h1>Ubraň horší pozici</h1>
+      <Illustration name="obrana" size={56} decorative />
+    </div>
     <p>
       Opak techniky: stojíš zřetelně hůř (asi o jednoho až dva a půl pěšce), ale pozice se dá držet. Hraješ proti
       Stockfishi, který je silnější než ty – jde o houževnatost, ne o pohodlí.
