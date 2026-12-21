@@ -74,6 +74,9 @@
 </div>
 
 <style>
+  h2 {
+    margin: 0 0 0.4rem;
+  }
   h3 {
     font-size: 0.95rem;
     margin: 0.8rem 0 0.3rem;

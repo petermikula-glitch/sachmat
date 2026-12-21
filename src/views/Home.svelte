@@ -15,7 +15,6 @@
   import InstallCard from '../components/InstallCard.svelte';
   import JournalCard from '../components/JournalCard.svelte';
   import Icon from '../components/Icon.svelte';
-  import Board from '../components/Board.svelte';
   import { dailyPuzzle, type Puzzle } from '../content/puzzles';
   import { tryMove } from '../lib/chessutil';
   import { help, evaluateHelp, dismissHelpNotice, undoHelpNotice, cycle } from '../lib/teacher.svelte';
@@ -28,11 +27,12 @@
   const R = 34;
   const CIRC = 2 * Math.PI * R;
 
-  let daily = $state<{ p: Puzzle; fen: string } | null>(null);
+  // malá šachovnice (chessground) se načte až spolu s úlohou dne – první vykreslení úvodu nezdržuje
+  let daily = $state<{ p: Puzzle; fen: string; Board: typeof import('../components/Board.svelte').default } | null>(null);
   const dailyDone = $derived(stats.dailyDone.includes(today()));
-  dailyPuzzle(today()).then((p) => {
+  Promise.all([dailyPuzzle(today()), import('../components/Board.svelte')]).then(([p, { default: Board }]) => {
     const r = p.pre ? tryMove(p.fen, p.pre) : null;
-    daily = { p, fen: r ? r.chess.fen() : p.fen };
+    daily = { p, fen: r ? r.chess.fen() : p.fen, Board };
   });
 
   const day = $derived(stats.days[today()] ?? { puzzles: 0, games: 0 });
@@ -260,7 +260,7 @@
 
   {#if daily}
     <a class="card daily" href="#/ulohy/dnes">
-      <div class="mini"><Board fen={daily.fen} orientation={daily.fen.split(' ')[1] === 'w' ? 'white' : 'black'} coordinates={false} /></div>
+      <div class="mini"><daily.Board fen={daily.fen} orientation={daily.fen.split(' ')[1] === 'w' ? 'white' : 'black'} coordinates={false} /></div>
       <span class="grow">
         <strong>Taktika dne {#if dailyDone}<span class="ok">✓</span>{/if}</strong>
         <span class="muted small">

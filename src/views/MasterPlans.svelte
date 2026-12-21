@@ -352,7 +352,8 @@
   }
   .mv {
     padding: 0.15rem 0.4rem;
-    min-height: 0;
+    /* kompaktní zápis, na dotykovém displeji ale aspoň 38 px na výšku */
+    min-height: max(1.6rem, calc(var(--target-size) - 6px));
     font-size: 0.9rem;
   }
   .mv.on {

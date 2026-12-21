@@ -184,6 +184,11 @@
   .games a {
     min-width: 0;
     overflow-wrap: anywhere;
+    /* odkazy pod sebou: dost velký cíl pro prst */
+    padding-block: 0.55rem;
+  }
+  .links {
+    gap: 0.6rem;
   }
   .res {
     white-space: nowrap;
