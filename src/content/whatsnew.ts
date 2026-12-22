@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.28',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Soupeři změření podle stylu',
+        text: 'Nechali jsme všech 24 soupeřů (tři styly, osm úrovní) odehrát přes 1100 partií proti sobě. Ukázalo se, že stejné číslo úrovně neznamená stejnou sílu: „Jako člověk“ je na úrovních 1–3 silnější než „Počítač“ a od úrovně 6 slabší, Maia je slabší skoro všude. Rating z měřených partií teď počítá se změřenou silou konkrétního soupeře.',
+      },
+      {
+        title: 'Navržený soupeř podle stylu',
+        text: 'V měřené partii aplikace navrhuje soupeře podle změřené síly zvoleného stylu, takže proti Maie ti nabídne vyšší úroveň než proti „Počítači“. Je to síla soupeřů mezi sebou, ne lidský rating – proto u úrovní dál nejsou čísla.',
+        href: '#/hra?rezim=naostro',
+      },
+      {
+        title: 'Co měření ukázalo o Maie',
+        text: 'Zkušební soupeř Maia s úrovní skoro nesílí: na úrovni 8 hraje zhruba jako „Počítač“ na úrovni 4. Rating už s tím počítá. Jak Maiu v nabídce upravit, rozhodneme v další verzi.',
+      },
+    ],
+  },
+  {
     version: '0.27',
     date: 'prosinec 2026',
     items: [

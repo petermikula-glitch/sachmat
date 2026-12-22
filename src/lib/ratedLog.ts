@@ -78,11 +78,20 @@ export function emptyLog(game = { r: DEFAULT_GAME_RATING, n: 0 }, puzzle = { r: 
 }
 
 /**
- * Síla soupeře pro přepočet. Zatím jen podle úrovně (vnitřní číslo z LEVELS); styl je v záznamu uložený,
- * aby šel rating po kalibraci soupeřů přepočítat zvlášť podle stylu.
+ * Změřená síla soupeřů podle stylu a úrovně (0.28): 1134 partií každý s každým napříč styly,
+ * `scripts/calibrate.mjs`, výsledky a meze měření v `docs/kalibrace/`. Jedna společná stupnice, ukotvená
+ * průměrem soupeřů „Počítač“ na průměr jejich vnitřních čísel. Je to stupnice soupeřů mezi sebou, ne lidský
+ * rating. Styly se stejným číslem úrovně nejsou stejně silné – nejvíc se liší Maia.
  */
-export function opponentStrength(lvl: number, _st: RatedStyle): number {
-  return LEVELS[lvl]?.rating ?? 1200;
+export const OPPONENT_STRENGTH: Record<RatedStyle, number[]> = {
+  engine: [760, 880, 1090, 1320, 1540, 1900, 2030, 2260],
+  human: [950, 1100, 1270, 1360, 1490, 1690, 1920, 2070],
+  maia: [610, 830, 900, 1020, 1000, 1120, 1220, 1310],
+};
+
+/** Síla soupeře pro přepočet ratingu a pro návrh soupeře měřené partie. */
+export function opponentStrength(lvl: number, st: RatedStyle): number {
+  return OPPONENT_STRENGTH[st]?.[lvl] ?? LEVELS[lvl]?.rating ?? 1200;
 }
 
 const OUTCOME = { w: 'win', d: 'draw', l: 'loss' } as const;
