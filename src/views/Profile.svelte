@@ -13,7 +13,7 @@
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { course } from '../lib/course.svelte';
-  import { fastShare, FAST_MS } from '../lib/tempo';
+  import { fastShare, hasteRisk, hasteRiskText, FAST_MS, HASTE_MIN_ERRORS } from '../lib/tempo';
   import { critSummary, critSummaryText } from '../lib/critical';
   import { precheckSummary } from '../lib/precheck';
   import { tiltSummary } from '../lib/tilt';
@@ -37,6 +37,8 @@
   const cmp = $derived(modeCompare(history));
   /** podíl chyb zahraných ve spěchu (z partií se změřeným časem na tah, nejvýš 20 posledních) */
   const haste = $derived(fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
+  /** dělá hráč víc chyb, když hraje rychle? (rychlé tahy proti pomalým, posledních 30 partií se změřeným časem) */
+  const risk = $derived(hasteRisk(history.filter((h) => typeof h.timedMoves === 'number').slice(-30)));
   const old = $derived(snapshotBefore(profileLog, today()));
   // změna odhadu jen proti záznamu, který už stál na skutečných datech
   const ratingDelta = $derived(old && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
@@ -175,11 +177,12 @@
         <KindIcon kind="spech" size={32} />
         <span>
           <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
-          {haste.pct >= 50
-            ? 'Většina chyb je ze spěchu: pomůže kontrola šachů, braní a hrozeb před každým tahem.'
-            : haste.pct >= 25
-              ? 'Část chyb je ze spěchu, část z propočtu.'
-              : 'Spěch tvůj problém není – chyby vznikají i po rozmyslu, pomůže trénink propočtu.'}
+          {#if risk}
+            <span data-testid="haste-risk">{hasteRiskText(risk)}</span>
+          {:else}
+            Kolik chyb spěch opravdu přidává, řeknu, až budu mít aspoň {HASTE_MIN_ERRORS} chyb z partií se změřeným časem – samotný podíl klame (v rychlé
+            partii je do {FAST_MS / 1000} vteřin většina tahů).
+          {/if}
         </span>
       </p>
     {/if}

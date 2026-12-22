@@ -75,19 +75,21 @@ Výsledky: `docs/kalibrace/README.md`. Změřené síly jsou v `OPPONENT_STRENGT
 - Čas na úlohu se neměří (odhalil by hádání).
 - Simulace v `tests/adaptiveTest.test.ts` počítá s ideální bankou úloh; skutečná banka má na okrajích (pod 600, nad 2200) úloh málo, tam bude odhad hrubší.
 
-### Dohodnuté dodělávky po etapě 2
+### Dodělávky po etapě 2
 
-Navrženo uživateli 22. 12. 2026 (čeká na potvrzení): jedna verze se třemi menšími body z části 7 (statistika témat jen z prvních pokusů, spěch proti podílu všech rychlých tahů, týdenní cíl jen z partií bez pomoci); přestavba šesti dovedností na společnou stupnici až na začátku etapy 3.
+Uživatel 22. 12. 2026: pokračovat postupně podle plánu, na větvi, do `main` sloučit až nakonec.
+
+- ✅ (0.32) Statistika témat jen z prvních pokusů, spěch proti podílu všech rychlých tahů, týdenní cíl jen z partií bez pomoci.
+- Na řadě: přestavba šesti dovedností (F1.4) – začátek etapy 3.
 
 ### Co zbylo z části 7
 
 Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a F6.x (`algorithms.md`):
 
 - **Dovednosti** (F1.4) jsou dál šest skóre 0–100 z různých zdrojů; jen Pozornost a část Strategie teď berou partie bez pomoci. Přestavba na odhad na společné stupnici s nejistotou z klouzavého okna je velká práce (L) a hotová není.
-- **Statistika témat** (F6.2) míchá první pokusy s opakováním; `weakestTheme` z ní čte dál.
-- **Spěch** (F5.2): podíl uspěchaných chyb se neporovnává s podílem všech rychlých tahů.
+- **Statistika témat** (F6.2): od 0.32 jen první pokusy v Úlohách a první cyklus Datla; úlohy z kurzu se počítají dál a starší čísla se nepřepočítala.
+- **Spěch** (F5.2): od 0.32 profil porovnává chybovost rychlých a pomalých tahů. Práh 5 s je pořád stejný pro všechna tempa a denní plán se dál řídí starým podílem (`fastShare`, `plan.ts`).
 - **Typy chyb** (F5.1) se dál vypisují jako počet bez jmenovatele a z míchaných zdrojů; četnosti se s partiemi bez pomoci nepárují.
-- **Týdenní cíl** „nejvýš X hrubých chyb na partii“ (F5.5) počítá i partie s trenérem.
 
 ### Co zbylo z části 5
 

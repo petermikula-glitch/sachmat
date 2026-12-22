@@ -21,6 +21,10 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.32** (dodělávky k pravidlu „je ta změna skutečná?“):
+  - **Spěch** (`hasteRisk`, `hasteRiskText` v `src/lib/tempo.ts`): chybovost rychlých tahů (do 5 s) proti pomalým, test dvou podílů, od 15 chyb. Záznam partie v historii nově nese `timedMoves` a `fastMoves`; starší partie je nemají a do porovnání se neberou.
+  - **Témata úloh**: `recordThemes` se v Úlohách volá jen u prvního pokusu a v Datlu jen v prvním cyklu sady.
+  - **Týden** (`weekStats` v `src/lib/week.ts`): hrubé chyby a přesnost jen z partií bez pomoci.
 - **Novinky ve verzi 0.31** (etapa 2, šestá část – přizpůsobivý vstupní test):
   - **`src/lib/adaptiveTest.ts`**: obtížnost další úlohy podle dosavadních odpovědí (první tři po schodech 250/200/150, pak podle odhadu), odhad síly metodou největší věrohodnosti na Elo modelu se slabou výchozí představou (`estimate`), 12–18 úloh, konec při směrodatné chybě ≤ 85 bodů, oblasti se střídají, úlohy z dřívějších testů a z tréninku se nepoužijí. Test začíná na ratingu úloh hráče (u nováčka volba z úvodního průvodce) nebo na minulém testu.
   - **Výsledek** (`Diagnosis.se/lo/hi`): odhad na stupnici ratingu úloh s rozsahem; hodnocení pozic se do něj nepočítá. V odhadu síly (`estimateRating`) se převádí jako úlohy (− 300) a nejistota převodu se s úlohami započte jen jednou. Starší testy (hrubé skóre 850–1750) zůstávají v historii, s novými se nesrovnávají.

@@ -94,7 +94,8 @@
     cycle.ms += Math.min(ms, 10 * 60_000);
     if (ok) cycle.solved++;
     else cycle.failed = [...cycle.failed, puzzle.id];
-    recordThemes(puzzle.tags, ok);
+    // do úspěšnosti v tématech jen první průchod sadou – v dalších kolech hráč řešení zná
+    if (set && set.cycles.length <= 1) recordThemes(puzzle.tags, ok);
     bumpDay('puzzles');
     recordUse('datel');
     if (++sessionCount === 10) bumpDay('drills');

@@ -303,7 +303,8 @@
     }
     persist('sachmat.puzzles', progress);
     if (series && !seriesDone) win && !usedHint ? series.ok++ : series.fail++;
-    if (!(win && usedHint)) recordThemes(puzzle.tags, win);
+    // úspěšnost v tématech jen z prvních pokusů: opakovanou úlohu už hráč zná, vyšla by lepší, než jaká je
+    if (firstSeen && !(win && usedHint)) recordThemes(puzzle.tags, win);
     updateRating(win);
     saveStats();
     recordUse('ulohy');

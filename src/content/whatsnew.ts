@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.32',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Spěch: rychlé tahy proti pomalým',
+        text: '„75 % chyb jsi zahrál do 5 vteřin“ samo nic neříká – v rychlé partii je do 5 vteřin většina tahů. Profil teď porovná, jak často chybuješ v rychlých tazích a jak často v pomalých, a řekne, jestli spěch chyby opravdu přidává. Potřebuje k tomu aspoň 15 chyb z nových partií se změřeným časem.',
+        href: '#/profil',
+      },
+      {
+        title: 'Úspěšnost v tématech jen napoprvé',
+        text: 'Do úspěšnosti v tématech úloh se počítá jen první pokus. Opakovaná úloha a další kola Datla, kde řešení znáš, by ji zkreslovaly směrem nahoru.',
+      },
+      {
+        title: 'Týdenní cíl jen z partií bez pomoci',
+        text: 'Hrubé chyby a přesnost v týdenním přehledu a cíl „nejvýš X hrubých chyb na partii“ se počítají jen z partií naostro, online a hraných jinde. S trenérem Strážce chyby zastaví, takže by se cíl plnil sám.',
+      },
+    ],
+  },
+  {
     version: '0.31',
     date: 'prosinec 2026',
     items: [
