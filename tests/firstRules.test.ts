@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { canCastle, escapeWay, isMatingMove, matingMoves, verdictOf, PIECE_VALUE, RULE_TASKS, RULE_UNITS, SPECIAL_UNITS } from '../src/lib/firstRules';
+import { NOTATION_UNITS, canCastle, escapeWay, isMatingMove, matingMoves, verdictOf, PIECE_VALUE, RULE_TASKS, RULE_UNITS, SPECIAL_UNITS } from '../src/lib/firstRules';
 import { STEP_TASKS } from '../src/lib/firstSteps';
 
 describe('první kroky: šach, mat a pat', () => {
   it('každá pozice je platná a odpověď sedí s pravidly', () => {
     for (const t of RULE_TASKS) {
+      // otázky bez pozice a prázdná šachovnice pro názvy polí pravidly ověřit nejdou
+      if (t.kind === 'square' || !t.fen) continue;
       const c = new Chess(t.fen);
       if (t.kind === 'check') expect(c.inCheck(), t.id).toBe(t.answer);
       if (t.kind === 'verdict') expect(verdictOf(t.fen), t.id).toBe(t.answer);
@@ -76,5 +78,27 @@ describe('první kroky: šach, mat a pat', () => {
     expect(PIECE_VALUE.p - PIECE_VALUE.q > 0 ? 0 : 1).toBe(pick('h4').answer);
     for (const t of RULE_TASKS) if (t.kind === 'choice') expect(t.options[t.answer], t.id).toBeTruthy();
     expect(SPECIAL_UNITS.map((u) => u.id)).toEqual(['rosada', 'pesec-zvlast', 'hodnota']);
+  });
+
+  it('zápis tahů: správná možnost je přesně to, jak tah zapíše aplikace', async () => {
+    const { cz } = await import('../src/lib/chessutil');
+    const noted = RULE_TASKS.filter((t) => t.kind === 'choice' && t.arrow);
+    expect(noted).toHaveLength(5);
+    for (const t of noted) {
+      if (t.kind !== 'choice' || !t.arrow || !t.fen) continue;
+      const m = new Chess(t.fen).move({ from: t.arrow[0], to: t.arrow[1] });
+      expect(cz(m.san), t.id).toBe(t.options[t.answer]);
+    }
+  });
+
+  it('názvy polí a remízy sedí s pravidly', () => {
+    const squares = RULE_TASKS.filter((t) => t.kind === 'square');
+    expect(squares.map((t) => t.kind === 'square' && t.target)).toEqual(['e4', 'a1', 'h8', 'c6']);
+    expect(squares.map((t) => t.kind === 'square' && t.coords)).toEqual([true, true, false, false]);
+    const fenOf = (id: string) => (RULE_TASKS.find((t) => t.id === id) as { fen: string }).fen;
+    expect(new Chess(fenOf('d1')).isStalemate()).toBe(true);
+    expect(new Chess(fenOf('d2')).isInsufficientMaterial()).toBe(true);
+    expect(new Chess(fenOf('d4')).isInsufficientMaterial()).toBe(false);
+    expect(NOTATION_UNITS.map((u) => u.id)).toEqual(['pole', 'zapis', 'remizy']);
   });
 });

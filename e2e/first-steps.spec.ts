@@ -1,5 +1,5 @@
 // První kroky pro úplné začátečníky: jedna figura na šachovnici, úkol „dojdi na hvězdu“ / „seber figuru“.
-import { test, expect, open, hash, ls, squareCenter, pieceAt, clickMove } from './helpers';
+import { test, expect, open, hash, ls, squareCenter, pieceAt, clickMove, arrows } from './helpers';
 
 async function tap(page: import('@playwright/test').Page, sq: string) {
   const [x, y] = await squareCenter(page, sq);
@@ -109,7 +109,7 @@ test('šach, mat a pat: odpovědi tlačítkem i tahem, špatná odpověď dostan
 
   // přehled ukazuje obě části
   await open(page, 'prvni-kroky');
-  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur']);
+  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur', 'Šachovnice, zápis a remízy']);
   await expect(page.locator('.units li', { hasText: 'Mat jedním tahem' })).toContainText('1 / 3');
 });
 
@@ -161,4 +161,39 @@ test('zvláštní tahy a hodnota figur: rošáda, braní mimochodem, proměna, v
   await open(page, 'prvni-kroky/h1');
   await expect(page.locator('main h1')).toHaveText('Která figura má větší hodnotu?');
   await expect(page.locator('cg-board')).toHaveCount(0);
+});
+
+test('názvy polí a zápis tahů: ťuknutí na pole, bez popisků, výběr zápisu se šipkou', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.clear();
+    localStorage.setItem('sachmat.settings', JSON.stringify({ onboarded: true }));
+  });
+  await open(page, 'prvni-kroky/a1');
+  await page.locator('cg-board').waitFor();
+  await tap(page, 'd4');
+  await expect(page.getByTestId('rule-hint')).toContainText('To je pole d4');
+  await tap(page, 'e4');
+  await expect(page.getByTestId('rule-done')).toBeVisible();
+
+  // třetí úloha je bez popisků na okraji šachovnice
+  await open(page, 'prvni-kroky/a3');
+  await page.locator('cg-board').waitFor();
+  await expect(page.locator('.cg-wrap coords')).toHaveCount(0);
+  await tap(page, 'h8');
+  await expect(page.getByTestId('rule-done')).toContainText('Správně napoprvé');
+
+  // zápis tahu: šipka ukazuje tah, vybírá se ze tří zápisů
+  await open(page, 'prvni-kroky/t3');
+  await page.locator('cg-board').waitFor();
+  await expect.poll(async () => (await arrows(page, 'green')).map((a) => a.orig + a.dest)).toEqual(['e4d5']);
+  await page.getByRole('button', { name: 'exd5', exact: true }).click();
+  await expect(page.locator('main')).toContainText('sloupec, ze kterého bere');
+
+  // remíza: král a střelec mat nedají
+  await open(page, 'prvni-kroky/d2');
+  await page.locator('cg-board').waitFor();
+  await page.getByRole('button', { name: 'Ne', exact: true }).click();
+  await expect(page.locator('main')).toContainText('nedostatek materiálu');
 });

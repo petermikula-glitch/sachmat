@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.49** (etapa 4, čtvrtá část – šachovnice, zápis a remízy):
+  - **`NOTATION_UNITS`** (`src/lib/firstRules.ts`): názvy polí (úlohy `kind: 'square'`, dvě s popisky a dvě bez), zápis tahů (výběr ze tří zápisů k tahu ukázanému šipkou; test ověřuje, že správná možnost je přesně zápis aplikace přes `cz`), remízy (pat, nedostatek materiálu, trojí opakování). První kroky mají celkem 17 úloh na tahy figur a 38 na pravidla.
 - **Novinky ve verzi 0.48** (etapa 4, třetí část – zvláštní tahy a hodnota figur):
   - **`SPECIAL_UNITS`** (`src/lib/firstRules.ts`): rošáda (dva tahy a tři otázky „smí?“, `canCastle`), braní mimochodem a proměna (úlohy `kind: 'move'`), hodnota figur (`kind: 'choice'`, `PIECE_VALUE`). Test ověřuje, že žádaný tah je opravdu rošáda / braní mimochodem / proměna a že odpovědi sedí s pravidly a s tabulkou hodnot.
 - **Novinky ve verzi 0.47** (etapa 4, druhá část – šach, mat a pat):

@@ -7,7 +7,7 @@
   import { kv } from '../lib/kv';
   import { sound } from '../lib/sound';
   import RulePlay from '../components/RulePlay.svelte';
-  import { RULE_UNITS, SPECIAL_UNITS, RULE_TASKS } from '../lib/firstRules';
+  import { RULE_UNITS, SPECIAL_UNITS, NOTATION_UNITS, RULE_TASKS } from '../lib/firstRules';
   import { STEP_UNITS, STEP_TASKS, nextStep, pieceNow, startState, stepDone, stepFen, stepMove, stepMoves, stepRating, unitDone, type StepProgress, type StepTask } from '../lib/firstSteps';
 
   /** id úlohy z adresy (#/prvni-kroky/<id>); bez něj přehled */
@@ -44,7 +44,7 @@
   const shapes = $derived(showLegal ? legal.map((sq) => ({ orig: sq, brush: 'green' })) : []);
   /** úloha na pravidla (šach, mat, pat) – druhá část prvních kroků */
   const rule = $derived(id ? RULE_TASKS.find((t) => t.id === id) : undefined);
-  const ALL_RULE_UNITS = [...RULE_UNITS, ...SPECIAL_UNITS];
+  const ALL_RULE_UNITS = [...RULE_UNITS, ...SPECIAL_UNITS, ...NOTATION_UNITS];
   const ruleUnit = $derived(rule ? ALL_RULE_UNITS.find((u) => u.tasks.includes(rule)) : undefined);
   let ruleDone = $state(false);
   $effect.pre(() => {
@@ -210,7 +210,7 @@
         </li>
       {/each}
     </ul>
-    {#each [{ title: 'Šach, mat a pat', units: RULE_UNITS }, { title: 'Zvláštní tahy a hodnota figur', units: SPECIAL_UNITS }] as part (part.title)}
+    {#each [{ title: 'Šach, mat a pat', units: RULE_UNITS }, { title: 'Zvláštní tahy a hodnota figur', units: SPECIAL_UNITS }, { title: 'Šachovnice, zápis a remízy', units: NOTATION_UNITS }] as part (part.title)}
     <h2>{part.title}</h2>
     <ul class="units">
       {#each part.units as u (u.id)}
@@ -232,7 +232,7 @@
       {/each}
     </ul>
     {/each}
-    <p class="muted small">Názvy polí, zápis tahů a remízy přijdou v dalším kroku.</p>
+    <p class="muted small">Poslední krok – první vedená partie – se připravuje. Zatím si ji můžeš zahrát s trenérem proti nejslabšímu soupeři.</p>
   </section>
 {/if}
 

@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.49',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky: názvy polí',
+        text: 'Čtvrtá část Prvních kroků. Ťukneš na pole podle jména – nejdřív s popisky na okraji šachovnice, potom bez nich.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Zápis tahů',
+        text: 'Pět otázek na to, jak se tah zapíše: K D V S J, braní „x“, šach „+“, rošáda O-O. Tah vidíš na šachovnici šipkou a vybíráš ze tří zápisů.',
+      },
+      {
+        title: 'Remízy',
+        text: 'Pat, trojí opakování a nedostatek materiálu: kdy partie skončí bez vítěze a proč král se střelcem mat nedají, ale král s věží ano.',
+      },
+    ],
+  },
+  {
     version: '0.48',
     date: 'prosinec 2026',
     items: [

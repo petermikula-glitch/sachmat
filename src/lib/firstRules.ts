@@ -18,8 +18,10 @@ export type RuleTask =
   | { id: string; kind: 'move'; fen: string; accept: string[]; text: string; why: string; miss: string }
   /** smí strana na tahu udělat rošádu (`side`: malou / velkou)? */
   | { id: string; kind: 'castle'; fen: string; side: 'k' | 'q'; answer: boolean; text: string; why: string }
-  /** výběr z možností (hodnota figur, výhodná výměna); pozice je nepovinná */
-  | { id: string; kind: 'choice'; fen?: string; options: string[]; answer: number; text: string; why: string };
+  /** výběr z možností (hodnota figur, výhodná výměna, zápis tahu); pozice a šipka tahu jsou nepovinné */
+  | { id: string; kind: 'choice'; fen?: string; arrow?: [string, string]; options: string[]; answer: number; text: string; why: string }
+  /** ťukni na pole daného jména; `coords: false` = bez popisků na okraji šachovnice */
+  | { id: string; kind: 'square'; fen: string; target: string; coords: boolean; text: string; why: string };
 
 export interface RuleUnit {
   id: string;
@@ -170,4 +172,45 @@ export const SPECIAL_UNITS: RuleUnit[] = [
   },
 ];
 
-export const RULE_TASKS: RuleTask[] = [...RULE_UNITS, ...SPECIAL_UNITS].flatMap((u) => u.tasks);
+const EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1';
+const START_POS = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+/** Čtvrtá část prvních kroků: názvy polí, zápis tahů a remízy. */
+export const NOTATION_UNITS: RuleUnit[] = [
+  {
+    id: 'pole',
+    title: 'Šachovnice a názvy polí',
+    rule: 'Každé pole má jméno: písmeno sloupce (a–h, zleva doprava z pohledu bílého) a číslo řady (1–8, zdola nahoru). Nejdřív písmeno, potom číslo.',
+    tasks: [
+      { id: 'a1', kind: 'square', fen: EMPTY, target: 'e4', coords: true, text: 'Ťukni na pole e4.', why: 'Sloupec e, čtvrtá řada. Tady často začíná partie tahem pěšce.' },
+      { id: 'a2', kind: 'square', fen: EMPTY, target: 'a1', coords: true, text: 'Ťukni na pole a1.', why: 'Levý dolní roh z pohledu bílého. Na začátku tu stojí bílá věž.' },
+      { id: 'a3', kind: 'square', fen: EMPTY, target: 'h8', coords: false, text: 'Teď bez popisků: ťukni na pole h8.', why: 'Pravý horní roh – poslední sloupec, poslední řada.' },
+      { id: 'a4', kind: 'square', fen: EMPTY, target: 'c6', coords: false, text: 'A ještě jednou bez popisků: pole c6.', why: 'Třetí sloupec zleva (a, b, c), šestá řada zdola.' },
+    ],
+  },
+  {
+    id: 'zapis',
+    title: 'Zápis tahů',
+    rule: 'Tah se zapisuje písmenem figury a cílovým polem: K král, D dáma, V věž, S střelec, J jezdec; pěšec písmeno nemá. Braní je „x“, šach „+“, mat „#“, rošáda O-O nebo O-O-O.',
+    tasks: [
+      { id: 't1', kind: 'choice', fen: START_POS, arrow: ['g1', 'f3'], options: ['Jf3', 'Sf3', 'f3'], answer: 0, text: 'Jezdec jde z g1 na f3. Jak se ten tah zapíše?', why: 'J jako jezdec a cílové pole: Jf3. Samotné „f3“ by byl tah pěšcem.' },
+      { id: 't2', kind: 'choice', fen: START_POS, arrow: ['e2', 'e4'], options: ['Pe4', 'e4', 'e2'], answer: 1, text: 'Pěšec jde z e2 na e4. Jak se ten tah zapíše?', why: 'Pěšec písmeno nemá, píše se jen cílové pole: e4.' },
+      { id: 't3', kind: 'choice', fen: '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', arrow: ['e4', 'd5'], options: ['d5', 'exd5', 'Pxd5'], answer: 1, text: 'Pěšec z e4 bere pěšce na d5. Jak se to zapíše?', why: 'U braní pěšcem se píše sloupec, ze kterého bere, pak „x“ a cílové pole: exd5.' },
+      { id: 't4', kind: 'choice', fen: '4k3/8/8/8/8/8/8/3QK3 w - - 0 1', arrow: ['d1', 'd8'], options: ['Dd8', 'Dd8+', 'Dd8#'], answer: 1, text: 'Dáma jde z d1 na d8 a dává šach. Jak se to zapíše?', why: 'D jako dáma, cílové pole a „+“ za šach: Dd8+. Mat by měl „#“ – tady ale král dámu sebere.' },
+      { id: 't5', kind: 'choice', fen: 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1', arrow: ['e1', 'g1'], options: ['Kg1', 'O-O', 'O-O-O'], answer: 1, text: 'Malá rošáda bílého. Jak se zapíše?', why: 'Malá rošáda se píše O-O, velká O-O-O.' },
+    ],
+  },
+  {
+    id: 'remizy',
+    title: 'Remízy',
+    rule: 'Partie nemusí mít vítěze. Remíza nastane patem, trojím opakováním stejné pozice, po 50 tazích bez braní a tahu pěšcem, když nikdo nemá čím dát mat, nebo dohodou.',
+    tasks: [
+      { id: 'd1', kind: 'choice', fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', options: ['Bílý vyhrál', 'Remíza', 'Hraje se dál'], answer: 1, text: 'Černý je na tahu, v šachu není a nemá žádný povolený tah. Jak partie skončila?', why: 'Pat je remíza – i když má bílý dámu navíc. Proto pozor, ať soupeři vždycky necháš tah.' },
+      { id: 'd2', kind: 'choice', fen: '8/8/4k3/8/8/3BK3/8/8 w - - 0 1', options: ['Ano', 'Ne'], answer: 1, text: 'Bílému zbyl král a střelec, černému jen král. Dá se ještě dát mat?', why: 'Nedá. Král se střelcem (nebo s jezdcem) mat nedají – partie je remíza pro nedostatek materiálu.' },
+      { id: 'd3', kind: 'choice', options: ['Dvakrát', 'Třikrát', 'Pětkrát'], answer: 1, text: 'Kolikrát se musí zopakovat stejná pozice, aby byla remíza?', why: 'Třikrát. Stejná pozice se stejným hráčem na tahu – typicky když jeden dává věčný šach.' },
+      { id: 'd4', kind: 'choice', fen: '8/8/4k3/8/8/3RK3/8/8 w - - 0 1', options: ['Ano', 'Ne'], answer: 0, text: 'Bílému zbyl král a věž, černému jen král. Dá se ještě dát mat?', why: 'Dá. Král s věží mat dát umí – naučíš se to v trenažéru koncovek.' },
+    ],
+  },
+];
+
+export const RULE_TASKS: RuleTask[] = [...RULE_UNITS, ...SPECIAL_UNITS, ...NOTATION_UNITS].flatMap((u) => u.tasks);

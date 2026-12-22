@@ -18,6 +18,15 @@
   const turn = $derived((task.fen ?? '').split(' ')[1] === 'b' ? 'black' : 'white');
   const moves = $derived(task.kind === 'escape' || task.kind === 'mate1' || task.kind === 'move');
 
+  /** šipka tahu, na jehož zápis se úloha ptá */
+  const shapes = $derived(task.kind === 'choice' && task.arrow ? [{ orig: task.arrow[0], dest: task.arrow[1], brush: 'green' }] : []);
+
+  function tapSquare(sq: Square) {
+    if (solved || task.kind !== 'square') return;
+    if (sq === task.target) finish();
+    else wrong(`To je pole ${sq}. Nejdřív najdi sloupec ${task.target[0]} (písmena jdou zleva a, b, c…), potom řadu ${task.target[1]} (čísla zdola).`);
+  }
+
   function finish() {
     solved = true;
     sound.good();
@@ -40,7 +49,7 @@
             ? 'Je král v šachu? A má nějaký povolený tah?'
             : task.kind === 'castle'
               ? 'Je král v šachu? A přes která pole by při rošádě šel?'
-              : 'Spočítej to na pěšce: pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9.',
+              : (task.id.startsWith('h') ? 'Spočítej to na pěšce: pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9.' : 'Zkus to ještě jednou – pravidlo je napsané nahoře.'),
       );
   }
 
@@ -86,7 +95,15 @@
   <div class="board-col">
     {#if fen}
       {#key fen + String(missed) + hint}
-        <Board {fen} movable={moves && !solved ? turn : 'none'} {onmove} />
+        <Board
+          {fen}
+          movable={moves && !solved ? turn : 'none'}
+          {onmove}
+          {shapes}
+          marked={solved && task.kind === 'square' ? [task.target] : []}
+          coordinates={task.kind === 'square' ? task.coords || solved : true}
+          onselect={task.kind === 'square' ? tapSquare : undefined}
+        />
       {/key}
     {/if}
   </div>
@@ -113,6 +130,8 @@
           <button onclick={() => answer('pat')}>Pat</button>
           <button onclick={() => answer('sach')}>Jen šach</button>
         </div>
+      {:else if task.kind === 'square'}
+        <p class="muted small">Ťukni na pole na šachovnici.</p>
       {:else}
         <p class="muted small">Zahraj tah na šachovnici.</p>
       {/if}
