@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clampLevel, measuredClock, measuredRange, playerBotRating, proposeLevel, MEASURED_CLOCKS } from '../src/lib/measured';
-import { dailyPlan, measuredDue, ratedMixDue, type PlanInput } from '../src/lib/plan';
+import { dailyPlan, measuredDue, needsProfile, planTemplate, ratedMixDue, TEMPLATE_SKIP, type PlanInput } from '../src/lib/plan';
 import { LEVELS } from '../src/lib/engine';
 
 describe('měřená partie', () => {
@@ -73,5 +73,45 @@ describe('měřená partie v denním plánu', () => {
     const themed = puzzles({ daysSince: 0 });
     expect(themed.href).not.toBe('#/ulohy?filtr=vse');
     expect(themed.label).not.toContain('hodnocených');
+  });
+});
+
+describe('šablony plánu podle síly hráče', () => {
+  const base: PlanInput = {
+    dueMistakes: 0,
+    themeStats: {},
+    kinds: [],
+    today: { puzzles: 0, games: 0, drills: 0, reading: 0, guard: 0, mistakesDone: 0 },
+    puzzleRating: 1200,
+    budget: 45,
+  };
+  it('tři pásma; bez známé síly střední šablona (dosavadní chování)', () => {
+    expect(planTemplate(700)).toBe('zaklad');
+    expect(planTemplate(999)).toBe('zaklad');
+    expect(planTemplate(1000)).toBe('stred');
+    expect(planTemplate(1499)).toBe('stred');
+    expect(planTemplate(1500)).toBe('pokrocily');
+    expect(planTemplate(null)).toBe('stred');
+    expect(planTemplate(undefined)).toBe('stred');
+    expect(needsProfile({ kinds: [] }).weights).toEqual(needsProfile({ kinds: [], template: 'stred' }).weights);
+  });
+  it('začátečník má víc pozornosti, pokročilý víc propočtu a strategie', () => {
+    const w = (t: 'zaklad' | 'stred' | 'pokrocily') => needsProfile({ kinds: [], template: t }).weights;
+    expect(w('zaklad').pozornost).toBeGreaterThan(w('stred').pozornost);
+    expect(w('zaklad').strategie).toBeLessThan(w('stred').strategie);
+    expect(w('pokrocily').propocet).toBeGreaterThan(w('stred').propocet);
+    expect(w('pokrocily').strategie).toBeGreaterThan(w('stred').strategie);
+    for (const t of ['zaklad', 'stred', 'pokrocily'] as const) expect(Object.values(w(t)).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 2);
+  });
+  it('začátečníkovi plán nedává cvičení na dlouhý propočet a strategii, v žádný den', () => {
+    const hrefs = new Set<string>();
+    for (let day = 0; day < 40; day++) for (const s of dailyPlan({ ...base, strength: 800, dayIndex: day }).steps) hrefs.add(s.href.split('?')[0]);
+    for (const banned of ['#/trenink/propocet/varianta', '#/trenink/propocet/konec', '#/trenink/najdi-plan', '#/trenink/hodnoceni', '#/trenink/obrana'])
+      expect(hrefs.has(banned), banned).toBe(false);
+    expect(TEMPLATE_SKIP.zaklad).toContain('varianta');
+    // středně silný hráč je během 40 dní dostane
+    const mid = new Set<string>();
+    for (let day = 0; day < 40; day++) for (const s of dailyPlan({ ...base, strength: 1300, dayIndex: day }).steps) mid.add(s.href.split('?')[0]);
+    expect([...mid].some((h) => h === '#/trenink/propocet/varianta' || h === '#/trenink/propocet/konec')).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { estimateRating } from './level';
 import { provenWeak } from './themePerf';
 import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
@@ -80,6 +81,19 @@ function calcInput() {
 
 /** Dnešní plán (kroky, shrnutí, krok navíc). Volej uvnitř $derived – čte reaktivní úložiště. */
 /** dní od poslední měřené partie v záznamu (null = žádná) */
+/** odhad síly pro volbu šablony plánu (null, dokud není z čeho odhadovat) */
+function strengthNow(): number | null {
+  const e = estimateRating({
+    puzzleRating: stats.puzzleRating,
+    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
+    gameRating: stats.gameRating,
+    ratedGames: stats.ratedGames ?? 0,
+    diagnosisRating: course.diagnosis?.rating,
+    diagnosisSe: course.diagnosis?.se,
+  });
+  return e.confidence > 0 ? e.rating : null;
+}
+
 const daysSince = (at: number | undefined): number | null => (at === undefined ? null : Math.max(0, Math.floor((Date.now() - at) / 86_400_000)));
 function daysSinceRated(): number | null {
   return daysSince(rated.log.games.at(-1)?.at);
@@ -110,6 +124,7 @@ export function todayPlan(): DailyPlan {
     nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
+    strength: strengthNow(),
     ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
     provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,

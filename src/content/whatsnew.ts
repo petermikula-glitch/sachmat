@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.39',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Plán podle tvé síly',
+        text: 'Denní plán měl dřív jedny váhy pro všechny. Teď má tři šablony podle odhadu síly: základy (pod 1000), střední (1000–1500) a pokročilý (od 1500).',
+        href: '#/',
+      },
+      {
+        title: 'Začátečník bez těžkých cvičení',
+        text: 'V šabloně základy je hlavně pozornost a jednoduchá taktika. Cvičení na dlouhý propočet a strategii (Varianta naráz, Jak to skončí?, Najdi plán, Hodnocení pozice, Ubraň horší pozici) do plánu nechodí – v Tréninku jsou dostupná dál.',
+      },
+      {
+        title: 'Pokročilý víc počítá a plánuje',
+        text: 'Od 1500 má plán víc propočtu a strategie a míň rozcviček pozornosti. Dokud aplikace tvou sílu nezná, platí střední šablona jako dosud. Tvoje chyby z partií váhy dál posouvají.',
+      },
+    ],
+  },
+  {
     version: '0.38',
     date: 'prosinec 2026',
     items: [
