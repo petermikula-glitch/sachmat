@@ -18,6 +18,8 @@
     startLesson,
     addPractice,
     recordTest,
+    awaitingConfirm,
+    type TestOutcome,
     recordReview,
     courseProgress,
     selectPuzzles,
@@ -47,6 +49,8 @@
   let score = $state(0);
   let loading = $state(false);
   let passed = $state<boolean | null>(null);
+  /** výsledek testu: první úspěch (čeká na potvrzení jindy), splněno, nebo nesplněno */
+  let outcome = $state<TestOutcome | null>(null);
 
   // jen při změně lekce (ne při každé změně stavu kurzu – ten se mění během procvičování)
   $effect(() => {
@@ -264,7 +268,8 @@
     }
     if (!lesson) return;
     clearResume(rkey);
-    passed = recordTest(lesson.id, score, lesson.test.pass);
+    outcome = recordTest(lesson.id, score, lesson.test.pass);
+    passed = outcome !== 'fail';
     bumpDay('drills');
     recordUse('kurz');
     phase = 'result';
@@ -305,6 +310,12 @@
         <a href="#/kurz/test">Zopakovat test</a>
       </p>
     {/if}
+    {#each awaitingConfirm(LESSONS, course, today()).slice(0, 1) as c (c.id)}
+      <a class="card cta confirm" href="#/kurz/{c.id}" data-testid="confirm-cta">
+        <span class="ico"><Icon name="check" size={26} /></span>
+        <span><strong>Potvrď lekci: {c.title}</strong><br /><span class="muted small">Jeden test už máš úspěšně za sebou. Druhým úspěchem dnes lekci dokončíš.</span></span>
+      </a>
+    {/each}
     {#if cur}
       <a class="card cta" href="#/kurz/{cur.id}">
         <span class="ico"><Icon name="play" size={26} /></span>
@@ -340,6 +351,7 @@
                     <span class="meta small">
                       {#if st?.tries}test {st.best ?? 0}/{l.test.count}{st.tries > 1 ? ` · ${st.tries} ${pokusy(st.tries)}` : ''}{/if}
                       {#if st?.passedAt}{' '}· splněno {fmtDate(st.passedAt)}{/if}
+                      {#if st?.firstOk && st.status !== 'passed'}{' '}· <strong class="due">{st.firstOk < today() ? 'potvrď test (2. úspěch)' : '1 ze 2 úspěchů – potvrď jindy'}</strong>{/if}
                       {#if (reviewDueDate(st) ?? '9999') <= today()}{' '}· <strong class="due">opakování na řadě</strong>{/if}
                       {#if !st?.tries && st?.practice}{plural(st.practice, 'procvičena', 'procvičeny', 'procvičeno')} {st.practice} {ulohy(st.practice)}{/if}
                       {#if getResume(`lesson:${l.id}`)}{' '}· <em>rozdělaný {getResume<Saved>(`lesson:${l.id}`)?.phase === 'test' ? 'test' : 'trénink'}</em>{/if}
@@ -414,8 +426,13 @@
 
     {#if phase === 'result'}
       <div class="card result" class:ok={passed}>
-        <h2>{passed ? '✓ Test splněn!' : 'Test zatím nesplněn'}</h2>
+        <h2>{outcome === 'first' ? '✓ První úspěch!' : passed ? '✓ Lekce splněna!' : 'Test zatím nesplněn'}</h2>
         <p>Správně {score} z {testTotal} (potřeba {lesson.test.pass}).</p>
+        {#if outcome === 'first'}
+          <p data-testid="first-ok">
+            Lekci dokončíš <strong>druhým úspěšným testem v jiný den</strong> – ať je jisté, že to umíš, a ne že to jednou vyšlo. Další lekce je otevřená už teď.
+          </p>
+        {/if}
         {#if passed}
           {#if nextLesson}
             <div class="row"><a class="button primary" href="#/kurz/{nextLesson.id}">Další lekce: {nextLesson.title} →</a></div>

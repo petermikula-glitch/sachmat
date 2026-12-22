@@ -30,6 +30,39 @@ export interface LessonState {
   reviews?: string[];
   /** den posledního neúspěšného opakování */
   reviewFail?: string;
+  /**
+   * den prvního úspěšného testu (od 0.41). Lekce je splněná až druhým úspěšným testem v jiný den – jeden
+   * úspěch z šesti úloh je často náhoda (content.md 2.2). Další lekce se otevře už po prvním.
+   */
+  firstOk?: string;
+}
+
+export type TestOutcome = 'passed' | 'first' | 'fail';
+
+/**
+ * Zapíše výsledek testu lekce do jejího stavu. Vrací 'first' po prvním úspěchu (lekce čeká na potvrzení jindy),
+ * 'passed', když je lekce splněná (druhý úspěch v jiný den, nebo už splněná byla), jinak 'fail'.
+ */
+export function applyTest(st: LessonState, score: number, pass: number, today: string): TestOutcome {
+  st.tries++;
+  st.best = Math.max(st.best ?? 0, score);
+  if (score < pass) return 'fail';
+  if (st.status === 'passed') return 'passed';
+  if (st.firstOk && st.firstOk !== today) {
+    st.status = 'passed';
+    st.passedAt = today;
+    return 'passed';
+  }
+  st.firstOk ??= today;
+  return 'first';
+}
+
+/** Lekce s jedním úspěšným testem, které čekají na potvrzení; `today` omezí na ty, které jde potvrdit už dnes. */
+export function awaitingConfirm<T extends LessonLike>(lessons: T[], s: CourseState, today?: string): T[] {
+  return lessons.filter((l) => {
+    const st = s.lessons[l.id];
+    return !!st?.firstOk && st.status !== 'passed' && (today === undefined || st.firstOk < today);
+  });
 }
 
 export interface CourseState {
@@ -137,7 +170,9 @@ export function isUnlocked(lessons: LessonLike[], id: string, s: CourseState): b
   if (i < 0) return false;
   if (i <= startIndex(lessons, s)) return true;
   if (s.lessons[id]) return true;
-  return s.lessons[lessons[i - 1].id]?.status === 'passed';
+  const prev = s.lessons[lessons[i - 1].id];
+  // dál se smí už po prvním úspěšném testu (potvrzení přijde jindy) – hráč nemá čekat den na další lekci
+  return prev?.status === 'passed' || !!prev?.firstOk;
 }
 
 export function isSkipped(lessons: LessonLike[], id: string, s: CourseState): boolean {
@@ -148,7 +183,9 @@ export function isSkipped(lessons: LessonLike[], id: string, s: CourseState): bo
 /** Lekce, na které hráč právě je: první otevřená a nesplněná od místa startu. */
 export function currentLesson<T extends LessonLike>(lessons: T[], s: CourseState): T | undefined {
   const from = startIndex(lessons, s);
-  return lessons.slice(from).find((l) => s.lessons[l.id]?.status !== 'passed' && isUnlocked(lessons, l.id, s));
+  const open = lessons.slice(from).filter((l) => s.lessons[l.id]?.status !== 'passed' && isUnlocked(lessons, l.id, s));
+  // lekce, která jen čeká na potvrzení testu, hráče nezdržuje: na řadě je první bez úspěšného testu
+  return open.find((l) => !s.lessons[l.id]?.firstOk) ?? open[0];
 }
 
 export function courseProgress(lessons: LessonLike[], s: CourseState): { passed: number; total: number } {

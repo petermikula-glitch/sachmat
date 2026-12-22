@@ -270,6 +270,9 @@ function mergeCourse(a: Json, b: Json): Json {
     if (reviews.length) out.reviews = reviews;
     const fails = [str(x.reviewFail), str(y.reviewFail)].filter(Boolean).sort();
     if (fails.length) out.reviewFail = fails.at(-1);
+    // první úspěšný test (lekce čeká na potvrzení jindy): ten dřívější
+    const firsts = [str(x.firstOk), str(y.firstOk)].filter(Boolean).sort();
+    if (firsts.length) out.firstOk = firsts[0];
     // datum splnění: to dřívější
     const dates = [str(x.passedAt), str(y.passedAt)].filter(Boolean).sort();
     if (passed && dates.length) out.passedAt = dates[0];

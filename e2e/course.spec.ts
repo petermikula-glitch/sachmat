@@ -147,6 +147,26 @@ test('vstupní test: výsledek je rozsah na stupnici úloh a propíše se do pro
   await expect(card).toContainText(`nejspíš kolem ${d.rating - 300}`);
 });
 
+test('kurz: lekce s jedním úspěšným testem čeká na potvrzení jindy a další lekce je otevřená', async ({ page }) => {
+  const day = (back: number) => {
+    const d = new Date(Date.now() - back * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const diagnosis = { date: day(3), rating: 1000, level: 1, areas: {}, eval: { ok: 0, n: 0 } };
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.course': { lessons: { 'myslenkovy-postup': { status: 'started', practice: 4, tries: 1, best: 6, firstOk: day(1) } }, diagnosis },
+  });
+  await open(page, 'kurz');
+  const main = page.locator('main');
+  // včerejší první úspěch jde dnes potvrdit
+  await expect(main.getByTestId('confirm-cta')).toContainText('Potvrď lekci');
+  await expect(main.locator('a.item[href="#/kurz/myslenkovy-postup"]')).toContainText('potvrď test (2. úspěch)');
+  // další lekce je otevřená a je na řadě; první lekce ještě splněná není
+  await expect(main.locator('a.item.current')).toHaveAttribute('href', '#/kurz/visici-figury');
+  await expect(main).toContainText('Splněno 0 /');
+});
+
 test('„Co se změnilo?“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {
   test.slow();
   await seed(page);

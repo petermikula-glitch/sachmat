@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.41',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Lekce je splněná až napodruhé',
+        text: 'Test lekce má šest až osm úloh a jeden úspěch často vyjde náhodou. Lekce kurzu je proto splněná až druhým úspěšným testem v jiný den. Lekce, které už splněné máš, splněné zůstávají.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Nečekáš na další lekci',
+        text: 'Další lekce se otevře hned po prvním úspěšném testu. Na potvrzení tě kurz upozorní jiný den kartou „Potvrď lekci“.',
+      },
+      {
+        title: 'V seznamu vidíš, co čeká na potvrzení',
+        text: 'U lekce s jedním úspěchem je napsáno „1 ze 2 úspěchů“, a od dalšího dne „potvrď test“.',
+        href: '#/kurz',
+      },
+    ],
+  },
+  {
     version: '0.40',
     date: 'prosinec 2026',
     items: [

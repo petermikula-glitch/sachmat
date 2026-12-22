@@ -1,7 +1,7 @@
 // Stav kurzu: lekce (rozpracovaná / splněná), výsledky testů, vstupní diagnostika a odemykání.
 import { persist, today } from './store.svelte';
 import { applyReview } from './teacher';
-import type { CourseState } from './courseutil';
+import { applyTest, type CourseState, type TestOutcome } from './courseutil';
 export * from './courseutil';
 
 function load(): CourseState {
@@ -41,19 +41,12 @@ export function recordReview(id: string, solved: number, count: number): boolean
   return ok;
 }
 
-/** Zapíše výsledek testu; vrací true, když je test splněný. */
-export function recordTest(id: string, score: number, pass: number): boolean {
+/** Zapíše výsledek testu: 'first' = první úspěch (čeká na potvrzení jindy), 'passed' = lekce splněná, 'fail'. */
+export function recordTest(id: string, score: number, pass: number): TestOutcome {
   startLesson(id);
-  const st = course.lessons[id];
-  st.tries++;
   course.active = today();
-  st.best = Math.max(st.best ?? 0, score);
-  const ok = score >= pass;
-  if (ok && st.status !== 'passed') {
-    st.status = 'passed';
-    st.passedAt = today();
-  }
+  const outcome = applyTest(course.lessons[id], score, pass, today());
   saveCourse();
-  return ok;
+  return outcome;
 }
 

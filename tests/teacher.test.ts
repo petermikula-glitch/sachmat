@@ -282,3 +282,40 @@ describe('výchozí míra pomoci pro pokročilé', () => {
   });
 });
 
+import { applyTest, awaitingConfirm, currentLesson as curL, isUnlocked as unlocked, type LessonState } from '../src/lib/courseutil';
+describe('lekce je splněná až druhým úspěšným testem v jiný den', () => {
+  const L3 = [
+    { id: 'a', level: 1 as const },
+    { id: 'b', level: 1 as const },
+    { id: 'c', level: 1 as const },
+  ];
+  const fresh = (): LessonState => ({ status: 'started', practice: 0, tries: 0 });
+  it('první úspěch lekci nesplní, druhý ve stejný den taky ne, druhý jindy ano', () => {
+    const st = fresh();
+    expect(applyTest(st, 3, 5, '2026-12-01')).toBe('fail');
+    expect(applyTest(st, 5, 5, '2026-12-01')).toBe('first');
+    expect(st).toMatchObject({ status: 'started', firstOk: '2026-12-01', tries: 2, best: 5 });
+    expect(applyTest(st, 6, 5, '2026-12-01')).toBe('first');
+    // nepovedený pokus jindy první úspěch nemaže
+    expect(applyTest(st, 2, 5, '2026-12-02')).toBe('fail');
+    expect(st.firstOk).toBe('2026-12-01');
+    expect(applyTest(st, 5, 5, '2026-12-03')).toBe('passed');
+    expect(st).toMatchObject({ status: 'passed', passedAt: '2026-12-03', best: 6 });
+    // už splněná lekce zůstává splněná (i z doby před tímto pravidlem)
+    expect(applyTest({ status: 'passed', practice: 0, tries: 1, passedAt: '2026-11-01' }, 6, 5, '2026-12-03')).toBe('passed');
+  });
+  it('další lekce se otevře už po prvním úspěchu; na řadě je první lekce bez úspěšného testu', () => {
+    const s = { lessons: { a: { ...fresh(), firstOk: '2026-12-01' } } } as unknown as CourseState;
+    expect(unlocked(L3, 'b', s)).toBe(true);
+    expect(unlocked(L3, 'c', s)).toBe(false);
+    expect(curL(L3, s)?.id).toBe('b');
+    // potvrdit jde až jiný den
+    expect(awaitingConfirm(L3, s).map((l) => l.id)).toEqual(['a']);
+    expect(awaitingConfirm(L3, s, '2026-12-01')).toEqual([]);
+    expect(awaitingConfirm(L3, s, '2026-12-02').map((l) => l.id)).toEqual(['a']);
+    // když už zbývají jen lekce čekající na potvrzení, je na řadě ta první z nich
+    const all = { lessons: { a: { ...fresh(), firstOk: '2026-12-01' }, b: { ...fresh(), firstOk: '2026-12-01' }, c: { ...fresh(), firstOk: '2026-12-01' } } } as unknown as CourseState;
+    expect(curL(L3, all)?.id).toBe('a');
+  });
+});
+
