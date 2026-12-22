@@ -181,7 +181,7 @@
     {#if !mistakes.length}
       <div class="card empty">
         <Illustration name="zadne-chyby" size={112} alt="Uklizený stůl se srovnanými figurami a zavřeným zápisníkem" />
-        <p>Zatím tu nic není. Zahraj si <a href="#/hra">partii s trenérem</a>, rozeber online partii nebo
+        <p>Zatím tu nic není. Zahraj si <a href="#/hra?rezim=trener">partii s trenérem</a>, rozeber online partii nebo
           <a href="#/trenink/import">importuj své partie</a> – chyby se sem uloží samy.</p>
       </div>
     {:else}

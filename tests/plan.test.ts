@@ -351,6 +351,13 @@ describe("plán do rozpočtu", () => {
       "hlavně pozornost (6× nekrytá figura za 3 měsíce)",
     );
   });
+  it("krok „Partie s trenérem“ jmenuje režim v odkazu (okno nové partie ho předvolí)", () => {
+    const steps = [HASTY, NEW, base]
+      .flatMap((p) => buildPlan({ ...p, budget: 45 }))
+      .filter((s) => s.label === "Partie s trenérem");
+    expect(steps.length).toBeGreaterThan(0);
+    for (const s of steps) expect(s.href).toBe("#/hra?rezim=trener");
+  });
   it("strategické chyby: hlavní krok je strategické cvičení, partie z typické pozice", () => {
     const d = dailyPlan({ ...STRATEGIC, budget: 30 });
     expect(d.main).toBe("strategie");

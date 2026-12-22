@@ -114,7 +114,7 @@
             <label><input type="radio" bind:group={clock} value={c.id} /> {c.label}</label>
           {/each}
         </div>
-        <p class="muted small hint">Minuty na partii + sekundy za každý tah. Čas běží jen tobě na tahu; když aplikaci opustíš, hodiny se zastaví.</p>
+        <p class="muted small hint">Minuty na partii + sekundy za každý tah. Tvůj čas běží, jen když jsi na tahu; mimo aplikaci hodiny stojí. Soupeřův čas ubývá jen naoko – na čas neprohraje.</p>
       </fieldset>
     {/if}
     {#if mode === 'coach'}

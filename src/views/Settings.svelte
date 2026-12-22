@@ -213,7 +213,7 @@
         <button role="radio" aria-checked={settings.gameMode !== 'real'} class:on={settings.gameMode !== 'real'} onclick={() => ((settings.gameMode = 'coach'), saveSettings())}>🎓 S trenérem</button>
         <button role="radio" aria-checked={settings.gameMode === 'real'} class:on={settings.gameMode === 'real'} onclick={() => ((settings.gameMode = 'real'), saveSettings())}>⚔️ Naostro</button>
       </div>
-      <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Vybrat jde i u každé nové partie.</span>
+      <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Jednu partii jde zahrát i jinak – výchozí volba se tím nezmění.</span>
     </div>
     <label class="field">
       Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>

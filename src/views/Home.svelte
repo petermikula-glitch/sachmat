@@ -271,7 +271,7 @@
         <span class="row">
           {#if n.kind === 'down'}<button class="small-btn" onclick={undoHelpNotice}>Vrátit zpět</button>{/if}
           {#if n.kind === 'up'}<button class="small-btn primary" onclick={undoHelpNotice}>Vrátit pomoc</button>{/if}
-          {#if n.kind === 'real'}<a class="button small-btn primary" href="#/hra" onclick={dismissHelpNotice}>Hrát naostro</a>{/if}
+          {#if n.kind === 'real'}<a class="button small-btn primary" href="#/hra?rezim=naostro" onclick={dismissHelpNotice}>Hrát naostro</a>{/if}
           <button class="small-btn" onclick={dismissHelpNotice}>{n.kind === 'down' ? 'Rozumím' : 'Teď ne'}</button>
         </span>
       </span>

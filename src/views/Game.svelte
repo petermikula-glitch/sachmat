@@ -29,7 +29,8 @@
     type Arrow,
   } from '../lib/coach';
   import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
-  import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
+  import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending, route } from '../lib/store.svelte';
+  import { dialogMode } from '../lib/gameMode';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
   import { rules } from '../lib/rules.svelte';
@@ -137,7 +138,15 @@
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
   let newStyle = $state<'engine' | 'human' | 'maia'>(settings.opponentStyle ?? 'human');
-  let newMode = $state<'coach' | 'real'>(settings.gameMode ?? 'coach');
+  /**
+   * Režim v okně nové partie: pokaždé začíná na výchozím z Nastavení (nebo na tom, který jmenuje adresa –
+   * `#/hra?rezim=naostro`); volba pro jednu partii výchozí režim nepřepisuje.
+   */
+  let newMode = $state<'coach' | 'real'>(dialogMode(route.path, settings.gameMode));
+  function openNew() {
+    newMode = dialogMode(route.path, settings.gameMode);
+    showNew = true;
+  }
   /** partie naostro: během hry žádné rady, nápovědy ani hodnocení */
   const real = $derived(game.mode === 'real');
   const live = $derived(real && !game.result);
@@ -1277,7 +1286,6 @@
       settings.color = newColor;
       settings.level = newLevel;
       settings.opponentStyle = newStyle;
-      settings.gameMode = newMode;
       settings.realClock = newClock;
       saveSettings();
     }
@@ -1389,7 +1397,7 @@
     }
     restoreGate();
     if (!loadGame()) {
-      if (!gateShown) showNew = true;
+      if (!gateShown) openNew();
       return;
     }
     clock.set(game.clock);
@@ -1598,7 +1606,7 @@
     <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
 
     <div class="actions">
-      <button class="primary" onclick={() => (showNew = true)}>Nová partie</button>
+      <button class="primary" onclick={openNew}>Nová partie</button>
       <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>

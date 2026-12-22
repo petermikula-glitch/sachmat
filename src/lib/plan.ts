@@ -836,7 +836,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
             label: 'Partie s trenérem',
             why: 'Hraj pomalu: před každým tahem „Co hrozí? Je můj tah bezpečný?“',
             minutes: G,
-            href: '#/hra',
+            // krok jmenuje režim → okno nové partie ho předvolí, ať je výchozí režim jakýkoli
+            href: '#/hra?rezim=trener',
             done: Math.min(1, p.today.games),
             goal: 1,
             pillar: 'partie',

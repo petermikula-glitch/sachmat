@@ -49,7 +49,10 @@ export class GameClock {
     });
   }
 
-  /** Soupeř táhl: „přemýšlí“ úměrně zbývajícímu času, ale na čas neprohrává; pak dostane přídavek. */
+  /**
+   * Soupeř táhl: jeho čas ubývá jen naoko – „přemýšlí“ úměrně zbývajícímu času (asi 1/35 na tah, ± polovina),
+   * pod 15 s neklesne a na čas neprohrává; pak dostane přídavek. Okno nové partie to hráči říká.
+   */
   opponentMoved(inc: number) {
     const used = (this.oppMs / 35) * (0.5 + Math.random());
     this.oppMs = Math.max(15_000, this.oppMs - used) + inc;

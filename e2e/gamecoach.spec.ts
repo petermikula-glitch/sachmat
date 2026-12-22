@@ -566,6 +566,51 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   expect(await state.archive(page)).toHaveLength(0);
 });
 
+test('jedna partie naostro nepřepíše výchozí režim; odkaz s ?rezim= ho v okně nové partie předvolí', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, level: 2 } });
+  await open(page, 'hra');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  const selected = dialog.locator('label.mode.sel');
+  await expect(selected).toContainText('S trenérem');
+  // jedna partie naostro (s hodinami – a vysvětlením, že soupeřův čas ubývá jen naoko)
+  await dialog.locator('label.mode', { hasText: 'Naostro' }).click();
+  await expect(dialog).toContainText('Tvůj čas běží, jen když jsi na tahu');
+  await expect(dialog).toContainText('na čas neprohraje');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await boardReady(page);
+  expect(await game(page)).toMatchObject({ mode: 'real', moves: [] });
+  // výchozí režim (Nastavení → „Jak hrát novou partii“) zůstává; hodiny, síla a styl si pamatují poslední volbu
+  expect(await state.settings(page)).toMatchObject({ gameMode: 'coach', realClock: '15+10', level: 2 });
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(selected).toContainText('S trenérem');
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+
+  // odkaz, který režim jmenuje („Hrát naostro“), ho předvolí – výchozí se tím nemění
+  await page.evaluate(() => (location.hash = '#/hra?rezim=naostro'));
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(selected).toContainText('Naostro');
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+  expect((await state.settings(page)).gameMode).toBe('coach');
+});
+
+test('krok plánu „Partie s trenérem“ otevře okno s trenérem, i když je výchozí režim naostro', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, gameMode: 'real' } });
+  await open(page, 'hra?rezim=trener');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog.locator('label.mode.sel')).toContainText('S trenérem');
+  await expect(dialog).not.toContainText('Hodiny');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await boardReady(page);
+  expect((await game(page)).mode).toBe('coach');
+  expect((await state.settings(page)).gameMode).toBe('real');
+  // bez režimu v adrese platí zase výchozí z Nastavení
+  await page.evaluate(() => (location.hash = '#/hra'));
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(dialog.locator('label.mode.sel')).toContainText('Naostro');
+});
+
 test('rozehraná partie naostro se při nové partii počítá jako prohra (i do ratingu)', async ({ page }) => {
   await seed(page, { 'sachmat.settings': { ...QUIET, adaptive: true }, 'sachmat.game': saved(LONG_MOVES, { mode: 'real' }) });
   await open(page, 'hra');
