@@ -12,7 +12,7 @@
   import { planProgress, PLAN_LENGTHS, type PlanLength } from '../lib/plan';
   import { todayPlan, startSession, session } from '../lib/todayPlan.svelte';
   import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
-  import { estimateRating, tierOf, tierBadge } from '../lib/level';
+  import { estimateRating, tierLabel, tierOf, tierBadge } from '../lib/level';
   import { initMilestones, newMilestones, markMilestonesSeen } from '../lib/milestonesState.svelte';
   import { milestoneImage } from '../lib/milestones';
   import InstallCard from '../components/InstallCard.svelte';
@@ -64,7 +64,9 @@
 
   // profil: týdenní záznam vývoje + úroveň do záhlaví
   snapshotProfile();
-  const tier = $derived(tierOf(estimateRating(levelInput()).rating));
+  const strength = $derived(estimateRating(levelInput()));
+  const tier = $derived(tierOf(strength.rating));
+  const tierName = $derived(tierLabel(strength));
   const name = playerName();
 
   function runSession() {
@@ -126,7 +128,9 @@
         <Icon name="flame" size={18} />
         {days ? `${days} ${dny(days)} v řadě` : 'Začni dnes sérii tréninku'}
       </span>
-      <a class="lvl" href="#/profil"><Illustration name={tierBadge(tier.index)} size={24} decorative />Úroveň: <strong>{tier.name}</strong> →</a>
+      <a class="lvl" href="#/profil"
+        ><Illustration name={tierBadge(tierName ? tier.index : 0)} size={24} decorative />{#if tierName}Úroveň: <strong>{tierName.name}</strong>{:else}<strong>Zjisti svou úroveň</strong>{/if} →</a
+      >
     </div>
     <div class="ring" title="Dnešní plán">
       <svg viewBox="0 0 80 80" width="76" height="76" role="img" aria-label="Dnešní plán splněn na {Math.round(progress * 100)} %">

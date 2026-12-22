@@ -20,7 +20,7 @@
   import { precheckStats, tiltStats } from '../lib/attention.svelte';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
-  import { estimateRating, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -30,6 +30,7 @@
   const input = $derived(levelInput());
   const est = $derived(estimateRating(input));
   const tier = $derived(tierOf(est.rating));
+  const tierName = $derived(tierLabel(est));
   const skills = $derived(skillScores(input));
   const tr = $derived(trends(input, profileLog));
   const cmp = $derived(modeCompare(history));
@@ -50,6 +51,8 @@
     return `${day}. ${m}.`;
   };
   const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
+  /** poloha na ose odhadu síly (400–2400) v procentech */
+  const pos = (r: number) => Math.max(0, Math.min(100, ((r - 400) / 2000) * 100));
 
   let name = $state(playerName());
   let editing = $state(false);
@@ -93,36 +96,56 @@
   </header>
 
   <div class="card level">
-    <div class="lv">
-      <Illustration name={tierBadge(tier.index)} size={68} decorative />
-      <div class="lvname">
-        <p class="muted small">Aktuální úroveň</p>
-        <h2>{tier.name}</h2>
+    {#if est.confidence === 0}
+      <div class="lv">
+        <Illustration name={tierBadge(0)} size={68} decorative />
+        <div class="lvname">
+          <p class="muted small">Odhad síly</p>
+          <h2>Úroveň zatím neznám</h2>
+        </div>
       </div>
-      <div class="rt" aria-label="Odhad síly {est.rating}">
-        <strong>≈ {est.rating}</strong>
-        {#if ratingDelta !== null && Math.abs(ratingDelta) >= 10}
-          <span class="delta" class:up={ratingDelta > 0} class:down={ratingDelta < 0}>{ratingDelta > 0 ? '▲ +' : '▼ −'}{Math.abs(ratingDelta)} od {fmt(old!.date)}</span>
-        {/if}
+      <p>Udělej vstupní test (čtvrt hodiny), zahraj aspoň tři partie naostro nebo vyřeš deset úloh naslepo – pak ti řeknu, kde zhruba jsi.</p>
+      <p class="small"><a class="button primary" href="#/kurz/test">Udělat vstupní test</a></p>
+    {:else}
+      <div class="lv">
+        <Illustration name={tierBadge(tier.index)} size={68} decorative />
+        <div class="lvname">
+          <p class="muted small">{tierName?.between ? 'Zatím mezi úrovněmi' : 'Aktuální úroveň'}</p>
+          <h2 class:between={tierName?.between}>{tierName?.name}</h2>
+        </div>
+        <div class="rt" aria-label="Odhad síly {est.lo} až {est.hi}, nejspíš kolem {est.rating}">
+          <strong data-testid="strength-range">{est.lo}–{est.hi}</strong>
+          <span class="muted small">nejspíš kolem {est.rating}</span>
+        </div>
       </div>
-    </div>
-    <p>{tier.desc}</p>
-    <div class="scale" role="img" aria-label="Úroveň {tier.index + 1} z {TIERS.length}, {Math.round(tier.progress)} % cesty k další">
-      {#each TIERS as t, i}
-        <span class="seg" class:done={i < tier.index} class:cur={i === tier.index}>
-          {#if i === tier.index}<span class="fill" style:width="{tier.progress}%"></span>{/if}
-        </span>
-      {/each}
-    </div>
-    <p class="muted small">
-      {#if tier.next}Do úrovně „{tier.next}“ zbývá asi {tier.toNext} bodů.{:else}Jsi na nejvyšší úrovni, kterou aplikace rozlišuje.{/if}
-      {est.confidence === 0
-        ? ' Zatím je to jen výchozí odhad – zahraj partii a vyřeš pár úloh.'
-        : est.confidence === 1
-          ? ' Odhad je zatím hrubý, zpřesní se s dalšími partiemi a úlohami.'
-          : ' Odhad vychází z tvých partií, úloh a vstupního testu; je orientační.'}
-    </p>
-    <p class="small"><a href="#/kurz/test">{course.diagnosis ? 'Prověřit úroveň testem znovu' : 'Prověřit úroveň vstupním testem'} →</a></p>
+      <p class="muted small">Odhad síly na stupnici Lichess (rapid). Čím víc partií naostro a úloh naslepo, tím užší rozsah.</p>
+      <div class="band" role="img" aria-label="Rozsah {est.lo} až {est.hi} na ose 400 až 2400">
+        <span class="range" style:left="{pos(est.lo)}%" style:width="{pos(est.hi) - pos(est.lo)}%"></span>
+        <span class="mid" style:left="{pos(est.rating)}%"></span>
+        {#each TIERS.slice(1) as t}<span class="tick" style:left="{pos(t.from)}%"></span>{/each}
+      </div>
+      <div class="axis muted small" aria-hidden="true"><span>400</span><span>1400</span><span>2400</span></div>
+      <ul class="sources">
+        {#each est.sources as s}
+          <li><span>{s.label}{s.id === 'test' ? '' : `: ${s.n}`}</span><span class="muted">kolem {Math.round(s.mid / 10) * 10}, ± {Math.round((1.64 * s.sd) / 10) * 10}</span></li>
+        {/each}
+      </ul>
+      {#if est.conflict}<p class="conflict">{est.conflict}</p>{/if}
+      {#if ratingDelta !== null && Math.abs(ratingDelta) >= 10}
+        <p class="small">
+          {#if realChange(ratingDelta, est.sdChange)}
+            <span class="delta" class:up={ratingDelta > 0} class:down={ratingDelta < 0}>{ratingDelta > 0 ? '▲ +' : '▼ −'}{Math.abs(ratingDelta)} od {fmt(old!.date)}</span>
+            – {ratingDelta > 0 ? 'skutečné zlepšení.' : 'pokles větší než běžné kolísání.'}
+          {:else}
+            <span class="muted">Od {fmt(old!.date)} {ratingDelta > 0 ? '+' : '−'}{Math.abs(ratingDelta)} – v rámci běžného kolísání.</span>
+          {/if}
+        </p>
+      {/if}
+      <p class="small">
+        <a href="#/profil/vypocet">Jak se to počítá →</a>
+        · <a href="#/kurz/test">{course.diagnosis ? 'Prověřit úroveň testem znovu' : 'Prověřit úroveň vstupním testem'} →</a>
+      </p>
+    {/if}
   </div>
 
   <MilestonesCard />
@@ -393,27 +416,57 @@
   .down {
     color: var(--bad);
   }
-  .scale {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 3px;
-    margin-top: 0.7rem;
+  .lv h2.between {
+    font-size: 1.15rem;
   }
-  .seg {
-    height: 0.6rem;
+  .band {
+    position: relative;
+    height: 0.7rem;
     border-radius: 99px;
     background: color-mix(in srgb, var(--muted) 22%, transparent);
-    overflow: hidden;
+    margin-top: 0.7rem;
   }
-  .seg.done {
-    background: var(--accent);
-  }
-  .fill {
-    display: block;
-    height: 100%;
-    background: var(--accent);
+  .band .range {
+    position: absolute;
+    inset-block: 0;
     border-radius: 99px;
+    background: color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  .band .mid {
+    position: absolute;
+    inset-block: -3px;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  .band .tick {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: color-mix(in srgb, var(--text, currentColor) 30%, transparent);
+  }
+  .axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.15rem;
+  }
+  .sources {
+    list-style: none;
+    padding: 0;
+    margin: 0.6rem 0;
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.92rem;
+  }
+  .sources li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .conflict {
+    border-left: 3px solid var(--accent);
+    padding-left: 0.6rem;
   }
   .trends,
   .skills {

@@ -1,6 +1,6 @@
 // Profil hráče: odhad úrovně, dovednosti a vývoj.
 import { describe, it, expect } from 'vitest';
-import { estimateRating, tierOf, skillScores, trends, verdict, weekKey, snapshotBefore, modeCompare, TIERS, type LevelInput, type LevelGame } from '../src/lib/level';
+import { estimateRating, realChange, tierLabel, tierOf, skillScores, trends, verdict, weekKey, snapshotBefore, modeCompare, TIERS, type LevelInput, type LevelGame } from '../src/lib/level';
 
 const base: LevelInput = {
   today: '2026-12-19',
@@ -28,11 +28,42 @@ describe('odhad úrovně', () => {
     expect(e.confidence).toBe(0);
     expect(e.rating).toBe(1100);
   });
-  it('s partiemi a úlohami váží rating z partií víc a rating úloh snižuje', () => {
+  it('s partiemi a úlohami dává rozsah; rating úloh se převádí o 300 bodů níž a zdroje váží podle přesnosti', () => {
     const e = estimateRating({ ...base, ratedGames: 12, gameRating: 1300, puzzlesDone: 100, puzzleRating: 1500 });
     expect(e.confidence).toBe(2);
-    expect(e.rating).toBeGreaterThan(1300);
-    expect(e.rating).toBeLessThan(1380);
+    // úlohy (1200) jsou přesnější než 12 partií proti nezměřeným soupeřům (1300)
+    expect(e.rating).toBe(1220);
+    expect(e.lo).toBe(990);
+    expect(e.hi).toBe(1450);
+    expect(e.sources.map((s) => [s.id, s.n, s.mid])).toEqual([['games', 12, 1300], ['puzzles', 100, 1200]]);
+    expect(e.conflict).toBeNull();
+  });
+  it('málo dat: jedna dvě partie ani pár úloh odhad nedělají; se samotným testem je rozsah široký', () => {
+    expect(estimateRating({ ...base, ratedGames: 2, puzzlesDone: 9 }).confidence).toBe(0);
+    const t = estimateRating({ ...base, diagnosisRating: 1300 });
+    expect(t).toMatchObject({ rating: 1300, confidence: 1, lo: 970, hi: 1630 });
+    // víc výkonů = užší rozsah, ale nejistota převodu nezmizí
+    const few = estimateRating({ ...base, puzzlesDone: 20, puzzleRating: 1500 });
+    const many = estimateRating({ ...base, puzzlesDone: 2000, puzzleRating: 1500 });
+    expect(many.hi - many.lo).toBeLessThan(few.hi - few.lo);
+    expect(many.hi - many.lo).toBeGreaterThanOrEqual(490);
+  });
+  it('zdroje, které se rozcházejí víc než jejich nejistota, se nezprůměrují mlčky', () => {
+    const e = estimateRating({ ...base, ratedGames: 60, gameRating: 900, puzzlesDone: 800, puzzleRating: 2000 });
+    expect(e.conflict).toContain('Úlohy ti jdou výrazně líp než partie');
+    expect(estimateRating({ ...base, ratedGames: 60, gameRating: 1900, puzzlesDone: 800, puzzleRating: 1400 }).conflict).toContain('V partiích');
+  });
+  it('změna v čase je skutečná až nad dvojnásobkem nejistoty změny', () => {
+    const e = estimateRating({ ...base, puzzlesDone: 300, puzzleRating: 1500 });
+    expect(e.sdChange).toBeGreaterThan(45);
+    expect(e.sdChange).toBeLessThan(60);
+    expect(realChange(60, e.sdChange)).toBe(false);
+    expect(realChange(-200, e.sdChange)).toBe(true);
+  });
+  it('název úrovně: jedna úroveň u úzkého rozsahu, jinak „A až B“, bez dat nic', () => {
+    expect(tierLabel({ rating: 1250, lo: 1120, hi: 1380, confidence: 2 })).toEqual({ name: 'Mírně pokročilý', between: false });
+    expect(tierLabel({ rating: 1300, lo: 970, hi: 1630, confidence: 1 })).toEqual({ name: 'Hráč pro radost až Pokročilý', between: true });
+    expect(tierLabel({ rating: 1100, lo: 1100, hi: 1100, confidence: 0 })).toBeNull();
   });
   it('úrovně na sebe navazují a pásmo má postup 0–100', () => {
     expect(tierOf(0).index).toBe(0);

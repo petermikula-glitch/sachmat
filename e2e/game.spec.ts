@@ -100,7 +100,8 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   // profil: úroveň, řádek partií naostro; jméno se propíše na úvodní obrazovku
   await open(page, 'profil');
   const main = page.locator('main');
-  await expect(main).toContainText('Aktuální úroveň');
+  // bez započítané partie, úloh a testu aplikace úroveň netvrdí
+  await expect(main).toContainText('Úroveň zatím neznám');
   await expect(main.locator('tr', { hasText: 'Naostro a online' }).locator('td').first()).toHaveText('1');
   // partie měla jen 6 tahů každého – do ratingu se nepočítá, takže úroveň zatím nemá z čeho vzniknout
   // a týdenní snímek se nezapíše (výchozí hodnoty by se jinak staly základem pro srovnání)

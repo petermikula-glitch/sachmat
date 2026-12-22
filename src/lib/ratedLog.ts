@@ -39,7 +39,7 @@ export interface RatedPuzzle {
 /**
  * Výchozí bod přepočtu: rating `r` po `n` výkonech, které už v seznamu nejsou (starší data před zavedením
  * záznamu, nebo nejstarší řádky „složené“ při zkrácení seznamu). `at` = do kdy je všechno započteno;
- * 0 = výchozí hodnota nebo převod starých dat, 1 = volba při prvním spuštění.
+ * −1 = výchozí hodnota aplikace (zařízení bez dat), 0 = převod starších dat, 1 = volba při prvním spuštění.
  */
 export interface RatedBase {
   r: number;
@@ -64,8 +64,17 @@ const FOLD_GAMES = 100;
 const FOLD_PUZZLES = 400;
 const FLOOR = 400;
 
-export function emptyLog(game = { r: 1000, n: 0 }, puzzle = { r: 1200, n: 0 }): RatedLog {
-  return { v: 1, gb: { ...game, at: 0 }, pb: { ...puzzle, at: 0 }, games: [], puzzles: [] };
+/** výchozí hodnoty aplikace (store.svelte) – nenesou žádnou informaci o hráči */
+export const DEFAULT_GAME_RATING = 1000;
+export const DEFAULT_PUZZLE_RATING = 1200;
+
+/**
+ * Prázdný záznam s výchozím bodem z dosavadních čísel. Výchozí hodnota aplikace bez jediného výkonu dostane
+ * `at: −1`, aby při sloučení nepřebila data z účtu (ani převedená, ani zvolená při prvním spuštění).
+ */
+export function emptyLog(game = { r: DEFAULT_GAME_RATING, n: 0 }, puzzle = { r: DEFAULT_PUZZLE_RATING, n: 0 }): RatedLog {
+  const at = (b: { r: number; n: number }, def: number) => (b.n === 0 && b.r === def ? -1 : 0);
+  return { v: 1, gb: { ...game, at: at(game, DEFAULT_GAME_RATING) }, pb: { ...puzzle, at: at(puzzle, DEFAULT_PUZZLE_RATING) }, games: [], puzzles: [] };
 }
 
 /**
@@ -166,8 +175,9 @@ export function setRating(log: RatedLog, kind: 'game' | 'puzzle', rating: number
 }
 
 /**
- * Který výchozí bod platí, když se sejdou dva: ten, který pokrývá pozdější dobu. Mezi výchozími hodnotami
- * (at 0 / 1) ten, který shrnuje víc výkonů; při shodě volba hráče (1) před výchozí hodnotou (0).
+ * Který výchozí bod platí, když se sejdou dva: ten, který pokrývá pozdější dobu. Mezi počátečními body
+ * (at −1 / 0 / 1) ten, který shrnuje víc výkonů; při shodě volba hráče (1) před převedenými daty (0)
+ * a ta před výchozí hodnotou aplikace (−1).
  */
 function pickBase(a: RatedBase, b: RatedBase): RatedBase {
   const rank = (x: RatedBase) => [x.at > 1 ? x.at : 0, x.n, x.at, x.r];

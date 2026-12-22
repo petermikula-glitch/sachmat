@@ -1,0 +1,105 @@
+<script lang="ts">
+  // „Jak se to počítá“: z čeho je odhad síly, proč je to rozsah a co se do něj nepočítá.
+  import { levelInput } from '../lib/profileData.svelte';
+  import { estimateRating, PUZZLE_OFFSET, PUZZLE_OFFSET_SD, BOT_SCALE_SD, TEST_SD } from '../lib/level';
+  import { stats } from '../lib/store.svelte';
+
+  const input = $derived(levelInput());
+  const est = $derived(estimateRating(input));
+  const r10 = (v: number) => Math.round(v / 10) * 10;
+  const src = (id: string) => est.sources.find((s) => s.id === id);
+  const games = $derived(src('games'));
+  const puzzles = $derived(src('puzzles'));
+  const test = $derived(src('test'));
+</script>
+
+<section class="how">
+  <p class="small"><a href="#/profil">← Profil</a></p>
+  <h1>Jak se počítá odhad síly</h1>
+
+  <div class="card">
+    {#if est.confidence === 0}
+      <p><strong>Zatím žádný odhad nemám.</strong> Potřebuju aspoň jedno z toho: vstupní test, tři partie naostro nebo deset úloh naslepo.</p>
+    {:else}
+      <p>
+        Tvůj odhad: <strong>{est.lo}–{est.hi}</strong>, nejspíš kolem {est.rating}. Je to rozsah, ve kterém tvoje síla s pravděpodobností
+        asi 90 % leží.
+      </p>
+    {/if}
+    <p>
+      Číslo je na <strong>stupnici Lichess (rapid)</strong> – tedy zhruba rating, který bys měl v partiích 10 až 15 minut na Lichess. Není to
+      ELO ČR ani FIDE; ta bývají u stejného hráče nižší.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Z čeho se odhad skládá</h2>
+    <p>Počítají se jen výkony bez pomoci. Každý zdroj dá vlastní odhad a k němu nejistotu; přesnější zdroj váží víc.</p>
+    <dl>
+      <dt>Partie naostro</dt>
+      <dd>
+        {#if games}Započítáno {games.n}: rating z partií {stats.gameRating}, s nejistotou ± {r10(1.64 * games.sd)}.{:else}Zatím se nepočítají – je potřeba aspoň
+          tři (máš {input.ratedGames}).{/if}
+        Rating se mění po každé partii podle síly soupeře a výsledku. Soupeři v aplikaci zatím nejsou změření proti lidem, jen mezi sebou – proto
+        má tenhle zdroj velkou nejistotu (± {r10(1.64 * BOT_SCALE_SD)} navíc) a odhadem hýbe málo.
+      </dd>
+      <dt>Úlohy naslepo</dt>
+      <dd>
+        {#if puzzles}Započítáno {puzzles.n}: rating úloh {stats.puzzleRating}, to odpovídá síle kolem {r10(puzzles.mid)} ± {r10(1.64 * puzzles.sd)}.{:else}Zatím
+          se nepočítají – je potřeba aspoň deset (máš {input.puzzlesDone}).{/if}
+        Rating úloh bývá vyšší než síla v partii: nad úlohou máš čas a víš, že v pozici něco je. Odečítám proto {PUZZLE_OFFSET} bodů. U každého
+        hráče je ten rozdíl jiný (± {r10(1.64 * PUZZLE_OFFSET_SD)}), a tahle nejistota nezmizí, ani když vyřešíš tisíc úloh.
+      </dd>
+      <dt>Vstupní a kontrolní test</dt>
+      <dd>
+        {#if test}Poslední test: kolem {r10(test.mid)} ± {r10(1.64 * TEST_SD)}.{:else}Zatím žádný. <a href="#/kurz/test">Udělat test</a>.{/if}
+        Test je krátký, takže je hrubý – hodí se hlavně na začátku, než je dost partií a úloh.
+      </dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>Co se nepočítá</h2>
+    <ul>
+      <li>Partie s trenérem (rady, varování, vracení tahů).</li>
+      <li>Úlohy na zvolené téma, opakované úlohy a úlohy v režimu procvičování.</li>
+      <li>Cvičení, kvízy a čtení – ty tě učí, ale sílu neměří.</li>
+    </ul>
+    <p>V hodnocené úloze se nápověda, ukázané řešení a přeskočení počítají jako nevyřešená.</p>
+  </div>
+
+  <div class="card">
+    <h2>Proč rozsah, a ne jedno číslo</h2>
+    <p>
+      Jedno číslo by tvrdilo víc, než vím. Rozsah se zužuje s každou partií naostro a úlohou naslepo. Úplně úzký ale nebude, dokud nebudou
+      soupeři změření proti skutečným hráčům nebo dokud si nepřipojíš účet z Lichess – na obojím se pracuje.
+    </p>
+    <p>
+      Změnu v čase hlásím jako zlepšení, až když je větší než běžné kolísání. Menší posun nahoru nebo dolů neznamená nic – stejný hráč má
+      jeden týden lepší výsledky a druhý horší.
+    </p>
+  </div>
+</section>
+
+<style>
+  .how {
+    display: grid;
+    gap: 0.9rem;
+  }
+  dl {
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+  dt {
+    font-weight: 700;
+    margin-top: 0.4rem;
+  }
+  dd {
+    margin: 0;
+  }
+  ul {
+    margin: 0.3rem 0;
+    padding-left: 1.2rem;
+  }
+</style>

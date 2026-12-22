@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.26',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Úroveň jako rozsah, ne jedno číslo',
+        text: 'Profil teď ukazuje odhad síly jako rozsah, třeba 990–1450, na stupnici Lichess (rapid). Jedno číslo tvrdilo víc, než aplikace ví. Rozsah se zužuje s každou partií naostro a úlohou naslepo. Dokud nemáš test, tři partie naostro nebo deset úloh, aplikace úroveň netvrdí vůbec.',
+        href: '#/profil',
+      },
+      {
+        title: 'Jak se to počítá',
+        text: 'Nová stránka vysvětlí, z čeho odhad je, jakou má který zdroj nejistotu a co se do něj nepočítá. Najdeš ji v profilu pod odhadem síly.',
+        href: '#/profil/vypocet',
+      },
+      {
+        title: 'Zlepšení jen tehdy, když je skutečné',
+        text: 'U odhadu síly profil hlásí zlepšení nebo pokles, až když je změna větší než běžné kolísání. Když se partie a úlohy výrazně rozcházejí, řekne ti to místo tichého průměru. Čísla v grafu vývoje se přepočítala na novou stupnici, takže na sebe navazují.',
+      },
+    ],
+  },
+  {
     version: '0.25',
     date: 'prosinec 2026',
     items: [

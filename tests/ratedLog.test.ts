@@ -52,6 +52,13 @@ describe('záznam měřených výkonů', () => {
     expect(m.pb).toEqual(account.pb);
     expect(m.games).toHaveLength(1);
     expect(mergeLogs(fresh, emptyLog()).gb.r).toBe(800);
+    // výchozí hodnota aplikace (1000 / 1200 bez výkonů) nepřebije ani nižší převedený rating bez partií
+    const migrated = emptyLog({ r: 930, n: 0 }, { r: 1150, n: 0 });
+    for (const m2 of [mergeLogs(emptyLog(), migrated), mergeLogs(migrated, emptyLog())]) {
+      expect(m2.gb).toEqual({ r: 930, n: 0, at: 0 });
+      expect(m2.pb).toEqual({ r: 1150, n: 0, at: 0 });
+    }
+    expect(emptyLog().gb.at).toBe(-1);
   });
 
   it('nastavení ratingu natvrdo (vstupní test) složí dosavadní řádky a platí i po sloučení', () => {
