@@ -25,6 +25,8 @@ ensureAccountSync();
 await initialSync(reload);
 // rating z partií jen z partií naostro – jednorázový přepočet starších dat (až po stažení dat z účtu)
 (await import('./lib/gameRatingFix.svelte')).migrateGameRating();
+// záznam měřených výkonů: založí se ze starších dat, nebo podle něj srovná ratingy (sloučené řádky z jiného zařízení)
+(await import('./lib/ratedLog.svelte')).initRatedLog();
 const { default: App } = await import('./App.svelte');
 mount(App, { target: document.getElementById('app')! });
 startAutoSync(reload);

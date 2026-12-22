@@ -24,6 +24,17 @@ test('nová úloha bez nápovědy: rating úloh stoupne', async ({ page }) => {
   await solve(page);
   // Elo proti úloze 1500 při ratingu 1200, K = 20: +17
   expect((await state.stats(page)).puzzleRating).toBe(1217);
+  // úloha je zapsaná v záznamu měřených výkonů; výchozím bodem je dosavadní rating
+  const log = await page.evaluate(() => JSON.parse(localStorage.getItem('sachmat.ratedLog')!));
+  expect(log.pb).toMatchObject({ r: 1200, n: 50 });
+  expect(log.puzzles).toMatchObject([{ id: 'Jtq2i', r: 1500, w: 1 }]);
+  // pravdu má záznam: číslo ve statistikách přepsané odjinud (starší verze na jiném zařízení) se při startu srovná
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('sachmat.stats')!);
+    localStorage.setItem('sachmat.stats', JSON.stringify({ ...s, puzzleRating: 999 }));
+  });
+  await page.reload();
+  await expect.poll(async () => (await state.stats(page)).puzzleRating).toBe(1217);
 });
 
 test('vyřešení s nápovědou: rating se nemění a nepočítá se jako vyřešená napoprvé', async ({ page }) => {

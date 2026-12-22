@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.24',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rating se počítá ze záznamu výkonů',
+        text: 'Každá partie naostro a každá úloha vyřešená (nebo zkažená) napoprvé se teď ukládá jako řádek záznamu: kdy, proti komu, jak dopadla. Rating z partií i rating úloh se z něj přepočítávají. Na číslech se tím dnes nic nemění – dosavadní rating je výchozím bodem.',
+        href: '#/pokrok',
+      },
+      {
+        title: 'Dvě zařízení, jeden rating',
+        text: 'Když hraješ na telefonu i na tabletu, synchronizace oba záznamy spojí a započítají se výsledky z obou. Dřív platil rating jen z jednoho zařízení a výsledky z druhého se z něj ztrácely. Aby to fungovalo, aktualizuj aplikaci na všech zařízeních.',
+      },
+      {
+        title: 'Bilance partií naostro',
+        text: 'V Mém pokroku je u ratingu z partií nově vidět, kolik partií naostro jsi vyhrál, remizoval a prohrál.',
+        href: '#/pokrok',
+      },
+    ],
+  },
+  {
     version: '0.23',
     date: 'prosinec 2026',
     items: [

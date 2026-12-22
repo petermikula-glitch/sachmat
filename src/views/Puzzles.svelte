@@ -9,6 +9,7 @@
   import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
+  import { recordRatedPuzzle } from '../lib/ratedLog.svelte';
   import { session, todaySteps, sessionView, goNextStep } from '../lib/todayPlan.svelte';
 
   let { daily = false }: { daily?: boolean } = $props();
@@ -260,11 +261,8 @@
       unrated = 'vyřešeno s nápovědou – rating se nemění';
       return;
     }
-    const k = stats.puzzlesSolved + stats.puzzlesFailed < 30 ? 32 : 20;
-    const expected = 1 / (1 + Math.pow(10, (puzzle.rating - stats.puzzleRating) / 400));
-    const delta = Math.round(k * ((win ? 1 : 0) - expected));
-    stats.puzzleRating = Math.max(400, stats.puzzleRating + delta);
-    ratingDelta = delta;
+    // úloha se zapíše do záznamu měřených výkonů a rating se z něj přepočítá (lib/ratedLog)
+    ratingDelta = recordRatedPuzzle({ id: puzzle.id, r: puzzle.rating, w: win ? 1 : 0 });
   }
 
   /** taktika dne vyřešená už dřív dnes: dá se zopakovat, ale znovu se nepočítá */

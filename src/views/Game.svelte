@@ -30,6 +30,7 @@
   } from '../lib/coach';
   import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending, route } from '../lib/store.svelte';
+  import { recordRatedGame } from '../lib/ratedLog.svelte';
   import { dialogMode } from '../lib/gameMode';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
@@ -91,7 +92,6 @@
     undoTarget,
     gameOverResult,
     isRated,
-    ratingDelta,
     accuracy,
     seedEvals,
     finalEval,
@@ -1016,16 +1016,24 @@
    * Do ratingu se počítají jen partie naostro od začátku s aspoň 10 tahy – s trenérem (nápověda,
    * braní tahů zpět, Strážce) by výsledek neodpovídal skutečné síle. Přizpůsobení soupeře platí pro obě.
    */
-  function updateRating(outcome: Outcome, adapt = true): string {
+  function updateRating(outcome: Outcome, adapt = true, forfeited = false): string {
     if (!isRated(game)) return '';
     let note: string;
     if (game.mode === 'real') {
       // kolik partií se do odhadu opravdu započítalo (krátké partie, partie z pozic a s trenérem se nepočítají)
-      const rated = (stats.ratedGames ?? 0) + 1;
-      const delta = ratingDelta(stats.gameRating, LEVELS[game.level]?.rating ?? 1200, outcome, rated);
-      stats.gameRating = Math.max(400, stats.gameRating + delta);
-      stats.ratedGames = rated;
-      note = `Odhad tvého ratingu: ${stats.gameRating} (${delta >= 0 ? '+' : ''}${delta}).`;
+      // partie se zapíše do záznamu měřených výkonů a rating se z něj přepočítá (lib/ratedLog)
+      const { rating, delta } = recordRatedGame(
+        {
+          lvl: game.level,
+          st: game.style ?? 'human',
+          o: outcome === 'win' ? 'w' : outcome === 'draw' ? 'd' : 'l',
+          n: game.moves.length,
+          ...(game.clock ? { ck: game.clock.label } : {}),
+          ...(forfeited ? { f: 1 as const } : {}),
+        },
+        game.endedAt ?? Date.now(),
+      );
+      note = `Odhad tvého ratingu: ${rating} (${delta >= 0 ? '+' : ''}${delta}).`;
     } else {
       note = 'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro.';
     }
@@ -1143,7 +1151,7 @@
     game.counted = true;
     stats.games++;
     stats.losses++;
-    updateRating('loss', false);
+    updateRating('loss', false, true);
     saveStats();
     bumpDay('games');
     save();

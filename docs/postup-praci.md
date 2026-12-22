@@ -22,7 +22,7 @@ Po každé sloučené verzi ho aktualizuj.
 | Etapa | Obsah | Stav |
 |---|---|---|
 | 1 | Rychlé opravy | verze 0.23 |
-| 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | **na řadě** |
+| 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | **rozpracováno**: část 1 ve verzi 0.24, na řadě část 2 |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | čeká |
 | 4 | První kroky pro nováčky (stupeň 0) | čeká |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
@@ -32,13 +32,19 @@ Po každé sloučené verzi ho aktualizuj.
 
 Každá verze má být samostatně nasaditelná.
 
-1. **Záznam měřených výkonů.** Partie naostro a úlohy napoprvé se ukládají jako seznam (kdy, soupeř, styl, výsledek). Synchronizace seznamy sjednotí a rating se z nich přepočítá. Viz `algorithms.md` F-FIX-5, F-FIX-7.
+1. ✅ (0.24) **Záznam měřených výkonů.** Partie naostro a úlohy napoprvé se ukládají jako seznam (kdy, soupeř, styl, výsledek). Synchronizace seznamy sjednotí a rating se z nich přepočítá. Viz `algorithms.md` F-FIX-5, F-FIX-7.
 2. **Úlohy.** Nápověda a přeskočení jako nevyřešeno, tematické úlohy bez hodnocení, režim procvičování. Viz F-FIX-3, F-FIX-4.
 3. **Kalibrace soupeřů.** Zápasy každý s každým včetně stylů „jako člověk“ a Maia, tabulka sil s nejistotou, rating zvlášť podle stylu. Viz F3.1–F3.3.
 4. **Jedno číslo úrovně s rozsahem** a stránka „Jak se to počítá“. Viz `algorithms.md` §12, `ux.md` 3.1 a 3.6.
 5. **Měřená partie** s pevnými pravidly a její zařazení do týdenního plánu; krátká prohra naostro se počítá. Viz F3.3, F-FIX-6, F7.1.
 6. **Přizpůsobivý vstupní test.** Viz F2.1–F2.3, `content.md` §2.4, `benchmark.md` (návrh testu).
 7. **Jedno pravidlo „je ta změna skutečná?“** pro šipky, nejslabší téma, „co ti pomáhá“ a medaile; dovednosti jen z výkonů bez pomoci. Viz F1.3, F1.4, F5.x, F6.x.
+
+### Co je hotové z části 1 a co z ní zbylo
+
+- Hotovo: záznam `sachmat.ratedLog` (`src/lib/ratedLog.ts`), ratingy se z něj přepočítávají, synchronizace záznamy sjednocuje, bilance partií v Mém pokroku.
+- Styl soupeře je v záznamu uložený, ale síla se zatím bere jen podle úrovně (`opponentStrength`); rating podle stylu přijde s kalibrací (část 3).
+- Zbylo z F-FIX-7: rozehraná partie naostro, kterou synchronizace nahradí partií z jiného zařízení, se nepočítá jako prohra; medaile „100 úloh napoprvé“ dál počítá `stats.puzzlesSolved` včetně opakovaných (počet hodnocených úloh už je v záznamu: `puzzleRatingOf(log).rated`); přechodné zrychlení ratingu úloh po staré inflaci. Vzít s částí 2 a 7.
 
 ## Co z etapy 1 zůstalo otevřené
 
