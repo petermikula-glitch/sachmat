@@ -22,7 +22,6 @@ export const WHATS_NEW: NewsBlock[] = [
       {
         title: 'Soupeři jdou konečně po sobě',
         text: 'Všech osm úrovní soupeře „Počítač“ teď opravdu sílí jedna po druhé – dřív byly úrovně 5–7 slabší než úroveň 4. Úrovně 1–4 hrají jako dřív, úrovně 5–8 jsou silnější. U úrovní už nejsou čísla ratingu: dokud soupeře nezměříme proti skutečným hráčům, byla by jen hádáním. Vyber si úroveň, se kterou hraješ vyrovnaně.',
-        href: '#/hra',
       },
       {
         title: 'Hodnocení partie říká, co ji rozhodlo',
