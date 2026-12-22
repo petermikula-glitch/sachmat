@@ -2587,7 +2587,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       // zrušit může autor, výzvu (i nabídku odvety) může odmítnout i vyzvaný
       if ((g.creator_id !== me.id && g.invited_id !== me.id) || g.status !== 'waiting')
         throw new HttpError(409, 'Partii už nelze zrušit.');
-      await db.sql`DELETE FROM games WHERE id = ${g.id} AND status = 'waiting'`;
+      const gone = await db.sql`DELETE FROM games WHERE id = ${g.id} AND status = 'waiting' RETURNING id`;
+      // soupeř ji ve stejné chvíli přijal → partie běží a zrušit už nejde
+      if (!gone.length) throw new HttpError(409, 'Partii už nelze zrušit.');
       // byla to nabídka odvety → dohraná partie na ni přestane odkazovat (a druhý hráč to hned uvidí)
       await db.sql`UPDATE games SET rematch_id = NULL, version = version + 1 WHERE rematch_id = ${g.id}`;
       return Response.json({ deleted: true });

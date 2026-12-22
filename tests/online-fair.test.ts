@@ -458,3 +458,16 @@ describe('zápas a turnaj', () => {
     expect((await call('games', a.token))[1].games.map((g: Json) => g.id)).toContain(waiting.id);
   });
 });
+
+describe('odveta: souběh přijetí a stažení', () => {
+  it('nabídku, kterou soupeř právě přijal, už stáhnout nejde a odkaz z dohrané partie zůstává', async () => {
+    const a = await player('Anna');
+    const b = await player('Bára');
+    const first = await newGame(a, b);
+    await playMoves(first, a, b, FOOLS);
+    const [, offer] = await call(`games/${first}/rematch`, a.token, {});
+    expect((await call(`games/${offer.id}/join`, b.token, {}))[0]).toBe(200);
+    expect(await call(`games/${offer.id}/cancel`, a.token, {})).toEqual([409, { error: 'Partii už nelze zrušit.' }]);
+    expect((await call(`games/${first}`, a.token))[1].rematch).toEqual({ id: offer.id, status: 'active', mine: true });
+  });
+});
