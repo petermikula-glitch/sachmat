@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { count } from '../lib/plural';
   import { BOOK, PARTS, type Block } from '../content/book';
   import Illustration from '../components/Illustration.svelte';
   import { QUIZZES } from '../content/quizzes';
@@ -184,7 +185,7 @@
     {/each}
     {#if quiz.length}
       <h2 class="quiz-h">Ověř si to</h2>
-      <p class="muted">{quiz.length} {quiz.length === 1 ? 'otázka' : quiz.length < 5 ? 'otázky' : 'otázek'} k této kapitole.{#if quizScore.done}{' '}Zatím správně {quizScore.ok} z {quizScore.done}.{/if}</p>
+      <p class="muted">{count(quiz.length, 'otázka', 'otázky', 'otázek')} k této kapitole.{#if quizScore.done}{' '}Zatím správně {quizScore.ok} z {quizScore.done}.{/if}</p>
       {#key `${chapter.id}:${quizRound}`}
         {#each quiz as q, i}
           <QuizBlock block={q} n={i + 1} prior={answers[i]?.v ?? null} ondone={(ok, v) => quizDone(i, ok, v)} />

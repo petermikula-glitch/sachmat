@@ -1,5 +1,6 @@
 <script lang="ts">
   import { recordUse } from '../lib/usage.svelte';
+  import { plural, ulohy } from '../lib/plural';
   import { onMount } from 'svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import { loadBasePuzzles, findPuzzles, type Puzzle } from '../content/puzzles';
@@ -196,14 +197,14 @@
           <div class="warn" role="alert">
             {#if failed.length}
               <p>
-                <strong>Sadu teď nejde načíst celou.</strong> {missing.length === 1 ? 'Jedna úloha je' : `${missing.length} úloh je`} v rozšířené
+                <strong>Sadu teď nejde načíst celou.</strong> {missing.length === 1 ? 'Jedna úloha je' : `${missing.length} ${plural(missing.length, 'úloha je', 'úlohy jsou', 'úloh je')}`} v rozšířené
                 databázi, která v tomto zařízení ještě není stažená. Připoj se k internetu a zkus to znovu – cyklus počká,
                 žádná úloha se nepřeskočí.
               </p>
               <div class="row"><button onclick={resolveSet}>Zkusit znovu</button></div>
             {:else}
               <p>
-                <strong>{missing.length === 1 ? 'Jedna úloha ze sady' : `${missing.length} úloh ze sady`} už v databázi není</strong>
+                <strong>{missing.length === 1 ? 'Jedna úloha ze sady' : `${missing.length} ${ulohy(missing.length)} ze sady`} už v databázi {plural(missing.length, 'není', 'nejsou', 'není')}</strong>
                 (změnila se po aktualizaci aplikace). Můžeš pokračovat bez {missing.length === 1 ? 'ní' : 'nich'}, nebo si vytvořit novou sadu.
               </p>
               <div class="row"><button onclick={dropMissing}>Pokračovat bez {missing.length === 1 ? 'ní' : 'nich'}</button></div>

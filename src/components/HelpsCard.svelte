@@ -1,6 +1,7 @@
 <script lang="ts">
   // Profil: „Co ti pomáhá“ – která cvičení se podle partií projevují, u kterých zatím nic nevidím, a návrh.
   import { effectNow, topKindsNow } from '../lib/coachProgress.svelte';
+  import { dny } from '../lib/plural';
   import { hasUsed } from '../lib/usage.svelte';
   import { effectNumbers, suggestExercise, MIN_GAMES, MIN_USE_DAYS, VERDICT_TEXT } from '../lib/effect';
   import { availableMonths } from '../lib/coachProgress.svelte';
@@ -33,7 +34,7 @@
       {#each helps as r (r.id)}
         <li class="good">
           <a href={r.href}>{r.label}</a>
-          <span class="muted small">{effectNumbers(r)} · {r.useDays} {r.useDays < 5 ? 'dny' : 'dní'} cvičení</span>
+          <span class="muted small">{effectNumbers(r)} · {r.useDays} {dny(r.useDays)} cvičení</span>
         </li>
       {/each}
     </ul>

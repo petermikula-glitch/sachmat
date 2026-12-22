@@ -1,6 +1,7 @@
 // Týdenní zpráva AI trenéra: podklady z uplynulého týdne (čísla, typy chyb, nejhorší momenty z partií).
 // Čistá logika bez úložiště – skládá text, který dostane AI jako kontext.
 import { weekStats, gamesPlayed, type WeekGame, type WeekStats } from './week';
+import { dny, partie, ulohy, vyhry, remizy, prohry } from './plural';
 import { fastShare } from './tempo';
 
 type Day = { puzzles?: number; games?: number; drills?: number; reading?: number; mistakes?: number };
@@ -38,7 +39,7 @@ export interface WeekReportInput {
 const inRange = (d: string, from: string, to: string) => d >= from && d <= to;
 
 function statLine(label: string, s: WeekStats): string {
-  const parts = [`${s.days} dní tréninku`, `${s.games} partií (${s.real} naostro)`, `${s.puzzles} úloh`];
+  const parts = [`${s.days} ${dny(s.days)} tréninku`, `${s.games} ${partie(s.games)} (${s.real} naostro)`, `${s.puzzles} ${ulohy(s.puzzles)}`];
   if (s.blunders !== null) parts.push(`${s.blunders.toFixed(1)} hrubé chyby na partii`);
   if (s.accuracy !== null) parts.push(`přesnost ${Math.round(s.accuracy)} %`);
   return `${label}: ${parts.join(', ')}.`;
@@ -74,7 +75,7 @@ export function buildWeekContext(i: WeekReportInput): string {
   const games = gamesPlayed(i.history, i.from, i.to);
   const res = { win: 0, loss: 0, draw: 0 } as Record<string, number>;
   for (const g of games) if (g.outcome) res[g.outcome] = (res[g.outcome] ?? 0) + 1;
-  if (games.length) lines.push(`Výsledky partií: ${res.win} výher, ${res.draw} remíz, ${res.loss} proher.`);
+  if (games.length) lines.push(`Výsledky partií: ${res.win} ${vyhry(res.win)}, ${res.draw} ${remizy(res.draw)}, ${res.loss} ${prohry(res.loss)}.`);
 
   const haste = fastShare(games);
   if (haste) lines.push(`Čas na tah: ${haste.fast} z ${haste.errors} chyb zahráno do 5 vteřin (${haste.pct} %).`);

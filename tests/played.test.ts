@@ -98,8 +98,8 @@ describe('týdenní čísla', () => {
       { ...imp('2026-07-01', 5), outcome: 'loss' },
     ];
     const text = buildWeekContext({ from: WEEK[0], to: WEEK[1], prevFrom: PREV[0], prevTo: PREV[1], history, days: {}, kindDays: {}, kindLabels: {}, moments: [] });
-    expect(text).toContain('Tento týden: 0 dní tréninku, 2 partií (1 naostro)');
-    expect(text).toContain('Výsledky partií: 1 výher, 0 remíz, 1 proher.');
+    expect(text).toContain('Tento týden: 0 dní tréninku, 2 partie (1 naostro)');
+    expect(text).toContain('Výsledky partií: 1 výhra, 0 remíz, 1 prohra.');
     expect(text).toContain('1 z 2 chyb zahráno do 5 vteřin');
   });
 });

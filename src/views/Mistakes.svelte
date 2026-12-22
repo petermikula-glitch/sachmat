@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { plural, count, pozice } from '../lib/plural';
   import { keepAwake } from '../lib/device';
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -186,7 +187,7 @@
     {:else}
       <div class="card">
         {#if queue.length}
-          <p><strong>Na řadě je {queue.length}</strong> {queue.length === 1 ? 'pozice' : queue.length < 5 ? 'pozice' : 'pozic'}.</p>
+          <p><strong>Na řadě je {queue.length}</strong> {pozice(queue.length)}.</p>
           <button class="primary" onclick={next}>Začít opakování</button>
         {:else}
           <div class="empty">
@@ -197,7 +198,7 @@
         {/if}
       </div>
       <div class="card">
-        <h2>{mistakes.length === 1 ? 'Uložena 1 pozice' : mistakes.length < 5 ? `Uloženy ${mistakes.length} pozice` : `Uloženo ${mistakes.length} pozic`}</h2>
+        <h2>{plural(mistakes.length, 'Uložena', 'Uloženy', 'Uloženo')} {count(mistakes.length, 'pozice', 'pozice', 'pozic')}</h2>
         <ul class="boxes">
           {#each byBox as n, i}
             <li>

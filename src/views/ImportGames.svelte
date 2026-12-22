@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import { plural, count, partie } from '../lib/plural';
   import { importState, rememberAccount, saveImportState } from '../lib/importCheck.svelte';
   import { today } from '../lib/store.svelte';
   import { Chess } from 'chess.js';
@@ -258,7 +259,7 @@
     if (!stopped) {
       selected = null;
       reviews = null;
-      batchMsg = `Rozebráno ${n} ${n === 1 ? 'partie' : n < 5 ? 'partie' : 'partií'}. Chyby najdeš v Mých chybách, zahájení v přehledu repertoáru, celé partie v Mých partiích.`;
+      batchMsg = `${plural(n, 'Rozebrána', 'Rozebrány', 'Rozebráno')} ${n} ${partie(n)}. Chyby najdeš v Mých chybách, zahájení v přehledu repertoáru, celé partie v Mých partiích.`;
     }
   }
 
@@ -327,7 +328,7 @@
     {#if batchMsg}<p class="card good-text" role="status">{batchMsg}</p>{/if}
     {#if fresh.length}
       <div class="card newgames">
-        <strong>{fresh.length === 1 ? '1 nová partie' : fresh.length < 5 ? `${fresh.length} nové partie` : `${fresh.length} nových partií`} k rozboru</strong>
+        <strong>{count(fresh.length, 'nová partie', 'nové partie', 'nových partií')} k rozboru</strong>
         <span class="muted small">Trenér je projde jednu po druhé (každá zabere asi půl minuty) a chyby uloží do Mých chyb.</span>
         <button class="primary" onclick={analyseNew}>Rozebrat {fresh.length > 5 ? 'prvních 5' : fresh.length === 1 ? 'ji' : 'všechny'}</button>
       </div>
@@ -374,7 +375,7 @@
             {summary.inacc}
           </p>
           {#if tempoText}<p class="small">⏱ {tempoText}</p>{/if}
-          {#if savedCount}<p class="good-text small">{savedCount} {savedCount === 1 ? 'pozice se uložila' : 'pozic se uložilo'} do Mých chyb.</p>{/if}
+          {#if savedCount}<p class="good-text small">{savedCount} {plural(savedCount, 'pozice se uložila', 'pozice se uložily', 'pozic se uložilo')} do Mých chyb.</p>{/if}
           {#if stored}<p class="small"><a href="#/partie/{archiveId(selected)}">Projít celou partii s trenérem</a> <span class="muted">(je uložená v Mých partiích)</span></p>{/if}
         {/if}
       </div>

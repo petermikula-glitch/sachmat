@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import { count } from '../lib/plural';
   import { askCoach, type ChatMsg } from '../lib/aicoach';
   import { md } from '../lib/md';
   import { settings } from '../lib/store.svelte';
@@ -118,7 +119,7 @@
       <input bind:value={input} maxlength="600" placeholder="Vlastní otázka…" aria-label="Otázka pro trenéra" disabled={busy} />
       <button class="primary" disabled={busy || !input.trim()}>Zeptat se</button>
     </form>
-    {#if left !== null}<p class="muted small">Dnes ještě {left} otázek.</p>{/if}
+    {#if left !== null}<p class="muted small">Dnes ještě {count(left, 'otázka', 'otázky', 'otázek')}.</p>{/if}
   </div>
 </details>
 {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Profil: měsíční plán (jedno zaměření na čtyři týdny) a „Projevuje se trénink v partiích?“.
   import { today } from '../lib/store.svelte';
+  import { dny } from '../lib/plural';
   import { KIND_INFO } from '../lib/coach';
   import KindIcon from './KindIcon.svelte';
   import { cycle, proposeCycle, beginProposedCycle, cancelCycle, transferNow } from '../lib/teacher.svelte';
@@ -21,7 +22,7 @@
 <div class="card">
   <h2>Měsíční plán</h2>
   {#if cur}
-    <p><strong>{cur.label}</strong> · týden {Math.min(week, 4)} ze 4{left ? ` · zbývá ${left} ${left === 1 ? 'den' : left < 5 ? 'dny' : 'dní'}` : ''}</p>
+    <p><strong>{cur.label}</strong> · týden {Math.min(week, 4)} ze 4{left ? ` · zbývá ${left} ${dny(left)}` : ''}</p>
     <div class="weeks" aria-hidden="true">{#each [1, 2, 3, 4] as w}<span class:done={w < week} class:now={w === week}></span>{/each}</div>
     <p class="small">{cycleWeekText(cur, week)}</p>
     <p class="muted small">{cur.why}</p>

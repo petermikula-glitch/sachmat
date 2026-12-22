@@ -1,6 +1,7 @@
 // Týdenní shrnutí a cíl: co jsem tento týden odtrénoval, jak to vypadá proti minulému týdnu
 // a jeden malý cíl na tento týden. Čistá logika (data dodá karta).
 import { hasPlayedDate } from './played';
+import { dny, partie } from './plural';
 
 export interface WeekGame {
   /** den, kdy se partie hrála */
@@ -102,8 +103,6 @@ export interface GoalLine {
 }
 
 const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
-const dny = (n: number) => (n === 1 ? 'den' : n < 5 ? 'dny' : 'dní');
-const partie = (n: number) => (n === 1 ? 'partie' : n < 5 ? 'partie' : 'partií');
 
 export function goalLines(goal: WeekGoal, cur: WeekStats): GoalLine[] {
   const out: GoalLine[] = [

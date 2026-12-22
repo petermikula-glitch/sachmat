@@ -1,5 +1,6 @@
 <script lang="ts">
   import { recordUse } from '../lib/usage.svelte';
+  import { count } from '../lib/plural';
   import { untrack } from 'svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -20,7 +21,7 @@
 
   // ---------- moje varianty (pátý repertoár, úložiště sachmat.repCustom) ----------
   const custom = $derived(customRepertoire(customRep.lines));
-  const variant = (n: number) => `${n} ${n === 1 ? 'varianta' : n >= 2 && n <= 4 ? 'varianty' : 'variant'}`;
+  const variant = (n: number) => count(n, 'varianta', 'varianty', 'variant');
   const lineText = (moves: string[]) => moves.map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}.` : '') + cz(m)).join(' ');
   const shortDate = (d: string) => {
     const [, m, day] = d.split('-').map(Number);
@@ -249,7 +250,7 @@
         <strong>{r.name}</strong>
         <span class="muted small">{r.description}</span>
         <span class="meta">
-          {r.lines.length} variant · naučeno {learned(r.lines)} · na řadě {dueCount(r.lines)}
+          {variant(r.lines.length)} · naučeno {learned(r.lines)} · na řadě {dueCount(r.lines)}
         </span>
       </a>
     {/each}
@@ -404,10 +405,10 @@
         {#if comment}<div class="card note"><CoachText text={comment} /></div>{/if}
         {#if finished}
           <div class="card">
-            <h2>{mistakes === 0 ? 'Bez chyby ✓' : `Hotovo (${mistakes} ${mistakes === 1 ? 'chyba' : 'chyby'})`}</h2>
+            <h2>{mistakes === 0 ? 'Bez chyby ✓' : `Hotovo (${count(mistakes, 'chyba', 'chyby', 'chyb')})`}</h2>
             <p class="muted small">
               {mistakes === 0
-                ? `Variantu uvidíš znovu za ${INTERVAL[cards[line.id]?.box ?? 1]} ${INTERVAL[cards[line.id]?.box ?? 1] === 1 ? 'den' : 'dní'}.`
+                ? `Variantu uvidíš znovu za ${count(INTERVAL[cards[line.id]?.box ?? 1], 'den', 'dny', 'dní')}.`
                 : 'Variantu zopakuješ zítra.'}
             </p>
             <button class="primary" onclick={nextLine}>Další varianta →</button>

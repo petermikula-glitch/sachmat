@@ -1,5 +1,7 @@
 // Čas na tah: kolik chyb vzniklo ze spěchu. Nepozornost se tak dá měřit, ne jen tušit.
 
+import { plural } from './plural';
+
 /** tah zahraný rychleji než za tuto dobu bereme jako „bez rozmyslu“ */
 export const FAST_MS = 5000;
 /** delší pauza není přemýšlení, ale odchod od šachovnice */
@@ -60,7 +62,7 @@ export function secText(ms: number): string {
 }
 
 function errWord(n: number): string {
-  return n === 1 ? 'chybu' : n < 5 ? 'chyby' : 'chyb';
+  return plural(n, 'chybu', 'chyby', 'chyb');
 }
 
 /** Jedna věta pro hráče po partii; null, když není co říct. */
