@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.37** (etapa 3, třetí část – Trénink):
+  - **`Training.svelte`**: jedno „doporučuji“ na obrazovku (`recGroup`: skupina kroku plánu, který je na řadě, jinak podle `recommendFocus`); ostatní skupiny ukazují u prvního cvičení jen důvod. Odkazy na profil a pokrok jsou pryč (záložka Já), `#/partie` je třetí část přepínače Hrát.
 - **Novinky ve verzi 0.36** (etapa 3, druhá část – nová partie):
   - **`NewGameDialog.svelte`**: výchozí pohled má jen volbu režimu, jednořádkové shrnutí (`summary`) a „Začít“; podrobné volby (měřená / tréninková, barva, soupeř, styl, hodiny, Strážce) jsou pod „Upravit volby“. V testech je rozbaluje `editOptions` (`e2e/helpers.ts`).
 - **Novinky ve verzi 0.35** (etapa 3, první část – pět záložek):

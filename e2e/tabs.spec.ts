@@ -24,7 +24,12 @@ test('dolní lišta má pět záložek; Hrát a Já mají přepínač částí',
   const play = page.getByRole('navigation', { name: 'Hrát' });
   await expect(play.locator('a[aria-current="page"]')).toHaveText('S kamarádem');
   await expect(tabs.filter({ hasText: 'Hrát' })).toHaveAttribute('aria-current', 'page');
-  await play.getByRole('link', { name: 'S počítačem' }).click();
+  // Moje partie patří pod Hrát
+  await expect(play.getByRole('link')).toHaveText(['S počítačem', 'S kamarádem', 'Moje partie']);
+  await play.getByRole('link', { name: 'Moje partie' }).click();
+  await expect.poll(() => hash(page)).toBe('/partie');
+  await expect(tabs.filter({ hasText: 'Hrát' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('navigation', { name: 'Hrát' }).getByRole('link', { name: 'S počítačem' }).click();
   await expect.poll(() => hash(page)).toBe('/hra');
 
   // na vnořených obrazovkách přepínač není (měsíční zpráva, výpočet úrovně)

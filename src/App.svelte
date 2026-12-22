@@ -98,6 +98,7 @@
   const PLAY_SEG = [
     { href: '#/hra', key: 'hra', label: 'S počítačem' },
     { href: '#/online', key: 'online', label: 'S kamarádem' },
+    { href: '#/partie', key: 'partie', label: 'Moje partie' },
   ];
   const ME_SEG = [
     { href: '#/profil', key: 'profil', label: 'Přehled' },
@@ -106,7 +107,7 @@
   ];
   /** přepínač částí záložky se ukazuje jen na jejích hlavních obrazovkách (ne v rozehrané online partii, měsíční zprávě…) */
   const seg = $derived(
-    !parts[1] && (section === 'hra' || section === 'online')
+    !parts[1] && (section === 'hra' || section === 'online' || section === 'partie')
       ? { items: PLAY_SEG, label: 'Hrát' }
       : !parts[1] && ME_SEG.some((x) => x.key === section)
         ? { items: ME_SEG, label: 'Já' }

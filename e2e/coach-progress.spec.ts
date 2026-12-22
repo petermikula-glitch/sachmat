@@ -119,7 +119,7 @@ for (const theme of ['light', 'dark'] as const) {
     await open(page, 'trenink');
     const attention = page.locator('nav.tiles[aria-label="Pozornost"]');
     await expect(attention.locator('a.tile').first()).toHaveAttribute('href', '#/trenink/sken');
-    await expect(attention.locator('.rec-chip')).toContainText('pomáhá: nekryté figury');
+    await expect(attention.locator('a.tile').first()).toContainText('pomáhá: nekryté figury');
     // „Nejlepší plán“ hráč nedělá a nemíří na jeho chyby → je pod „Další“
     const plans = page.locator('nav.tiles[aria-label="Strategie"] a.tile[href="#/trenink/plany"]');
     await expect(plans).toHaveCount(0);
@@ -162,7 +162,7 @@ test('bez známých slabin se v Tréninku nic neschovává', async ({ page }) =>
   await open(page, 'trenink');
   await expect(page.locator('nav.tiles[aria-label="Strategie"] a.tile')).toHaveCount(2);
   await expect(page.locator('nav.tiles a.tile:visible')).toHaveCount(8);
-  await expect(page.locator('.rec-chip')).toHaveCount(4);
+  await expect(page.locator('.rec-chip')).toHaveCount(1);
   await expect(page.locator('.rec-chip').first()).toContainText('doporučuji');
   await expect(page.locator('.hidden-note')).toHaveCount(0);
 });

@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.37',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Trénink doporučuje jedno cvičení',
+        text: 'Dřív svítilo „doporučuji“ ve všech čtyřech skupinách najednou, takže nevybíralo nic. Teď ho má jen skupina, do které patří krok dnešního plánu, nebo ta, na které máš podle změřených výsledků pracovat. U ostatních skupin vidíš jen důvod, proč zrovna tohle cvičení.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Moje partie pod záložkou Hrát',
+        text: 'Archiv partií s rozborem je třetí část záložky Hrát. Odkazy na profil a pokrok z Tréninku zmizely – jsou pod záložkou Já.',
+        href: '#/partie',
+      },
+      {
+        title: 'Datel místo Woodpeckeru',
+        text: 'Cvičení „stejná sada úloh dokola“ se jmenuje česky Datel.',
+      },
+    ],
+  },
+  {
     version: '0.36',
     date: 'prosinec 2026',
     items: [
