@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.53',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Partie s vypršeným časem skončí samy',
+        text: 'Server jednou za hodinu projde rozehrané online partie. Na hodiny ukončí tu, kde někomu došel čas, i když ji nikdo nemá otevřenou. V zápase a turnaji uzavře partii 12 hodin po vypršení limitu na tah, takže jeden nepřítomný hráč už nezablokuje tabulku.',
+        href: '#/online',
+      },
+      {
+        title: 'Připomínka, že ti dochází limit na tah',
+        text: 'Když ti zbývá méně než pětina limitu na tah, přijde upozornění. Soupeř se dozví, když ti limit vyprší a může si vzít výhru. Každé přijde jednou a jen mezi 8. a 22. hodinou.',
+      },
+      {
+        title: 'Reakce už neshodí tah',
+        text: 'Když ti soupeř poslal reakci přesně ve chvíli, kdy jsi táhl, tah se neuložil a musel jsi ho zahrát znovu – s běžícím časem. Teď se tah uloží.',
+      },
+    ],
+  },
+  {
     version: '0.52',
     date: 'prosinec 2026',
     items: [

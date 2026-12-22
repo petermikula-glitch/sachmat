@@ -206,6 +206,41 @@ describe('online API', () => {
 });
 
 describe('připomínka tréninku', () => {
+  it('reakce poslaná mezi načtením a uložením tahu tah neshodí; souběžný tah ano', async () => {
+    const a = await player('Reakce A');
+    const b = await player('Reakce B');
+    const [, g0] = await call('games', a.token, { color: 'w' });
+    await call(`games/${g0.id}/join`, b.token, {});
+    const g1 = await playMoves(g0.id, a.token, b.token, ['e2e4']);
+    // těsně před zápisem tahu přijde soupeřova reakce (zvýší verzi, partii nemění)
+    const orig = pg.query.bind(pg);
+    let injected = false;
+    const spy = vi.spyOn(pg, 'query').mockImplementation((async (text: string, params?: unknown[]) => {
+      if (!injected && /UPDATE games SET\s+white_id/.test(text)) {
+        injected = true;
+        await orig(`UPDATE games SET reaction_w = '👍|1', version = version + 1 WHERE id = $1`, [g0.id]);
+      }
+      return orig(text, params as never);
+    }) as never);
+    const [s, g2] = await call(`games/${g0.id}/move`, b.token, { uci: 'e7e5', version: g1.version, ply: 1 });
+    spy.mockRestore();
+    expect(injected).toBe(true);
+    expect(s, JSON.stringify(g2)).toBe(200);
+    expect(g2.moves).toEqual(['e2e4', 'e7e5']);
+    // skutečná změna partie (souběžně zapsaný tah) zámek dál zachytí
+    let raced = false;
+    const spy2 = vi.spyOn(pg, 'query').mockImplementation((async (text: string, params?: unknown[]) => {
+      if (!raced && /UPDATE games SET\s+white_id/.test(text)) {
+        raced = true;
+        await orig(`UPDATE games SET moves = moves || ' g1f3', version = version + 1 WHERE id = $1`, [g0.id]);
+      }
+      return orig(text, params as never);
+    }) as never);
+    const [s2] = await call(`games/${g0.id}/move`, a.token, { uci: 'd2d4', version: g2.version, ply: 2 });
+    spy2.mockRestore();
+    expect(s2).toBe(409);
+  });
+
   it('připomene sérii dní', async () => {
     const { reminderText, streakBefore } = await import('../netlify/functions/remind.mts');
     const days = { '2026-12-15': { puzzles: 3 }, '2026-12-16': { drills: 1 }, '2026-12-17': { games: 1 } };
@@ -400,5 +435,97 @@ describe('připomínka tréninku při opakovaném spuštění', () => {
     // další běh téhož dne už nic neposílá
     await remind();
     expect(sent.filter((s) => s.endpoint === endpoint)).toHaveLength(1);
+  });
+});
+
+describe('hodinová kontrola partií', () => {
+  const sweep = async (now?: number) => (await import('../netlify/functions/api.mts')).sweepGames(now);
+  const row = async (id: string) => (await pg.query<Json>('SELECT status, result, reason, nudge FROM games WHERE id = $1', [id])).rows[0];
+  const H = 3600_000;
+
+  it('partie na hodiny: spadlý praporek ukončí, i když se nikdo nedívá; nezahájenou volnou partii zruší', async () => {
+    const a = await player('Kontrola A');
+    const b = await player('Kontrola B');
+    const [, g] = await call('games', a.token, { color: 'w', clock: '3+2' });
+    await call(`games/${g.id}/join`, b.token, {});
+    await playMoves(g.id, a.token, b.token, ['e2e4', 'e7e5']);
+    // nic nevypršelo → kontrola nic nedělá
+    expect((await row(g.id)).status).toBe('active');
+    await sweep();
+    expect((await row(g.id)).status).toBe('active');
+    // bílému došel čas před 10 minutami a nikdo partii neotevřel
+    await pg.query(`UPDATE games SET turn_started_at = NOW() - INTERVAL '23 minutes' WHERE id = $1`, [g.id]);
+    const out = await sweep();
+    expect(out.clocks).toBeGreaterThanOrEqual(1);
+    expect(await row(g.id)).toMatchObject({ status: 'finished', result: '0-1', reason: 'flag' });
+    // partie na hodiny, kde bílý nezačal do limitu
+    const [, g2] = await call('games', a.token, { color: 'w', clock: '3+2' });
+    await call(`games/${g2.id}/join`, b.token, {});
+    await pg.query(`UPDATE games SET turn_started_at = NOW() - INTERVAL '11 minutes' WHERE id = $1`, [g2.id]);
+    await sweep();
+    expect(await row(g2.id)).toMatchObject({ status: 'finished', result: null, reason: 'nostart' });
+  });
+
+  it('limit na tah: připomínka při 80 %, oznámení po vypršení, každé jen jednou; volnou partii neukončí', async () => {
+    const a = await player('Limit A');
+    const b = await player('Limit B');
+    const [, g] = await call('games', a.token, { color: 'w', moveLimitHours: 24 });
+    await call(`games/${g.id}/join`, b.token, {});
+    await playMoves(g.id, a.token, b.token, ['e2e4', 'e7e5']);
+    // poledne UTC = den v Praze, upozornění se posílají
+    const noon = Date.UTC(2027, 0, 15, 11, 0, 0);
+    const at = (hoursAgo: number) => pg.query(`UPDATE games SET turn_started_at = $2::timestamptz WHERE id = $1`, [g.id, new Date(noon - hoursAgo * H).toISOString()]);
+    await at(10);
+    await sweep(noon);
+    expect((await row(g.id)).nudge).toBe(0);
+    await at(20);
+    expect((await sweep(noon)).nudges).toBe(1);
+    expect((await row(g.id)).nudge).toBe(1);
+    expect((await sweep(noon)).nudges).toBe(0);
+    await at(25);
+    expect((await sweep(noon)).nudges).toBe(1);
+    expect(await row(g.id)).toMatchObject({ status: 'active', nudge: 2 });
+    // volná partie zůstává na ruční „vzít si výhru“ i dlouho po limitu
+    await at(60);
+    await sweep(noon);
+    expect((await row(g.id)).status).toBe('active');
+    // tah počítadlo upozornění vynuluje
+    await pg.query(`UPDATE games SET turn_started_at = NOW() WHERE id = $1`, [g.id]);
+    const [, cur] = await call(`games/${g.id}`, a.token);
+    expect((await call(`games/${g.id}/move`, a.token, { uci: 'g1f3', version: cur.version, ply: 2 }))[0]).toBe(200);
+    expect((await row(g.id)).nudge).toBe(0);
+    // v noci se upozornění neposílá, počká na den
+    const night = Date.UTC(2027, 0, 15, 1, 0, 0);
+    await pg.query(`UPDATE games SET turn_started_at = $2::timestamptz WHERE id = $1`, [g.id, new Date(night - 20 * H).toISOString()]);
+    expect((await sweep(night)).nudges).toBe(0);
+    expect((await row(g.id)).nudge).toBe(0);
+  });
+
+  it('turnaj: partii po limitu na tah a dvanácti hodinách navíc uzavře server a turnaj pokračuje', async () => {
+    const a = await player('Turnaj A');
+    const b = await player('Turnaj B');
+    // vyzvat jde jen hráče, se kterým už jsem hrál
+    const [, warm] = await call('games', a.token, { color: 'w' });
+    await call(`games/${warm.id}/join`, b.token, {});
+    await playMoves(warm.id, a.token, b.token, ['e2e4', 'e7e5']);
+    await call(`games/${warm.id}/resign`, a.token, {});
+    const [s, e] = await call('events', a.token, { kind: 'match', gamesCount: 1, opponent: b.id, moveLimitHours: 24 });
+    expect(s, JSON.stringify(e)).toBe(201);
+    expect((await call(`events/${e.id}/join`, b.token, {}))[0]).toBeLessThan(300);
+    const [, ev] = await call(`events/${e.id}`, a.token);
+    const gid = (ev.games as Json[]).find((x) => x.status === 'active')?.id ?? (await pg.query<Json>(`SELECT id FROM games WHERE event_id = $1`, [e.id])).rows[0].id;
+    const now = Date.now();
+    // 30 hodin po začátku tahu: limit vypršel, lhůta ještě ne
+    await pg.query(`UPDATE games SET turn_started_at = $2::timestamptz WHERE id = $1`, [gid, new Date(now - 30 * H).toISOString()]);
+    await sweep(now);
+    expect((await row(gid)).status).toBe('active');
+    await pg.query(`UPDATE games SET turn_started_at = $2::timestamptz WHERE id = $1`, [gid, new Date(now - 37 * H).toISOString()]);
+    expect((await sweep(now)).events).toBe(1);
+    const r = await row(gid);
+    expect(r).toMatchObject({ status: 'finished', reason: 'timeout' });
+    expect(['1-0', '0-1']).toContain(r.result);
+    // zápas se nezasekl: buď skončil, nebo server založil další partii
+    const after = (await call(`events/${e.id}`, a.token))[1];
+    expect(after.status === 'finished' || (after.games as Json[]).length > 1).toBe(true);
   });
 });

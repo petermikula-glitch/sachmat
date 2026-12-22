@@ -25,7 +25,7 @@ Po každé sloučené verzi ho aktualizuj.
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
 | 4 | První kroky pro nováčky (stupeň 0) | verze 0.46–0.50; zbytky níže |
-| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | **rozpracováno**: část 1 (jen klient) ve verzi 0.51 |
+| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | **rozpracováno**: části 1–3 ve verzích 0.51 a 0.53 |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
 
 ## Etapa 5 – navržené rozdělení na verze
@@ -33,8 +33,8 @@ Po každé sloučené verzi ho aktualizuj.
 Podklady: `docs/audit-2026-12/online.md` (nálezy A1–A15, B1–B10, tabulka priorit).
 
 1. ✅ (0.51) **Úspornější dotazování, jen klient** (A7, první úroveň): dohraná partie se po 2 minutách přestane ptát, přehled Online po 45 s.
-2. **Server: hodinová kontrola** v `netlify/functions/remind.mts` (A2, B2): ukončit partie s vypršenými hodinami, uzavřít turnajové partie po limitu na tah, připomenout hráči blížící se limit. Potřebuje vytáhnout z `api.mts` společnou funkci na ukončení partie (dnes je jen uvnitř obsluhy požadavku).
-3. **Server: tah se ukládá proti seznamu tahů, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
+2. ✅ (0.53) **Server: hodinová kontrola** v `netlify/functions/remind.mts` (A2, B2): ukončit partie s vypršenými hodinami, uzavřít turnajové partie po limitu na tah, připomenout hráči blížící se limit. Potřebuje vytáhnout z `api.mts` společnou funkci na ukončení partie (dnes je jen uvnitř obsluhy požadavku).
+3. ✅ (0.53) **Server: tah se ukládá proti stavu partie, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
 4. **Hodnocená / přátelská partie, ztlumení a blokování** (A6, B1, B4) – nový sloupec, migrace.
 5. **Tematická partie z pozice** s výměnou barev (D1).
 6. **Společný rozbor po partii** s klíčovými momenty obou hráčů (D2, B9).
