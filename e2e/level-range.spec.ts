@@ -25,6 +25,26 @@ test('profil: rozsah místo jednoho čísla, zdroje a vysvětlení výpočtu', a
   await expect(page.locator('a.lvl')).toContainText('Hráč pro radost až Pokročilý');
 });
 
+test('profil: téma úloh prokazatelně pod průměrem se ukáže s rozdílem v bodech', async ({ page }) => {
+  // 120 hodnocených úloh kolem ratingu 1500: vidličky skoro všechny zkažené, ostatní témata napůl
+  const tags = ['fork', 'pin', 'mateIn2', 'hangingPiece'];
+  const puzzles = Array.from({ length: 120 }, (_, i) => {
+    const t = tags[i % 4];
+    return { at: 1000 + i, id: `p${i}`, r: 1450 + (i % 5) * 25, w: t === 'fork' ? (i % 20 === 0 ? 1 : 0) : Math.floor(i / 4) % 2, t: [t] };
+  });
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.stats': { puzzleRating: 1500, puzzlesSolved: 60, puzzlesFailed: 60, gameRatingBasis: 'naostro' },
+    'sachmat.ratedLog': { v: 1, gb: { r: 1000, n: 0, at: -1 }, pb: { r: 1500, n: 0, at: 0 }, games: [], puzzles },
+  });
+  await open(page, 'profil');
+  const box = page.getByTestId('theme-perf');
+  await expect(box).toContainText('Témata úloh proti tvému průměru');
+  const fork = box.locator('li', { hasText: 'Vidličky' });
+  await expect(fork).toContainText(/o \d+ ± \d+ bodů pod tvým průměrem · 30 úloh/);
+  await expect(fork.locator('a')).toHaveAttribute('href', '#/ulohy?filtr=vidlicka');
+});
+
 test('bez dat: žádné číslo ani název úrovně, jen výzva k testu', async ({ page }) => {
   await seed(page);
   await open(page, 'profil');

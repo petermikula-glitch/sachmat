@@ -80,7 +80,8 @@ Výsledky: `docs/kalibrace/README.md`. Změřené síly jsou v `OPPONENT_STRENGT
 Uživatel 22. 12. 2026: pokračovat postupně podle plánu, na větvi, do `main` sloučit až nakonec.
 
 - ✅ (0.32) Statistika témat jen z prvních pokusů, spěch proti podílu všech rychlých tahů, týdenní cíl jen z partií bez pomoci.
-- Na řadě: přestavba šesti dovedností (F1.4) – začátek etapy 3.
+- ✅ (0.33) První krok přestavby dovedností: témata úloh proti průměru hráče na stupnici ratingu (`src/lib/themePerf.ts`).
+- Na řadě: zbytek přestavby dovedností (F1.4). Šest skóre 0–100 v profilu (`skillScores`) zůstává; nahradit je odhady na společné stupnici z klouzavého okna: Pozornost z četnosti hrubých chyb v měřených partiích proti očekávání, Propočet z vícetahových témat přes `themePerf`, Koncovky a Zahájení z prvních pokusů bez nápovědy. „Nejvíc ti teď pomůže trénovat“ pak brát z prokazatelných rozdílů, ne z nejnižšího skóre. Denní plán (`plan.ts`) a profil pro AI trenéra (`profile.ts`) čtou starý `weakestTheme` – převést na `weakestProven`.
 
 ### Co zbylo z části 7
 

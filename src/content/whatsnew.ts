@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.33',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Témata úloh proti tvému průměru',
+        text: 'Profil nově ukazuje, ve kterých tématech úloh hraješ prokazatelně líp nebo hůř než jinde, a o kolik bodů: třeba „Vidličky: o 110 ± 70 bodů pod tvým průměrem“. Samotná úspěšnost to neřekne – úlohy dostáváš podle svého ratingu, takže každému vyjde kolem poloviny.',
+        href: '#/profil',
+      },
+      {
+        title: 'Počítá se z hodnocených úloh',
+        text: 'Měří se jen na úlohách naslepo a napoprvé, z posledních čtyř set. U každé se porovná výsledek s tím, co se podle obtížnosti čeká. Čísla se začnou plnit od této verze; na téma je potřeba aspoň 12 úloh.',
+      },
+      {
+        title: 'Mix úloh míří na změřenou slabinu',
+        text: 'Když je některé téma prokazatelně slabší, dostaneš z něj v mixu víc úloh. Dokud to změřené není, platí dosavadní výběr.',
+        href: '#/ulohy',
+      },
+    ],
+  },
+  {
     version: '0.32',
     date: 'prosinec 2026',
     items: [

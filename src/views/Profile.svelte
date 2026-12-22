@@ -21,6 +21,8 @@
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { skillChange } from '../lib/significance';
+  import { themePerformance, themePerfText, THEME_MIN } from '../lib/themePerf';
+  import { rated } from '../lib/ratedLog.svelte';
   import { estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
@@ -43,6 +45,9 @@
   // změna odhadu jen proti záznamu, který už stál na skutečných datech
   const ratingDelta = $derived(old && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
 
+  /** témata úloh proti průměru hráče – jen ta, kde je rozdíl prokazatelný */
+  const themes = $derived(themePerformance(rated.log.puzzles, stats.puzzleRating));
+  const proven = $derived(themes.filter((t) => t.verdict !== 0));
   const known = $derived(skills.filter((s) => s.score !== null));
   const best = $derived(known.length >= 2 ? [...known].sort((a, b) => b.score! - a.score!)[0] : null);
   const worst = $derived(known.length >= 2 ? [...known].sort((a, b) => a.score! - b.score!)[0] : null);
@@ -237,6 +242,27 @@
     <h2>Dovednosti</h2>
     {#if best && worst && best.id !== worst.id && skillChange(best.score! - worst.score!) !== 0}
       <p>Nejsilnější: <strong>{best.label.toLowerCase()}</strong>. Nejvíc ti teď pomůže trénovat: <strong>{worst.label.toLowerCase()}</strong>.</p>
+    {/if}
+    {#if themes.length}
+      <div class="themes" data-testid="theme-perf">
+        <h3>Témata úloh proti tvému průměru</h3>
+        {#if proven.length}
+          <ul class="tp">
+            {#each proven as t (t.id)}
+              <li class:weak={t.verdict === -1}>
+                <a href="#/ulohy?filtr={t.id}">{t.label}</a>
+                <span class="muted small">{themePerfText(t)} · {t.n} úloh</span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="small">Žádné téma se od tvého průměru prokazatelně neliší.</p>
+        {/if}
+        <p class="muted small">
+          Z hodnocených úloh (naslepo, napoprvé): výsledek proti tomu, co se čeká podle obtížnosti úlohy. Ukazuju jen rozdíl větší než běžné
+          kolísání; na téma je potřeba aspoň {THEME_MIN} úloh.
+        </p>
+      </div>
     {/if}
     <ul class="skills">
       {#each skills as s}
@@ -467,6 +493,25 @@
     display: flex;
     justify-content: space-between;
     gap: 0.75rem;
+  }
+  .themes {
+    margin: 0.6rem 0 0.8rem;
+  }
+  .tp {
+    list-style: none;
+    padding: 0;
+    margin: 0.3rem 0;
+    display: grid;
+    gap: 0.3rem;
+  }
+  .tp li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.2rem 0.75rem;
+  }
+  .tp li.weak a {
+    font-weight: 700;
   }
   .conflict {
     border-left: 3px solid var(--accent);

@@ -9,7 +9,12 @@
   import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
-  import { recordRatedPuzzle } from '../lib/ratedLog.svelte';
+  import { recordRatedPuzzle, rated } from '../lib/ratedLog.svelte';
+  import { themePerformance, weakestProven } from '../lib/themePerf';
+
+  /** témata, podle kterých se měří výkon proti průměru (jen ta, která patří do některé skupiny – ať je záznam malý) */
+  const GROUPED = new Set(FILTERS.flatMap((f) => f.themes));
+  const ratedTags = (tags: string[]) => tags.filter((t) => GROUPED.has(t));
   import { session, todaySteps, sessionView, goNextStep } from '../lib/todayPlan.svelte';
 
   let { daily = false }: { daily?: boolean } = $props();
@@ -54,7 +59,10 @@
   let filterId = $state(linked ?? localStorage.getItem('sachmat.puzzleFilter') ?? 'vse');
 
   /** nejslabší téma hráče – v mixu dostane víc úloh */
-  const weak = weakestTheme(themeStats);
+  // nejdřív slabina změřená na hodnocených úlohách proti průměru (lib/themePerf); dokud jich není dost, starší
+  // pravidlo podle úspěšnosti
+  const provenWeak = weakestProven(themePerformance(rated.log.puzzles, stats.puzzleRating));
+  const weak = provenWeak ? { id: provenWeak.id, label: provenWeak.label, rate: 0 } : weakestTheme(themeStats);
 
   function pool(): Puzzle[] {
     const f = FILTERS.find((x) => x.id === filterId) ?? FILTERS[0];
@@ -274,7 +282,7 @@
       return;
     }
     // úloha se zapíše do záznamu měřených výkonů a rating se z něj přepočítá (lib/ratedLog)
-    ratingDelta = recordRatedPuzzle({ id: puzzle.id, r: puzzle.rating, w: win ? 1 : 0 });
+    ratingDelta = recordRatedPuzzle({ id: puzzle.id, r: puzzle.rating, w: win ? 1 : 0, t: ratedTags(puzzle.tags) });
   }
 
   /** taktika dne vyřešená už dřív dnes: dá se zopakovat, ale znovu se nepočítá */
