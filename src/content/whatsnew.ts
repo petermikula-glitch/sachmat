@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.46',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky pro úplné začátečníky',
+        text: 'Nová část pro ty, kdo šachy teprve poznávají. Na šachovnici je jedna figura a jednoduchý úkol: dojdi na hvězdu, seber soupeřovu figuru. Postupně věž, střelec, dáma, jezdec, král a pěšec.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Učíš se hrou, ne čtením',
+        text: 'U první úlohy každé figury vidíš, kam může. Když ťukneš jinam, úloha ti to řekne a ukáže povolená pole. Za nejkratší řešení jsou tři hvězdičky.',
+      },
+      {
+        title: 'Nová volba při prvním spuštění',
+        text: 'Úvodní průvodce má první volbu „Šachy teprve poznávám“. Vede rovnou na První kroky a nastaví nejslabšího soupeře a nejlehčí úlohy.',
+      },
+    ],
+  },
+  {
     version: '0.45',
     date: 'prosinec 2026',
     items: [

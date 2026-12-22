@@ -65,6 +65,7 @@
     MonthReport: () => import('./views/MonthReport.svelte'),
     HowLevel: () => import('./views/HowLevel.svelte'),
     Path: () => import('./views/Path.svelte'),
+    FirstSteps: () => import('./views/FirstSteps.svelte'),
     Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
@@ -87,7 +88,7 @@
   const section = $derived(parts[0] ?? '');
   /** kam která obrazovka patří v dolní liště: pět záložek (Online je část Hrát; profil, pokrok a nastavení část Já) */
   const JA = ['profil', 'pokrok', 'nastaveni', 'problem', 'novinky', 'zarizeni', 'sprava'];
-  const navKey = $derived(JA.includes(section) ? 'ja' : section === 'partie' || section === 'online' ? 'hra' : section === 'ulohy' || section === 'kurz' || section === 'cesta' ? 'trenink' : section);
+  const navKey = $derived(JA.includes(section) ? 'ja' : section === 'partie' || section === 'online' ? 'hra' : section === 'ulohy' || section === 'kurz' || section === 'cesta' || section === 'prvni-kroky' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
@@ -208,6 +209,8 @@
         <Lazy load={V.HowLevel} />
       {:else if section === 'profil'}
         <Lazy load={V.Profile} />
+      {:else if section === 'prvni-kroky'}
+        {#key parts[1]}<Lazy load={V.FirstSteps} props={{ id: parts[1] }} />{/key}
       {:else if section === 'cesta'}
         <Lazy load={V.Path} />
       {:else if section === 'pokrok'}

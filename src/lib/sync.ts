@@ -580,6 +580,7 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       const items = [...byId.values()].sort((x, y) => (key(x) !== key(y) ? (key(x) > key(y) ? -1 : 1) : str(x.id) < str(y.id) ? -1 : 1)).slice(0, 60);
       return { scanned, items };
     }
+    case 'sachmat.firstSteps':
     case 'sachmat.themeStats':
     case 'sachmat.drill':
     case 'sachmat.endgames':

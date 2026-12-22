@@ -6,7 +6,7 @@ test('úvodní průvodce nastaví úroveň a zmizí', async ({ page }) => {
   await open(page);
   const overlay = page.locator('.overlay.ob');
   await expect(overlay).toBeVisible();
-  await page.locator('.levels button').nth(1).click();
+  await page.locator('.levels button', { hasText: 'Hraju občas' }).click();
   await page.getByRole('button', { name: 'Pokračovat' }).click();
   const dal = page.getByRole('button', { name: 'Dál', exact: true });
   const explore = page.getByRole('button', { name: 'Rozhlédnu se sám' });

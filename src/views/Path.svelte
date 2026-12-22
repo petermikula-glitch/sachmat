@@ -85,8 +85,8 @@
   {/each}
 
   <p class="muted small">
-    Stupeň 0 (první kroky pro úplné začátečníky) a stupeň 5 (mistrovská třída) se připravují. Cvičení z Tréninku na cestě nejsou – ta ti vybírá
-    denní plán podle toho, co ti v partiích utíká.
+    Teprve se učíš, jak figury chodí? Začni <a href="#/prvni-kroky">Prvními kroky</a>. Stupeň 5 (mistrovská třída) se připravuje. Cvičení
+    z Tréninku na cestě nejsou – ta ti vybírá denní plán podle toho, co ti v partiích utíká.
   </p>
 </section>
 

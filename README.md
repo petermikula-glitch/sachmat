@@ -21,6 +21,9 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.46** (etapa 4, první část – První kroky):
+  - **`src/lib/firstSteps.ts`**: tahy figur na šachovnici bez králů (`stepMoves`), 17 úloh pro šest figur (`STEP_UNITS`) typu „dojdi na hvězdu“ a „seber figuru“, prohledání do šířky `bestMoves` (test hlídá, že každá úloha jde splnit uvedeným počtem tahů), hodnocení 1–3 hvězdičky. **`src/views/FirstSteps.svelte`** na `#/prvni-kroky`, postup v `sachmat.firstSteps`.
+  - **Úvodní průvodce**: volba „Šachy teprve poznávám“ (`ONBOARD_NOVICE`) vede rovnou na První kroky.
 - **Novinky ve verzi 0.45** (etapa 3 – jedna fronta opakování):
   - **`src/lib/reviewQueue.ts`**, `src/components/ReviewQueueCard.svelte`: přehled všeho, co je dnes k opakování – Moje chyby (FSRS), opakování splněných lekcí, lekce k potvrzení, varianty zahájení na řadě, zkažené úlohy. Plánování jednotlivých zdrojů zůstává, jak bylo. Karta je v Tréninku.
 - **Novinky ve verzi 0.44** (etapa 3 – obrazovka Cesta):
