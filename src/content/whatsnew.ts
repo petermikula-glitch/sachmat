@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.42',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Potvrzení lekce v dnešním tréninku',
+        text: 'Když některá lekce kurzu čeká na druhý úspěšný test, dnešní trénink ti ho zařadí jako krok „Potvrď lekci“. Nemusíš na to myslet ani chodit do kurzu.',
+        href: '#/',
+      },
+      {
+        title: 'Opakování má přednost',
+        text: 'V den, kdy je na řadě opakování už splněné lekce, potvrzení počká na další den – oba kroky naráz by byly moc.',
+      },
+      {
+        title: 'Měřená partie proti Maie',
+        text: 'Když Maia nemůže hrát (model se nestáhl) a tah za ni zahraje jiný soupeř, partie se přestane počítat do úrovně a pokračuje jako tréninková. Trenér ti to řekne.',
+      },
+    ],
+  },
+  {
     version: '0.41',
     date: 'prosinec 2026',
     items: [

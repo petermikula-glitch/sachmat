@@ -684,7 +684,14 @@
     if (game.style === 'maia' && !game.result) preloadMaia();
   });
   function maiaDown(note: string) {
-    if (maiaNoted !== gameNo) say('info', [note], 'Maia');
+    // měřená partie proti Maie, za kterou zahrál jiný soupeř, se do úrovně nepočítá: její síla je jiná, než s jakou
+    // by se výsledek započítal
+    const wasMeasured = game.mode === 'real' && game.measured !== false && !game.result;
+    if (wasMeasured) {
+      game.measured = false;
+      save();
+    }
+    if (maiaNoted !== gameNo) say('info', wasMeasured ? [note, 'Partie se proto nepočítá do úrovně – pokračuje jako tréninková.'] : [note], 'Maia');
     maiaNoted = gameNo;
   }
 

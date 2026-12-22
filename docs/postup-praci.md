@@ -37,7 +37,7 @@ Podklady: `docs/hloubkova-kontrola-2026-12.md` (etapa 3), `docs/audit-2026-12/ux
 3. ✅ částečně (0.37) **Trénink jako cesta, ne katalog**: jedno doporučení na obrazovku, Moje partie pod Hrát, profil a pokrok pod Já. Nehotové z `ux.md` 1.1 a §9.2: řádky dovedností místo dlaždic, „Všechna cvičení“ na jedné stránce, přejmenování žargonu („Varianta naráz“, „Je tu vůbec něco?“, „Najdi plán“ × „Nejlepší plán“), přesun Zásad a Typických pozic pod Já a Přidat partii / Editoru pod Hrát.
 4. **Já**: sloučit Profil a Můj pokrok (překrývají se), sem i zbytek přestavby dovedností (F1.4).
 5. **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je (`content.md`). Hotové z toho ve verzi 0.40: kurz říká „Stupeň“, „Úroveň“ zůstává hráči a soupeřům (`ux.md` 1.5).
-6. ✅ částečně (0.41) **Testy lekcí**: lekce splněná až druhým úspěšným testem v jiný den (`applyTest`). Nehotové: testy tří strategických lekcí pořád zkoušejí něco jiného, než lekce učí (lekce 17, 19, 20, 21 – `content.md` 2.2); potvrzení lekce není krok denního plánu, jen karta v kurzu.
+6. ✅ částečně (0.41) **Testy lekcí**: lekce splněná až druhým úspěšným testem v jiný den (`applyTest`). Nehotové: testy tří strategických lekcí pořád zkoušejí něco jiného, než lekce učí (lekce 17, 19, 20, 21 – `content.md` 2.2); potvrzení lekce je od 0.42 krok denního plánu. Test strategických lekcí chce nový druh testu z úloh „Nejlepší plán“ (48 úloh v devíti tématech, `src/content/plans.ts`) místo náhodných pozic k ohodnocení.
 7. **Jedna fronta opakování** pro vše naučené.
 8. ✅ (0.38, 0.39) **Tři šablony plánu podle úrovně** (`planTemplate`) a krok „hodnocené úlohy (mix)“ (`ratedMixDue`). Nehotové z F7.2: otázka „Na čem chceš pracovat?“ v úvodním průvodci; šablona se hráči nikde neukazuje; pásmo pod 800 (pravidla, vidění šachovnice) patří k etapě 4.
 9. ✅ částečně (0.40) **Tišší trenér pro pokročilé**: výchozí „menší pomoc“ od síly 1500 (`advancedDefault`). Nehotové: méně vyskakovacích karet za dobré tahy a přísloví v zahájení na menší pomoci (`ux.md` 9.5), jedna výsledková karta po partii.
@@ -110,7 +110,7 @@ Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a 
 ### Co zbylo z části 5
 
 - Změny ratingu se po partii zaokrouhlují na celé body (`ratingDelta`): výhra nad soupeřem o 700 bodů slabším dá +1. S rozmezím ± 1 úroveň kolem navrženého soupeře to už nejde nahánět, zlomkové změny tedy nejsou nutné.
-- Když Maia nemůže hrát a tah za ni zahraje „lidský“ soupeř (`opponent.ts`), partie zůstává měřená (`algorithms.md` F3.4).
+- Vyřešeno v 0.42: když za Maiu zahraje náhradní soupeř, měřená partie se přepne na tréninkovou.
 
 ## Co z etapy 1 zůstalo otevřené
 

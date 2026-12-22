@@ -8,7 +8,7 @@ import { BOOK } from '../content/book';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { fastShare } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
-import { course, currentLesson } from './course.svelte';
+import { course, currentLesson, awaitingConfirm } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
@@ -25,6 +25,14 @@ function lessonReviewInput(t: string) {
   for (const [id, s] of Object.entries(course.lessons)) if (s.reviews?.includes(t) || s.reviewFail === t) return { id, title: title(id), done: true };
   const due = dueReviews(course.lessons, t).find((d) => LESSONS.some((x) => x.id === d.id));
   return due ? { id: due.id, title: title(due.id), done: false } : undefined;
+}
+
+/** Lekce, kterou jde dnes potvrdit druhým úspěšným testem (nebo byla dnes potvrzena). */
+function lessonConfirmInput(t: string) {
+  const title = (id: string) => LESSONS.find((x) => x.id === id)?.title ?? id;
+  for (const [id, s] of Object.entries(course.lessons)) if (s.passedAt === t && s.firstOk && s.firstOk < t) return { id, title: title(id), done: true };
+  const due = awaitingConfirm(LESSONS, course, t)[0];
+  return due ? { id: due.id, title: due.title, done: false } : undefined;
 }
 
 /** Cvičení, které vypadá, že pomáhá na nejčastější chybu (Co ti pomáhá). */
@@ -130,6 +138,7 @@ export function todayPlan(): DailyPlan {
     lesson,
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),
+    lessonConfirm: lessonConfirmInput(t),
     stuck: stuckInput(t),
     helpful: helpfulInput(t),
     cycle: cycle.current && !cycle.current.closed ? { focus: cycle.current.focus, label: cycle.current.label, week: cycleWeek(cycle.current, t) } : undefined,

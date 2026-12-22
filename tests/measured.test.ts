@@ -115,3 +115,25 @@ describe('šablony plánu podle síly hráče', () => {
     expect([...mid].some((h) => h === '#/trenink/propocet/varianta' || h === '#/trenink/propocet/konec')).toBe(true);
   });
 });
+
+describe('potvrzení lekce v denním plánu', () => {
+  const base: PlanInput = {
+    dueMistakes: 0,
+    themeStats: {},
+    kinds: [],
+    today: { puzzles: 0, games: 0, drills: 0, reading: 0, guard: 0, mistakesDone: 0 },
+    puzzleRating: 1200,
+    budget: 30,
+  };
+  it('lekce čekající na druhý úspěšný test dostane krok; opakování jiné lekce má přednost', () => {
+    const confirm = { id: 'visici-figury', title: 'Visící figury', done: false };
+    const step = dailyPlan({ ...base, lessonConfirm: confirm }).steps.find((s) => s.id === 'potvrzeni');
+    expect(step).toMatchObject({ label: 'Potvrď lekci: Visící figury', href: '#/kurz/visici-figury', done: 0, goal: 1 });
+    expect(dailyPlan({ ...base, lessonConfirm: { ...confirm, done: true } }).steps.find((s) => s.id === 'potvrzeni')?.done).toBe(1);
+    const both = dailyPlan({ ...base, lessonConfirm: confirm, lessonReview: { id: 'x', title: 'X', done: false } }).steps;
+    expect(both.some((s) => s.id === 'opakovani')).toBe(true);
+    expect(both.some((s) => s.id === 'potvrzeni')).toBe(false);
+    expect(dailyPlan(base).steps.some((s) => s.id === 'potvrzeni')).toBe(false);
+  });
+});
+

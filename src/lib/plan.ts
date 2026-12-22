@@ -374,6 +374,8 @@ export interface PlanInput {
   dayIndex?: number;
   /** splněná lekce, kterou je čas zopakovat (nebo dnes už zopakovaná) */
   lessonReview?: { id: string; title: string; done: boolean };
+  /** lekce s jedním úspěšným testem, kterou jde dnes potvrdit druhým (nebo už dnes potvrzená) */
+  lessonConfirm?: { id: string; title: string; done: boolean };
   /** slabina, na kterou úlohy nezabírají (hodně úloh na téma, v partiích bez zlepšení) */
   stuck?: { kind: MistakeKind; trained: number };
   /** měsíční plán: zaměření (filtr úloh) a týden */
@@ -802,6 +804,21 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         minutes: 3,
         href: `#/kurz/${p.lessonReview.id}/opakovani`,
         done: p.lessonReview.done ? 1 : 0,
+        goal: 1,
+        pillar: 'teorie',
+      },
+    });
+  // potvrzení lekce druhým úspěšným testem (první byl jiný den) – když dnes není opakování jiné lekce
+  else if (p.lessonConfirm && fits(8))
+    add({
+      step: {
+        id: 'potvrzeni',
+        ex: 'kurz',
+        label: `Potvrď lekci: ${p.lessonConfirm.title}`,
+        why: 'Jeden test této lekce už máš úspěšně za sebou. Druhým úspěchem v jiný den ji dokončíš – ať je jisté, že to umíš.',
+        minutes: 8,
+        href: `#/kurz/${p.lessonConfirm.id}`,
+        done: p.lessonConfirm.done ? 1 : 0,
         goal: 1,
         pillar: 'teorie',
       },
