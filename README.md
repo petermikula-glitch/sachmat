@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.38** (etapa 3 – krok plánu „hodnocené úlohy“):
+  - **`ratedMixDue`** (`src/lib/plan.ts`): krok úloh je mix naslepo (`#/ulohy?filtr=vse`), když od poslední hodnocené úlohy uběhly aspoň 2 dny (během měsíčního plánu 3) nebo hráč ještě žádnou nemá; jinak úlohy na téma jako dřív. Vstup `PlanInput.ratedPuzzles` z `sachmat.ratedLog`.
 - **Novinky ve verzi 0.37** (etapa 3, třetí část – Trénink):
   - **`Training.svelte`**: jedno „doporučuji“ na obrazovku (`recGroup`: skupina kroku plánu, který je na řadě, jinak podle `recommendFocus`); ostatní skupiny ukazují u prvního cvičení jen důvod. Odkazy na profil a pokrok jsou pryč (záložka Já), `#/partie` je třetí část přepínače Hrát.
 - **Novinky ve verzi 0.36** (etapa 3, druhá část – nová partie):

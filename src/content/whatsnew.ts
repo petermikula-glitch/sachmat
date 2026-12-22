@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.38',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Hodnocené úlohy v plánu',
+        text: 'Úlohy na téma jsou trénink bez hodnocení, takže se při tréninku podle plánu rating úloh skoro nehýbal. Dnešní trénink teď jednou za pár dní zařadí „hodnocené úlohy: mix“ – úlohy naslepo podle tvého ratingu.',
+        href: '#/',
+      },
+      {
+        title: 'Z nich se počítá úroveň',
+        text: 'Právě z hodnocených úloh se počítá rating úloh, odhad síly v profilu i to, ve kterém tématu jsi pod svým průměrem. Nápověda a přeskočení se v nich počítají jako nevyřešená.',
+      },
+      {
+        title: 'Měsíční plán má přednost',
+        text: 'Když běží měsíční plán s jedním zaměřením, mix přijde méně často – až po třech dnech bez hodnocené úlohy.',
+      },
+    ],
+  },
+  {
     version: '0.37',
     date: 'prosinec 2026',
     items: [

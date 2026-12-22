@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clampLevel, measuredClock, measuredRange, playerBotRating, proposeLevel, MEASURED_CLOCKS } from '../src/lib/measured';
-import { dailyPlan, measuredDue, type PlanInput } from '../src/lib/plan';
+import { dailyPlan, measuredDue, ratedMixDue, type PlanInput } from '../src/lib/plan';
 import { LEVELS } from '../src/lib/engine';
 
 describe('měřená partie', () => {
@@ -55,5 +55,23 @@ describe('měřená partie v denním plánu', () => {
     const due = gameStep({ daysSince: 5, games: 30 });
     expect(due).toMatchObject({ label: 'Měřená partie naostro', href: '#/hra?rezim=naostro' });
     expect(gameStep({ daysSince: 1, games: 30 })?.label).not.toBe('Měřená partie naostro');
+  });
+
+  it('hodnocené úlohy (mix) jednou za pár dní, jinak úlohy na téma', () => {
+    expect(ratedMixDue({ daysSince: null })).toBe(true);
+    expect(ratedMixDue({ daysSince: 2 })).toBe(true);
+    expect(ratedMixDue({ daysSince: 1 })).toBe(false);
+    expect(ratedMixDue({ daysSince: 2 }, true)).toBe(false);
+    expect(ratedMixDue({ daysSince: 3 }, true)).toBe(true);
+    expect(ratedMixDue({ daysSince: null }, true)).toBe(false);
+    expect(ratedMixDue(undefined)).toBe(false);
+    const puzzles = (r: PlanInput['ratedPuzzles']) => dailyPlan({ ...base, ratedPuzzles: r }).steps.find((s) => s.href.startsWith('#/ulohy'))!;
+    const mix = puzzles({ daysSince: 4 });
+    expect(mix.href).toBe('#/ulohy?filtr=vse');
+    expect(mix.label).toMatch(/^\d+ hodnocených úloh: mix$/);
+    expect(mix.why).toContain('z nich se počítá tvoje úroveň');
+    const themed = puzzles({ daysSince: 0 });
+    expect(themed.href).not.toBe('#/ulohy?filtr=vse');
+    expect(themed.label).not.toContain('hodnocených');
   });
 });

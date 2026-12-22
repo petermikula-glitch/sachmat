@@ -42,7 +42,8 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
   await bar.getByRole('button', { name: 'Přeskočit' }).click();
   await expect.poll(() => hash(page)).toMatch(/^\/ulohy\?filtr=/);
   await expect(bar).toContainText('2/');
-  await expect(bar).toContainText('5 úloh');
+  // nový hráč ještě nemá žádnou hodnocenou úlohu → plán začíná mixem naslepo, ze kterého se počítá úroveň
+  await expect(bar).toContainText('5 hodnocených úloh');
   await expect(bar).toContainText('0/5');
 
   // samotné „Ukaž řešení“ se do kroku plánu nepočítá – úloha se počítá, až v ní hráč zahraje tah

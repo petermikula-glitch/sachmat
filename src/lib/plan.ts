@@ -371,8 +371,22 @@ export interface PlanInput {
   calc?: { rate: number; n: number };
   /** téma úloh prokazatelně pod průměrem hráče (lib/themePerf) a věta k němu */
   provenWeak?: { id: string; label: string; note: string };
+  /** hodnocené úlohy (mix naslepo): dní od poslední (null = žádná v záznamu) */
+  ratedPuzzles?: { daysSince: number | null };
   /** měřené partie: dní od poslední (null = žádná v záznamu) a kolik partií hráč celkem odehrál */
   rated?: { daysSince: number | null; games: number };
+}
+
+/** po kolika dnech bez hodnocené úlohy plán zařadí mix místo úloh na téma (během měsíčního plánu o den později) */
+export const MIX_EVERY_DAYS = 2;
+/**
+ * Je čas na hodnocené úlohy naslepo? Bez údaje (starší volání) ne. Během měsíčního plánu má přednost jeho
+ * zaměření: mix přijde až po třech dnech bez hodnocené úlohy a nikdy jako úplně první.
+ */
+export function ratedMixDue(r: PlanInput['ratedPuzzles'], cycleOn = false): boolean {
+  if (!r) return false;
+  if (cycleOn) return r.daysSince !== null && r.daysSince >= MIX_EVERY_DAYS + 1;
+  return r.daysSince === null || r.daysSince >= MIX_EVERY_DAYS;
 }
 
 /** po kolika dnech bez měřené partie ji plán zařadí místo partie s trenérem */
@@ -639,12 +653,18 @@ export function dailyPlan(p: PlanInput): DailyPlan {
       filterId = p.cycle!.focus;
       why = `Měsíční plán, týden ${p.cycle!.week} ze 4: zaměření ${p.cycle!.label.toLowerCase()}.`;
     }
+    // úlohy na téma jsou trénink bez hodnocení; aby se rating úloh (a s ním úroveň) hýbal, přijde jednou za pár dní mix
+    const mix = ratedMixDue(p.ratedPuzzles, cycleOn);
+    if (mix) {
+      filterId = 'vse';
+      why = 'Úlohy naslepo podle tvého ratingu – z nich se počítá tvoje úroveň. Nápověda a přeskočení se počítají jako nevyřešená.';
+    }
     const f = FILTERS.find((x) => x.id === filterId)!;
     return {
       ex: 'ulohy',
       step: {
         id,
-        label: `${goal} úloh: ${f.label}`,
+        label: mix ? `${goal} hodnocených úloh: mix` : `${goal} úloh: ${f.label}`,
         why,
         minutes: Math.round(goal * UNIT_MINUTES.ulohy),
         href: `#/ulohy?filtr=${filterId}`,

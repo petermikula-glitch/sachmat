@@ -39,7 +39,7 @@ Podklady: `docs/hloubkova-kontrola-2026-12.md` (etapa 3), `docs/audit-2026-12/ux
 5. **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je; „Úroveň“ jen pro hráče, kurz má „Stupeň“. `ux.md` 1.5, `content.md`.
 6. **Testy lekcí** z toho, co lekce učí; postup po dvou úspěších v různé dny.
 7. **Jedna fronta opakování** pro vše naučené.
-8. **Tři šablony plánu podle úrovně** (F7.2) a krok „hodnocené úlohy (mix)“.
+8. **Tři šablony plánu podle úrovně** (F7.2). Krok „hodnocené úlohy (mix)“ je hotový ve verzi 0.38 (`ratedMixDue`).
 9. **Tišší trenér pro pokročilé**, jedna výsledková karta po partii.
 
 ## Etapa 2 – navržené rozdělení na verze
@@ -62,7 +62,7 @@ Každá verze má být samostatně nasaditelná.
 
 ### Co zbylo z části 2
 
-- Denní plán posílá hráče hlavně na úlohy podle tématu, které jsou teď bez hodnocení – rating úloh se tedy hýbe jen v mixu a taktice dne. Při přestavbě plánu (část 5, etapa 3) zařadit krok „hodnocené úlohy (mix)“.
+- Vyřešeno v 0.38: denní plán jednou za pár dní zařadí hodnocené úlohy naslepo (`ratedMixDue`).
 - Úloha viděná jinde (Bouřka, Datel, kurz, test) se v Úlohách dál bere jako nová (`algorithms.md` F6.1).
 
 ### Co zbylo z části 4

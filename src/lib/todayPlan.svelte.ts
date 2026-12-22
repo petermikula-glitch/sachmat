@@ -80,9 +80,9 @@ function calcInput() {
 
 /** Dnešní plán (kroky, shrnutí, krok navíc). Volej uvnitř $derived – čte reaktivní úložiště. */
 /** dní od poslední měřené partie v záznamu (null = žádná) */
+const daysSince = (at: number | undefined): number | null => (at === undefined ? null : Math.max(0, Math.floor((Date.now() - at) / 86_400_000)));
 function daysSinceRated(): number | null {
-  const last = rated.log.games.at(-1)?.at;
-  return last === undefined ? null : Math.max(0, Math.floor((Date.now() - last) / 86_400_000));
+  return daysSince(rated.log.games.at(-1)?.at);
 }
 
 export function todayPlan(): DailyPlan {
@@ -110,6 +110,7 @@ export function todayPlan(): DailyPlan {
     nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
+    ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
     provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
