@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.57** (etapa 5, zbytek bodu 4 – blokování, nález A6):
+  - Migrace `20270101090000_blocks`: tabulka `blocks`, sloupec `players.renamed_at`. Server: `assertCanInvite` ve výzvě k partii, zápasu, souboji a v odvetě; `POST /api/friends/:id/block {blocked}`; přejmenování jednou za 24 h. Klient: „Blokovat“ / „Odblokovat“ v seznamu přátel (`Online.svelte`).
 - **Novinky ve verzi 0.56** (etapa 5, část 6 – společné shrnutí, nápady D2 a B9):
   - **`src/lib/sharedReview.ts`** (`shareOf`, `parseShared`, `moveLabel`) a **`src/components/SharedReviewCard.svelte`**: po rozboru klient pošle shrnutí (`POST /api/games/:id/review`), server ho ověří (`cleanShared`: čísla v mezích, momenty jen na hráčových tazích) a vrací obě v `shared`. Migrace `20261231090000_shared_review`: `games.review_w`, `review_b`.
 - **Novinky ve verzi 0.55** (etapa 5, část 4 – přátelská partie, ztlumení, limity; nálezy A6, B1):

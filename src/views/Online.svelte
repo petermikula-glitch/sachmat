@@ -199,6 +199,18 @@
 
   const partie = (n: number) => (n >= 1 && n <= 4 ? 'partie' : 'partií');
 
+  /** Zablokovaný hráč mě nemůže vyzvat (partie, zápas, souboj, odveta); o blokování se nedozví. */
+  async function setBlocked(f: Friend, blocked: boolean) {
+    if (blocked && !confirm(`Zablokovat hráče ${f.name}? Nebude ti moct posílat výzvy. Rozehrané partie běží dál.`)) return;
+    try {
+      friends = (await api.block(f.id, blocked)).friends;
+      if (challengeTo === f.id) challengeTo = null;
+      saveCache();
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
   function challenge(f: Friend) {
     challengeTo = f.id;
     document.getElementById('nova-partie')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -313,7 +325,13 @@
               {#if f.liveGame}
                 <a class="button small-btn" href="#/online/{f.liveGame}"><Icon name="eye" size={16} /> Sledovat</a>
               {/if}
-              <button class="small-btn" onclick={() => challenge(f)}><Icon name="bolt" size={16} /> Vyzvat</button>
+              {#if f.blocked}
+                <span class="muted small">zablokován</span>
+                <button class="small-btn" onclick={() => setBlocked(f, false)}>Odblokovat</button>
+              {:else}
+                <button class="small-btn" onclick={() => challenge(f)}><Icon name="bolt" size={16} /> Vyzvat</button>
+                <button class="link small" onclick={() => setBlocked(f, true)} aria-label="Blokovat hráče {f.name}">Blokovat</button>
+              {/if}
             </li>
           {/each}
         </ul>
