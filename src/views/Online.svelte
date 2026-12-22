@@ -45,6 +45,7 @@
   let meRating = $state<{ rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number } | null>(cached?.me ?? null);
   /** žebříček: partie bez spěchu, nebo na hodiny (každé má svůj rating) */
   let boardKind = $state<'slow' | 'clock'>('slow');
+  let boardTouched = false;
   /** komu posíláme výzvu (id hráče) */
   let challengeTo = $state<string | null>(null);
   /** formát: jedna partie, zápas na více partií, turnaj */
@@ -87,6 +88,8 @@
         .then((f) => {
           friends = f.friends;
           meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames, ratingClock: f.me.ratingClock, ratedClockGames: f.me.ratedClockGames };
+          // žebříček napoprvé ukáže ten druh partií, kterých mám víc
+          if (!boardTouched) boardKind = (f.me.ratedClockGames ?? 0) > f.me.ratedGames ? 'clock' : 'slow';
           saveCache();
         })
         .catch(() => {});
@@ -220,6 +223,14 @@
 
   const challengeName = $derived(friends.find((f) => f.id === challengeTo)?.name ?? null);
   const incoming = $derived(games.filter((g) => g.status === 'waiting' && g.invited?.me));
+  type Rated = { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number };
+  /** „1250“, „1250 · ⏱ 1310?“ nebo jen „⏱ 1180?“ – rating bez spěchu a na hodiny (otazník = méně než 10 partií) */
+  function ratingText(p: Rated): string {
+    const slow = `${p.rating}${p.ratedGames < 10 ? '?' : ''}`;
+    if (!p.ratedClockGames) return slow;
+    const clock = `⏱ ${p.ratingClock}${p.ratedClockGames < 10 ? '?' : ''}`;
+    return p.ratedGames ? `${slow} · ${clock}` : clock;
+  }
   /** rating a počet partií podle zvoleného žebříčku */
   const pick = (p: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number }) =>
     boardKind === 'clock' ? { rating: p.ratingClock ?? 1200, games: p.ratedClockGames ?? 0 } : { rating: p.rating, games: p.ratedGames };
@@ -284,7 +295,7 @@
     <p class="muted">
       Hraješ jako <strong>{me.name}</strong>
       <button class="link" onclick={() => (editName = true)}>změnit</button>
-      {#if meRating}· rating <strong>{meRating.rating}</strong>{#if meRating.ratedGames < 10}<span class="small">?</span>{/if}{#if meRating.ratedClockGames}{' '}· na hodiny <strong>{meRating.ratingClock}</strong>{#if meRating.ratedClockGames < 10}<span class="small">?</span>{/if}{/if}{/if}
+      {#if meRating}· rating {ratingText(meRating)}{/if}
     </p>
     {#if offline}
       <div class="card offline-card" role="status">
@@ -324,7 +335,7 @@
               <span class="fname">
                 <strong>{f.name}</strong>
                 <span class="muted small">
-                  {f.rating}{f.ratedGames < 10 ? '?' : ''} · skóre {f.myScore}:{f.oppScore} ({f.games} {partie(f.games)})
+                  {ratingText(f)} · skóre {f.myScore}:{f.oppScore} ({f.games} {partie(f.games)})
                 </span>
               </span>
               {#if f.liveGame}
@@ -344,9 +355,9 @@
 
       <div class="card">
         <h2><Icon name="trophy" size={20} /> Žebříček</h2>
-        <div class="seg" role="group" aria-label="Který rating">
-          <label><input type="radio" bind:group={boardKind} value="slow" /> Bez spěchu</label>
-          <label><input type="radio" bind:group={boardKind} value="clock" /> Na hodiny</label>
+        <div class="seg" role="group" aria-label="Který rating" onchange={() => (boardTouched = true)}>
+          <label><input type="radio" bind:group={boardKind} value="slow" /> Partie bez spěchu</label>
+          <label><input type="radio" bind:group={boardKind} value="clock" /> Partie na hodiny</label>
         </div>
         <ol class="board">
           {#each board as r, i (r.id)}
