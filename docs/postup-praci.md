@@ -22,7 +22,7 @@ Po každé sloučené verzi ho aktualizuj.
 | Etapa | Obsah | Stav |
 |---|---|---|
 | 1 | Rychlé opravy | verze 0.23 |
-| 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | **rozpracováno**: části 1–5 ve verzích 0.24–0.28 (0.24–0.27 sloučeno); zbývají části 6 a 7 |
+| 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | **rozpracováno**: části 1–5 a 7 ve verzích 0.24–0.30 (0.24–0.29 sloučeno); zbývá část 6 (přizpůsobivý vstupní test) |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | čeká |
 | 4 | První kroky pro nováčky (stupeň 0) | čeká |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
@@ -38,7 +38,7 @@ Každá verze má být samostatně nasaditelná.
 4. ✅ (0.26) **Jedno číslo úrovně s rozsahem** a stránka „Jak se to počítá“. Viz `algorithms.md` §12, `ux.md` 3.1 a 3.6.
 5. ✅ (0.27) **Měřená partie** s pevnými pravidly a její zařazení do týdenního plánu; krátká prohra naostro se počítá. Viz F3.3, F-FIX-6, F7.1.
 6. **Přizpůsobivý vstupní test.** Viz F2.1–F2.3, `content.md` §2.4, `benchmark.md` (návrh testu).
-7. **Jedno pravidlo „je ta změna skutečná?“** pro šipky, nejslabší téma, „co ti pomáhá“ a medaile; dovednosti jen z výkonů bez pomoci. Viz F1.3, F1.4, F5.x, F6.x.
+7. ✅ (0.30) **Jedno pravidlo „je ta změna skutečná?“** pro šipky, nejslabší téma, „co ti pomáhá“ a medaile; dovednosti jen z výkonů bez pomoci. Viz F1.3, F1.4, F5.x, F6.x.
 
 ### Co je hotové z části 1 a co z ní zbylo
 
@@ -54,7 +54,6 @@ Každá verze má být samostatně nasaditelná.
 ### Co zbylo z části 4
 
 - Rozdíl úlohy − partie (`PUZZLE_OFFSET = 300 ± 150`) je předpoklad z auditu (§12), ne měření. Ukotví ho až připojení účtu Lichess (etapa 6); importované partie z Lichess už v archivu jsou a mají rating soupeřů – dá se z nich spočítat výkon jako nejsilnější zdroj.
-- Šipky u dovedností, trendy a měsíční zpráva pravidlo „skutečné změny“ ještě nepoužívají (část 7).
 
 ### Co ukázala kalibrace (část 3) a co z ní zbylo
 
@@ -67,6 +66,17 @@ Výsledky: `docs/kalibrace/README.md`. Změřené síly jsou v `OPPONENT_STRENGT
 - Úrovně 3–5 stylu „Jako člověk“ jsou blízko u sebe (1270 / 1360 / 1490).
 - Výběr tahu „jako člověk“ v jasně vyhraných pozicích je skoro náhodný mimo mat jedním tahem (`human.ts:95`, z četby kódu, neměřeno).
 - Údaj z prosincové kontroly „Jako člověk poráží Počítač 19–1“ se nepotvrdil (10 výher, 1 remíza, 3 prohry na úrovni 1).
+
+### Co zbylo z části 7
+
+Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a F6.x (`algorithms.md`):
+
+- **Dovednosti** (F1.4) jsou dál šest skóre 0–100 z různých zdrojů; jen Pozornost a část Strategie teď berou partie bez pomoci. Přestavba na odhad na společné stupnici s nejistotou z klouzavého okna je velká práce (L) a hotová není.
+- **Statistika témat** (F6.2) míchá první pokusy s opakováním; `weakestTheme` z ní čte dál.
+- **Spěch** (F5.2): podíl uspěchaných chyb se neporovnává s podílem všech rychlých tahů.
+- **Typy chyb** (F5.1) se dál vypisují jako počet bez jmenovatele a z míchaných zdrojů; četnosti se s partiemi bez pomoci nepárují.
+- **Týdenní cíl** „nejvýš X hrubých chyb na partii“ (F5.5) počítá i partie s trenérem.
+- **Medaile za test** má práh 100 bodů, mírnější než dvě směrodatné chyby (asi 200); zpřísnit, až test z části 6 vrátí vlastní nejistotu.
 
 ### Co zbylo z části 5
 

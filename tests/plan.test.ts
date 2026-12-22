@@ -535,9 +535,17 @@ describe("dosavadní chování", () => {
     );
   });
   it("nejslabší téma úloh podle úspěšnosti", () => {
+    // pár pokusů slabinu neudělá: jedno téma je vždycky „nejhorší“
+    expect(
+      weakestTheme({ fork: { ok: 2, fail: 6 }, pin: { ok: 8, fail: 2 } }),
+    ).toBeNull();
+    // stejně úspěšná témata žádnou slabinu nemají
+    expect(
+      weakestTheme({ fork: { ok: 12, fail: 8 }, pin: { ok: 13, fail: 7 } }),
+    ).toBeNull();
     const stats = {
-      fork: { ok: 2, fail: 6 },
-      pin: { ok: 8, fail: 2 },
+      fork: { ok: 4, fail: 16 },
+      pin: { ok: 24, fail: 6 },
       mateIn1: { ok: 1, fail: 1 },
     };
     expect(weakestTheme(stats)?.id).toBe("vidlicka");

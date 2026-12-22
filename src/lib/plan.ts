@@ -5,6 +5,7 @@
 //     hráče a dat z jeho partií (`needsProfile`).
 //  3) Sestavení plánu do rozpočtu: rozcvička → hlavní pilíř → druhý pilíř (podle toho, co za posledních
 //     7 dní chybělo) → partie → teorie (`dailyPlan`).
+import { clearlyWorse, MIN_THEME_TRIES } from './significance';
 import type { MistakeKind } from './coach';
 import { FILTERS } from '../content/themes';
 import { DIAG_MINUTES } from './courseutil';
@@ -435,8 +436,8 @@ export const GUARD_GOAL = 10;
 export const OVER = 3;
 
 /** Nejslabší téma úloh (úspěšnost) – jen témata s aspoň `min` pokusy. */
-export function weakestTheme(themeStats: PlanInput['themeStats'], min = 6): { id: string; label: string; rate: number } | null {
-  let worst: { id: string; label: string; rate: number } | null = null;
+export function weakestTheme(themeStats: PlanInput['themeStats'], min = MIN_THEME_TRIES): { id: string; label: string; rate: number } | null {
+  const groups: { id: string; label: string; ok: number; n: number }[] = [];
   for (const f of FILTERS) {
     if (!f.themes.length) continue;
     let ok = 0;
@@ -445,9 +446,16 @@ export function weakestTheme(themeStats: PlanInput['themeStats'], min = 6): { id
       ok += themeStats[t]?.ok ?? 0;
       fail += themeStats[t]?.fail ?? 0;
     }
-    if (ok + fail < min) continue;
-    const rate = ok / (ok + fail);
-    if (!worst || rate < worst.rate) worst = { id: f.id, label: f.label, rate };
+    if (ok + fail >= min) groups.push({ id: f.id, label: f.label, ok, n: ok + fail });
+  }
+  // slabina = téma s úspěšností prokazatelně nižší než ve zbylých tématech dohromady (./significance);
+  // nejnižší procento z pár pokusů slabinou není – jedno téma je vždycky „nejhorší“
+  const all = groups.reduce((a, g) => ({ ok: a.ok + g.ok, n: a.n + g.n }), { ok: 0, n: 0 });
+  let worst: { id: string; label: string; rate: number } | null = null;
+  for (const g of groups) {
+    if (!clearlyWorse(g, { ok: all.ok - g.ok, n: all.n - g.n }, min)) continue;
+    const rate = g.ok / g.n;
+    if (!worst || rate < worst.rate) worst = { id: g.id, label: g.label, rate };
   }
   return worst;
 }

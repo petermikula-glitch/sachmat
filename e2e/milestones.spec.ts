@@ -35,8 +35,9 @@ const game = (date: string, i: number, extra: Record<string, unknown> = {}) => (
 function data(theme: 'light' | 'dark' = 'light') {
   const days: Record<string, { puzzles: number; games: number }> = {};
   for (const d of streakDays(33)) days[d] = { puzzles: 5, games: 0 };
-  const before = ['2026-10-25', '2026-10-28', '2026-11-02', '2026-11-08'].map((d, i) => game(d, i));
-  const now = ['2026-11-25', '2026-12-02', '2026-12-09', '2026-12-16'].map((d, i) => game(d, i + 10));
+  // osm partií v každém období: míň pravidlo „je ta změna skutečná?“ (lib/significance) nesrovnává
+  const before = ['2026-10-25', '2026-10-28', '2026-10-30', '2026-11-02', '2026-11-05', '2026-11-08', '2026-11-11', '2026-11-14'].map((d, i) => game(d, i));
+  const now = ['2026-11-25', '2026-11-28', '2026-12-02', '2026-12-05', '2026-12-09', '2026-12-12', '2026-12-14', '2026-12-16'].map((d, i) => game(d, i + 10));
   // výhra naostro dávno: medaile se zpětně získá, ale neohlásí
   const win = game('2026-09-12', 99, { mode: 'real', outcome: 'win' });
   const kindDays: Record<string, Record<string, number>> = {};

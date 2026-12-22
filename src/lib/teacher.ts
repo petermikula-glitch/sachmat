@@ -1,5 +1,6 @@
 // Učitel mezi lekcemi: opakování probraných lekcí, osobní zásady, postupné ubírání pomoci,
 // měření, jestli se trénink projevuje v partiích, a měsíční cyklus. Čistá logika bez úložiště.
+import { rateChange, MIN_GAMES } from './significance';
 import type { MistakeKind } from './coach';
 
 // ---------- dny ----------
@@ -267,14 +268,14 @@ export function transferRows(
     if (a + b === 0) continue;
     const before = gamesBefore ? a / gamesBefore : 0;
     const now = gamesNow ? b / gamesNow : 0;
-    const diff = now - before;
-    rows.push({ kind, before, now, gamesBefore, gamesNow, trained, trend: Math.abs(diff) < 0.15 ? 0 : diff < 0 ? -1 : 1 });
+    // šipku dostane jen změna větší než běžné kolísání (./significance)
+    rows.push({ kind, before, now, gamesBefore, gamesNow, trained, trend: rateChange({ events: a, n: gamesBefore }, { events: b, n: gamesNow }) });
   }
   return rows.sort((x, y) => y.now - x.now || y.before - x.before);
 }
 
-/** Dost dat na srovnání: aspoň 3 partie v obou obdobích. */
-export const transferReliable = (r: TransferRow) => r.gamesBefore >= 3 && r.gamesNow >= 3;
+/** Dost dat na srovnání: aspoň 8 partií v obou obdobích (se třemi dělá jedna chyba třetinu na partii). */
+export const transferReliable = (r: TransferRow) => r.gamesBefore >= MIN_GAMES && r.gamesNow >= MIN_GAMES;
 
 /** Slabina, na kterou trénink nezabírá: hodně úloh na téma, a v partiích se nezlepšuje. */
 export function stuckKind(rows: TransferRow[], minTrained = 40): TransferRow | null {

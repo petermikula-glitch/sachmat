@@ -89,8 +89,11 @@ describe('milníky', () => {
       achieved: false,
       progress: 'Testů: 2',
     });
-    const m = byId(computeMilestones({ ...empty, tests: [t('2026-11-01', 1150), t('2026-10-01', 1200), t('2026-12-01', 1180)] }));
-    expect(m['test-zlepseni']).toMatchObject({ achieved: true, date: '2026-12-01' });
+    // o 30 bodů lepší test je v rámci kolísání testu – medaile až za zlepšení aspoň o 100 bodů
+    const tests = [t('2026-11-01', 1150), t('2026-10-01', 1200), t('2026-12-01', 1180)];
+    expect(byId(computeMilestones({ ...empty, tests }))['test-zlepseni'].achieved).toBe(false);
+    const m = byId(computeMilestones({ ...empty, tests: [...tests, t('2027-01-05', 1280)] }));
+    expect(m['test-zlepseni']).toMatchObject({ achieved: true, date: '2027-01-05' });
   });
 
   it('viděná medaile zůstane získaná, i když data zmizela', () => {

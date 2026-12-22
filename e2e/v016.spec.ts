@@ -117,11 +117,14 @@ test('míra pomoci: po pěti partiích bez hrubých chyb učitel pomoc ubere a j
 
 test('profil: přenos tréninku do partií a měsíční plán', async ({ page }) => {
   const kindDays: Record<string, Record<string, number>> = {};
-  for (const n of [40, 38, 36]) kindDays[day(-n)] = { vidlicka: 2 };
-  kindDays[day(-3)] = { vidlicka: 1 };
+  // osm partií v každém období (míň se nesrovnává): 16 vidliček v 8 partiích → 3 v 8, pokles větší než kolísání
+  const before = [47, 46, 45, 44, 43, 42, 41, 40];
+  const now = [8, 7, 6, 5, 4, 3, 2, 1];
+  for (const n of before) kindDays[day(-n)] = { vidlicka: 2 };
+  kindDays[day(-3)] = { vidlicka: 3 };
   await seed(page, {
     'sachmat.settings': { onboarded: true },
-    'sachmat.history': [game(day(-40)), game(day(-38)), game(day(-36)), game(day(-5)), game(day(-4)), game(day(-3))],
+    'sachmat.history': [...before, ...now].map((n) => game(day(-n))),
     'sachmat.kindDays': kindDays,
     'sachmat.themeDays': { [day(-2)]: { fork: 45 } },
     'sachmat.course': {
@@ -133,7 +136,7 @@ test('profil: přenos tréninku do partií a měsíční plán', async ({ page }
   const transfer = page.locator('.card', { hasText: 'Projevuje se trénink v partiích?' });
   const row = transfer.locator('tbody tr', { hasText: 'vidličku' });
   await expect(row).toContainText('2,0');
-  await expect(row).toContainText('0,3');
+  await expect(row).toContainText('0,4');
   await expect(row.locator('td.better')).toBeVisible();
   await expect(row).toContainText('45');
 

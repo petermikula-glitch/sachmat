@@ -21,10 +21,13 @@ const game = (date: string, blunders: number, accuracy: number, i: number) => ({
   at: Date.parse(date + 'T18:00:00'),
 });
 
-/** šest partií v listopadu (2 hrubé chyby, nekryté figury 9×) a šest v prosinci (1 hrubá chyba, nekryté figury 3×) */
+/**
+ * Osm partií v listopadu (2 hrubé chyby, nekryté figury 12×) a osm v prosinci (1 hrubá chyba, nekryté figury 4×).
+ * Osm je nejmíň, co pravidlo „je ta změna skutečná?“ (lib/significance) na srovnání dvou období bere.
+ */
 function data(theme: 'light' | 'dark' = 'light') {
-  const nov = [10, 11, 12, 13, 14, 15].map((d, i) => game(`2026-11-${d}`, 2, 70, i));
-  const dec = [10, 11, 12, 13, 14, 15].map((d, i) => game(`2026-12-${d}`, 1, 79, i));
+  const nov = [10, 11, 12, 13, 14, 15, 16, 17].map((d, i) => game(`2026-11-${d}`, 2, 70, i));
+  const dec = [10, 11, 12, 13, 14, 15, 16, 17].map((d, i) => game(`2026-12-${d}`, 1, 79, i));
   const days: Record<string, { puzzles: number; games: number; drills?: number }> = {};
   for (const g of [...nov, ...dec]) days[g.date] = { puzzles: 6, games: 1, drills: 1 };
   // Rychlý sken pět dní v prosinci
@@ -38,8 +41,8 @@ function data(theme: 'light' | 'dark' = 'light') {
       puzzleRating: 1310, puzzlesSolved: 60, puzzlesFailed: 12, puzzleStreak: 0, chaptersRead: [], days, gameRating: 1120,
       stormBest: 0, dailyDone: [], drillBest: {}, quizzesDone: [], gamesStudied: [],
     },
-    'sachmat.kinds': { '2026-11': { visici: 9, vidlicka: 1 }, '2026-12': { visici: 3, vidlicka: 1 } },
-    'sachmat.kindDays': { '2026-11-12': { visici: 9, vidlicka: 1 }, '2026-12-12': { visici: 3, vidlicka: 1 } },
+    'sachmat.kinds': { '2026-11': { visici: 12, vidlicka: 1 }, '2026-12': { visici: 4, vidlicka: 1 } },
+    'sachmat.kindDays': { '2026-11-12': { visici: 12, vidlicka: 1 }, '2026-12-12': { visici: 4, vidlicka: 1 } },
     'sachmat.usage': usage,
     'sachmat.profileLog': { '2026-11-30': { r: 1150, pr: 1270, gr: 1080, sk: {}, pn: 40, gn: 6 } },
   };
@@ -78,7 +81,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(blunders.locator('td').nth(0)).toHaveText('2,0');
     await expect(blunders.locator('td').nth(1)).toContainText('1,0');
     await expect(main.locator('table.nums tr', { hasText: 'Přesnost' })).toContainText('79 %');
-    await expect(main.locator('table.nums tr', { hasText: 'Partie' }).first()).toContainText('6');
+    await expect(main.locator('table.nums tr', { hasText: 'Partie' }).first()).toContainText('8');
     await expect(main).toContainText('Rating úloh: 1270 → 1310');
     await expect(main.locator('.kinds')).toContainText('Nechal jsem figuru bez ochrany');
     await expect(main.locator('.kinds')).toContainText('ubylo');
