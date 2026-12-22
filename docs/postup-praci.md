@@ -35,7 +35,7 @@ Podklady: `docs/audit-2026-12/online.md` (nálezy A1–A15, B1–B10, tabulka pr
 1. ✅ (0.51) **Úspornější dotazování, jen klient** (A7, první úroveň): dohraná partie se po 2 minutách přestane ptát, přehled Online po 45 s.
 2. ✅ (0.53) **Server: hodinová kontrola** v `netlify/functions/remind.mts` (A2, B2): ukončit partie s vypršenými hodinami, uzavřít turnajové partie po limitu na tah, připomenout hráči blížící se limit. Potřebuje vytáhnout z `api.mts` společnou funkci na ukončení partie (dnes je jen uvnitř obsluhy požadavku).
 3. ✅ (0.53) **Server: tah se ukládá proti stavu partie, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
-4. ✅ částečně (0.55) **Hodnocená / přátelská partie, ztlumení, limity nabídek** (A6, B1). Blokování a jedno přejmenování denně ve verzi 0.57. Oddělený rating na hodiny ve verzi 0.62. Nehotové: nový hráč nezačíná podle odhadu síly z aplikace (B4, druhá půlka), ztlumení je jen na zařízení (nesynchronizuje se), blokovaný se dál připojí kódem do otevřené pozvánky a do turnaje.
+4. ✅ částečně (0.55) **Hodnocená / přátelská partie, ztlumení, limity nabídek** (A6, B1). Blokování a jedno přejmenování denně ve verzi 0.57. Oddělený rating na hodiny ve verzi 0.62. Výchozí rating podle odhadu síly od 0.64. Nehotové: ztlumení je jen na zařízení (nesynchronizuje se), blokovaný se od 0.64 nepřipojí kódem do pozvánky ani zápasu; do turnaje pro víc hráčů ano.
 5. ✅ (0.54) **Tematická partie z pozice** s výměnou barev (D1): `src/content/thematic.ts`, jen pro jednu partii (ne zápas ani turnaj).
 6. ✅ částečně (0.56) **Společné shrnutí po partii**: přesnost a klíčové momenty obou hráčů (D2, B9). Časy na tah na serveru od 0.62 (textové shrnutí, ne graf). Nehotové: varianty mimo partii ve společném rozboru, rozbor pro diváky.
 
@@ -100,7 +100,7 @@ Výsledky: `docs/kalibrace/README.md`. Změřené síly jsou v `OPPONENT_STRENGT
 
 - Stupnice je soupeři mezi sebou, ne lidský rating; nejistota převodu partií v odhadu síly (`BOT_SCALE_SD = 250`) proto zůstává. Ukotví ji až účet Lichess (etapa 6).
 - Úrovně 7–8 stylů „Počítač“ a „Jako člověk“ jsou změřené málo (16–52 partií, ± 95 až ± 185). Doměřit: `PAIRS=h7-e7,h7-e6,h8-e7,h8-e8,h7-h8,h6-h7 node scripts/calibrate.mjs`, asi 30 minut.
-- **Maia skoro nesílí s úrovní**: úroveň 8 hraje zhruba jako „Počítač“ úroveň 4, úrovně 4 a 5 jsou stejné. Od 0.29 to okno nové partie říká (popis podle `comparableEngineLevel`); počet nabízených úrovní zůstal 8. Jestli Maie nechat míň úrovní, je otevřené.
+- **Maia skoro nesílí s úrovní**: úroveň 8 hraje zhruba jako „Počítač“ úroveň 4, úrovně 4 a 5 jsou stejné. Od 0.29 to okno nové partie říká (popis podle `comparableEngineLevel`); počet nabízených úrovní zůstal 8. Rozhodnuto (0.64): Maia si nechává 8 úrovní. Každá úroveň je jiná síť natrénovaná na partiích lidí jiného ratingu, takže se liší stylem chyb, i když proti počítači vycházejí podobně silné; okno nové partie dál ukazuje srovnatelnou úroveň „Počítače“.
 - Opraveno v 0.29: „Jako člověk“ na úrovních 7–8 už nezávisí na rychlosti zařízení (strop hloubky, čas jen pojistka) a v partii s trenérem nečte rozbor trenéra z paměti motoru. Vliv mazání hashe na sílu s trenérem změřený není; naostro se nic nezměnilo, takže změřené síly platí.
 - Úrovně 3–5 stylu „Jako člověk“ jsou blízko u sebe (1270 / 1360 / 1490).
 - Výběr tahu „jako člověk“ v jasně vyhraných pozicích je skoro náhodný mimo mat jedním tahem (`human.ts:95`, z četby kódu, neměřeno).

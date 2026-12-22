@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.64',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Online rating začíná podle tvé úrovně',
+        text: 'Nový hráč už nezačíná vždy na 1200. Když má aplikace odhad tvé síly, dostaneš podle něj výchozí online rating (v rozmezí 800–2000). Prvních deset partií se pořád počítá jako provizorní.',
+        href: '#/online',
+      },
+      {
+        title: 'Blokování platí i pro kód',
+        text: 'Zablokovaný hráč se k tobě nepřipojí ani kódem do otevřené pozvánky nebo do zápasu jeden na jednoho. Do turnaje pro víc hráčů se připojit může.',
+      },
+      {
+        title: 'Soupeři úrovní 7 a 8 změření přesněji',
+        text: 'Nejsilnější soupeři odehráli další zápasy mezi sebou, takže jejich síla v tabulce měřených partií má užší rozsah.',
+      },
+    ],
+  },
+  {
     version: '0.63',
     date: 'prosinec 2026',
     items: [

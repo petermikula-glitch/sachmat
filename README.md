@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.64** (dodělávky online hry a kalibrace soupeřů):
+  - `POST /api/player` bere `strength` a nastaví výchozí `rating` i `rating_clock` (800–2000, po 50); klient ho posílá z `estimateRating`, když už odhad má. `assertCanInvite` i v připojení kódem (`join` partie a zápasu). Další zápasy úrovní 7–8 v `docs/kalibrace/` a přepočítaná tabulka `OPPONENT_STRENGTH`.
 - **Novinky ve verzi 0.63** (zbytek etapy 4 – závěrečná zkouška a vedená první partie):
   - `examTasks` / `unitOfTask` (`lib/firstRules.ts`): zkouška 15 úloh napříč okruhy na `#/prvni-kroky/zkouska`, nejlepší výsledek v `sachmat.firstSteps.zkouska`. **`src/lib/firstGame.ts`** (`openingChecks`) a **`src/components/OpeningChecklist.svelte`**: živý seznam tří zásad v partii spuštěné z Prvních kroků (příznak `sachmat.firstGame`).
 - **Novinky ve verzi 0.62** (zbytek etapy 5 – oddělený rating a časy na tah (nálezy B4, B9)):

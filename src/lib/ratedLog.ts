@@ -86,9 +86,9 @@ export function emptyLog(game = { r: DEFAULT_GAME_RATING, n: 0 }, puzzle = { r: 
  * rating. Styly se stejným číslem úrovně nejsou stejně silné – nejvíc se liší Maia.
  */
 export const OPPONENT_STRENGTH: Record<RatedStyle, number[]> = {
-  engine: [760, 880, 1090, 1320, 1540, 1900, 2030, 2260],
-  human: [950, 1100, 1270, 1360, 1490, 1690, 1920, 2070],
-  maia: [610, 830, 900, 1020, 1000, 1120, 1220, 1310],
+  engine: [770, 890, 1100, 1330, 1550, 1890, 2030, 2240],
+  human: [950, 1110, 1280, 1370, 1490, 1690, 1990, 2130],
+  maia: [610, 830, 900, 1020, 1000, 1130, 1220, 1320],
 };
 
 /** Úroveň stylu „Počítač“, která je danému soupeři silou nejblíž (index do LEVELS) – pro poctivý popis v nabídce. */
