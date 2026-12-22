@@ -290,6 +290,10 @@ nav.bottom a.active .i {
   padding: 1rem;
   z-index: 50;
 }
+/* okna, u kterých se má hráč dívat na šachovnici (Strážce, sebereflexe): pozadí se nerozmazává */
+.overlay.sheet {
+  backdrop-filter: none;
+}
 .dialog {
   background: var(--panel);
   border: 1px solid var(--line);

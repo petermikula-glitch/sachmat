@@ -333,7 +333,7 @@
       <a class="card summary" href="#/profil">
         <dl>
           <div><dt>Rating úloh</dt><dd>{stats.puzzleRating}</dd></div>
-          <div><dt>Rating partií</dt><dd>{stats.gameRating}</dd></div>
+          <div><dt>Rating partií</dt><dd>{stats.ratedGames ? stats.gameRating : '–'}</dd></div>
           <div><dt>Přesnost</dt><dd>{avgAcc !== null ? avgAcc + ' %' : '–'}</dd></div>
         </dl>
         <span class="more">Můj profil →</span>

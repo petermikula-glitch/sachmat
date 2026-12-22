@@ -188,6 +188,8 @@ export const stats = $state<Stats>(
     chaptersRead: [],
     days: {},
     gameRating: 1000,
+    // kolik partií se do ratingu započítalo; bez výchozí nuly by se za ně braly všechny partie (i s trenérem)
+    ratedGames: 0,
     // nová data už počítají rating z partií jen naostro (starší přepočte lib/gameRatingFix)
     gameRatingBasis: 'naostro',
     stormBest: 0,

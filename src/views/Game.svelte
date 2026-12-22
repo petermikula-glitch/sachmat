@@ -1011,7 +1011,7 @@
     let note: string;
     if (game.mode === 'real') {
       // kolik partií se do odhadu opravdu započítalo (krátké partie, partie z pozic a s trenérem se nepočítají)
-      const rated = (stats.ratedGames ?? Math.max(0, stats.games - 1)) + 1;
+      const rated = (stats.ratedGames ?? 0) + 1;
       const delta = ratingDelta(stats.gameRating, LEVELS[game.level]?.rating ?? 1200, outcome, rated);
       stats.gameRating = Math.max(400, stats.gameRating + delta);
       stats.ratedGames = rated;
