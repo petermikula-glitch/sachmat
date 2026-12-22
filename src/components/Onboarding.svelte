@@ -3,16 +3,12 @@
   import Icon, { type IconName } from './Icon.svelte';
   import { settings, saveSettings, stats, saveStats, go } from '../lib/store.svelte';
   import { modal } from '../lib/modal';
+  import { ONBOARD_LEVELS, onboardRatings } from '../lib/onboarding';
   import LoginPanel from './account/LoginPanel.svelte';
   import Illustration from './Illustration.svelte';
   import type { IllustrationName } from '../content/illustrations';
 
-  const LEVELS = [
-    { label: 'Učím se', sub: 'Znám pravidla, hraju málo', level: 1, rating: 800 },
-    { label: 'Hraju občas', sub: 'S kamarády, na internetu', level: 2, rating: 1100 },
-    { label: 'Hraju pravidelně', sub: 'Online rating kolem 1300–1500', level: 3, rating: 1400 },
-    { label: 'Jsem zkušený', sub: 'Turnaje, rating 1600+', level: 5, rating: 1700 },
-  ];
+  const LEVELS = ONBOARD_LEVELS;
 
   /** první kroky mají ilustraci (je v offline mezipaměti), další jen ikonu */
   const STEPS: { icon: IconName; ilu?: { name: IllustrationName; alt: string }; title: string; text: string }[] = [
@@ -49,12 +45,11 @@
     if (level !== null) {
       const l = LEVELS[level];
       settings.level = l.level;
-      // odhad ratingu jen poprvé (než hráč odehraje partie)
-      if (stats.games === 0) {
-        stats.gameRating = l.rating;
-        stats.puzzleRating = Math.max(stats.puzzleRating, l.rating);
-        saveStats();
-      }
+      // odhady jen tam, kde ještě nejsou data (partie / úlohy); úroveň „Učím se“ sníží i obtížnost úloh
+      const r = onboardRatings(l, stats);
+      if (r.gameRating !== undefined) stats.gameRating = r.gameRating;
+      if (r.puzzleRating !== undefined) stats.puzzleRating = r.puzzleRating;
+      if (r.gameRating !== undefined || r.puzzleRating !== undefined) saveStats();
     }
     settings.onboarded = true;
     saveSettings();
