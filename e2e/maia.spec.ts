@@ -50,6 +50,7 @@ function replay(startFen: string, moves: string[]): string[] {
 async function startAgainstMaia(page: Page, status: RegExp) {
   await open(page, 'hra');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();
+  await page.locator('label', { hasText: 'Tréninková' }).click();
   await page.locator('label', { hasText: 'Bez hodin' }).click();
   // dokud si hráč Maiu nevybere, nenačte se ani její kód, natož model
   expect(await maia(page)).toBeNull();

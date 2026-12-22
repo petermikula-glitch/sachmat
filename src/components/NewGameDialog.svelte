@@ -9,6 +9,7 @@
   import { modal } from '../lib/modal';
   import { rules } from '../lib/rules.svelte';
   import { ruleById } from '../lib/teacher';
+  import { measuredRange, measuredClock, clampLevel, MEASURED_CLOCKS } from '../lib/measured';
 
   let {
     mode = $bindable(),
@@ -16,6 +17,8 @@
     level = $bindable(),
     style = $bindable(),
     clock = $bindable(),
+    measured = $bindable(true),
+    proposal = 0,
     canCancel,
     gated = false,
     onstart,
@@ -28,6 +31,10 @@
     style: OpponentStyle;
     /** id z CLOCKS (jen naostro) */
     clock: string;
+    /** naostro: měřená partie (počítá se do úrovně), nebo tréninková */
+    measured?: boolean;
+    /** měřená partie: navržený soupeř (index do LEVELS) */
+    proposal?: number;
     /** je co nechat rozehrané → okno jde zavřít bez nové partie */
     canCancel: boolean;
     /** po „Začít“ se otevře brána „nejdřív krátký rozbor“ (tilt.ts) – rada k přestávce je pak v ní */
@@ -38,6 +45,18 @@
 
   /** rada k přestávce (série proher, klesající přesnost) – počítá se při otevření okna */
   const tired = $derived(fatigueAdvice(history, Date.now(), new Date().getHours()));
+
+  /** platí pravidla měřené partie (los barvy, hodiny, soupeř kolem navrženého) */
+  const strict = $derived(mode === 'real' && measured);
+  const range = $derived(strict ? measuredRange(proposal) : [0, LEVELS.length - 1]);
+  // přepnutí na měřenou partii (nebo jiný styl → jiný navržený soupeř) srovná volby do povolených mezí
+  $effect(() => {
+    if (!strict) return;
+    const l = clampLevel(level, proposal);
+    if (l !== level) level = l;
+    const c = measuredClock(clock);
+    if (c !== clock) clock = c;
+  });
 </script>
 
 <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="new-title" use:modal>
@@ -81,18 +100,40 @@
         </label>
       </div>
     </fieldset>
-    <fieldset>
-      <legend>Hraju za</legend>
-      <div class="seg">
-        <label><input type="radio" bind:group={color} value="w" /> Bílé</label>
-        <label><input type="radio" bind:group={color} value="b" /> Černé</label>
-        <label><input type="radio" bind:group={color} value="random" /> Náhodně</label>
-      </div>
-    </fieldset>
+    {#if mode === 'real'}
+      <fieldset>
+        <legend>Počítá se do úrovně?</legend>
+        <div class="seg">
+          <label><input type="radio" bind:group={measured} value={true} /> Měřená partie</label>
+          <label><input type="radio" bind:group={measured} value={false} /> Tréninková</label>
+        </div>
+        <p class="muted small hint">
+          {measured
+            ? 'Podle měřených partií se počítá tvoje úroveň. Barvu vylosuju, hraje se na čas a soupeře navrhuju podle tvé síly. Od tvého druhého tahu je vzdání i opuštění partie prohra.'
+            : 'Bez rad jako měřená, ale do úrovně se nepočítá. Barvu, soupeře i hodiny si vyber, jak chceš.'}
+        </p>
+      </fieldset>
+    {/if}
+    {#if strict}
+      <p class="lot"><strong>Barva:</strong> vylosuju ji při startu.</p>
+    {:else}
+      <fieldset>
+        <legend>Hraju za</legend>
+        <div class="seg">
+          <label><input type="radio" bind:group={color} value="w" /> Bílé</label>
+          <label><input type="radio" bind:group={color} value="b" /> Černé</label>
+          <label><input type="radio" bind:group={color} value="random" /> Náhodně</label>
+        </div>
+      </fieldset>
+    {/if}
     <label class="field">
-      <span>Síla soupeře: <strong>{LEVELS[level].label}</strong></span>
-      <input type="range" min="0" max={LEVELS.length - 1} bind:value={level} />
-      <span class="muted small">Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.</span>
+      <span>Síla soupeře: <strong>{LEVELS[level].label}</strong>{#if strict && level === proposal}{' '}<span class="muted small">(navržený)</span>{/if}</span>
+      <input type="range" min={range[0]} max={range[1]} bind:value={level} />
+      <span class="muted small">
+        {strict
+          ? `Navrhuju ${LEVELS[proposal].label} – podle tvých dosavadních výsledků. Můžeš o úroveň níž nebo výš.`
+          : 'Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.'}
+      </span>
     </label>
     <fieldset>
       <legend>Styl soupeře</legend>
@@ -111,7 +152,7 @@
       <fieldset>
         <legend>Hodiny</legend>
         <div class="seg">
-          {#each CLOCKS as c}
+          {#each strict ? MEASURED_CLOCKS : CLOCKS as c}
             <label><input type="radio" bind:group={clock} value={c.id} /> {c.label}</label>
           {/each}
         </div>
@@ -136,6 +177,9 @@
 </div>
 
 <style>
+  .lot {
+    margin: 0.2rem 0 0.6rem;
+  }
   fieldset {
     border: 0;
     padding: 0;

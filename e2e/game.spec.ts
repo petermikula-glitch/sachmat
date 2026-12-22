@@ -36,6 +36,8 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   await seed(page, { 'sachmat.settings': SETTINGS });
   await open(page, 'hra');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();
+  // tréninková partie naostro: barvu, soupeře i hodiny si hráč volí sám (měřená partie barvu losuje)
+  await page.locator('label', { hasText: 'Tréninková' }).click();
   await page.locator('label', { hasText: '5 + 3' }).click();
   await page.getByRole('button', { name: 'Začít' }).click();
   await boardReady(page);
@@ -103,7 +105,7 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   // bez započítané partie, úloh a testu aplikace úroveň netvrdí
   await expect(main).toContainText('Úroveň zatím neznám');
   await expect(main.locator('tr', { hasText: 'Naostro a online' }).locator('td').first()).toHaveText('1');
-  // partie měla jen 6 tahů každého – do ratingu se nepočítá, takže úroveň zatím nemá z čeho vzniknout
+  // tréninková partie naostro se do ratingu nepočítá, takže úroveň zatím nemá z čeho vzniknout
   // a týdenní snímek se nezapíše (výchozí hodnoty by se jinak staly základem pro srovnání)
   expect(Object.keys((await ls(page, 'sachmat.profileLog')) ?? {})).toHaveLength(0);
   expect((await state.stats(page)).ratedGames ?? 0).toBe(0);

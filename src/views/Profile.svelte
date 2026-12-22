@@ -104,7 +104,7 @@
           <h2>Úroveň zatím neznám</h2>
         </div>
       </div>
-      <p>Udělej vstupní test (čtvrt hodiny), zahraj aspoň tři partie naostro nebo vyřeš deset úloh naslepo – pak ti řeknu, kde zhruba jsi.</p>
+      <p>Udělej vstupní test (čtvrt hodiny), zahraj aspoň tři měřené partie nebo vyřeš deset úloh naslepo – pak ti řeknu, kde zhruba jsi.</p>
       <p class="small"><a class="button primary" href="#/kurz/test">Udělat vstupní test</a></p>
     {:else}
       <div class="lv">

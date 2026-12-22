@@ -31,6 +31,9 @@
   import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending, route } from '../lib/store.svelte';
   import { recordRatedGame } from '../lib/ratedLog.svelte';
+  import { clampLevel, measuredClock, playerBotRating, proposeLevel } from '../lib/measured';
+  import { estimateRating } from '../lib/level';
+  import { levelInput } from '../lib/profileData.svelte';
   import { dialogMode } from '../lib/gameMode';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
@@ -153,6 +156,13 @@
 
   // ---------- hodiny (jen naostro) ----------
   let newClock = $state(settings.realClock ?? '15+10');
+  /** naostro: měřená partie (počítá se do úrovně), nebo tréninková */
+  let newMeasured = $state(true);
+  /** soupeř navržený pro měřenou partii podle síly hráče a zvoleného stylu */
+  const proposal = $derived.by(() => {
+    const est = estimateRating(levelInput());
+    return proposeLevel(playerBotRating({ gameRating: stats.gameRating, ratedGames: stats.ratedGames ?? 0, estimate: est.confidence > 0 ? est.rating : null, level: settings.level }), newStyle);
+  });
   const clock = new GameClock();
   /** průchod dohranou partií s trenérem */
   let walk = $state(false);
@@ -1012,15 +1022,16 @@
 
   let ratingNote = '';
   /**
-   * Odhad ratingu z partií naostro (Elo proti síle soupeře) a případně přizpůsobení síly soupeře.
-   * Do ratingu se počítají jen partie naostro od začátku s aspoň 10 tahy – s trenérem (nápověda,
-   * braní tahů zpět, Strážce) by výsledek neodpovídal skutečné síle. Přizpůsobení soupeře platí pro obě.
+   * Rating z partií a případně přizpůsobení síly soupeře. Do ratingu se počítá jen měřená partie naostro
+   * (lib/measured) od druhého tahu hráče – s trenérem (nápověda, braní tahů zpět, Strážce) ani ve volně
+   * zvolených podmínkách by výsledek neodpovídal skutečné síle. Přizpůsobení soupeře platí pro partie
+   * s aspoň 10 tahy v obou režimech.
    */
   function updateRating(outcome: Outcome, adapt = true, forfeited = false): string {
-    if (!isRated(game)) return '';
-    let note: string;
-    if (game.mode === 'real') {
-      // kolik partií se do odhadu opravdu započítalo (krátké partie, partie z pozic a s trenérem se nepočítají)
+    if (game.startFen !== START) return '';
+    const long = game.moves.length >= 20;
+    let note = '';
+    if (isRated(game)) {
       // partie se zapíše do záznamu měřených výkonů a rating se z něj přepočítá (lib/ratedLog)
       const { rating, delta } = recordRatedGame(
         {
@@ -1033,10 +1044,13 @@
         },
         game.endedAt ?? Date.now(),
       );
-      note = `Odhad tvého ratingu: ${rating} (${delta >= 0 ? '+' : ''}${delta}).`;
-    } else {
-      note = 'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro.';
+      note = `Měřená partie – rating z partií: ${rating} (${delta >= 0 ? '+' : ''}${delta}).`;
+    } else if (game.mode === 'real') {
+      if (game.measured === false) note = 'Tréninková partie naostro se do úrovně nepočítá – počítá se jen měřená partie.';
+    } else if (long) {
+      note = 'Partie s trenérem se do ratingu nepočítá – rating se mění jen v měřených partiích naostro.';
     }
+    if (!long) return note;
     if (adapt && settings.adaptive) {
       const before = settings.level;
       if (outcome === 'win') settings.level = Math.min(LEVELS.length - 1, settings.level + 1);
@@ -1044,7 +1058,7 @@
       if (settings.level !== before) {
         newLevel = settings.level;
         saveSettings();
-        note += ` Příští soupeř: ${LEVELS[settings.level].label}.`;
+        note += `${note ? ' ' : ''}Příští soupeř: ${LEVELS[settings.level].label}.`;
       }
     }
     return note;
@@ -1288,16 +1302,21 @@
     // pozice (z knížky, cvičení, Editoru i „Zahrát si tuto pozici znovu“) se hraje vždy s trenérem a za stranu,
     // která je v ní na tahu; nemění výchozí nastavení ani volby v okně nové partie
     const mode = fromPosition ? 'coach' : newMode;
+    // měřená partie: barvu losuje aplikace, hraje se na čas a soupeř je nejvýš o úroveň vedle navrženého
+    const measured = !fromPosition && mode === 'real' && newMeasured;
+    const level = measured ? clampLevel(newLevel, proposal) : newLevel;
+    const clockId = measured ? measuredClock(newClock) : newClock;
     engine.newGame();
-    const color = fromPosition ? (fenStart.split(' ')[1] as 'w' | 'b') : newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
+    const color = fromPosition ? (fenStart.split(' ')[1] as 'w' | 'b') : measured || newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
     if (!fromPosition) {
-      settings.color = newColor;
-      settings.level = newLevel;
+      // vylosovaná barva měřené partie nepřepisuje barvu, kterou si hráč vybírá jinde
+      if (!measured) settings.color = newColor;
+      settings.level = level;
       settings.opponentStyle = newStyle;
-      settings.realClock = newClock;
+      settings.realClock = clockId;
       saveSettings();
     }
-    const ck = mode === 'real' ? clockFor(newClock) : undefined;
+    const ck = mode === 'real' ? clockFor(clockId) : undefined;
     // hra z pozice obchází bránu po prohře: rozdělaná brána by se jinak otevřela nad touto partií
     if (fromPosition && gate.open) {
       delete gate.open;
@@ -1314,9 +1333,10 @@
       startFen: fenStart,
       moves: [],
       myColor: color,
-      level: newLevel,
+      level,
       style: newStyle,
       mode: mode,
+      ...(mode === 'real' ? { measured } : {}),
       reviews: [],
       result: null,
       tips: [],
@@ -1669,6 +1689,8 @@
     bind:level={newLevel}
     bind:style={newStyle}
     bind:clock={newClock}
+    bind:measured={newMeasured}
+    {proposal}
     canCancel={!!loadGame()}
     gated={gateAhead}
     onstart={confirmNew}

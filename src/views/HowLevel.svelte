@@ -19,7 +19,7 @@
 
   <div class="card">
     {#if est.confidence === 0}
-      <p><strong>Zatím žádný odhad nemám.</strong> Potřebuju aspoň jedno z toho: vstupní test, tři partie naostro nebo deset úloh naslepo.</p>
+      <p><strong>Zatím žádný odhad nemám.</strong> Potřebuju aspoň jedno z toho: vstupní test, tři měřené partie nebo deset úloh naslepo.</p>
     {:else}
       <p>
         Tvůj odhad: <strong>{est.lo}–{est.hi}</strong>, nejspíš kolem {est.rating}. Je to rozsah, ve kterém tvoje síla s pravděpodobností
@@ -36,11 +36,13 @@
     <h2>Z čeho se odhad skládá</h2>
     <p>Počítají se jen výkony bez pomoci. Každý zdroj dá vlastní odhad a k němu nejistotu; přesnější zdroj váží víc.</p>
     <dl>
-      <dt>Partie naostro</dt>
+      <dt>Měřené partie</dt>
       <dd>
         {#if games}Započítáno {games.n}: rating z partií {stats.gameRating}, s nejistotou ± {r10(1.64 * games.sd)}.{:else}Zatím se nepočítají – je potřeba aspoň
           tři (máš {input.ratedGames}).{/if}
-        Rating se mění po každé partii podle síly soupeře a výsledku. Soupeři v aplikaci zatím nejsou změření proti lidem, jen mezi sebou – proto
+        Měřená partie je partie naostro s pevnými pravidly: barvu losuje aplikace, hraje se na čas a soupeře navrhuje aplikace podle tvé síly
+        (můžeš o úroveň níž nebo výš). Kdyby sis podmínky vybíral sám, rating by měřil hlavně ten výběr. Rating se mění po každé partii podle
+        síly soupeře a výsledku; od tvého druhého tahu je vzdání i opuštění partie prohra. Soupeři v aplikaci zatím nejsou změření proti lidem, jen mezi sebou – proto
         má tenhle zdroj velkou nejistotu (± {r10(1.64 * BOT_SCALE_SD)} navíc) a odhadem hýbe málo.
       </dd>
       <dt>Úlohy naslepo</dt>
@@ -61,7 +63,7 @@
   <div class="card">
     <h2>Co se nepočítá</h2>
     <ul>
-      <li>Partie s trenérem (rady, varování, vracení tahů).</li>
+      <li>Partie s trenérem (rady, varování, vracení tahů) a tréninkové partie naostro s volnými podmínkami.</li>
       <li>Úlohy na zvolené téma, opakované úlohy a úlohy v režimu procvičování.</li>
       <li>Cvičení, kvízy a čtení – ty tě učí, ale sílu neměří.</li>
     </ul>
@@ -71,7 +73,7 @@
   <div class="card">
     <h2>Proč rozsah, a ne jedno číslo</h2>
     <p>
-      Jedno číslo by tvrdilo víc, než vím. Rozsah se zužuje s každou partií naostro a úlohou naslepo. Úplně úzký ale nebude, dokud nebudou
+      Jedno číslo by tvrdilo víc, než vím. Rozsah se zužuje s každou měřenou partií a úlohou naslepo. Úplně úzký ale nebude, dokud nebudou
       soupeři změření proti skutečným hráčům nebo dokud si nepřipojíš účet z Lichess – na obojím se pracuje.
     </p>
     <p>

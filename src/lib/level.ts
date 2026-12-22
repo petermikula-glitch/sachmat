@@ -121,7 +121,7 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
   const sources: StrengthSource[] = [];
   if (p.ratedGames >= 3) {
     const sdStat = statSd(p.ratedGames, 70);
-    sources.push({ id: 'games', label: 'Partie naostro', n: p.ratedGames, mid: p.gameRating, sd: Math.hypot(sdStat, BOT_SCALE_SD), sdStat });
+    sources.push({ id: 'games', label: 'Měřené partie', n: p.ratedGames, mid: p.gameRating, sd: Math.hypot(sdStat, BOT_SCALE_SD), sdStat });
   }
   if (p.puzzlesDone >= 10) {
     const sdStat = statSd(p.puzzlesDone, 45);

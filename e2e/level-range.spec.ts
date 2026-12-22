@@ -11,7 +11,7 @@ test('profil: rozsah místo jednoho čísla, zdroje a vysvětlení výpočtu', a
   await expect(card.getByTestId('strength-range')).toHaveText('990–1450');
   await expect(card).toContainText('nejspíš kolem 1220');
   await expect(card).toContainText('stupnici Lichess (rapid)');
-  await expect(card).toContainText('Partie naostro: 12');
+  await expect(card).toContainText('Měřené partie: 12');
   await expect(card).toContainText('Úlohy: 100');
   // rozsah přes dvě úrovně se nevydává za jednu
   await expect(card).toContainText('Hráč pro radost až Pokročilý');

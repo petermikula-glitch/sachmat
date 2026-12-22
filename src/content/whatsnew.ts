@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.27',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Měřená partie',
+        text: 'Do úrovně se teď počítá jen měřená partie: naostro, barvu losuje aplikace, hraje se na čas a soupeře navrhuje aplikace podle tvé síly (můžeš o úroveň níž nebo výš). Kdyby sis podmínky vybíral sám, číslo by měřilo hlavně ten výběr. V okně nové partie ji najdeš pod „Naostro“.',
+        href: '#/hra?rezim=naostro',
+      },
+      {
+        title: 'Tréninková partie naostro',
+        text: 'Chceš hrát bez rad, ale za bílé, bez hodin nebo proti silnějšímu soupeři? Vyber „Tréninková“. Rozbor po partii dostaneš stejný, jen se nepočítá do úrovně.',
+      },
+      {
+        title: 'Krátká prohra se počítá',
+        text: 'Měřená partie platí od tvého druhého tahu – vzdání nebo opuštění partie je od té chvíle prohra. Dřív se partie do deseti tahů nepočítala vůbec, takže se prohra dala zahodit a výhra ne.',
+      },
+      {
+        title: 'Měřená partie v plánu',
+        text: 'Dnešní trénink zařadí měřenou partii, když jsi žádnou tři dny nehrál. Jinak zůstává partie s trenérem.',
+      },
+    ],
+  },
+  {
     version: '0.26',
     date: 'prosinec 2026',
     items: [

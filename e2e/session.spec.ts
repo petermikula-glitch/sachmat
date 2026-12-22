@@ -80,7 +80,8 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
   await expect(bottomNext).toHaveClass(/primary/);
   await expect(page.locator('.side .row button', { hasText: 'Další úloha' })).not.toHaveClass(/primary/);
   await bottomNext.click();
-  await expect.poll(() => hash(page)).toMatch(/^\/trenink\/propocet\//);
+  // třetí krok je krátké cvičení; které, záleží i na tom, kolik času úlohy zabraly (rozpočet plánu)
+  await expect.poll(() => hash(page)).toMatch(/^\/trenink\//);
   await expect(bar).toContainText('3/3');
   const step3 = await hash(page);
 

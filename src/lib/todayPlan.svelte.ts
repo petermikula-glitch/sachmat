@@ -1,5 +1,6 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
 import { BOOK } from '../content/book';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
@@ -77,6 +78,12 @@ function calcInput() {
 }
 
 /** Dnešní plán (kroky, shrnutí, krok navíc). Volej uvnitř $derived – čte reaktivní úložiště. */
+/** dní od poslední měřené partie v záznamu (null = žádná) */
+function daysSinceRated(): number | null {
+  const last = rated.log.games.at(-1)?.at;
+  return last === undefined ? null : Math.max(0, Math.floor((Date.now() - last) / 86_400_000));
+}
+
 export function todayPlan(): DailyPlan {
   void kindLog;
   const t = today();
@@ -101,6 +108,7 @@ export function todayPlan(): DailyPlan {
     },
     nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
+    rated: { daysSince: daysSinceRated(), games: stats.games },
     lesson,
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),

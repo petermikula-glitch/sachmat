@@ -544,6 +544,7 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   await dialog.locator('label', { hasText: 'Jako člověk' }).click();
   await expect(dialog).toContainText('chybuje jako člověk');
   await dialog.locator('label.mode', { hasText: 'Naostro' }).click();
+  await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog).toContainText('Hodiny');
   await expect(dialog.locator('select')).toHaveCount(0);
   await dialog.locator('label.mode').first().click();
@@ -578,6 +579,7 @@ test('jedna partie naostro nepřepíše výchozí režim; odkaz s ?rezim= ho v o
   await expect(selected).toContainText('S trenérem');
   // jedna partie naostro (s hodinami – a vysvětlením, že soupeřův čas ubývá jen naoko)
   await dialog.locator('label.mode', { hasText: 'Naostro' }).click();
+  await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog).toContainText('Tvůj čas běží, jen když jsi na tahu');
   await expect(dialog).toContainText('na čas neprohraje');
   await dialog.getByRole('button', { name: 'Začít' }).click();
@@ -674,12 +676,63 @@ test('partie s trenérem se do ratingu nepočítá, přizpůsobení soupeře ale
   await page.getByRole('button', { name: 'Vzdát' }).click();
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   await expect(feed(page).locator('.msg').first()).toContainText(
-    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro. Příští soupeř: Úroveň 2.',
+    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v měřených partiích naostro. Příští soupeř: Úroveň 2.',
   );
   const st = await state.stats(page);
   expect(st).toMatchObject({ games: 1, losses: 1, gameRating: 1000 });
   expect(st.ratedGames ?? 0).toBe(0);
   expect((await state.settings(page)).level).toBe(1);
+});
+
+test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počítá se od druhého tahu, tréninková vůbec', async ({ page }) => {
+  // hráč s ratingem z partií 1320 (12 partií) → navržený soupeř stylu „Počítač“ je Úroveň 4 (vnitřní síla 1300)
+  const stats = { gameRating: 1320, ratedGames: 12, games: 12, gameRatingBasis: 'naostro' };
+  await seed(page, {
+    'sachmat.settings': { ...QUIET, opponentStyle: 'engine', level: 7, realClock: 'none', gameMode: 'real' },
+    'sachmat.stats': stats,
+    // čtyři půltahy = dva tahy hráče: vzdání už je prohra do ratingu
+    'sachmat.game': saved(QUIET_MOVES.slice(0, 4), { mode: 'real', measured: true }),
+  });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
+  // prohra s úrovní 3 (1100) při ratingu 1320, dvanáctá až třináctá partie (K = 30): −23
+  await expect.poll(async () => (await state.stats(page)).ratedGames).toBe(13);
+  expect((await state.stats(page)).gameRating).toBe(1297);
+  const log = await ls(page, 'sachmat.ratedLog');
+  expect(log.games).toMatchObject([{ lvl: 2, st: 'engine', o: 'l', n: 4 }]);
+
+  // okno nové partie: měřená je výchozí, barva se nevolí, „Bez hodin“ chybí, soupeř jen kolem navrženého
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog.getByRole('radio', { name: 'Měřená partie' })).toBeChecked();
+  await expect(dialog).toContainText('Barva: vylosuju ji při startu.');
+  await expect(dialog.getByRole('radio', { name: 'Bílé' })).toHaveCount(0);
+  await expect(dialog.locator('label', { hasText: 'Bez hodin' })).toHaveCount(0);
+  const range = dialog.locator('input[type=range]');
+  await expect(range).toHaveAttribute('min', '2');
+  await expect(range).toHaveAttribute('max', '4');
+  // úroveň 8 z nastavení se srovnala do povoleného rozmezí, hodiny na výchozí
+  await expect(range).toHaveValue('4');
+  await expect(dialog.getByRole('radio', { name: '15 + 10' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await boardReady(page);
+  const g = await game(page);
+  expect(g).toMatchObject({ mode: 'real', measured: true, level: 4 });
+  expect(g.clock.label).toBe('15 + 10');
+
+  // tréninková partie naostro: volby jsou volné a do ratingu se nepočítá
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await dialog.locator('label', { hasText: 'Tréninková' }).click();
+  await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeVisible();
+  await expect(dialog.locator('label', { hasText: 'Bez hodin' })).toBeVisible();
+  await expect(range).toHaveAttribute('max', '7');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await boardReady(page);
+  expect(await game(page)).toMatchObject({ mode: 'real', measured: false });
+  expect((await state.stats(page)).ratedGames).toBe(13);
 });
 
 test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovnání s rozborem', async ({ page }) => {
@@ -695,7 +748,7 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   await expect(feed(page).locator('.msg').first()).toContainText('Teď partii rozeberu tah po tahu');
   // prohra s úrovní 3 (vnitřní síla 1100) při odhadu 1000: −22; přizpůsobení síly sníží příštího soupeře o úroveň
-  await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2.');
+  await expect(feed(page).locator('.msg').first()).toContainText('Měřená partie – rating z partií: 978 (-22). Příští soupeř: Úroveň 2.');
   expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
   expect((await state.settings(page)).level).toBe(1);
   const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak motor' });
@@ -935,6 +988,8 @@ test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s tr
   await page.getByRole('button', { name: 'Nová partie' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nová partie' });
   await expect(dialog.locator('label.mode.sel')).toContainText('Naostro');
+  // měřená partie barvu losuje; u tréninkové platí barva z nastavení
+  await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeChecked();
 });
 
