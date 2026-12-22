@@ -166,7 +166,7 @@
     </div>
   {:else}
     <div class="card empty">
-      <p>Zatím tu není žádná rozebraná partie. Zahraj si partii – naostro nebo s trenérem – a tady uvidíš svou přesnost, hrubé chyby a odhad ratingu.</p>
+      <p>Zatím tu není žádná rozebraná partie. Zahraj si partii – naostro nebo s trenérem – a tady uvidíš svou přesnost a hrubé chyby. Rating se počítá jen z partií naostro.</p>
       <a class="button primary" href="#/hra">Zahrát partii</a>
     </div>
   {/if}
