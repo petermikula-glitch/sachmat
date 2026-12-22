@@ -944,6 +944,8 @@ test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a h
   await page.getByRole('button', { name: 'Zahrát s trenérem' }).click();
   await boardReady(page);
   // potvrzení (confirm) testy přijímají automaticky → nová partie z pozice editoru, vždy s trenérem
+  // (šachovnici má i Editor, proto se čeká až na zápis nové partie, ne jen na desku)
+  await expect.poll(async () => (await game(page)).mode).toBe('coach');
   const g = await game(page);
   expect(g.mode).toBe('coach');
   expect(g.moves.length).toBeLessThanOrEqual(1);
