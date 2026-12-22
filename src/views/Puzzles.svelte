@@ -109,10 +109,20 @@
   let marked = $state<string[]>([]);
   let shapes = $state<{ orig: string; dest: string; brush: string }[]>([]);
   let ratingDelta = $state<number | null>(null);
-  /** proč se úloha do ratingu nepočítá (opakovaná, s nápovědou); null = počítá se */
+  /** proč se úloha do ratingu nepočítá (opakovaná, téma zvolené předem, procvičování); null = počítá se */
   let unrated = $state<string | null>(null);
   /** úloha je nová (ještě nebyla řešena) – jen ta se počítá do ratingu */
-  let firstSeen = true;
+  let firstSeen = $state(true);
+  /** procvičování bez hodnocení: rating se nemění, nápověda a přeskočení nic nestojí */
+  let practice = $state(!!settings.puzzlePractice);
+  /** režim, ve kterém byla načtena tato úloha – přepnutí platí až od další (jinak by šlo hodnocenou úlohu „odhodnotit“) */
+  let practiceNow = $state(!!settings.puzzlePractice);
+  function togglePractice() {
+    settings.puzzlePractice = practice;
+    saveSettings();
+    // nerozdělaná úloha se přepne hned
+    if (status === 'intro' || done) practiceNow = practice;
+  }
   /** v úloze byla použita nápověda (zvýraznění figury) */
   let usedHint = false;
   let preSan = $state('');
@@ -219,6 +229,9 @@
     unrated = null;
     firstSeen = !progress[p.id];
     usedHint = false;
+    dayCounted = false;
+    askHint = askSkip = false;
+    practiceNow = practice;
     preSan = '';
     written = [];
     locked = null;
@@ -248,17 +261,16 @@
   }
 
   /**
-   * Rating úloh (Elo proti ratingu úlohy). Počítá se jen první pokus o novou úlohu: opakovanou úlohu
-   * (chybnou k zopakování nebo znovu nabídnutou) už hráč zná. Vyřešení s nápovědou rating nemění
-   * (nápověda ukáže figuru, kterou se táhne); chyba se počítá vždy, i po nápovědě.
+   * Rating úloh (Elo proti ratingu úlohy). Počítá se jen první pokus o novou hodnocenou úlohu: opakovanou
+   * úlohu (chybnou k zopakování nebo znovu nabídnutou) už hráč zná.
    */
   function updateRating(win: boolean) {
     if (!firstSeen) {
       unrated = 'opakovaná úloha – rating se nemění';
       return;
     }
-    if (win && usedHint) {
-      unrated = 'vyřešeno s nápovědou – rating se nemění';
+    if (!rateable) {
+      unrated = practiceNow ? 'procvičování – rating se nemění' : 'téma znáš předem – rating se nemění';
       return;
     }
     // úloha se zapíše do záznamu měřených výkonů a rating se z něj přepočítá (lib/ratedLog)
@@ -274,7 +286,7 @@
     localStorage.setItem('sachmat.puzzleCounter', String(counter));
     const pr = (progress[puzzle.id] ??= { ok: 0, fail: 0, due: 0 });
     if (win && usedHint) {
-      // s nápovědou: ani úspěch napoprvé, ani chyba – úloha se brzy zopakuje (po 20 dalších)
+      // s nápovědou (jen bez hodnocení): ani úspěch napoprvé, ani chyba – úloha se brzy zopakuje (po 20 dalších)
       pr.due = counter + 20;
     } else if (win) {
       pr.ok++;
@@ -294,7 +306,6 @@
     if (!(win && usedHint)) recordThemes(puzzle.tags, win);
     updateRating(win);
     saveStats();
-    bumpDay('puzzles');
     recordUse('ulohy');
   }
 
@@ -312,6 +323,7 @@
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fen, uci);
     if (!r) return;
+    countDay();
     const expected = puzzle.moves[step];
     const correct = uci === expected || r.chess.isCheckmate() || (step === 0 && puzzle.accept?.includes(uci));
 
@@ -376,10 +388,35 @@
 
   // nápověda: zvýrazní figuru, kterou se táhne (další krok je „Ukaž řešení“)
   let hinted = $state(false);
+  /** v hodnocené úloze nápověda stojí body – první ťuknutí se jen zeptá */
+  let askHint = $state(false);
   function showHint() {
+    clearTimeout(askTimer);
+    if (costly && !askHint) {
+      askHint = true;
+      askSkip = askReveal = false;
+      askTimer = setTimeout(() => (askHint = false), 5000);
+      return;
+    }
+    askHint = false;
+    if (costly) {
+      // hodnocená úloha s nápovědou = nevyřešená
+      failedOnce = true;
+      record(false);
+    }
     marked = [parseUci(puzzle.moves[step]).from];
     hinted = true;
     usedHint = true;
+  }
+  /**
+   * Úloha se do denního plánu a počtu úloh dne počítá, až když v ní hráč zahraje tah – samotné „Ukaž řešení“,
+   * nápověda nebo přeskočení nestačí (jinak šel krok plánu „N úloh“ splnit bez jediného tahu).
+   */
+  let dayCounted = false;
+  function countDay() {
+    if (dayCounted || noRecord) return;
+    dayCounted = true;
+    bumpDay('puzzles');
   }
 
   /** „Ukaž řešení“ stojí body – první ťuknutí se jen zeptá */
@@ -392,6 +429,7 @@
       showSolution();
     } else {
       askReveal = true;
+      askHint = askSkip = false;
       askTimer = setTimeout(() => (askReveal = false), 5000);
     }
   }
@@ -424,7 +462,21 @@
   const sess = $derived(session.on ? sessionView(todaySteps(), session.step, route.path) : null);
   const stepDone = $derived(!!sess && sess.here && sess.curDone);
 
+  /** přeskočení rozdělané hodnocené úlohy stojí body – první ťuknutí se jen zeptá */
+  let askSkip = $state(false);
   function next() {
+    if (costly && status !== 'intro') {
+      clearTimeout(askTimer);
+      if (!askSkip) {
+        askSkip = true;
+        askHint = askReveal = false;
+        askTimer = setTimeout(() => (askSkip = false), 5000);
+        return;
+      }
+      failedOnce = true;
+      record(false);
+    }
+    askSkip = askHint = false;
     isDaily = false;
     noRecord = false;
     clearTimeout(askTimer);
@@ -455,6 +507,15 @@
   });
 
   const done = $derived(status === 'solved' || status === 'failed');
+  /**
+   * Hodnocená úloha: nová úloha naslepo (mix nebo taktika dne), mimo režim procvičování. V ní se nápověda,
+   * ukázané řešení i přeskočení počítají jako nevyřešená (pravidlo Lichess) – jinak by si hráč do ratingu
+   * vybíral jen úlohy, kterými si je jistý. U zvoleného tématu hráč předem ví, co hledat, proto se nehodnotí.
+   */
+  const rateable = $derived(firstSeen && !noRecord && !practiceNow && (isDaily || filterId === 'vse'));
+  /** nápověda / přeskočení v této úloze stojí body (ještě není započítaná) */
+  const costly = $derived(rateable && !failedOnce && !done);
+
   /** úlohy z Lichess vysvětlené slovy z pozice a řešení (počítá se až po vyřešení) */
   const auto = $derived(done && !puzzle.explain && puzzle.source === 'lichess' ? explainPuzzle(puzzle) : null);
 
@@ -519,7 +580,8 @@
               {ratingDelta >= 0 ? '+' : ''}{ratingDelta}</span
             >{/if}</span
         >
-        {#if unrated}<span class="chip muted small">{unrated}</span>{/if}
+        {#if unrated}<span class="chip muted small">{unrated}</span>
+        {:else if !done && !failedOnce && !noRecord}<span class="chip muted small" data-testid="rated-mode">{rateable ? 'hodnocená úloha' : !firstSeen ? 'opakovaná – bez hodnocení' : practiceNow ? 'procvičování – bez hodnocení' : 'téma znáš předem – bez hodnocení'}</span>{/if}
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
       {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}{noRecord ? ' · dnes už vyřešena, opakování se nepočítá' : ''}</p>{/if}
@@ -588,7 +650,7 @@
       {/if}
       <div class="row">
         {#if !done && status !== 'write'}
-          {#if !hinted}<button onclick={showHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
+          {#if !hinted}<button onclick={showHint} class:ask={askHint} disabled={status === 'intro'}>{askHint ? 'Opravdu? Počítá se jako nevyřešená' : '💡 Nápověda'}</button>{/if}
           <button onclick={revealClick} class:ask={askReveal} disabled={status === 'intro'}>
             {askReveal ? 'Opravdu? Počítá se jako nevyřešená' : 'Ukaž řešení'}
           </button>
@@ -596,9 +658,15 @@
         {#if (done || revealed) && stepDone && sess}
           <button class="primary" onclick={() => goNextStep(sess)}>{sess.next ? 'Další krok →' : 'Hotovo'}</button>
         {/if}
-        <button class:primary={done && !stepDone} onclick={next}>Další úloha →</button>
+        <button class:primary={done && !stepDone} class:ask={askSkip} onclick={next}>{askSkip ? 'Přeskočit? Počítá se jako nevyřešená' : 'Další úloha →'}</button>
       </div>
     </div>
+    {#if isDaily || filterId === 'vse'}
+      <label class="switch">
+        <input type="checkbox" bind:checked={practice} onchange={togglePractice} />
+        <span>Procvičování bez hodnocení <span class="muted small">– rating se nemění, nápověda a přeskočení nic nestojí{practice !== practiceNow ? '; platí od další úlohy' : ''}</span></span>
+      </label>
+    {/if}
     <label class="switch">
       <input type="checkbox" bind:checked={lineMode} onchange={toggleLine} />
       <span>Zapiš celou variantu <span class="muted small">– nejdřív celý výpočet, pak tahy</span></span>

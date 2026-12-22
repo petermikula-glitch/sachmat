@@ -16,6 +16,30 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.25',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rating úloh měří, co vyřešíš sám',
+        text: 'V hodnocené úloze se nápověda, ukázané řešení i přeskočení počítají jako nevyřešená – stejně jako na Lichess. Dřív šlo těžkou úlohu přeskočit nebo si nechat poradit bez následků, a rating pak vycházel vyšší, než odpovídá skutečnosti. Aplikace se před tím vždy zeptá.',
+        href: '#/ulohy',
+      },
+      {
+        title: 'Úlohy na zvolené téma jsou bez hodnocení',
+        text: 'Když víš předem, že hledáš vidličku nebo mat prvním tahem, je úloha lehčí, než říká její rating. Proto se rating mění jen v mixu a v taktice dne; úlohy na téma jsou trénink. U každé úlohy vidíš, jestli je hodnocená.',
+      },
+      {
+        title: 'Procvičování bez hodnocení',
+        text: 'Pod úlohou je nový přepínač „Procvičování bez hodnocení“: rating se nemění a nápověda i přeskočení nic nestojí.',
+        href: '#/ulohy',
+      },
+      {
+        title: 'Úloha v plánu se počítá, až v ní táhneš',
+        text: 'Krok dnešního tréninku „N úloh“ už nejde splnit samým ťukáním na „Ukaž řešení“ – úloha se započítá, až v ní zahraješ tah.',
+      },
+    ],
+  },
+  {
     version: '0.24',
     date: 'prosinec 2026',
     items: [

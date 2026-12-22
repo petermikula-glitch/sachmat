@@ -1,5 +1,5 @@
 // První spuštění (úvodní průvodce) a řízený „dnešní trénink“: lišta musí vést krok za krokem.
-import { test, expect, seed, open, hash, ls, text, boardReady } from './helpers';
+import { test, expect, seed, open, hash, ls, text, boardReady, solveByReveal } from './helpers';
 
 test('úvodní průvodce nastaví úroveň a zmizí', async ({ page }) => {
   await seed(page, {});
@@ -45,7 +45,7 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
   await expect(bar).toContainText('5 úloh');
   await expect(bar).toContainText('0/5');
 
-  // 5 úloh přes „Ukaž řešení“ (počítá se i nevyřešená)
+  // samotné „Ukaž řešení“ se do kroku plánu nepočítá – úloha se počítá, až v ní hráč zahraje tah
   const reveal = page.locator('.side button', { hasText: /Ukaž řešení|Opravdu/ });
   const solved = async () => {
     const s = await ls(page, 'sachmat.stats');
@@ -57,8 +57,11 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
     // první ťuknutí se jen zeptá „Opravdu?“, další řešení ukáže (dotaz po 5 s sám zmizí – proto opakovaně)
     await expect(async () => {
       await reveal.click();
-      expect(await solved(), `úloha ${i + 1} se má započítat`).toBe(i + 1);
+      expect(await solved(), `úloha ${i + 1} se má zapsat jako nevyřešená`).toBe(i + 1);
     }).toPass({ timeout: 15_000, intervals: [100, 200, 400] });
+    await expect(bar).toContainText(`${i}/5`);
+    // dohrát podle ukázaného řešení
+    expect(await solveByReveal(page, { reveal, done: page.locator('.side h2', { hasText: /Hotovo|Vyřešeno/ }) })).toBe(true);
     if (i < 4) {
       await expect(bar).toContainText(`${i + 1}/5`);
       await page.locator('.side button', { hasText: 'Další úloha' }).click();
