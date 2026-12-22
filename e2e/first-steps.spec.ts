@@ -109,6 +109,56 @@ test('šach, mat a pat: odpovědi tlačítkem i tahem, špatná odpověď dostan
 
   // přehled ukazuje obě části
   await open(page, 'prvni-kroky');
-  await expect(page.locator('main h2')).toHaveText('Šach, mat a pat');
+  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur']);
   await expect(page.locator('.units li', { hasText: 'Mat jedním tahem' })).toContainText('1 / 3');
+});
+
+test('zvláštní tahy a hodnota figur: rošáda, braní mimochodem, proměna, výhodná výměna', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.clear();
+    localStorage.setItem('sachmat.settings', JSON.stringify({ onboarded: true }));
+  });
+  // malá rošáda: jiný tah králem dostane radu, správný tah přesune i věž
+  await open(page, 'prvni-kroky/o1');
+  await page.locator('cg-board').waitFor();
+  await clickMove(page, 'e1', 'f1');
+  await expect(page.getByTestId('rule-hint')).toContainText('Rošáda se hraje králem');
+  await clickMove(page, 'e1', 'g1');
+  await expect(page.getByTestId('rule-done')).toBeVisible();
+  await expect.poll(() => pieceAt(page, 'f1')).toMatch(/white rook/);
+  await expect.poll(() => pieceAt(page, 'g1')).toMatch(/white king/);
+
+  // přes napadené pole král nesmí
+  await open(page, 'prvni-kroky/o3');
+  await page.locator('cg-board').waitFor();
+  await page.getByRole('button', { name: 'Ne, nesmí' }).click();
+  await expect(page.locator('main')).toContainText('přes napadené pole král nesmí');
+
+  // braní mimochodem: černý pěšec zmizí
+  await open(page, 'prvni-kroky/x1');
+  await page.locator('cg-board').waitFor();
+  await clickMove(page, 'e5', 'd6');
+  await expect(page.getByTestId('rule-done')).toBeVisible();
+  await expect.poll(() => pieceAt(page, 'd5')).toBe('');
+
+  // proměna v dámu
+  await open(page, 'prvni-kroky/x2');
+  await page.locator('cg-board').waitFor();
+  await clickMove(page, 'a7', 'a8');
+  await expect(page.getByTestId('rule-done')).toBeVisible();
+  await expect.poll(() => pieceAt(page, 'a8')).toMatch(/white queen/);
+
+  // hodnota figur: špatná odpověď připomene tabulku, správná vysvětlí
+  await open(page, 'prvni-kroky/h4');
+  await page.locator('cg-board').waitFor();
+  await page.getByRole('button', { name: 'Ano, vyplatí' }).click();
+  await expect(page.getByTestId('rule-hint')).toContainText('pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9');
+  await page.getByRole('button', { name: 'Ne, nevyplatí' }).click();
+  await expect(page.locator('main')).toContainText('ztratíš dámu za 9');
+  // otázka bez pozice nemá šachovnici
+  await open(page, 'prvni-kroky/h1');
+  await expect(page.locator('main h1')).toHaveText('Která figura má větší hodnotu?');
+  await expect(page.locator('cg-board')).toHaveCount(0);
 });

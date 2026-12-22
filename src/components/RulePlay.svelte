@@ -10,13 +10,13 @@
   let { task, ondone }: { task: RuleTask; ondone: (firstTry: boolean) => void } = $props();
 
   // komponenta se pro každou úlohu vytváří znovu (klíč podle id), výchozí pozice se proto čte jen jednou
-  let fen = $state(untrack(() => task.fen));
+  let fen = $state(untrack(() => task.fen ?? ''));
   /** hráč už odpověděl špatně (úloha se dá dořešit, ale ne napoprvé) */
   let missed = $state(false);
   let solved = $state(false);
   let hint = $state('');
-  const turn = $derived(task.fen.split(' ')[1] === 'b' ? 'black' : 'white');
-  const moves = $derived(task.kind === 'escape' || task.kind === 'mate1');
+  const turn = $derived((task.fen ?? '').split(' ')[1] === 'b' ? 'black' : 'white');
+  const moves = $derived(task.kind === 'escape' || task.kind === 'mate1' || task.kind === 'move');
 
   function finish() {
     solved = true;
@@ -29,10 +29,19 @@
     sound.warn();
   }
 
-  function answer(v: boolean | 'mat' | 'pat' | 'sach') {
-    if (solved || (task.kind !== 'check' && task.kind !== 'verdict')) return;
+  function answer(v: boolean | number | 'mat' | 'pat' | 'sach') {
+    if (solved || (task.kind !== 'check' && task.kind !== 'verdict' && task.kind !== 'castle' && task.kind !== 'choice')) return;
     if (v === task.answer) finish();
-    else wrong(task.kind === 'check' ? 'Podívej se, kam figura míří – a jestli jí něco nestojí v cestě.' : 'Je král v šachu? A má nějaký povolený tah?');
+    else
+      wrong(
+        task.kind === 'check'
+          ? 'Podívej se, kam figura míří – a jestli jí něco nestojí v cestě.'
+          : task.kind === 'verdict'
+            ? 'Je král v šachu? A má nějaký povolený tah?'
+            : task.kind === 'castle'
+              ? 'Je král v šachu? A přes která pole by při rošádě šel?'
+              : 'Spočítej to na pěšce: pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9.',
+      );
   }
 
   function onmove(from: Square, to: Square, promotion?: string) {
@@ -56,10 +65,18 @@
         fen = task.fen;
         wrong('Tohle mat není – král ještě má cestu. Zkus to znovu.');
       }
+    } else if (task.kind === 'move') {
+      if (task.accept.includes(uci)) {
+        fen = after(uci);
+        finish();
+      } else {
+        fen = task.fen;
+        wrong(task.miss);
+      }
     }
   }
   function after(uci: string): string {
-    const c = new Chess(task.fen);
+    const c = new Chess(task.fen!);
     c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] ?? 'q' });
     return c.fen();
   }
@@ -67,9 +84,11 @@
 
 <section class="rule-play">
   <div class="board-col">
-    {#key fen + String(missed) + hint}
-      <Board {fen} movable={moves && !solved ? turn : 'none'} {onmove} />
-    {/key}
+    {#if fen}
+      {#key fen + String(missed) + hint}
+        <Board {fen} movable={moves && !solved ? turn : 'none'} {onmove} />
+      {/key}
+    {/if}
   </div>
   <div class="side card">
     {#if !solved}
@@ -78,6 +97,15 @@
         <div class="row">
           <button class="primary" onclick={() => answer(true)}>Ano, je v šachu</button>
           <button onclick={() => answer(false)}>Ne, není</button>
+        </div>
+      {:else if task.kind === 'castle'}
+        <div class="row">
+          <button onclick={() => answer(true)}>Ano, smí</button>
+          <button onclick={() => answer(false)}>Ne, nesmí</button>
+        </div>
+      {:else if task.kind === 'choice'}
+        <div class="row">
+          {#each task.options as o, i}<button onclick={() => answer(i)}>{o}</button>{/each}
         </div>
       {:else if task.kind === 'verdict'}
         <div class="row">

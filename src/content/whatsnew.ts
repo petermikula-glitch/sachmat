@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.48',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky: rošáda',
+        text: 'Třetí část Prvních kroků. Zahraješ malou i velkou rošádu a na třech pozicích si ověříš, kdy se smí: ne ze šachu, ne přes napadené pole – ale napadená věž nevadí.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Braní mimochodem a proměna',
+        text: 'Dva zvláštní tahy pěšce si zahraješ na šachovnici: sebereš pěšce, který kolem tebe poskočil, a dovedeš pěšce na poslední řadu, kde si vybereš dámu.',
+      },
+      {
+        title: 'Hodnota figur',
+        text: 'Pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9. Čtyři otázky, z toho dvě na pozici: vyplatí se tahle výměna?',
+      },
+    ],
+  },
+  {
     version: '0.47',
     date: 'prosinec 2026',
     items: [

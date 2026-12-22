@@ -13,7 +13,13 @@ export type RuleTask =
   /** co nastalo pro stranu na tahu: mat, pat, nebo jen šach? */
   | { id: string; kind: 'verdict'; fen: string; answer: 'mat' | 'pat' | 'sach'; text: string; why: string }
   /** dej mat jedním tahem */
-  | { id: string; kind: 'mate1'; fen: string; text: string; why: string };
+  | { id: string; kind: 'mate1'; fen: string; text: string; why: string }
+  /** zahraj určitý tah (rošáda, braní mimochodem, proměna); `accept` = povolené tahy v UCI */
+  | { id: string; kind: 'move'; fen: string; accept: string[]; text: string; why: string; miss: string }
+  /** smí strana na tahu udělat rošádu (`side`: malou / velkou)? */
+  | { id: string; kind: 'castle'; fen: string; side: 'k' | 'q'; answer: boolean; text: string; why: string }
+  /** výběr z možností (hodnota figur, výhodná výměna); pozice je nepovinná */
+  | { id: string; kind: 'choice'; fen?: string; options: string[]; answer: number; text: string; why: string };
 
 export interface RuleUnit {
   id: string;
@@ -65,6 +71,14 @@ export function isMatingMove(fen: string, uci: string): boolean {
     return false;
   }
 }
+
+/** Smí strana na tahu v pozici udělat rošádu na danou stranu? */
+export function canCastle(fen: string, side: 'k' | 'q'): boolean {
+  return new Chess(fen).moves({ verbose: true }).some((m) => m.flags.includes(side));
+}
+
+/** hodnota figur v pěšcích (král se nepočítá) */
+export const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 
 /** Všechny tahy, které dávají mat (UCI). */
 export function matingMoves(fen: string): string[] {
@@ -120,4 +134,40 @@ export const RULE_UNITS: RuleUnit[] = [
   },
 ];
 
-export const RULE_TASKS: RuleTask[] = RULE_UNITS.flatMap((u) => u.tasks);
+/** Třetí část prvních kroků: zvláštní tahy a hodnota figur. */
+export const SPECIAL_UNITS: RuleUnit[] = [
+  {
+    id: 'rosada',
+    title: 'Rošáda',
+    rule: 'Rošáda je jediný tah dvěma figurami: král jde o dvě pole k věži a věž ho přeskočí. Schová krále a zapojí věž.',
+    tasks: [
+      { id: 'o1', kind: 'move', fen: 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1', accept: ['e1g1'], text: 'Udělej malou rošádu: táhni králem o dvě pole doprava.', why: 'Král stojí na g1 a věž ho přeskočila na f1. Malá rošáda je ta na kratší straně.', miss: 'Rošáda se hraje králem: z e1 o dvě pole doprava na g1.' },
+      { id: 'o2', kind: 'move', fen: 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1', accept: ['e1c1'], text: 'Teď velkou rošádu: králem o dvě pole doleva.', why: 'Král stojí na c1 a věž přeskočila na d1. Velká rošáda je ta na delší straně.', miss: 'Velká rošáda: králem z e1 o dvě pole doleva na c1.' },
+      { id: 'o3', kind: 'castle', fen: '4k3/8/8/8/8/5r2/8/4K2R w K - 0 1', side: 'k', answer: false, text: 'Smí bílý udělat malou rošádu?', why: 'Nesmí. Král by při ní přešel přes pole f1, na které míří černá věž – a přes napadené pole král nesmí.' },
+      { id: 'o4', kind: 'castle', fen: '4k3/8/8/8/4r3/8/8/4K2R w K - 0 1', side: 'k', answer: false, text: 'Smí bílý udělat malou rošádu?', why: 'Nesmí. Král je v šachu – ze šachu se rošádou utéct nedá.' },
+      { id: 'o5', kind: 'castle', fen: '4k3/8/8/8/8/7r/8/4K2R w K - 0 1', side: 'k', answer: true, text: 'Černá věž útočí na bílou věž. Smí bílý udělat malou rošádu?', why: 'Smí. Vadí jen útok na krále a na pole, přes která král jde. Napadená věž rošádě nebrání.' },
+    ],
+  },
+  {
+    id: 'pesec-zvlast',
+    title: 'Braní mimochodem a proměna',
+    rule: 'Dvě zvláštnosti pěšce: soupeřova pěšce, který kolem tebe právě poskočil o dvě pole, můžeš hned sebrat „mimochodem“; a pěšec, který dojde na poslední řadu, se promění v jinou figuru.',
+    tasks: [
+      { id: 'x1', kind: 'move', fen: '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', accept: ['e5d6'], text: 'Černý pěšec právě poskočil z d7 na d5, vedle tvého. Seber ho mimochodem.', why: 'Tvůj pěšec šel šikmo na d6 – jako by černý poskočil jen o jedno pole – a černý pěšec z d5 zmizel. Jde to jen hned v dalším tahu.', miss: 'Braní mimochodem: pěšcem z e5 šikmo na d6, na pole, které černý pěšec přeskočil.' },
+      { id: 'x2', kind: 'move', fen: '4k3/P7/8/8/8/8/8/4K3 w - - 0 1', accept: ['a7a8q'], text: 'Doveď pěšce na poslední řadu a vyber dámu.', why: 'Pěšec se proměnil v dámu. Můžeš si vybrat i věž, střelce nebo jezdce, ale dáma je skoro vždy nejlepší.', miss: 'Táhni pěšcem z a7 na a8 a z nabídky vyber dámu.' },
+    ],
+  },
+  {
+    id: 'hodnota',
+    title: 'Hodnota figur',
+    rule: 'Figury se počítají na pěšce: pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9. Král se nepočítá – o něj se hraje.',
+    tasks: [
+      { id: 'h1', kind: 'choice', options: ['Věž', 'Střelec', 'Jsou stejně cenné'], answer: 0, text: 'Která figura má větší hodnotu?', why: 'Věž má hodnotu 5 pěšců, střelec 3.' },
+      { id: 'h2', kind: 'choice', options: ['Jezdec', 'Tři pěšci', 'Je to zhruba stejné'], answer: 2, text: 'Co je víc: jezdec, nebo tři pěšci?', why: 'Jezdec má hodnotu 3 pěšců, takže je to zhruba vyrovnané.' },
+      { id: 'h3', kind: 'choice', fen: '4k3/8/2p5/3r4/4B3/8/8/4K3 w - - 0 1', options: ['Ano, vyplatí', 'Ne, nevyplatí'], answer: 0, text: 'Střelec může vzít věž, pěšec ho pak ale sebere. Vyplatí se to bílému?', why: 'Vyplatí. Získáš věž za 5 a ztratíš střelce za 3 – jsi o 2 pěšce napřed.' },
+      { id: 'h4', kind: 'choice', fen: '4k3/8/2p5/3p4/8/8/8/3QK3 w - - 0 1', options: ['Ano, vyplatí', 'Ne, nevyplatí'], answer: 1, text: 'Dáma může vzít pěšce, kterého kryje jiný pěšec. Vyplatí se to bílému?', why: 'Nevyplatí. Získáš pěšce za 1 a ztratíš dámu za 9. Než bereš, spočítej, co ztratíš.' },
+    ],
+  },
+];
+
+export const RULE_TASKS: RuleTask[] = [...RULE_UNITS, ...SPECIAL_UNITS].flatMap((u) => u.tasks);
