@@ -1,5 +1,7 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { firstNext, isNovice } from './firstStepsState';
+import { firstStepsProgress } from './pathState.svelte';
 import { estimateRating } from './level';
 import { provenWeak } from './themePerf';
 import { rated } from './ratedLog.svelte';
@@ -89,6 +91,18 @@ function calcInput() {
 
 /** Dnešní plán (kroky, shrnutí, krok navíc). Volej uvnitř $derived – čte reaktivní úložiště. */
 /** dní od poslední měřené partie v záznamu (null = žádná) */
+/** Úplný začátečník s nedokončenými Prvními kroky → další úloha jako krok plánu. */
+function firstStepsInput() {
+  const steps = firstStepsProgress();
+  const novice = isNovice(steps, {
+    puzzleRating: stats.puzzleRating,
+    games: stats.games,
+    lessonsPassed: Object.values(course.lessons).filter((s) => s.status === 'passed').length,
+    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
+  });
+  return novice ? (firstNext(steps) ?? undefined) : undefined;
+}
+
 /** odhad síly pro volbu šablony plánu (null, dokud není z čeho odhadovat) */
 function strengthNow(): number | null {
   const e = estimateRating({
@@ -133,6 +147,7 @@ export function todayPlan(): DailyPlan {
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
     strength: strengthNow(),
+    firstSteps: firstStepsInput(),
     ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
     provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,

@@ -24,7 +24,7 @@ Po každé sloučené verzi ho aktualizuj.
 | 1 | Rychlé opravy | verze 0.23 |
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
-| 4 | První kroky pro nováčky (stupeň 0) | **rozpracováno**: části 1–4 ve verzích 0.46–0.49; zbývá první vedená partie, šablona plánu pro nováčka a stupeň 0 na Cestě |
+| 4 | První kroky pro nováčky (stupeň 0) | verze 0.46–0.50; zbytky níže |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
 
@@ -36,7 +36,9 @@ Podklady: `docs/audit-2026-12/content.md` §1.2 a §8 (stupeň 0, 12 krátkých 
 2. ✅ (0.47) **Šach, mat a pat**: poznat šach a tři způsoby, jak z něj; mat proti patu; mat jedním tahem (`src/lib/firstRules.ts`).
 3. ✅ (0.48) **Zvláštní tahy a hodnota figur**: rošáda, braní mimochodem, proměna; 1-3-3-5-9 a výhodná výměna (`SPECIAL_UNITS`).
 4. ✅ (0.49) **Šachovnice a zápis**: najdi pole podle jména; K D V S J, x, +, #, O-O. Remízy (`NOTATION_UNITS`). Pravidlo 50 tahů je jen ve výkladu okruhu, vlastní úlohu nemá.
-5. **První partie**: vedená partie proti nejslabšímu soupeři se třemi zásadami zahájení; šablona plánu pro nováčka (pásmo pod 800) a stupeň 0 na obrazovce Cesta; závěrečná zkouška z 15 smíšených úkolů.
+5. ✅ částečně (0.50) **První partie**: karta se třemi zásadami a partie s trenérem proti nejslabšímu soupeři; První kroky jako krok plánu nováčka a stupeň 0 na Cestě.
+
+Co z etapy 4 zbylo: partie není „vedená“ krok za krokem (trenér radí jako v každé partii s trenérem, zásady se během hry nepřipomínají); závěrečná zkouška z 15 smíšených úkolů chybí; šablona plánu pro pásmo pod 800 je jen krok „První kroky“ nahoře, zbytek plánu je šablona „základy“; úlohy na pravidla jsou krátké (2–5 na okruh) a pravidlo 50 tahů nemá vlastní úlohu; nápověda „tečky povolených tahů“ v první partii není.
 
 ## Etapa 3 – navržené rozdělení na verze
 

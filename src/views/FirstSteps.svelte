@@ -3,7 +3,7 @@
   // Pro úplné začátečníky – učí, jak se která figura pohybuje a jak bere (lib/firstSteps).
   import Board from '../components/Board.svelte';
   import type { Square } from 'chess.js';
-  import { persist, bumpDay, go } from '../lib/store.svelte';
+  import { persist, bumpDay, go, settings, saveSettings } from '../lib/store.svelte';
   import { kv } from '../lib/kv';
   import { sound } from '../lib/sound';
   import RulePlay from '../components/RulePlay.svelte';
@@ -111,6 +111,15 @@
     rating = null;
   }
 
+  /** první partie: s trenérem, proti nejslabšímu soupeři stylu „Počítač“, se Strážcem i u obyčejných chyb */
+  function firstGame() {
+    settings.level = 0;
+    settings.opponentStyle = 'engine';
+    settings.guard = 'mistake';
+    saveSettings();
+    go('/hra?rezim=trener');
+  }
+
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
   const PIECE_WORD = { r: 'věží', b: 'střelcem', q: 'dámou', n: 'jezdcem', k: 'králem', p: 'pěšcem' } as const;
 </script>
@@ -178,11 +187,11 @@
     </p>
     {#if allDone}
       <div class="card" data-testid="steps-all">
-        <strong>Umíš táhnout všemi figurami. 🎉</strong>
-        <p class="small">Teď si zkus mat jedním tahem nebo první partii s trenérem proti nejslabšímu soupeři.</p>
+        <strong>První kroky máš za sebou. 🎉</strong>
+        <p class="small">Znáš tahy figur i pravidla. Teď si zahraj první partii s trenérem – tři zásady na ni najdeš dole.</p>
         <div class="row">
-          <a class="button primary" href="#/ulohy?filtr=mat1">Mat jedním tahem</a>
-          <button onclick={() => go('/hra?rezim=trener')}>První partie</button>
+          <button class="primary" onclick={firstGame}>Zahrát první partii</button>
+          <a class="button" href="#/ulohy?filtr=mat1">Úlohy: mat jedním tahem</a>
         </div>
       </div>
     {:else}
@@ -232,7 +241,17 @@
       {/each}
     </ul>
     {/each}
-    <p class="muted small">Poslední krok – první vedená partie – se připravuje. Zatím si ji můžeš zahrát s trenérem proti nejslabšímu soupeři.</p>
+    <h2>První partie</h2>
+    <div class="card first-game" data-testid="first-game">
+      <p>Až budeš vědět, jak figury chodí, zahraj si partii s trenérem proti nejslabšímu soupeři. Stačí se držet tří zásad:</p>
+      <ol>
+        <li><strong>Pěšcem do středu.</strong> Začni tahem e4 nebo d4.</li>
+        <li><strong>Vyveď jezdce a střelce.</strong> Každou figurou táhni v zahájení jen jednou.</li>
+        <li><strong>Udělej rošádu.</strong> Král bude v bezpečí a věž se zapojí do hry.</li>
+      </ol>
+      <p class="muted small">Trenér tě zastaví, když budeš chtít nechat figuru zadarmo, a poradí, když si nebudeš vědět rady.</p>
+      <button class="primary" onclick={firstGame}>Zahrát první partii</button>
+    </div>
   </section>
 {/if}
 
@@ -263,6 +282,12 @@
   .steps h2 {
     margin: 0.4rem 0 0;
     font-size: 1.15rem;
+  }
+  .first-game ol {
+    margin: 0.4rem 0;
+    padding-left: 1.3rem;
+    display: grid;
+    gap: 0.3rem;
   }
   .after {
     margin-top: 0.75rem;

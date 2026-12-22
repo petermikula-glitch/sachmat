@@ -8,9 +8,17 @@ export interface PathState {
   chaptersRead: Set<string>;
   /** koncovky zvládnuté aspoň jednou (id) */
   endgamesSolved: Set<string>;
+  /** dokončené okruhy Prvních kroků (písmeno figury nebo id okruhu pravidel) */
+  stepsDone?: Set<string>;
+  /**
+   * Hráč je úplný začátečník (zvolil to při prvním spuštění, nebo má První kroky rozdělané). Kdo začátečník není,
+   * má stupeň 0 za splněný – nikdo, kdo hrát umí, nemá být posílán učit se tahy figur.
+   */
+  novice?: boolean;
 }
 
 export function itemDone(it: PathItem, s: PathState): boolean {
+  if (it.kind === 'step') return !!s.stepsDone?.has(it.id);
   return it.kind === 'lesson' ? s.lessonsPassed.has(it.id) : it.kind === 'chapter' ? s.chaptersRead.has(it.id) : s.endgamesSolved.has(it.id);
 }
 
@@ -37,7 +45,8 @@ export function pathProgress(s: PathState, path: PathStage[] = PATH): StageProgr
       stage,
       done,
       total: stage.items.length,
-      complete: !lessonsLeft && done >= Math.ceil(stage.items.length * STAGE_DONE_SHARE),
+      // stupeň 0 (První kroky) chce všechny okruhy; kdo není začátečník, má ho splněný
+      complete: stage.n === 0 ? done === stage.items.length || !s.novice : !lessonsLeft && done >= Math.ceil(stage.items.length * STAGE_DONE_SHARE),
       next: order.find((it) => !itemDone(it, s)) ?? null,
     };
   });
@@ -54,5 +63,7 @@ export function currentStage(progress: StageProgress[]): StageProgress {
  */
 export function stageByStrength(strength: number | null, path: PathStage[] = PATH): PathStage | null {
   if (strength === null) return null;
-  return [...path].reverse().find((st) => strength >= st.range[0]) ?? path[0];
+  // stupeň 0 se podle síly nepřiřazuje – slabý odhad neznamená, že hráč neumí táhnout
+  const rated = path.filter((st) => st.n > 0);
+  return [...rated].reverse().find((st) => strength >= st.range[0]) ?? rated[0];
 }

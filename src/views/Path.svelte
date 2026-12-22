@@ -11,21 +11,34 @@
   import { levelInput } from '../lib/profileData.svelte';
   import { estimateRating } from '../lib/level';
   import { currentStage, itemDone, pathProgress, stageByStrength, STAGE_DONE_SHARE, type PathState } from '../lib/path';
+  import { pathStateNow, firstStepsProgress } from '../lib/pathState.svelte';
+  import { FIRST_UNITS } from '../lib/firstStepsState';
 
-  const state = $derived<PathState>({
-    lessonsPassed: new Set(Object.entries(course.lessons).filter(([, s]) => s.status === 'passed').map(([id]) => id)),
-    chaptersRead: new Set(stats.chaptersRead),
-    endgamesSolved: new Set(Object.entries(endgameProgress).filter(([, e]) => e.solved > 0).map(([id]) => id)),
-  });
+  const state = $derived<PathState>(pathStateNow());
   const progress = $derived(pathProgress(state));
   const cur = $derived(currentStage(progress));
   const est = $derived(estimateRating(levelInput()));
   const byStrength = $derived(stageByStrength(est.confidence > 0 ? est.rating : null));
 
-  const KIND = { lesson: 'lekce', chapter: 'čtení', endgame: 'koncovka' } as const;
+  const KIND = { lesson: 'lekce', chapter: 'čtení', endgame: 'koncovka', step: 'první kroky' } as const;
+  const steps = firstStepsProgress();
+  const unitOf = (id: string) => FIRST_UNITS.find((u) => u.id === id);
   const title = (it: PathItem) =>
-    (it.kind === 'lesson' ? LESSONS.find((l) => l.id === it.id)?.title : it.kind === 'chapter' ? BOOK.find((c) => c.id === it.id)?.title : ENDGAMES.find((e) => e.id === it.id)?.title) ?? it.id;
-  const href = (it: PathItem) => (it.kind === 'lesson' ? `#/kurz/${it.id}` : it.kind === 'chapter' ? `#/knizka/${it.id}` : `#/trenink/koncovky/${it.id}`);
+    (it.kind === 'step'
+      ? unitOf(it.id)?.title
+      : it.kind === 'lesson'
+        ? LESSONS.find((l) => l.id === it.id)?.title
+        : it.kind === 'chapter'
+          ? BOOK.find((c) => c.id === it.id)?.title
+          : ENDGAMES.find((e) => e.id === it.id)?.title) ?? it.id;
+  const href = (it: PathItem) => {
+    if (it.kind === 'step') {
+      // první nesplněná úloha okruhu, jinak jeho první úloha
+      const u = unitOf(it.id);
+      return `#/prvni-kroky/${u?.tasks.find((t) => !((steps[t] ?? 0) > 0)) ?? u?.tasks[0] ?? ''}`;
+    }
+    return it.kind === 'lesson' ? `#/kurz/${it.id}` : it.kind === 'chapter' ? `#/knizka/${it.id}` : `#/trenink/koncovky/${it.id}`;
+  };
   /** lekce, kterou kurz ještě nepustí (předchozí není splněná) */
   const locked = (it: PathItem) => it.kind === 'lesson' && !isUnlocked(LESSONS, it.id, course);
 </script>
@@ -34,7 +47,7 @@
   <a class="back" href="#/trenink">← Trénink</a>
   <h1>Moje cesta</h1>
   <p class="muted">
-    Čtyři stupně od prvních partií po strategii a techniku. Každý míchá taktiku, koncovky a čtení; stupeň je hotový, když máš splněné všechny jeho
+    Od prvních tahů po strategii a techniku. Stupně 1–4 míchají taktiku, koncovky a čtení; stupeň je hotový, když máš splněné všechny jeho
     lekce a aspoň {Math.round(STAGE_DONE_SHARE * 100)} % položek.
   </p>
 
@@ -65,7 +78,9 @@
         <span class="num" class:done={p.complete}>{p.complete ? '✓' : p.stage.n}</span>
         <span class="head">
           <strong>Stupeň {p.stage.n}: {p.stage.title}</strong>
-          <span class="muted small">pro sílu {p.stage.range[0]}–{p.stage.range[1]} · {p.done} / {p.total}</span>
+          <span class="muted small"
+            >{p.stage.n === 0 ? (state.novice ? 'pro úplné začátečníky' : 'pro úplné začátečníky – přeskočeno, hrát už umíš') : `pro sílu ${p.stage.range[0]}–${p.stage.range[1]}`} · {p.done} / {p.total}</span
+          >
         </span>
       </summary>
       <p class="muted small">{p.stage.goal}</p>
@@ -85,8 +100,7 @@
   {/each}
 
   <p class="muted small">
-    Teprve se učíš, jak figury chodí? Začni <a href="#/prvni-kroky">Prvními kroky</a>. Stupeň 5 (mistrovská třída) se připravuje. Cvičení
-    z Tréninku na cestě nejsou – ta ti vybírá denní plán podle toho, co ti v partiích utíká.
+    Stupeň 5 (mistrovská třída) se připravuje. Cvičení z Tréninku na cestě nejsou – ta ti vybírá denní plán podle toho, co ti v partiích utíká.
   </p>
 </section>
 

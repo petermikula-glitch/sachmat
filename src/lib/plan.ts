@@ -401,6 +401,8 @@ export interface PlanInput {
   calc?: { rate: number; n: number };
   /** téma úloh prokazatelně pod průměrem hráče (lib/themePerf) a věta k němu */
   provenWeak?: { id: string; label: string; note: string };
+  /** úplný začátečník s nedokončenými Prvními kroky: další úloha a název okruhu */
+  firstSteps?: { id: string; unit: string };
   /** odhad síly hráče na stupnici Lichess rapid (null = zatím neznámá) – podle něj se volí šablona plánu */
   strength?: number | null;
   /** hodnocené úlohy (mix naslepo): dní od poslední (null = žádná v záznamu) */
@@ -793,6 +795,21 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     add(drillStep(k, 'rozcvicka', 'pozornost', k === 'sken' ? 'Rozcvička: rychle najdi nekryté figury obou stran.' : undefined));
   }
 
+  // úplný začátečník: nejdřív První kroky (tahy figur a pravidla), teprve potom zbytek plánu
+  if (p.firstSteps && fits(5))
+    add({
+      step: {
+        id: 'prvni-kroky',
+        ex: 'prvni-kroky',
+        label: `První kroky: ${p.firstSteps.unit}`,
+        why: 'Nejdřív jak chodí figury a základní pravidla – jeden okruh denně stačí.',
+        minutes: 5,
+        href: `#/prvni-kroky/${p.firstSteps.id}`,
+        done: Math.min(1, p.today.drills),
+        goal: 1,
+        pillar: 'teorie',
+      },
+    });
   // opakování splněné lekce (3, 10 a 30 dní po splnění) – krátké a má svůj den
   if (p.lessonReview && fits(3, 4))
     add({

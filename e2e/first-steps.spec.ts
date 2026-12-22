@@ -109,7 +109,7 @@ test('šach, mat a pat: odpovědi tlačítkem i tahem, špatná odpověď dostan
 
   // přehled ukazuje obě části
   await open(page, 'prvni-kroky');
-  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur', 'Šachovnice, zápis a remízy']);
+  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur', 'Šachovnice, zápis a remízy', 'První partie']);
   await expect(page.locator('.units li', { hasText: 'Mat jedním tahem' })).toContainText('1 / 3');
 });
 
@@ -196,4 +196,34 @@ test('názvy polí a zápis tahů: ťuknutí na pole, bez popisků, výběr záp
   await page.locator('cg-board').waitFor();
   await page.getByRole('button', { name: 'Ne', exact: true }).click();
   await expect(page.locator('main')).toContainText('nedostatek materiálu');
+});
+
+test('nováček: První kroky jsou stupeň 0 na Cestě a první krok dnešního plánu; první partie nastaví nejslabšího soupeře', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.clear();
+    // volba „Šachy teprve poznávám“: nejlehčí úlohy, nic odehráno; věž už má za sebou
+    localStorage.setItem('sachmat.settings', JSON.stringify({ onboarded: true, level: 0 }));
+    localStorage.setItem('sachmat.stats', JSON.stringify({ puzzleRating: 600, gameRating: 600, gameRatingBasis: 'naostro' }));
+    localStorage.setItem('sachmat.firstSteps', JSON.stringify({ r1: 3, r2: 3, r3: 2 }));
+  });
+  await open(page, 'cesta');
+  const now = page.getByTestId('path-now');
+  await expect(now).toContainText('Stupeň 0: První kroky');
+  await expect(now).toContainText('Hotovo 1 z 16');
+  await expect(now.getByRole('link', { name: /Na řadě: Střelec/ })).toHaveAttribute('href', '#/prvni-kroky/b1');
+
+  // dnešní plán začíná Prvními kroky
+  await open(page);
+  await expect(page.locator('.card.plan')).toContainText('První kroky: Střelec');
+
+  // první partie: s trenérem proti nejslabšímu soupeři
+  await open(page, 'prvni-kroky');
+  const card = page.getByTestId('first-game');
+  await expect(card).toContainText('Pěšcem do středu.');
+  await card.getByRole('button', { name: 'Zahrát první partii' }).click();
+  await expect.poll(() => hash(page)).toBe('/hra?rezim=trener');
+  const s = await ls(page, 'sachmat.settings');
+  expect(s).toMatchObject({ level: 0, opponentStyle: 'engine', guard: 'mistake' });
 });

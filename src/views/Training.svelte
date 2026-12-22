@@ -20,6 +20,7 @@
   import { recommendFocus } from '../lib/level';
   import ReviewQueueCard from '../components/ReviewQueueCard.svelte';
   import { currentStage, pathProgress } from '../lib/path';
+  import { pathStateNow } from '../lib/pathState.svelte';
   import { rated } from '../lib/ratedLog.svelte';
   import { fastShare } from '../lib/tempo';
   import { own } from '../lib/ownEndgames.svelte';
@@ -196,15 +197,7 @@
   });
 
   /** stupeň cesty, na kterém hráč pracuje */
-  const pathNow = $derived(
-    currentStage(
-      pathProgress({
-        lessonsPassed: new Set(Object.entries(course.lessons).filter(([, s]) => s.status === 'passed').map(([id]) => id)),
-        chaptersRead: new Set(stats.chaptersRead),
-        endgamesSolved: new Set(Object.entries(endgameProgress).filter(([, e]) => e.solved > 0).map(([id]) => id)),
-      }),
-    ),
-  );
+  const pathNow = $derived(currentStage(pathProgress(pathStateNow())));
 
   /** rozbor a partie: řádky, ne dlaždice – chodí se sem méně často */
   const LINKS: Tile[] = [

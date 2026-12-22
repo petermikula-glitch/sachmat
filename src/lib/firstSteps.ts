@@ -223,3 +223,9 @@ export function unitDone(u: StepUnit, p: StepProgress): boolean {
 export function nextStep(p: StepProgress): StepTask | null {
   return STEP_TASKS.find((t) => !(p[t.id] > 0)) ?? null;
 }
+
+/** Hráč je na Prvních krocích: má je rozdělané (něco hotovo, ale ne všechno z `allIds`). */
+export function stepsInProgress(p: StepProgress, allIds: string[]): boolean {
+  const done = allIds.filter((id) => (p[id] ?? 0) > 0).length;
+  return done > 0 && done < allIds.length;
+}

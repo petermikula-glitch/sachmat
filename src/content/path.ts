@@ -3,7 +3,8 @@
 // část 5.2); stupeň 0 (první kroky pro nováčky) a stupeň 5 (mistrovská třída) přijdou v dalších etapách.
 // Lekce jdou ve stejném pořadí jako v kurzu, aby se na cestě neobjevila lekce, která je v kurzu ještě zamčená.
 
-export type PathItemKind = 'lesson' | 'chapter' | 'endgame';
+/** 'step' = okruh Prvních kroků (lib/firstSteps, lib/firstRules); id je písmeno figury nebo id okruhu pravidel */
+export type PathItemKind = 'lesson' | 'chapter' | 'endgame' | 'step';
 
 export interface PathItem {
   kind: PathItemKind;
@@ -12,7 +13,7 @@ export interface PathItem {
 }
 
 export interface PathStage {
-  n: 1 | 2 | 3 | 4;
+  n: 0 | 1 | 2 | 3 | 4;
   title: string;
   /** rozmezí síly na stupnici Lichess rapid, pro které je stupeň určený */
   range: [number, number];
@@ -24,7 +25,16 @@ const lessons = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'less
 const chapters = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'chapter', id }));
 const endgames = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'endgame', id }));
 
+const steps = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'step', id }));
+
 export const PATH: PathStage[] = [
+  {
+    n: 0,
+    title: 'První kroky',
+    range: [0, 600],
+    goal: 'Naučit se hrát: jak chodí figury, šach, mat a pat, rošáda a další zvláštní tahy, hodnota figur, názvy polí a zápis.',
+    items: steps('r', 'b', 'q', 'n', 'k', 'p', 'sach', 'ze-sachu', 'mat-pat', 'mat-1', 'rosada', 'pesec-zvlast', 'hodnota', 'pole', 'zapis', 'remizy'),
+  },
   {
     n: 1,
     title: 'Nepřehlížej',

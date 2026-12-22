@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.50',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První partie se třemi zásadami',
+        text: 'Na konci Prvních kroků je karta „První partie“: pěšcem do středu, vyveď jezdce a střelce, udělej rošádu. Tlačítko spustí partii s trenérem proti nejslabšímu soupeři, se Strážcem i u obyčejných chyb.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'První kroky jsou stupeň 0 na Cestě',
+        text: 'Cesta má teď pět stupňů. Úplný začátečník začíná stupněm 0 a pokračuje po okruzích; kdo hrát umí, má ho přeskočený.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Začátečníkův plán začíná Prvními kroky',
+        text: 'Kdo si při prvním spuštění zvolil „Šachy teprve poznávám“, má jako první krok dnešního tréninku další okruh Prvních kroků, dokud je nedokončí.',
+      },
+    ],
+  },
+  {
     version: '0.49',
     date: 'prosinec 2026',
     items: [

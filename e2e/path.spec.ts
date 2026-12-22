@@ -13,7 +13,9 @@ test('nový hráč je na stupni 1 a na řadě je první lekce; z Tréninku vede 
   await expect(now).toContainText('Hotovo 0 z 9');
   await expect(now.getByRole('link', { name: /Na řadě: Myšlenkový postup před tahem/ })).toHaveAttribute('href', '#/kurz/myslenkovy-postup');
   // čtyři stupně, otevřený je ten, na kterém hráč pracuje
-  await expect(page.locator('details.stage')).toHaveCount(4);
+  // pět stupňů (0–4); nultý je pro hráče, který hrát umí, přeskočený
+  await expect(page.locator('details.stage')).toHaveCount(5);
+  await expect(page.locator('details.stage').first().locator('summary')).toContainText('přeskočeno, hrát už umíš');
   await expect(page.locator('details.stage[open] summary')).toContainText('Stupeň 1: Nepřehlížej');
   // lekce, kterou kurz ještě nepustí, je označená
   await expect(page.locator('details.stage[open] a.locked').first()).toContainText('zatím zamčená');
@@ -34,7 +36,7 @@ test('hotový stupeň 1 posune hráče na stupeň 2; cesta řekne, když odhad s
   await expect(now.getByRole('link', { name: /Na řadě: Vazba/ })).toBeVisible();
   await expect(page.getByTestId('path-strength')).toContainText('patříš spíš na stupeň 3');
   // stupeň 1 je hotový (8 z 9), i když jedna koncovka chybí
-  const first = page.locator('details.stage').first();
+  const first = page.locator('details.stage').nth(1);
   await expect(first.locator('summary')).toContainText('8 / 9');
   await expect(first.locator('.num.done')).toHaveText('✓');
 });
