@@ -16,6 +16,82 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.55',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Přátelská partie',
+        text: 'Při zakládání online partie můžeš zaškrtnout „Přátelská partie“. Hraje se normálně a počítá se do vzájemného skóre, rating ale nezmění. Odveta po ní je taky přátelská.',
+        href: '#/online',
+      },
+      {
+        title: 'Ztlumení reakcí soupeře',
+        text: 'V nabídce reakcí je nové tlačítko „Ztlumit reakce soupeře“. Jeho smajlíky a rychlé zprávy se ti pak neukazují; nastavení platí pro všechny partie na tomto zařízení.',
+      },
+      {
+        title: 'Méně zahlcování',
+        text: 'Remízu jde nabídnout znovu až po pěti tazích a visící nabídka se neposílá podruhé. Jednomu hráči můžeš poslat nejvýš tři výzvy, na které neodpověděl, a mít nejvýš deset čekajících partií.',
+      },
+    ],
+  },
+  {
+    version: '0.54',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Tematická partie s kamarádem',
+        text: 'Při zakládání online partie si můžeš vybrat, z jaké pozice se začne: osm zahájení (italská, španělská, sicilská…) nebo čtyři typické koncovky. Hodí se, když chcete oba procvičit totéž.',
+        href: '#/online',
+      },
+      {
+        title: 'Cvičení, ne zápas',
+        text: 'Tematická partie se nepočítá do ratingu ani do vzájemného skóre a partie to říká oběma hráčům hned od začátku.',
+      },
+      {
+        title: 'Odveta ze stejné pozice',
+        text: 'Odveta po tematické partii začne ze stejné pozice s prohozenými barvami, takže si oba vyzkoušíte obě strany.',
+      },
+    ],
+  },
+  {
+    version: '0.53',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Partie s vypršeným časem skončí samy',
+        text: 'Server jednou za hodinu projde rozehrané online partie. Na hodiny ukončí tu, kde někomu došel čas, i když ji nikdo nemá otevřenou. V zápase a turnaji uzavře partii 12 hodin po vypršení limitu na tah, takže jeden nepřítomný hráč už nezablokuje tabulku.',
+        href: '#/online',
+      },
+      {
+        title: 'Připomínka, že ti dochází limit na tah',
+        text: 'Když ti zbývá méně než pětina limitu na tah, přijde upozornění. Soupeř se dozví, když ti limit vyprší a může si vzít výhru. Každé přijde jednou a jen mezi 8. a 22. hodinou.',
+      },
+      {
+        title: 'Reakce už neshodí tah',
+        text: 'Když ti soupeř poslal reakci přesně ve chvíli, kdy jsi táhl, tah se neuložil a musel jsi ho zahrát znovu – s běžícím časem. Teď se tah uloží.',
+      },
+    ],
+  },
+  {
+    version: '0.52',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Dovednosti na stejné stupnici jako úroveň',
+        text: 'Šest čísel 0–100, každé z jiného vzorce, je pryč. Taktika, propočet, koncovky a zahájení teď mají odhad na stupnici Lichess rapid s rozsahem, takže je jde srovnat mezi sebou i s tvou úrovní.',
+        href: '#/profil',
+      },
+      {
+        title: '„Slabší místo“ jen tam, kde to data unesou',
+        text: 'Nálepku dostane dovednost až při rozdílu větším než běžné kolísání. Počítá se z posledních 400 hodnocených úloh a 10 partií bez pomoci, ne z celoživotních průměrů – čísla se hýbou s tím, jak hraješ teď.',
+      },
+      {
+        title: 'Co se nedá změřit, to se nepředstírá',
+        text: 'Strategie o sobě říká, že se na společné stupnici neměří, a ukazuje jen, co máš odcvičeno. Pozornost je počet hrubých chyb na partii bez pomoci. Prokazatelně slabá dovednost se objeví v „Na čem teď pracovat“.',
+      },
+    ],
+  },
+  {
     version: '0.51',
     date: 'prosinec 2026',
     items: [

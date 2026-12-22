@@ -8,7 +8,9 @@ import { LESSONS } from '../content/curriculum';
 import { ENDGAMES } from '../content/endgames';
 import { REPERTOIRES } from '../content/repertoire';
 import { readStore } from './repcustom';
-import { estimateRating, skillScores, weekKey, type LevelInput, type Snapshot, type SkillId } from './level';
+import { estimateRating, weekKey, type LevelInput, type Snapshot } from './level';
+import { skillEstimates, weakestSkill, type SkillEst } from './skills';
+import { rated } from './ratedLog.svelte';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -54,6 +56,22 @@ export function levelInput(now = today()): LevelInput {
   };
 }
 
+/** Šest dovedností z měřených výkonů (lib/skills). Volej uvnitř $derived. */
+export function skillsNow(input: LevelInput = levelInput()): SkillEst[] {
+  return skillEstimates({
+    strength: estimateRating(input),
+    puzzles: rated.log.puzzles,
+    puzzleRating: input.puzzleRating,
+    history: input.history,
+    plans: input.plans,
+    evalQuiz: input.evalQuiz,
+    endgames: input.endgames,
+    repertoire: input.repertoire,
+  });
+}
+/** dovednost s největším prokazatelným propadem – pro „Na čem teď pracovat“ */
+export const weakSkillNow = () => weakestSkill(skillsNow());
+
 /** týden (pondělí, YYYY-MM-DD) → stav na začátku toho týdne */
 export const profileLog = $state<Record<string, Snapshot>>(readJson('sachmat.profileLog', {}));
 
@@ -65,9 +83,7 @@ export function snapshotProfile(now = today()) {
   const est = estimateRating(input);
   // dokud nejsou žádná data, není co zaznamenat – výchozí hodnoty by se jinak staly základem pro srovnání
   if (est.confidence === 0) return;
-  const sk: Partial<Record<SkillId, number>> = {};
-  for (const s of skillScores(input)) if (s.score !== null) sk[s.id] = s.score;
-  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk, pn: input.puzzlesDone, gn: input.ratedGames, b: 2 };
+  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk: {}, pn: input.puzzlesDone, gn: input.ratedGames, b: 2 };
   const keys = Object.keys(profileLog).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 104))) delete profileLog[k];
   persist('sachmat.profileLog', profileLog);

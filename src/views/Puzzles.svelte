@@ -13,7 +13,8 @@
   import { themePerformance, weakestProven } from '../lib/themePerf';
 
   /** témata, podle kterých se měří výkon proti průměru (jen ta, která patří do některé skupiny – ať je záznam malý) */
-  const GROUPED = new Set(FILTERS.flatMap((f) => f.themes));
+  import { SKILL_THEMES } from '../lib/skills';
+  const GROUPED = new Set([...FILTERS.flatMap((f) => f.themes), ...SKILL_THEMES]);
   const ratedTags = (tags: string[]) => tags.filter((t) => GROUPED.has(t));
   import { session, todaySteps, sessionView, goNextStep } from '../lib/todayPlan.svelte';
 

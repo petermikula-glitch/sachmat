@@ -112,6 +112,13 @@
   let bubbles = $state<{ w: string | null; b: string | null }>({ w: null, b: null });
   const bubbleTimers: Record<'w' | 'b', ReturnType<typeof setTimeout> | undefined> = { w: undefined, b: undefined };
   let showReactions = $state(false);
+  /** soupeřovy reakce a rychlé zprávy se neukazují (platí pro všechny partie na tomto zařízení) */
+  let muted = $state(localStorage.getItem('sachmat.muteReactions') === '1');
+  function toggleMute() {
+    muted = !muted;
+    if (muted) localStorage.setItem('sachmat.muteReactions', '1');
+    else localStorage.removeItem('sachmat.muteReactions');
+  }
 
   function showBubble(color: 'w' | 'b', emoji: string) {
     bubbles[color] = emoji;
@@ -126,6 +133,8 @@
       const val = g.reactions?.[c];
       if (!val || val === prev?.reactions?.[c]) continue;
       const [emoji, ts] = val.split('|');
+      // ztlumené reakce: soupeřovy se neukazují (vlastní ano – ať hráč vidí, co poslal)
+      if (muted && c !== g.myColor) continue;
       if (Date.now() + clockOffset - Number(ts) < 60_000) showBubble(c, emoji);
     }
   }
@@ -770,6 +779,7 @@
               {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
             </span>
             {#each QUICK_MESSAGES as m}<button class="msg" onclick={() => react(m)}>{m}</button>{/each}
+            <button class="msg mute" aria-pressed={muted} onclick={toggleMute}>{muted ? '🔔 Zase ukazovat reakce soupeře' : '🔕 Ztlumit reakce soupeře'}</button>
           </span>
         {/if}
       </span>

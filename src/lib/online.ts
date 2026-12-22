@@ -1,4 +1,5 @@
 // Klient pro online partie (volá Netlify Function /api/*).
+import { isThematic, thematicOf } from '../content/thematic';
 import { setBadgePart } from './badge';
 import { noteResponse } from './signedOut';
 
@@ -96,6 +97,8 @@ export interface OnlineGame {
   abortedBy?: 'w' | 'b' | null;
   /** dohraná partie: počítá se do vzájemného skóre / do ratingu? (null = starší partie, server to neuvádí) */
   counted?: boolean | null;
+  /** přátelská partie: do vzájemného skóre ano, rating nemění */
+  friendly?: boolean;
   rated?: boolean | null;
   /** kolik hodnocených partií už dnes tahle dvojice dohrála, a denní limit */
   ratedToday?: number | null;
@@ -311,8 +314,8 @@ export async function register(name: string): Promise<Identity> {
 
 export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
-  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string) =>
-    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent }) }),
+  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
+    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
   friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number }; friends: Friend[] }>('friends'),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
@@ -401,6 +404,12 @@ export function ratedNote(g: OnlineGame): string | null {
   if (!g.myColor || g.status === 'waiting') return null;
   const cap = g.ratedCap ?? 5;
   const moves = Math.ceil((g.countPlies ?? 20) / 2);
+  // tematická partie (z dohodnuté pozice) je cvičení – nepočítá se nikdy
+  if (isThematic(g.startFen)) {
+    const t = thematicOf(g.startFen);
+    return `Tematická partie${t ? `: ${t.name}` : ' z vybrané pozice'} – cvičení, do ratingu ani vzájemného skóre se nepočítá.`;
+  }
+  if (g.friendly) return g.status === 'finished' && !g.result ? 'Zrušená partie se nikam nepočítá.' : 'Přátelská partie – rating nemění, do vzájemného skóre se počítá jako každá jiná.';
   if (g.status === 'active') {
     if (g.ratedToday == null) return null;
     if (g.ratedToday >= cap) return `Nehodnocená partie – dnes už spolu máte ${cap} hodnocených. Rating se nezmění.`;

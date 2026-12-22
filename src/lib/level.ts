@@ -1,4 +1,4 @@
-// Profil hráče: odhad úrovně, šest dovedností (0–100) a vývoj v čase.
+// Profil hráče: odhad úrovně a vývoj v čase. Šest dovedností počítá lib/skills.
 // Čistá logika bez přístupu k úložišti – data dodá obrazovka Profil.
 import type { IllustrationName } from '../content/illustrations';
 import { hasPlayedDate } from './played';
@@ -43,17 +43,6 @@ export interface LevelInput {
 }
 
 export type SkillId = 'pozornost' | 'taktika' | 'propocet' | 'strategie' | 'zahajeni' | 'koncovky';
-
-export interface Skill {
-  id: SkillId;
-  label: string;
-  /** 0–100, nebo null když je málo dat */
-  score: number | null;
-  /** z čeho číslo vychází */
-  detail: string;
-  /** kde dovednost trénovat */
-  href: string;
-}
 
 export const TIERS: { from: number; name: string; desc: string }[] = [
   { from: 0, name: 'Začátečník', desc: 'Znáš pravidla a učíš se nenechávat figury zadarmo.' },
@@ -211,125 +200,6 @@ export function tierOf(rating: number) {
   };
 }
 
-const themePct = (ts: LevelInput['themeStats'], ids: string[]) => {
-  let ok = 0;
-  let n = 0;
-  for (const id of ids) {
-    const s = ts[id];
-    if (s) {
-      ok += s.ok;
-      n += s.ok + s.fail;
-    }
-  }
-  return { n, pct: pct(ok, n) };
-};
-
-/** Vážený průměr dílčích skóre; null, když žádné není. */
-function blend(parts: ({ v: number; w: number } | null)[]): number | null {
-  const xs = parts.filter((x): x is { v: number; w: number } => !!x);
-  if (!xs.length) return null;
-  const w = xs.reduce((a, x) => a + x.w, 0);
-  return Math.round(clamp(xs.reduce((a, x) => a + x.v * x.w, 0) / w));
-}
-
-export function skillScores(p: LevelInput): Skill[] {
-  // jen partie bez pomoci: v partii s trenérem Strážce hrubé chyby zastaví, takže by pozornost vyšla skoro
-  // každému na 100 (stejná chyba, jakou měl dřív rating z partií)
-  const recent = p.history.filter(unassisted).slice(-10);
-  const blund = recent.length ? avg(recent.map((g) => g.blunders)) : null;
-
-  // Pozornost: hrubé chyby v partiích + cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo? –
-  // všechna zapisují do stejného počítadla) + nalezené hrozby
-  const gN = p.guard.ok + p.guard.fail;
-  const attention = blend([
-    blund !== null && recent.length >= 2 ? { v: 100 - blund * 28 - avg(recent.map((g) => g.mistakes)) * 6, w: 3 } : null,
-    gN >= 10 ? { v: pct(p.guard.ok, gN), w: 1.5 } : null,
-    p.thinking.threatAsked >= 5 ? { v: pct(p.thinking.threatOk, p.thinking.threatAsked), w: 1 } : null,
-  ]);
-  const attDetail =
-    blund !== null && recent.length >= 2
-      ? `${cz1(blund)} hrubé chyby na partii${gN >= 10 ? `, cvičení pozornosti ${Math.round(pct(p.guard.ok, gN))} %` : ''}`
-      : gN >= 10
-        ? `Cvičení pozornosti ${Math.round(pct(p.guard.ok, gN))} %`
-        : 'Zahraj pár partií nebo kolo Strážce.';
-
-  // Taktika: rating úloh (600 = 0, 2000 = 100)
-  const tactics = p.puzzlesDone >= 10 ? Math.round(clamp((p.puzzleRating - 600) / 14)) : null;
-
-  // Propočet: vícetahové úlohy a zdůvodnění tahu
-  const multi = themePct(p.themeStats, ['mateIn2', 'mateIn3', 'long', 'veryLong', 'quietMove', 'intermezzo', 'sacrifice']);
-  const calc = blend([
-    multi.n >= 10 ? { v: multi.pct, w: 2 } : null,
-    p.thinking.whyAsked >= 5 ? { v: pct(p.thinking.whyOk, p.thinking.whyAsked), w: 1 } : null,
-  ]);
-
-  // Strategie: hodnocení pozice (0–3 body), plány, přesnost v partiích bez hrubých chyb
-  const strategy = blend([
-    p.evalQuiz.total >= 5 ? { v: (p.evalQuiz.points / p.evalQuiz.total / 3) * 100, w: 2 } : null,
-    p.plans.total >= 5 ? { v: pct(p.plans.ok, p.plans.total), w: 2 } : null,
-    recent.length >= 3 ? { v: clamp((avg(recent.map((g) => g.accuracy)) - 50) * 2.2), w: 1 } : null,
-  ]);
-
-  // Zahájení: naučené varianty repertoáru a chyby v zahájení
-  // (chyby v zahájení se počítají jen jako doplněk – samy o sobě o znalosti zahájení nic neříkají)
-  const openings =
-    p.repertoire.cards >= 3
-      ? blend([
-          { v: (p.repertoire.cards / Math.max(1, p.repertoire.total)) * 50 + (p.repertoire.avgBox / 6) * 50, w: 2 },
-          recent.length >= 3 ? { v: clamp(100 - (p.openingMistakes / Math.max(1, p.history.length)) * 120), w: 1 } : null,
-        ])
-      : null;
-
-  // Koncovky: zvládnuté základní koncovky a technika
-  const endg = blend([
-    p.endgames.mastered > 0 || p.technique.tries >= 3 ? { v: pct(p.endgames.mastered, p.endgames.total), w: 2 } : null,
-    p.technique.tries >= 3 ? { v: pct(p.technique.ok, p.technique.tries), w: 1 } : null,
-  ]);
-
-  return [
-    { id: 'pozornost', label: 'Pozornost', score: attention, detail: attDetail, href: '#/trenink/strazce' },
-    {
-      id: 'taktika',
-      label: 'Taktika',
-      score: tactics,
-      detail: tactics !== null ? `rating úloh ${p.puzzleRating}` : 'Vyřeš aspoň 10 úloh.',
-      href: '#/ulohy',
-    },
-    {
-      id: 'propocet',
-      label: 'Propočet',
-      score: calc,
-      detail: multi.n >= 10 ? `vícetahové úlohy ${Math.round(multi.pct)} % (${multi.n})` : 'Vyřeš pár úloh na mat 2–3 tahy nebo cvičení Propočet.',
-      href: '#/trenink/propocet',
-    },
-    {
-      id: 'strategie',
-      label: 'Strategie',
-      score: strategy,
-      detail:
-        p.plans.total >= 5 || p.evalQuiz.total >= 5
-          ? [p.plans.total >= 5 ? `plány ${p.plans.ok}/${p.plans.total}` : '', p.evalQuiz.total >= 5 ? `hodnocení pozice ${cz1(p.evalQuiz.points / p.evalQuiz.total)} b. ze 3` : '']
-              .filter(Boolean)
-              .join(', ')
-          : 'Zkus Nejlepší plán nebo Hodnocení pozice.',
-      href: '#/trenink/plany',
-    },
-    {
-      id: 'zahajeni',
-      label: 'Zahájení',
-      score: openings,
-      detail: p.repertoire.cards >= 3 ? `repertoár ${p.repertoire.cards}/${p.repertoire.total} variant` : 'Nauč se pár variant v Zahájení.',
-      href: '#/trenink/repertoar',
-    },
-    {
-      id: 'koncovky',
-      label: 'Koncovky',
-      score: endg,
-      detail: p.endgames.mastered || p.technique.tries ? `zvládnuto ${p.endgames.mastered}/${p.endgames.total}` : 'Začni trenažérem koncovek.',
-      href: '#/trenink/koncovky',
-    },
-  ];
-}
 
 // ---------- vývoj v čase ----------
 
@@ -338,6 +208,7 @@ export interface Snapshot {
   pr: number;
   /** rating z partií; u záznamů z doby, kdy se do něj počítaly i partie s trenérem, chybí (lib/gameRatingFix) */
   gr?: number;
+  /** stará skóre dovedností 0–100 (do 0.51); od 0.52 se neukládají – dovednosti jsou z klouzavého okna (lib/skills) */
   sk: Partial<Record<SkillId, number>>;
   /** 1 = záznam už počítá rating z partií jen naostro; 2 = odhad `r` je navíc na stupnici Lichess rapid (0.26) */
   b?: 1 | 2;
@@ -447,7 +318,12 @@ export const FOCUS_MIN_GAMES = 5;
  * v partiích bez pomoci (ty rozhodují partie nejčastěji), pak téma úloh prokazatelně pod průměrem. Jinak null –
  * nic se netvrdí.
  */
-export function recommendFocus(history: LevelGame[], provenWeak?: { id: string; label: string; note: string }): { text: string; href: string } | null {
+export function recommendFocus(
+  history: LevelGame[],
+  provenWeak?: { id: string; label: string; note: string },
+  /** dovednost s největším prokazatelným propadem na společné stupnici (lib/skills weakestSkill) */
+  weakSkill?: { label: string; note: string; href: string },
+): { text: string; href: string } | null {
   const recent = history.filter(unassisted).slice(-10);
   if (recent.length >= FOCUS_MIN_GAMES) {
     const b = avg(recent.map((g) => g.blunders));
@@ -457,6 +333,7 @@ export function recommendFocus(history: LevelGame[], provenWeak?: { id: string; 
         href: '#/trenink/strazce',
       };
   }
+  if (weakSkill) return { text: `${weakSkill.label}: ${weakSkill.note}.`, href: weakSkill.href };
   if (provenWeak) return { text: `Úlohy na téma „${provenWeak.label.split(':')[0]}“: ${provenWeak.note}.`, href: `#/ulohy?filtr=${provenWeak.id}` };
   return null;
 }

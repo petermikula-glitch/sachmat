@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { THEMATIC, thematicFen } from '../content/thematic';
   import { onMount, onDestroy } from 'svelte';
   import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, isAborted, savedMoveLimit, rankLabel, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
@@ -27,6 +28,11 @@
   let offline = $state(false);
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
+  /** přátelská partie: rating nemění */
+  let newFriendly = $state(false);
+  /** tematická partie: id výchozí pozice ('' = normální partie) */
+  let newTheme = $state('');
+  const theme = $derived(THEMATIC.find((t) => t.id === newTheme));
   // výchozí čas na tah jsou 3 dny (partie bez limitu jde opustit a nikdy neskončí)
   let newLimit = $state<number | null>(savedMoveLimit(localStorage.getItem('sachmat.moveLimit')));
   const savedClock = localStorage.getItem('sachmat.clock');
@@ -117,6 +123,8 @@
         newMode === 'clock' ? null : newLimit,
         newMode === 'clock' ? newClock : null,
         challengeTo ?? undefined,
+        theme ? thematicFen(theme) : undefined,
+        newFriendly,
       );
       challengeTo = null;
       go(`/online/${g.id}`);
@@ -363,6 +371,26 @@
             <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
             <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
           </div>
+        </fieldset>
+        <fieldset>
+          <label class="check"><input type="checkbox" bind:checked={newFriendly} disabled={!!theme} /> Přátelská partie (rating se nezmění)</label>
+        </fieldset>
+        <fieldset>
+          <legend class="muted">Začít z pozice</legend>
+          <select bind:value={newTheme} aria-label="Výchozí pozice partie" data-testid="theme-select">
+            <option value="">Výchozí postavení (normální partie)</option>
+            {#each ['Zahájení', 'Koncovky'] as grp}
+              <optgroup label={grp}>
+                {#each THEMATIC.filter((t) => t.group === grp) as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+              </optgroup>
+            {/each}
+          </select>
+          {#if theme}
+            <p class="muted small hint" data-testid="theme-note">
+              {theme.idea} Tematická partie je cvičení: nepočítá se do ratingu ani do vzájemného skóre. V odvetě si prohodíte barvy a hrajete ze
+              stejné pozice.
+            </p>
+          {/if}
         </fieldset>
       {:else if newKind === 'match'}
         <fieldset>

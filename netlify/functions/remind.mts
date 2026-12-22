@@ -1,8 +1,9 @@
-// Plánovaná funkce: jednou za hodinu pošle připomínku tréninku hráčům, kteří si ji na tuto hodinu nastavili
+// Plánovaná funkce: jednou za hodinu ukončí online partie s vypršeným časem (sweepGames v api.mts) a pošle připomínku tréninku hráčům, kteří si ji na tuto hodinu nastavili
 // a dnes ještě netrénovali. Počet chyb k zopakování zná jen u hráčů se zapnutou synchronizací.
 import type { Config } from '@netlify/functions';
 import { getDatabase } from '@netlify/database';
 import { notify } from '../lib/push.mts';
+import { sweepGames } from './api.mts';
 
 const db = getDatabase();
 
@@ -108,6 +109,13 @@ export async function cleanup(): Promise<Record<string, number>> {
 export default async () => {
   // úklid jednou denně (v noci), ne při každém hodinovém běhu
   if (new Date().getUTCHours() === 2) console.log('úklid:', JSON.stringify(await cleanup()));
+  // partie s vypršeným časem a připomínky limitu na tah – chyba tady nesmí zastavit připomínky tréninku
+  try {
+    console.log('kontrola partií:', JSON.stringify(await sweepGames()));
+  } catch (e) {
+    console.error('kontrola partií', e);
+  }
+
 
   const players = await db.sql<Row>`
     SELECT p.id, p.remind_hour, p.remind_tz, p.remind_sent FROM players p

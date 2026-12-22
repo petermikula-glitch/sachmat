@@ -19,11 +19,11 @@
   import { tiltSummary } from '../lib/tilt';
   import { precheckStats, tiltStats } from '../lib/attention.svelte';
   import { syncEnabled } from '../lib/sync';
-  import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
-  import { skillChange } from '../lib/significance';
+  import { levelInput, skillsNow, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
+  import { weakestSkill } from '../lib/skills';
   import { themePerformance, themePerfText, provenWeak, THEME_MIN } from '../lib/themePerf';
   import { rated } from '../lib/ratedLog.svelte';
-  import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, tierBadge, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -34,7 +34,9 @@
   const est = $derived(estimateRating(input));
   const tier = $derived(tierOf(est.rating));
   const tierName = $derived(tierLabel(est));
-  const skills = $derived(skillScores(input));
+  const skills = $derived(skillsNow(input));
+  /** poloha na pruhu dovednosti: stupnice 400–2400 */
+  const skillPos = (r: number) => Math.max(0, Math.min(100, (r - 400) / 20));
   const tr = $derived(trends(input, profileLog));
   const cmp = $derived(modeCompare(history));
   /** podíl chyb zahraných ve spěchu (z partií se změřeným časem na tah, nejvýš 20 posledních) */
@@ -49,7 +51,7 @@
   const themes = $derived(themePerformance(rated.log.puzzles, stats.puzzleRating));
   const proven = $derived(themes.filter((t) => t.verdict !== 0));
   /** na čem pracovat: jen z měřených výkonů bez pomoci (lib/level recommendFocus) */
-  const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating)));
+  const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakestSkill(skills)));
 
   // vývoj odhadu síly po týdnech
   const logKeys = $derived(Object.keys(profileLog).sort().slice(-16));
@@ -264,31 +266,34 @@
         </p>
       </div>
     {/if}
-    <ul class="skills">
-      {#each skills as s}
-        {@const was = old?.snap.sk[s.id]}
+    <ul class="skills" data-testid="skills">
+      {#each skills as s (s.id)}
         <li>
-          <a href={s.href}>
+          <a href={s.href} data-skill={s.id}>
             <span class="sl">
               <strong>{s.label}</strong>
-              <span class="sv">
-                {#if s.score !== null}
-                  {s.score}
-                  {#if was !== undefined && skillChange(s.score - was) !== 0}
-                    <span class="arrow" class:up={s.score > was} class:down={s.score < was}>{s.score > was ? '▲' : '▼'} {Math.abs(s.score - was)}</span>
-                  {/if}
-                {:else}
-                  <span class="muted">málo dat</span>
-                {/if}
+              <span class="sv" class:muted={s.kind === 'none'}>
+                {s.value}
+                {#if s.kind === 'scale'}<span class="rng">{s.lo}–{s.hi}</span>{/if}
+                {#if s.verdict === -1}<span class="tag weak">slabší místo</span>{:else if s.verdict === 1}<span class="tag strong">silnější místo</span>{/if}
               </span>
             </span>
-            <span class="track" aria-hidden="true"><span class="bar" style:width="{s.score ?? 0}%"></span></span>
+            {#if s.kind === 'scale'}
+              <span class="track" aria-hidden="true">
+                <span class="srange" style:left="{skillPos(s.lo ?? 0)}%" style:width="{Math.max(2, skillPos(s.hi ?? 0) - skillPos(s.lo ?? 0))}%"></span>
+                <span class="me" style:left="{skillPos(est.rating)}%"></span>
+              </span>
+            {/if}
             <span class="muted small">{s.detail}</span>
           </a>
         </li>
       {/each}
     </ul>
-    <p class="muted small">Stupnice 0–100. Ťuknutím na dovednost přejdeš na cvičení, které ji trénuje.</p>
+    <p class="muted small">
+      Čísla jsou na stejné stupnici jako tvoje úroveň (Lichess rapid), pruh ukazuje rozsah a čárka tvou celkovou úroveň. „Slabší místo“ píšu jen
+      tam, kde je rozdíl větší než běžné kolísání. Počítá se z posledních 400 hodnocených úloh a 10 partií bez pomoci, takže se čísla hýbou
+      s tím, jak hraješ teď. Ťuknutím přejdeš na cvičení.
+    </p>
   </div>
 
   {#if cmp.real || cmp.coach}
@@ -555,21 +560,49 @@
     font-variant-numeric: tabular-nums;
     font-weight: 650;
   }
-  .sv .muted {
-    font-weight: 400;
-    font-size: 0.85rem;
-  }
   .track {
     height: 0.55rem;
     border-radius: 99px;
     background: color-mix(in srgb, var(--muted) 22%, transparent);
-    overflow: hidden;
   }
-  .bar {
+  .track {
+    position: relative;
     display: block;
-    height: 100%;
+    margin: 0.25rem 0;
+  }
+  .srange {
+    position: absolute;
+    top: 0;
+    bottom: 0;
     border-radius: 99px;
     background: var(--accent);
+  }
+  .me {
+    position: absolute;
+    top: -0.2rem;
+    bottom: -0.2rem;
+    width: 2px;
+    background: var(--text);
+  }
+  .rng {
+    font-weight: 400;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-left: 0.3rem;
+  }
+  .tag {
+    font-weight: 600;
+    font-size: 0.75rem;
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 99px;
+    border: 1px solid currentColor;
+  }
+  .tag.weak {
+    color: var(--bad);
+  }
+  .tag.strong {
+    color: var(--good);
   }
   table {
     width: 100%;
