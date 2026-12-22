@@ -62,6 +62,7 @@
     OnlineEvent: () => import('./views/OnlineEvent.svelte'),
     Profile: () => import('./views/Profile.svelte'),
     MonthReport: () => import('./views/MonthReport.svelte'),
+    HowLevel: () => import('./views/HowLevel.svelte'),
     Archive: () => import('./views/Archive.svelte'),
     ChangedDrill: () => import('./views/ChangedDrill.svelte'),
     TacticOrNot: () => import('./views/TacticOrNot.svelte'),
@@ -181,6 +182,8 @@
         {#key parts[1]}<Lazy load={V.Archive} props={{ id: parts[1] }} />{/key}
       {:else if section === 'profil' && parts[1] === 'mesic'}
         {#key parts[2]}<Lazy load={V.MonthReport} props={{ month: parts[2] }} />{/key}
+      {:else if section === 'profil' && parts[1] === 'vypocet'}
+        <Lazy load={V.HowLevel} />
       {:else if section === 'profil'}
         <Lazy load={V.Profile} />
       {:else if section === 'pokrok'}

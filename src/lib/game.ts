@@ -45,6 +45,11 @@ export interface SavedGame {
   rules?: string[];
   /** partie s trenérem: kontroly před tahem v této partii (kolik a u kterého půltahu poslední), viz precheck.ts */
   precheck?: PrecheckLog;
+  /**
+   * naostro: měřená partie (los barvy, hodiny, navržený soupeř – lib/measured) se počítá do úrovně; `false` =
+   * tréninková partie naostro. U partií rozehraných před 0.27 chybí – ty se počítají jako dřív.
+   */
+  measured?: boolean;
   /** čas konce partie (ms) – brána „nejdřív krátký rozbor“ (tilt.ts); `at` se mění i po konci (graf, rozbor) */
   endedAt?: number;
 }
@@ -170,9 +175,17 @@ export function gameOverResult(c: Chess, myColor: 'w' | 'b'): { result: string; 
   return { result, outcome };
 }
 
-/** Počítá se partie do odhadu ratingu? Jen partie od začátku s aspoň 10 tahy. */
-export function isRated(g: Pick<SavedGame, 'startFen' | 'moves'>): boolean {
-  return g.startFen === START && g.moves.length >= 20;
+/** kolik tahů v partii zahrál hráč */
+export function ownMoves(g: Pick<SavedGame, 'moves' | 'myColor'>): number {
+  return g.myColor === 'w' ? Math.ceil(g.moves.length / 2) : Math.floor(g.moves.length / 2);
+}
+
+/**
+ * Počítá se partie do ratingu? Jen měřená partie naostro od výchozí pozice, a to od druhého tahu hráče:
+ * od té chvíle je vzdání i opuštění prohra. (Dřív až od 10. tahu – prohru šlo beztrestně zahodit, výhru ne.)
+ */
+export function isRated(g: Pick<SavedGame, 'startFen' | 'moves' | 'myColor' | 'mode' | 'measured'>): boolean {
+  return g.startFen === START && g.mode === 'real' && g.measured !== false && ownMoves(g) >= 2;
 }
 
 /**

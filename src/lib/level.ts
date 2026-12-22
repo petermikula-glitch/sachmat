@@ -57,8 +57,8 @@ export const TIERS: { from: number; name: string; desc: string }[] = [
   { from: 800, name: 'Hráč pro radost', desc: 'Vidíš jednoduché hrozby, ale v partii ještě často něco přehlédneš.' },
   { from: 1100, name: 'Mírně pokročilý', desc: 'Základní taktika ti jde; rozhoduje, kolik hrubých chyb v partii uděláš.' },
   { from: 1400, name: 'Pokročilý', desc: 'Počítáš krátké varianty a hraješ podle plánu.' },
-  { from: 1700, name: 'Klubový hráč', desc: 'Jistá taktika, znalost typických plánů a koncovek.' },
-  { from: 2000, name: 'Silný klubový hráč', desc: 'Hluboký propočet a poziční cit.' },
+  { from: 1700, name: 'Zkušený hráč', desc: 'Jistá taktika, znalost typických plánů a koncovek.' },
+  { from: 2000, name: 'Silný hráč', desc: 'Hluboký propočet a poziční cit.' },
 ];
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
@@ -66,22 +66,114 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 const pct = (ok: number, n: number) => (n ? (ok / n) * 100 : 0);
 const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
 
-/** Odhad síly: spojí rating z partií, rating úloh a vstupní test podle toho, kolik dat za nimi je. */
-export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating'>): {
+// ---------- odhad síly (0.26): jedna stupnice, vždy rozsah ----------
+// Stupnice je Lichess rapid. Každý zdroj (partie naostro, úlohy naslepo, test) dává vlastní odhad a k němu
+// dvě nejistoty: statistickou (málo výkonů) a nejistotu převodu na společnou stupnici (ta se s dalšími
+// výkony nezmenšuje). Zdroje se spojí váženým průměrem podle přesnosti – špatně ukotvený zdroj váží málo sám
+// od sebe, žádné ručně nastavené váhy.
+
+/** O kolik bývá rating úloh vyšší než síla v partii (úlohy jsou bez času a ví se, že v pozici něco je). */
+export const PUZZLE_OFFSET = 300;
+/** nejistota toho rozdílu – mezi hráči se liší */
+export const PUZZLE_OFFSET_SD = 150;
+/** nejistota převodu ratingu proti soupeřům v aplikaci na lidskou stupnici (soupeři nejsou změření proti lidem) */
+export const BOT_SCALE_SD = 250;
+/** nejistota výsledku vstupního / kontrolního testu včetně převodu */
+export const TEST_SD = 200;
+
+export type StrengthSourceId = 'games' | 'puzzles' | 'test';
+
+export interface StrengthSource {
+  id: StrengthSourceId;
+  label: string;
+  /** počet výkonů za zdrojem (u testu 1) */
+  n: number;
+  /** odhad síly z tohoto zdroje na společné stupnici */
+  mid: number;
+  /** celková nejistota (směrodatná odchylka) */
+  sd: number;
+  /** jen statistická část nejistoty – ta rozhoduje, jestli je změna v čase skutečná */
+  sdStat: number;
+}
+
+export interface Strength {
+  /** střed odhadu (zaokrouhlený na desítky) */
   rating: number;
-  /** 0 = jen výchozí hodnota, 1 = málo dat, 2 = spolehlivější */
+  /** 0 = žádná data (jen výchozí hodnota), 1 = hrubý odhad, 2 = užší rozsah */
   confidence: 0 | 1 | 2;
-} {
-  const parts: { v: number; w: number }[] = [];
-  // rating z partií je nejblíž skutečné hře; váha roste s počtem partií
-  if (p.ratedGames > 0) parts.push({ v: p.gameRating, w: Math.min(1, p.ratedGames / 10) * 3 });
-  // úlohy řeší hráč bez soupeře a bez času – rating úloh bývá vyšší než síla v partii
-  if (p.puzzlesDone >= 10) parts.push({ v: p.puzzleRating - 120, w: Math.min(1, p.puzzlesDone / 60) * 2 });
-  if (p.diagnosisRating) parts.push({ v: p.diagnosisRating, w: 1 });
-  if (!parts.length) return { rating: Math.round((p.gameRating + p.puzzleRating) / 2 / 10) * 10, confidence: 0 };
-  const w = parts.reduce((a, x) => a + x.w, 0);
-  const rating = Math.round(parts.reduce((a, x) => a + x.v * x.w, 0) / w / 10) * 10;
-  return { rating: Math.max(400, rating), confidence: w >= 3.5 ? 2 : 1 };
+  /** rozsah, ve kterém síla nejspíš leží (90 %), zaokrouhlený na desítky */
+  lo: number;
+  hi: number;
+  sd: number;
+  /** nejistota změny v čase (bez nejistoty převodu, ta se v čase nemění) */
+  sdChange: number;
+  sources: StrengthSource[];
+  /** zdroje se rozcházejí víc, než dovoluje jejich nejistota: věta pro hráče, jinak null */
+  conflict: string | null;
+}
+
+const round10 = (v: number) => Math.round(v / 10) * 10;
+/** statistická nejistota Elo ratingu po `n` výkonech: kolísání ustáleného ratingu + málo dat na začátku */
+const statSd = (n: number, steady: number) => Math.hypot(steady, 400 / Math.sqrt(Math.max(1, n)));
+
+/** Odhad síly na stupnici Lichess rapid z partií naostro, úloh naslepo a testu – vždy s rozsahem. */
+export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating'>): Strength {
+  const sources: StrengthSource[] = [];
+  if (p.ratedGames >= 3) {
+    const sdStat = statSd(p.ratedGames, 70);
+    sources.push({ id: 'games', label: 'Měřené partie', n: p.ratedGames, mid: p.gameRating, sd: Math.hypot(sdStat, BOT_SCALE_SD), sdStat });
+  }
+  if (p.puzzlesDone >= 10) {
+    const sdStat = statSd(p.puzzlesDone, 45);
+    sources.push({ id: 'puzzles', label: 'Úlohy', n: p.puzzlesDone, mid: p.puzzleRating - PUZZLE_OFFSET, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
+  }
+  if (p.diagnosisRating) sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating, sd: TEST_SD, sdStat: 120 });
+  if (!sources.length) {
+    const rating = Math.max(400, round10((p.gameRating + p.puzzleRating) / 2));
+    return { rating, confidence: 0, lo: rating, hi: rating, sd: 0, sdChange: 0, sources, conflict: null };
+  }
+  const w = sources.reduce((a, s) => a + 1 / s.sd ** 2, 0);
+  const mu = Math.max(400, sources.reduce((a, s) => a + s.mid / s.sd ** 2, 0) / w);
+  const sd = 1 / Math.sqrt(w);
+  // nejistota změny: stejné váhy, jen statistické části
+  const sdChange = Math.sqrt(sources.reduce((a, s) => a + (s.sdStat / s.sd ** 2) ** 2, 0)) / w;
+  const g = sources.find((s) => s.id === 'games');
+  const z = sources.find((s) => s.id === 'puzzles');
+  let conflict: string | null = null;
+  if (g && z && Math.abs(z.mid - g.mid) > 2 * Math.hypot(z.sd, g.sd)) {
+    const d = round10(Math.abs(z.mid - g.mid));
+    conflict =
+      z.mid > g.mid
+        ? `Úlohy ti jdou výrazně líp než partie (asi o ${d} bodů). To bývá u hráčů, kteří v partii přehlížejí hrozby – trénuj pozornost v partiích naostro.`
+        : `V partiích ti to jde výrazně líp než v úlohách (asi o ${d} bodů). Přidej úlohy naslepo – taktika je místo, kde můžeš nejrychleji získat.`;
+  }
+  return {
+    rating: round10(mu),
+    confidence: sd <= 150 ? 2 : 1,
+    lo: Math.max(400, round10(mu - 1.64 * sd)),
+    hi: round10(mu + 1.64 * sd),
+    sd,
+    sdChange,
+    sources,
+    conflict,
+  };
+}
+
+/** Je změna odhadu od minula skutečná? Aspoň dvojnásobek nejistoty změny (teď i tehdy). */
+export function realChange(delta: number, sdChange: number): boolean {
+  return Math.abs(delta) >= 2 * Math.SQRT2 * sdChange;
+}
+
+/**
+ * Název úrovně k rozsahu: jedna úroveň, když se do ní (a nejvýš půlky sousední) rozsah vejde; jinak „mezi A a B“.
+ * Bez dat null.
+ */
+export function tierLabel(e: Pick<Strength, 'rating' | 'lo' | 'hi' | 'confidence'>): { name: string; between: boolean } | null {
+  if (e.confidence === 0) return null;
+  const a = tierOf(e.lo);
+  const b = tierOf(e.hi);
+  if (a.index === b.index || e.hi - e.lo <= 450) return { name: tierOf(e.rating).name, between: false };
+  return { name: `${a.name} až ${b.name}`, between: true };
 }
 
 /** odznak úrovně (design/ilustrace/uroven-1..6.png) podle pořadí v TIERS */
@@ -227,8 +319,8 @@ export interface Snapshot {
   /** rating z partií; u záznamů z doby, kdy se do něj počítaly i partie s trenérem, chybí (lib/gameRatingFix) */
   gr?: number;
   sk: Partial<Record<SkillId, number>>;
-  /** 1 = záznam už počítá rating z partií jen naostro */
-  b?: 1;
+  /** 1 = záznam už počítá rating z partií jen naostro; 2 = odhad `r` je navíc na stupnici Lichess rapid (0.26) */
+  b?: 1 | 2;
   /** kolik úloh a započítaných partií za ratingy tehdy stálo (bez nich jsou to jen výchozí hodnoty) */
   pn?: number;
   gn?: number;

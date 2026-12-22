@@ -16,6 +16,93 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.27',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Měřená partie',
+        text: 'Do úrovně se teď počítá jen měřená partie: naostro, barvu losuje aplikace, hraje se na čas a soupeře navrhuje aplikace podle tvé síly (můžeš o úroveň níž nebo výš). Kdyby sis podmínky vybíral sám, číslo by měřilo hlavně ten výběr. V okně nové partie ji najdeš pod „Naostro“.',
+        href: '#/hra?rezim=naostro',
+      },
+      {
+        title: 'Tréninková partie naostro',
+        text: 'Chceš hrát bez rad, ale za bílé, bez hodin nebo proti silnějšímu soupeři? Vyber „Tréninková“. Rozbor po partii dostaneš stejný, jen se nepočítá do úrovně.',
+      },
+      {
+        title: 'Krátká prohra se počítá',
+        text: 'Měřená partie platí od tvého druhého tahu – vzdání nebo opuštění partie je od té chvíle prohra. Dřív se partie do deseti tahů nepočítala vůbec, takže se prohra dala zahodit a výhra ne.',
+      },
+      {
+        title: 'Měřená partie v plánu',
+        text: 'Dnešní trénink zařadí měřenou partii, když jsi žádnou tři dny nehrál. Jinak zůstává partie s trenérem.',
+      },
+    ],
+  },
+  {
+    version: '0.26',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Úroveň jako rozsah, ne jedno číslo',
+        text: 'Profil teď ukazuje odhad síly jako rozsah, třeba 990–1450, na stupnici Lichess (rapid). Jedno číslo tvrdilo víc, než aplikace ví. Rozsah se zužuje s každou partií naostro a úlohou naslepo. Dokud nemáš test, tři partie naostro nebo deset úloh, aplikace úroveň netvrdí vůbec.',
+        href: '#/profil',
+      },
+      {
+        title: 'Jak se to počítá',
+        text: 'Nová stránka vysvětlí, z čeho odhad je, jakou má který zdroj nejistotu a co se do něj nepočítá. Najdeš ji v profilu pod odhadem síly.',
+        href: '#/profil/vypocet',
+      },
+      {
+        title: 'Zlepšení jen tehdy, když je skutečné',
+        text: 'U odhadu síly profil hlásí zlepšení nebo pokles, až když je změna větší než běžné kolísání. Když se partie a úlohy výrazně rozcházejí, řekne ti to místo tichého průměru. Čísla v grafu vývoje se přepočítala na novou stupnici, takže na sebe navazují.',
+      },
+    ],
+  },
+  {
+    version: '0.25',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rating úloh měří, co vyřešíš sám',
+        text: 'V hodnocené úloze se nápověda, ukázané řešení i přeskočení počítají jako nevyřešená – stejně jako na Lichess. Dřív šlo těžkou úlohu přeskočit nebo si nechat poradit bez následků, a rating pak vycházel vyšší, než odpovídá skutečnosti. Aplikace se před tím vždy zeptá.',
+        href: '#/ulohy',
+      },
+      {
+        title: 'Úlohy na zvolené téma jsou bez hodnocení',
+        text: 'Když víš předem, že hledáš vidličku nebo mat prvním tahem, je úloha lehčí, než říká její rating. Proto se rating mění jen v mixu a v taktice dne; úlohy na téma jsou trénink. U každé úlohy vidíš, jestli je hodnocená.',
+      },
+      {
+        title: 'Procvičování bez hodnocení',
+        text: 'Pod úlohou je nový přepínač „Procvičování bez hodnocení“: rating se nemění a nápověda i přeskočení nic nestojí.',
+        href: '#/ulohy',
+      },
+      {
+        title: 'Úloha v plánu se počítá, až v ní táhneš',
+        text: 'Krok dnešního tréninku „N úloh“ už nejde splnit samým ťukáním na „Ukaž řešení“ – úloha se započítá, až v ní zahraješ tah.',
+      },
+    ],
+  },
+  {
+    version: '0.24',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rating se počítá ze záznamu výkonů',
+        text: 'Každá partie naostro a každá úloha vyřešená (nebo zkažená) napoprvé se teď ukládá jako řádek záznamu: kdy, proti komu, jak dopadla. Rating z partií i rating úloh se z něj přepočítávají. Na číslech se tím dnes nic nemění – dosavadní rating je výchozím bodem.',
+        href: '#/pokrok',
+      },
+      {
+        title: 'Dvě zařízení, jeden rating',
+        text: 'Když hraješ na telefonu i na tabletu, synchronizace oba záznamy spojí a započítají se výsledky z obou. Dřív platil rating jen z jednoho zařízení a výsledky z druhého se z něj ztrácely. Aby to fungovalo, aktualizuj aplikaci na všech zařízeních.',
+      },
+      {
+        title: 'Bilance partií naostro',
+        text: 'V Mém pokroku je u ratingu z partií nově vidět, kolik partií naostro jsi vyhrál, remizoval a prohrál.',
+        href: '#/pokrok',
+      },
+    ],
+  },
+  {
     version: '0.23',
     date: 'prosinec 2026',
     items: [

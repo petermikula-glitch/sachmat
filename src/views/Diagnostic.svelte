@@ -9,7 +9,8 @@
   import { cycle, proposeCycle, beginProposedCycle, closeCycleWithTest } from '../lib/teacher.svelte';
   import { addDiagnosis, diagHistoryOf, compareDiagnoses, daysSinceDiagnosis, RETEST_DAYS, drawDiagnostic, diagUsedOf, markDiagnosticUsed, DIAG_EVALS, DIAG_MINUTES } from '../lib/courseutil';
   import MiniChart from '../components/MiniChart.svelte';
-  import { stats, saveStats, today } from '../lib/store.svelte';
+  import { stats, today } from '../lib/store.svelte';
+  import { setRatedStart } from '../lib/ratedLog.svelte';
   import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
   /** `index` = pořadí pozice v sadě (podle něj se pozná, že už v testu byla) */
@@ -130,8 +131,7 @@
     cycleStarted = false;
     // nováček bez historie úloh: rating úloh nastavíme podle diagnostiky
     if (stats.puzzlesSolved + stats.puzzlesFailed < 30) {
-      stats.puzzleRating = d.rating;
-      saveStats();
+      setRatedStart('puzzle', d.rating);
     }
     items = [];
   }

@@ -6,6 +6,7 @@ import { ApiError, identity, register } from './online';
 import { safeRoute } from './saferoute';
 import { mergeSyncedArchive } from './archivesync';
 import { mergeReplays } from './replay';
+import { mergeLogs, parseLog } from './ratedLog';
 import { mergeGate, type GateState } from './tilt';
 import { mergeResults as mergeMasterPlans } from './masterPlanResults';
 import { mergeDefend } from './defend';
@@ -474,6 +475,12 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
         merged.gameRatingBasis = 'naostro';
       }
       return merged;
+    }
+    case 'sachmat.ratedLog': {
+      // záznam měřených výkonů: sjednocení řádků; rating se z něj přepočítá při startu (ratedLog.svelte)
+      const la = parseLog(a);
+      const lb = parseLog(b);
+      return la && lb ? (mergeLogs(la, lb) as unknown as Json) : ((lb ?? la ?? undefined) as unknown as Json);
     }
     case 'sachmat.course':
       return mergeCourse(a, b);

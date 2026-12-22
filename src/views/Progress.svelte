@@ -3,6 +3,8 @@
   import { plural, dny } from '../lib/plural';
   import Icon from '../components/Icon.svelte';
   import { stats, today, streak } from '../lib/store.svelte';
+  import { rated } from '../lib/ratedLog.svelte';
+  import { gameTally } from '../lib/ratedLog';
   import { history, themeStats, drill, mistakes, endgameProgress, addDays, kindLog, kindTotals } from '../lib/training.svelte';
   import { KIND_INFO, type MistakeKind } from '../lib/coach';
   import KindIcon from '../components/KindIcon.svelte';
@@ -46,6 +48,8 @@
   }
   const last10 = $derived(history.slice(-10));
   const prev10 = $derived(history.slice(-20, -10));
+  /** bilance partií naostro ze záznamu měřených výkonů (starší partie v něm jednotlivě nejsou) */
+  const tally = $derived(gameTally(rated.log));
   const acc = $derived(avg(last10.map((h) => h.accuracy)));
   const accPrev = $derived(avg(prev10.map((h) => h.accuracy)));
   const blund = $derived(avg(last10.map((h) => h.blunders)));
@@ -164,6 +168,9 @@
         <span class="muted small">Rating z partií naostro</span>
         <strong>{stats.ratedGames ? stats.gameRating : '–'}</strong>
         <span class="small muted">{stats.ratedGames ? `započítáno partií: ${stats.ratedGames}` : 'zatím žádná partie naostro'}</span>
+        {#if tally.w + tally.d + tally.l > 0}
+          <span class="small muted" data-testid="rated-tally">výhry {tally.w} · remízy {tally.d} · prohry {tally.l}{rated.log.gb.n > 0 ? ' (od verze 0.24)' : ''}</span>
+        {/if}
       </div>
     </div>
   {:else}

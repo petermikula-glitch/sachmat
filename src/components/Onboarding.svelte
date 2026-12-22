@@ -1,7 +1,8 @@
 <script lang="ts">
   // Úvodní průvodce při prvním spuštění: co aplikace umí a jak silně hraješ.
   import Icon, { type IconName } from './Icon.svelte';
-  import { settings, saveSettings, stats, saveStats, go } from '../lib/store.svelte';
+  import { settings, saveSettings, stats, go } from '../lib/store.svelte';
+  import { setRatedStart } from '../lib/ratedLog.svelte';
   import { modal } from '../lib/modal';
   import { ONBOARD_LEVELS, onboardRatings } from '../lib/onboarding';
   import LoginPanel from './account/LoginPanel.svelte';
@@ -47,9 +48,8 @@
       settings.level = l.level;
       // odhady jen tam, kde ještě nejsou data (partie / úlohy); úroveň „Učím se“ sníží i obtížnost úloh
       const r = onboardRatings(l, stats);
-      if (r.gameRating !== undefined) stats.gameRating = r.gameRating;
-      if (r.puzzleRating !== undefined) stats.puzzleRating = r.puzzleRating;
-      if (r.gameRating !== undefined || r.puzzleRating !== undefined) saveStats();
+      if (r.gameRating !== undefined) setRatedStart('game', r.gameRating, true);
+      if (r.puzzleRating !== undefined) setRatedStart('puzzle', r.puzzleRating, true);
     }
     settings.onboarded = true;
     saveSettings();

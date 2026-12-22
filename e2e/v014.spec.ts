@@ -72,6 +72,7 @@ test('po dvou prohrách poradí přestávku; partie ukládá čas nad každým t
   await open(page, 'hra');
   await expect(page.locator('.tired')).toContainText('Dvě prohry za sebou');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();
+  await page.locator('label', { hasText: 'Tréninková' }).click();
   await page.locator('.seg label', { hasText: 'Bílé' }).click();
   await page.getByRole('button', { name: 'Začít' }).click();
   await boardReady(page);

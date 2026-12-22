@@ -118,9 +118,9 @@ ve složce `test-results/`; chyby funkce (`console.error`) vypisuje Playwright s
 ```ts
 import { test, expect, seed, open } from './helpers';
 
-test('profil ukazuje aktuální úroveň', async ({ page }) => {
+test('profil bez dat úroveň netvrdí', async ({ page }) => {
   await seed(page);
   await open(page, 'profil');
-  await expect(page.locator('main')).toContainText('Aktuální úroveň');
+  await expect(page.locator('main')).toContainText('Úroveň zatím neznám');
 });
 ```

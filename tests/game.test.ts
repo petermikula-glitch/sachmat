@@ -131,11 +131,19 @@ describe('konec partie', () => {
     expect(gameOverResult(new Chess('7k/8/6K1/8/8/8/8/8 w - - 0 1'), 'w')?.result).toBe('Remíza – nedostatek materiálu.');
     expect(gameOverResult(new Chess('7k/8/6K1/8/8/8/8/R7 w - - 100 80'), 'w')?.result).toBe('Remíza – 50 tahů bez braní a tahu pěšcem.');
   });
-  it('do odhadu ratingu se počítají jen partie od začátku s aspoň 10 tahy', () => {
+  it('do ratingu se počítá jen měřená partie naostro od výchozí pozice, od druhého tahu hráče', () => {
     const moves = (n: number) => Array.from({ length: n }, () => 'e2e4');
-    expect(isRated({ startFen: START, moves: moves(20) })).toBe(true);
-    expect(isRated({ startFen: START, moves: moves(19) })).toBe(false);
-    expect(isRated({ startFen: BLACK_START, moves: moves(40) })).toBe(false);
+    const real = { startFen: START, myColor: 'w' as const, mode: 'real' as const };
+    // od druhého tahu hráče (bílý po 3 půltazích, černý po 4)
+    expect(isRated({ ...real, moves: moves(3) })).toBe(true);
+    expect(isRated({ ...real, moves: moves(2) })).toBe(false);
+    expect(isRated({ ...real, myColor: 'b', moves: moves(3) })).toBe(false);
+    expect(isRated({ ...real, myColor: 'b', moves: moves(4) })).toBe(true);
+    // jen měřená partie naostro od výchozí pozice
+    expect(isRated({ ...real, measured: true, moves: moves(40) })).toBe(true);
+    expect(isRated({ ...real, measured: false, moves: moves(40) })).toBe(false);
+    expect(isRated({ ...real, mode: 'coach', moves: moves(40) })).toBe(false);
+    expect(isRated({ ...real, startFen: BLACK_START, moves: moves(40) })).toBe(false);
   });
   it('změna odhadu ratingu: prvních deset partií rychleji, pak pomaleji', () => {
     expect(ratingDelta(1000, 1100, 'loss', 1)).toBe(-22);

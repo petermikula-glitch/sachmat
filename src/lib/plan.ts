@@ -366,6 +366,16 @@ export interface PlanInput {
   date?: string;
   /** propočet ve cvičeních (Zapiš variantu, Varianta naráz) */
   calc?: { rate: number; n: number };
+  /** měřené partie: dní od poslední (null = žádná v záznamu) a kolik partií hráč celkem odehrál */
+  rated?: { daysSince: number | null; games: number };
+}
+
+/** po kolika dnech bez měřené partie ji plán zařadí místo partie s trenérem */
+export const MEASURED_EVERY_DAYS = 3;
+/** Je čas na měřenou partii? Nováček si nejdřív zahraje aspoň dvě partie s trenérem. */
+export function measuredDue(r: PlanInput['rated']): boolean {
+  if (!r) return false;
+  return r.daysSince === null ? r.games >= 2 : r.daysSince >= MEASURED_EVERY_DAYS;
 }
 
 export interface PlanStep {
@@ -830,7 +840,19 @@ export function dailyPlan(p: PlanInput): DailyPlan {
             goal: 1,
             pillar: 'partie',
           }
-        : {
+        : measuredDue(p.rated)
+          ? {
+              id: 'partie',
+              ex: 'partie',
+              label: 'Měřená partie naostro',
+              why: 'Jednou až dvakrát týdně bez pomoci – podle měřených partií se počítá tvoje úroveň.',
+              minutes: G,
+              href: '#/hra?rezim=naostro',
+              done: Math.min(1, p.today.games),
+              goal: 1,
+              pillar: 'partie',
+            }
+          : {
             id: 'partie',
             ex: 'partie',
             label: 'Partie s trenérem',

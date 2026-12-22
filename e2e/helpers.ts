@@ -351,6 +351,13 @@ export async function solveByReveal(page: Page, opts: { reveal: Locator; done: L
       arrow = await greenArrow();
     }
     if (!arrow) continue; // první ťuknutí se jen zeptalo „Opravdu?“
+    // ťuknutí na tlačítko pod šachovnicí mohlo stránku posunout tak, že horní řady šachovnice nejsou vidět
+    // (nebo je kryje přilepená lišta dnešního tréninku) – šachovnici posuneme pod lištu
+    await page.evaluate(() => {
+      const top = document.querySelector('cg-board')!.getBoundingClientRect().top;
+      if (top < 90) window.scrollBy(0, top - 90);
+      return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
     await clickMove(page, arrow.orig, arrow.dest!);
     // po správném tahu šipka zmizí…
     await expect.poll(async () => !(await greenArrow()), { timeout: 3000 }).toBe(true).catch(() => {});

@@ -44,22 +44,33 @@ export interface OldSnapshot {
   gr?: number;
   pn?: number;
   gn?: number;
-  b?: 1;
+  b?: 1 | 2;
 }
 
 /**
- * Záznamy profilu bez značky `b` přepočte na odhad bez partií (úlohy + vstupní test) a vypustí z nich
- * rating z partií. Vrací, jestli se něco změnilo. Mění předaný objekt.
+ * Starší týdenní záznamy přepočte na dnešní odhad síly (stupnice Lichess rapid, 0.26), aby graf vývoje neukázal
+ * schod v týdnu, kdy se změnil výpočet. Záznamy bez značky `b` (z doby, kdy se do ratingu z partií počítaly
+ * i partie s trenérem) se počítají bez partií a rating z partií se z nich vypustí. Vrací, jestli se něco
+ * změnilo. Mění předaný objekt.
  */
 export function rebaseSnapshots(log: Record<string, OldSnapshot>, diagnosisRating: number | undefined): boolean {
   let changed = false;
   for (const snap of Object.values(log)) {
-    if (!snap || typeof snap !== 'object' || snap.b === 1) continue;
-    const est = estimateRating({ puzzleRating: snap.pr, puzzlesDone: snap.pn ?? 0, gameRating: snap.gr ?? snap.pr, ratedGames: 0, diagnosisRating });
+    if (!snap || typeof snap !== 'object' || snap.b === 2) continue;
+    const old = snap.b !== 1;
+    const est = estimateRating({
+      puzzleRating: snap.pr,
+      puzzlesDone: snap.pn ?? 0,
+      gameRating: old ? snap.pr : (snap.gr ?? snap.pr),
+      ratedGames: old ? 0 : (snap.gn ?? 0),
+      diagnosisRating,
+    });
     if (est.confidence > 0) snap.r = est.rating;
-    delete snap.gr;
-    snap.gn = 0;
-    snap.b = 1;
+    if (old) {
+      delete snap.gr;
+      snap.gn = 0;
+    }
+    snap.b = 2;
     changed = true;
   }
   return changed;
