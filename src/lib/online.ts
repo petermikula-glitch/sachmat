@@ -1,4 +1,5 @@
 // Klient pro online partie (volá Netlify Function /api/*).
+import type { SharedReview } from './sharedReview';
 import { isThematic, thematicOf } from '../content/thematic';
 import { setBadgePart } from './badge';
 import { noteResponse } from './signedOut';
@@ -99,6 +100,8 @@ export interface OnlineGame {
   counted?: boolean | null;
   /** přátelská partie: do vzájemného skóre ano, rating nemění */
   friendly?: boolean;
+  /** shrnutí rozboru obou hráčů (každý posílá své); null u nedohrané partie */
+  shared?: { w: unknown; b: unknown } | null;
   rated?: boolean | null;
   /** kolik hodnocených partií už dnes tahle dvojice dohrála, a denní limit */
   ratedToday?: number | null;
@@ -332,6 +335,7 @@ export const api = {
   /** zruší partii, která ještě nezačala (oba hráči nemají odehraný první tah) – bez výsledku */
   abort: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/abort`, { method: 'POST' }),
   /** nabídne odvetu: vrátí partii, která čeká, až ji soupeř přijme (join) nebo odmítne (cancel) */
+  shareReview: (id: string, review: SharedReview) => call<OnlineGame>(`games/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(review) }),
   rematch: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/rematch`, { method: 'POST' }),
   analysis: (id: string, ply: number, shapes: SharedAnalysis['shapes']) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/analysis`, { method: 'POST', body: JSON.stringify({ ply, shapes }) }),

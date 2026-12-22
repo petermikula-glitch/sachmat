@@ -25,7 +25,7 @@ Po každé sloučené verzi ho aktualizuj.
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
 | 4 | První kroky pro nováčky (stupeň 0) | verze 0.46–0.50; zbytky níže |
-| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | **rozpracováno**: části 1–5 ve verzích 0.51 a 0.53–0.55; zbývá společný rozbor s klíčovými momenty (6) a zbytky bodu 4 |
+| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | verze 0.51 a 0.53–0.56; zbytky u bodů 4 a 6 níže |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
 
 ## Etapa 5 – navržené rozdělení na verze
@@ -37,7 +37,7 @@ Podklady: `docs/audit-2026-12/online.md` (nálezy A1–A15, B1–B10, tabulka pr
 3. ✅ (0.53) **Server: tah se ukládá proti stavu partie, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
 4. ✅ částečně (0.55) **Hodnocená / přátelská partie, ztlumení, limity nabídek** (A6, B1). Nehotové: seznam blokovaných hráčů, jedno přejmenování denně, oddělené ratingy pro partie na hodiny a bez spěchu (B4), ztlumení je jen na zařízení (nesynchronizuje se).
 5. ✅ (0.54) **Tematická partie z pozice** s výměnou barev (D1): `src/content/thematic.ts`, jen pro jednu partii (ne zápas ani turnaj).
-6. **Společný rozbor po partii** s klíčovými momenty obou hráčů (D2, B9).
+6. ✅ částečně (0.56) **Společné shrnutí po partii**: přesnost a klíčové momenty obou hráčů (D2, B9). Nehotové: časy na tah uložené na serveru a graf času, varianty mimo partii ve společném rozboru, rozbor pro diváky.
 
 Body 2–6 mění serverovou funkci a databázi, které se nasazují sloučením do `main`. Dělat je, až je půjde vyzkoušet v náhledu na dvou zařízeních; proto je tahle větev neobsahuje.
 

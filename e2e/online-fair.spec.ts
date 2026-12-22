@@ -239,3 +239,25 @@ test('přátelská partie: oba vidí, že rating nemění; reakce soupeře jdou 
   await anna.waitForTimeout(2500);
   await expect(anna.locator('.bubble')).toHaveCount(0);
 });
+
+test('společné shrnutí: po rozboru vidí oba přesnost a klíčové momenty obou stran', async ({ page: anna, newDevice }) => {
+  test.slow();
+  const { bara } = await two(anna, newDevice);
+  const id: string = (await quickGame(anna, bara, FOOLS_MATE)).id;
+  for (const page of [anna, bara]) await open(page, `online/${id}`);
+  for (const page of [anna, bara]) {
+    const card = page.getByTestId('shared-review');
+    await expect(card).toBeVisible({ timeout: 90_000 });
+    // oba řádky mají přesnost v procentech, jakmile rozbor doběhne na obou zařízeních
+    await expect(card.locator('tbody tr')).toHaveCount(2);
+    await expect(card.locator('tr[data-side="me"] td').first()).toHaveText(/^\d+ %$/, { timeout: 90_000 });
+    await expect(card.locator('tr[data-side="opp"] td').first()).toHaveText(/^\d+ %$/, { timeout: 90_000 });
+  }
+  // bílý dostal mat ve dvou tazích – jeho chyba je mezi klíčovými momenty a ťuknutí ukáže pozici
+  const first = anna.getByTestId('shared-review').locator('li button').first();
+  await expect(first).toHaveText(/^\d+\. /);
+  await first.click();
+  const [row] = await serverSql<{ review_w: string; review_b: string }>(anna, 'SELECT review_w, review_b FROM games WHERE id = $1', [id]);
+  expect(JSON.parse(row.review_w).moments.length).toBeGreaterThan(0);
+  expect(JSON.parse(row.review_b)).toMatchObject({ blunders: 0 });
+});
