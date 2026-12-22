@@ -161,6 +161,14 @@ export const HELP_LEVELS: HelpLevel[] = [
 ];
 export const MAX_HELP = HELP_LEVELS.length - 1;
 
+/** od jakého odhadu síly (Lichess rapid) je výchozí „menší pomoc“ */
+export const ADVANCED_STRENGTH = 1500;
+export const ADVANCED_HELP = 2;
+/** Úroveň pomoci, na kterou se má pokročilému hráči výchozí pomoc snížit; null = nic neměnit. */
+export function advancedDefault(strength: number | null, level: number): number | null {
+  return strength !== null && strength >= ADVANCED_STRENGTH && level < ADVANCED_HELP ? ADVANCED_HELP : null;
+}
+
 /** Úroveň pomoci podle nastavení (nejbližší). */
 export function helpLevelOf(s: HelpSettings): number {
   let best = 1;

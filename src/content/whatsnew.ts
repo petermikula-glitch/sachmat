@@ -16,6 +16,27 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.40',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Tišší trenér pro pokročilé',
+        text: 'Když aplikace odhadne tvou sílu na 1500 a víc, jednou ti sama nastaví „menší pomoc“: Strážce hlídá jen hrubé chyby a trenér se neptá na každou hrozbu. Dá ti o tom vědět na úvodní obrazovce.',
+        href: '#/',
+      },
+      {
+        title: 'Dá se to vrátit',
+        text: 'U upozornění je „Vrátit zpět“ a míru pomoci změníš kdykoli v Nastavení. Podruhé už ti ji aplikace podle síly sama nezmění – dál rozhodují jen výsledky tvých partií s trenérem.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Kurz má stupně, úroveň máš ty',
+        text: 'Slovo „úroveň“ znamenalo tři věci: tebe, soupeře a část kurzu. V kurzu se teď říká „Stupeň 1–3“.',
+        href: '#/kurz',
+      },
+    ],
+  },
+  {
     version: '0.39',
     date: 'prosinec 2026',
     items: [

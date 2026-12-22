@@ -269,3 +269,16 @@ describe('v0.11: klíčové momenty a týdenní slepé místo', () => {
     }
   });
 });
+
+import { advancedDefault as advDef, ADVANCED_HELP as ADV } from '../src/lib/teacher';
+describe('výchozí míra pomoci pro pokročilé', () => {
+  it('od síly 1500 menší pomoc; slabšímu, neznámé síle a tomu, kdo už má pomoci míň, se nic nemění', () => {
+    expect(advDef(1500, 1)).toBe(ADV);
+    expect(advDef(1800, 0)).toBe(ADV);
+    expect(advDef(1490, 1)).toBeNull();
+    expect(advDef(null, 1)).toBeNull();
+    expect(advDef(1800, 2)).toBeNull();
+    expect(advDef(1800, 3)).toBeNull();
+  });
+});
+

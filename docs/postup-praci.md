@@ -23,7 +23,7 @@ Po každé sloučené verzi ho aktualizuj.
 |---|---|---|
 | 1 | Rychlé opravy | verze 0.23 |
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
-| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–3 a 8 ve verzích 0.35–0.39 |
+| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–3, 8 a kus 5 a 9 ve verzích 0.35–0.40 |
 | 4 | První kroky pro nováčky (stupeň 0) | čeká |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
@@ -36,11 +36,11 @@ Podklady: `docs/hloubkova-kontrola-2026-12.md` (etapa 3), `docs/audit-2026-12/ux
 2. ✅ (0.36) **Hrát bez okna se sedmi volbami**: volba režimu, shrnutí výchozích voleb a „Upravit volby“. `ux.md` 1.4. (Okno zůstalo oknem – po příchodu na Hrát bez rozehrané partie se pořád otevře samo.)
 3. ✅ částečně (0.37) **Trénink jako cesta, ne katalog**: jedno doporučení na obrazovku, Moje partie pod Hrát, profil a pokrok pod Já. Nehotové z `ux.md` 1.1 a §9.2: řádky dovedností místo dlaždic, „Všechna cvičení“ na jedné stránce, přejmenování žargonu („Varianta naráz“, „Je tu vůbec něco?“, „Najdi plán“ × „Nejlepší plán“), přesun Zásad a Typických pozic pod Já a Přidat partii / Editoru pod Hrát.
 4. **Já**: sloučit Profil a Můj pokrok (překrývají se), sem i zbytek přestavby dovedností (F1.4).
-5. **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je; „Úroveň“ jen pro hráče, kurz má „Stupeň“. `ux.md` 1.5, `content.md`.
+5. **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je (`content.md`). Hotové z toho ve verzi 0.40: kurz říká „Stupeň“, „Úroveň“ zůstává hráči a soupeřům (`ux.md` 1.5).
 6. **Testy lekcí** z toho, co lekce učí; postup po dvou úspěších v různé dny.
 7. **Jedna fronta opakování** pro vše naučené.
 8. ✅ (0.38, 0.39) **Tři šablony plánu podle úrovně** (`planTemplate`) a krok „hodnocené úlohy (mix)“ (`ratedMixDue`). Nehotové z F7.2: otázka „Na čem chceš pracovat?“ v úvodním průvodci; šablona se hráči nikde neukazuje; pásmo pod 800 (pravidla, vidění šachovnice) patří k etapě 4.
-9. **Tišší trenér pro pokročilé**, jedna výsledková karta po partii.
+9. ✅ částečně (0.40) **Tišší trenér pro pokročilé**: výchozí „menší pomoc“ od síly 1500 (`advancedDefault`). Nehotové: méně vyskakovacích karet za dobré tahy a přísloví v zahájení na menší pomoci (`ux.md` 9.5), jedna výsledková karta po partii.
 
 ## Etapa 2 – navržené rozdělení na verze
 

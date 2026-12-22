@@ -21,6 +21,9 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.40** (etapa 3 – tišší trenér, stupně kurzu):
+  - **`advancedDefault`** (`src/lib/teacher.ts`), `evaluateHelp(strength)` (`teacher.svelte.ts`): při odhadu síly od 1500 se míra pomoci jednou sníží na „Menší pomoc“ (`help.byStrength`), s upozorněním a „Vrátit zpět“.
+  - **Texty**: část kurzu je „Stupeň“ (`Course.svelte`, `Diagnostic.svelte`); „Úroveň“ zůstává hráči a soupeřům.
 - **Novinky ve verzi 0.39** (etapa 3 – šablony plánu podle úrovně):
   - **`planTemplate`**, `TEMPLATE_WEIGHTS`, `TEMPLATE_SKIP` (`src/lib/plan.ts`): tři šablony podle odhadu síly (`PlanInput.strength`, z `estimateRating`): základy pod 1000, střední 1000–1500 (i bez známé síly – dosavadní váhy), pokročilý od 1500. Šablona dává výchozí váhy pilířů (`needsProfile`) a v základech vynechává cvičení na dlouhý propočet a strategii.
 - **Novinky ve verzi 0.38** (etapa 3 – krok plánu „hodnocené úlohy“):

@@ -1,4 +1,5 @@
 // Úložiště učitele: moje zásady, míra pomoci a měsíční plán (logika je v ./teacher).
+import { advancedDefault, ADVANCED_HELP } from './teacher';
 import { persist, settings, saveSettings, today } from './store.svelte';
 import { history, kindTotals, kindDays, themeDays } from './training.svelte';
 import { hasPlayedDate } from './played';
@@ -58,7 +59,10 @@ export interface HelpState {
   /** čas poslední změny (ms): počítají se jen partie dohrané po něm */
   sinceAt?: number;
   /** poslední změna, kterou hráč ještě neviděl */
-  notice: { date: string; from: number; to: number; kind: 'down' | 'up' | 'real' } | null;
+  /** `why: 'strength'` = pomoc ubraná podle odhadu síly (ne podle posledních partií) */
+  notice: { date: string; from: number; to: number; kind: 'down' | 'up' | 'real'; why?: 'strength' } | null;
+  /** výchozí pomoc už se jednou nastavila podle síly hráče – podruhé se to nedělá (hráč si ji mohl vrátit) */
+  byStrength?: boolean;
   /** čas poslední změny (ISO) – synchronizace bere novější */
   at?: string;
 }
@@ -105,8 +109,18 @@ export function setHelpAuto(on: boolean) {
  * (a dá vědět, s možností vrátit); když se hrubé chyby hromadí, navrhne pomoc vrátit (nemění sám).
  * Volá se při otevření úvodní obrazovky.
  */
-export function evaluateHelp(): void {
+export function evaluateHelp(strength: number | null = null): void {
   if (!help.auto) return;
+  // pokročilý hráč (odhad síly od 1500) nepotřebuje, aby se ho trenér ptal na každou hrozbu: jednou mu pomoc
+  // snížíme na „menší“ a dáme vědět, s možností vrátit. Dál už rozhodují jen výsledky partií.
+  if (!help.byStrength && advancedDefault(strength, currentHelpLevel()) !== null) {
+    const from = currentHelpLevel();
+    setHelpLevel(ADVANCED_HELP, 'auto');
+    help.byStrength = true;
+    help.notice = { date: today(), from, to: ADVANCED_HELP, kind: 'down', why: 'strength' };
+    saveHelp();
+    return;
+  }
   // poprvé (po aktualizaci): počítají se až partie odehrané od teď, nastavení se hned nemění
   if (!help.since && !help.sinceAt) {
     resetHelpWindow();

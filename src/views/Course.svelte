@@ -290,18 +290,18 @@
   <section class="narrow">
     <h1>Kurz: od pozornosti ke strategii</h1>
     <p>
-      {LESSONS.length} lekcí ve {LEVELS.length} úrovních. Každá lekce má výklad s příkladem, procvičování a krátký test – až ho
+      {LESSONS.length} lekcí ve {LEVELS.length} stupních. Každá lekce má výklad s příkladem, procvičování a krátký test – až ho
       splníš, otevře se další lekce. Denní plán vždy navrhne lekci, na které právě jsi.
     </p>
-    <p class="muted small">Čísla u úrovní jsou odhad síly ze vstupního testu, ne turnajový rating.</p>
+    <p class="muted small">Čísla u stupňů jsou odhad síly ze vstupního testu, ne turnajový rating.</p>
     {#if !course.diagnosis}
       <a class="card cta" href="#/kurz/test">
         <span class="ico"><Icon name="target" size={26} /></span>
-        <span><strong>Začni vstupním testem</strong><br /><span class="muted small">Asi {DIAG_MINUTES} minut. Zjistím, co už umíš, a zařadím tě na správnou úroveň.</span></span>
+        <span><strong>Začni vstupním testem</strong><br /><span class="muted small">Asi {DIAG_MINUTES} minut. Zjistím, co už umíš, a zařadím tě na správný stupeň.</span></span>
       </a>
     {:else}
       <p class="small">
-        Vstupní test: odhad {course.diagnosis.rating}, začínáš na úrovni {course.diagnosis.level}. Splněno {prog.passed} / {prog.total} lekcí.
+        Vstupní test: odhad {course.diagnosis.rating}, začínáš na stupni {course.diagnosis.level}. Splněno {prog.passed} / {prog.total} lekcí.
         <a href="#/kurz/test">Zopakovat test</a>
       </p>
     {/if}
@@ -319,7 +319,7 @@
         <!-- obálka úrovně jen doprovází nadpis (čtečka ji přeskočí) -->
         <span class="lv-art"><Illustration name={`kurz-${lv.level}`} size={72} decorative /></span>
         <span class="lv-txt">
-          <h2 class="sec">Úroveň {lv.level}: {lv.title}</h2>
+          <h2 class="sec">Stupeň {lv.level}: {lv.title}</h2>
           <span class="muted small">{passedIn} / {inLevel.length} splněno · pro hráče se silou {lv.rating[0]}–{lv.rating[1]}</span>
         </span>
       </summary>
@@ -408,7 +408,7 @@
 {:else}
   <a class="back" href="#/kurz">← Kurz</a>
   <article class="lesson">
-    <p class="muted small">Úroveň {lesson.level} · lekce {lessonIdx + 1} / {LESSONS.length}</p>
+    <p class="muted small">Stupeň {lesson.level} · lekce {lessonIdx + 1} / {LESSONS.length}</p>
     <h1>{lesson.title}</h1>
     <p class="goal"><strong>Cíl:</strong> {lesson.goal}</p>
 

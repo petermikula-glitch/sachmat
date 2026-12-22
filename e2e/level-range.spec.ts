@@ -55,3 +55,23 @@ test('bez dat: žádné číslo ani název úrovně, jen výzva k testu', async 
   await open(page);
   await expect(page.locator('a.lvl')).toContainText('Zjisti svou úroveň');
 });
+
+test('pokročilému hráči se jednou ubere pomoc trenéra, s možností vrátit', async ({ page }) => {
+  // rating úloh 2000 z 300 úloh → odhad síly kolem 1700
+  await seed(page, {
+    'sachmat.settings': { onboarded: true, guard: 'blunder', threatPrompt: true, evalBar: false },
+    'sachmat.stats': { puzzleRating: 2000, puzzlesSolved: 200, puzzlesFailed: 100, gameRatingBasis: 'naostro' },
+  });
+  await open(page);
+  const notice = page.locator('.help-notice');
+  await expect(notice).toContainText('Ubral jsem ti pomoc: menší pomoc');
+  await expect(notice).toContainText('Podle odhadu síly (kolem 1700)');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sachmat.settings')!).threatPrompt)).toBe(false);
+  // vrácení platí – podruhé už aplikace pomoc podle síly nemění
+  await notice.getByRole('button', { name: 'Vrátit zpět' }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await expect(page.locator('.help-notice')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sachmat.settings')!).threatPrompt)).toBe(true);
+});

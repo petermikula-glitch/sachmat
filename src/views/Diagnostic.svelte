@@ -237,7 +237,7 @@
           <h2>Odhad tvé síly: {result.rating}</h2>
         {/if}
         <p>
-          Doporučuji začít na úrovni <strong>{result.level}{levelInfo ? ` – ${levelInfo.title}` : ''}</strong>. Lekce
+          Doporučuji začít na stupni <strong>{result.level}{levelInfo ? ` – ${levelInfo.title}` : ''}</strong>. Lekce
           před ní jsou otevřené pro případ, že si chceš něco zopakovat.
         </p>
         <ul class="areas">
@@ -331,7 +331,7 @@
       </p>
       {#if course.diagnosis}
         <p class="small">
-          Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, úroveň {course.diagnosis.level}.
+          Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, stupeň kurzu {course.diagnosis.level}.
           {#if since !== null && since >= RETEST_DAYS}
             <strong>{plural(Math.floor(since / 7), 'Uplynul', 'Uplynuly', 'Uplynulo')} {count(Math.floor(since / 7), 'týden', 'týdny', 'týdnů')} – je čas na kontrolní test,</strong> ať vidíš, co se za tu dobu změnilo.
           {:else if since !== null}
