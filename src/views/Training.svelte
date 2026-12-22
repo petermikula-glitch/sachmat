@@ -18,6 +18,7 @@
   import { weakestTheme } from '../lib/plan';
   import { provenWeak } from '../lib/themePerf';
   import { recommendFocus } from '../lib/level';
+  import { currentStage, pathProgress } from '../lib/path';
   import { rated } from '../lib/ratedLog.svelte';
   import { fastShare } from '../lib/tempo';
   import { own } from '../lib/ownEndgames.svelte';
@@ -193,6 +194,17 @@
     return focus?.href.startsWith('#/ulohy') ? 'propocet' : 'pozornost';
   });
 
+  /** stupeň cesty, na kterém hráč pracuje */
+  const pathNow = $derived(
+    currentStage(
+      pathProgress({
+        lessonsPassed: new Set(Object.entries(course.lessons).filter(([, s]) => s.status === 'passed').map(([id]) => id)),
+        chaptersRead: new Set(stats.chaptersRead),
+        endgamesSolved: new Set(Object.entries(endgameProgress).filter(([, e]) => e.solved > 0).map(([id]) => id)),
+      }),
+    ),
+  );
+
   /** rozbor a partie: řádky, ne dlaždice – chodí se sem méně často */
   const LINKS: Tile[] = [
     { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
@@ -211,6 +223,15 @@
     <span class="txt">
       <strong>{nextStep ? `Na řadě: ${nextStep.label}` : 'Dnešní plán je splněný 🎉'}</strong>
       <span class="muted">Dnešní plán: {planDone} z {steps.length} kroků hotovo.</span>
+    </span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
+
+  <a class="card today path-link" href="#/cesta" data-testid="path-link">
+    <span class="ico"><Icon name="map" size={26} /></span>
+    <span class="txt">
+      <strong>Moje cesta: stupeň {pathNow.stage.n} – {pathNow.stage.title}</strong>
+      <span class="muted">Hotovo {pathNow.done} z {pathNow.total}. Lekce, čtení a koncovky po stupních.</span>
     </span>
     <span class="go" aria-hidden="true">→</span>
   </a>

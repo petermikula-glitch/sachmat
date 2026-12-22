@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.44',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Moje cesta',
+        text: 'Nová obrazovka ukazuje čtyři stupně od „Nepřehlížej“ po „Strategii a techniku“. Každý stupeň má své lekce kurzu, kapitoly knížky a koncovky z trenažéru – všechno, co už v aplikaci bylo, jen poskládané za sebou.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Co je hotové a co je na řadě',
+        text: 'U každého stupně vidíš, kolik máš splněno, a nahoře jedno tlačítko „Na řadě“. Stupeň je hotový, když máš všechny jeho lekce a aspoň čtyři pětiny položek.',
+      },
+      {
+        title: 'Stupeň podle síly',
+        text: 'Když odhad tvé síly míří na jiný stupeň, než na kterém pracuješ, cesta ti to řekne. Stupeň 0 pro úplné začátečníky a stupeň 5 pro nejsilnější se připravují.',
+      },
+    ],
+  },
+  {
     version: '0.43',
     date: 'prosinec 2026',
     items: [

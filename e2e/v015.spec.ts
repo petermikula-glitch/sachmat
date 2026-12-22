@@ -17,7 +17,8 @@ test.describe('bez serveru', () => {
     await page.locator('details.rest > summary').first().click();
     await expect(hidden).toBeVisible();
     await expect(page.locator('.links a')).toHaveCount(5);
-    await page.locator('a.today').click();
+    // první karta je krok dnešního plánu, druhá odkaz na cestu
+    await page.locator('a.today').first().click();
     await expect(page.locator('main h1, main h2').first()).toBeVisible();
 
     await open(page);
