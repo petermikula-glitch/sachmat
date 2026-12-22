@@ -95,6 +95,10 @@ Jak se ladily úrovně 5–8: první pokus (Skill 10/13/16/20, hloubka 8/10/12/1
 - **Velikost vlivu mazání hashe v aplikaci.** Ověřené je, že se příkaz posílá před každým tahem soupeře a že rozbor
   trenéra běží dál. O kolik dřív slabý soupeř s trenérem hrál silněji, se v aplikaci neměřilo.
 
+## Navazující měření
+
+Zápasy napříč styly (včetně „Jako člověk“ a Maii) jsou v `docs/kalibrace/README.md`.
+
 ## Další krok
 
 Zápasy každý s každým ve větším počtu partií, i pro styly „Jako člověk“ a Maia, a ukotvení k lidskému ratingu

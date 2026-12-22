@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGame, addPuzzle, emptyLog, gameRatingOf, gameTally, mergeLogs, parseLog, puzzleRatingOf, setRating, GAMES_CAP, PUZZLES_CAP, type RatedGame, type RatedLog, type RatedPuzzle } from '../src/lib/ratedLog';
+import { opponentStrength, OPPONENT_STRENGTH, addGame, addPuzzle, emptyLog, gameRatingOf, gameTally, mergeLogs, parseLog, puzzleRatingOf, setRating, GAMES_CAP, PUZZLES_CAP, type RatedGame, type RatedLog, type RatedPuzzle } from '../src/lib/ratedLog';
 import { ratingDelta } from '../src/lib/game';
 import { mergeValue } from '../src/lib/sync';
 
@@ -11,12 +11,22 @@ const withPuzzles = (log: RatedLog, ...ps: RatedPuzzle[]) => ps.reduce((l, p) =>
 describe('záznam měřených výkonů', () => {
   it('partie mění rating stejně jako dosavadní výpočet (Elo proti úrovni, prvních 10 rychleji)', () => {
     const r = addGame(emptyLog({ r: 1000, n: 0 }), game(10, 'w', 2));
-    expect(r.delta).toBe(ratingDelta(1000, 1100, 'win', 1));
+    expect(r.delta).toBe(ratingDelta(1000, opponentStrength(2, 'engine'), 'win', 1));
     expect(gameRatingOf(r.log)).toEqual({ rating: 1000 + r.delta, rated: 1 });
     // jedenáctá partie už s menším krokem
     const late = addGame(emptyLog({ r: 1000, n: 10 }), game(10, 'w', 2));
-    expect(late.delta).toBe(ratingDelta(1000, 1100, 'win', 11));
+    expect(late.delta).toBe(ratingDelta(1000, opponentStrength(2, 'engine'), 'win', 11));
     expect(gameTally(withGames(emptyLog(), game(1, 'w'), game(2, 'l'), game(3, 'l'), game(4, 'd')))).toEqual({ w: 1, d: 1, l: 2 });
+  });
+
+  it('síla soupeře je změřená zvlášť pro každý styl: stejná úroveň, jiná změna ratingu', () => {
+    for (const st of ['engine', 'human', 'maia'] as const) expect(OPPONENT_STRENGTH[st]).toHaveLength(8);
+    // Maia na úrovni 6 je o stovky bodů slabší než „Počítač“ na úrovni 6 – výhra nad ní dá míň
+    const vs = (st: 'engine' | 'human' | 'maia') => addGame(emptyLog({ r: 1500, n: 20 }), { at: 1, lvl: 5, st, o: 'w', n: 60 }).delta;
+    expect(vs('maia')).toBeLessThan(vs('human'));
+    expect(vs('human')).toBeLessThan(vs('engine'));
+    // „Počítač“ a „Jako člověk“ sílí s úrovní
+    for (const st of ['engine', 'human'] as const) for (let i = 1; i < 8; i++) expect(opponentStrength(i, st)).toBeGreaterThan(opponentStrength(i - 1, st));
   });
 
   it('úloha: prvních 29 hodnocených s krokem 32, potom 20; rating neklesne pod 400', () => {
@@ -80,7 +90,7 @@ describe('záznam měřených výkonů', () => {
     expect(g.games.length).toBeLessThanOrEqual(GAMES_CAP);
     for (let i = 1; i <= GAMES_CAP + 5; i++) {
       full.n++;
-      full.r = Math.max(400, full.r + ratingDelta(full.r, [600, 900, 1100, 1300, 1500, 1800, 2100, 2500][i % 8], i % 3 ? 'win' : 'loss', full.n));
+      full.r = Math.max(400, full.r + ratingDelta(full.r, opponentStrength(i % 8, 'engine'), i % 3 ? 'win' : 'loss', full.n));
     }
     expect(gameRatingOf(g)).toEqual({ rating: full.r, rated: GAMES_CAP + 5 });
     for (let i = 1; i <= PUZZLES_CAP + 3; i++) p = addPuzzle(p, puzzle(i, i % 2 ? 1 : 0)).log;

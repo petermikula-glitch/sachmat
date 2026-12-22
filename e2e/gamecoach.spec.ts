@@ -685,7 +685,7 @@ test('partie s trenérem se do ratingu nepočítá, přizpůsobení soupeře ale
 });
 
 test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počítá se od druhého tahu, tréninková vůbec', async ({ page }) => {
-  // hráč s ratingem z partií 1320 (12 partií) → navržený soupeř stylu „Počítač“ je Úroveň 4 (vnitřní síla 1300)
+  // hráč s ratingem z partií 1320 (12 partií) → navržený soupeř stylu „Počítač“ je Úroveň 4 (změřená síla 1320)
   const stats = { gameRating: 1320, ratedGames: 12, games: 12, gameRatingBasis: 'naostro' };
   await seed(page, {
     'sachmat.settings': { ...QUIET, opponentStyle: 'engine', level: 7, realClock: 'none', gameMode: 'real' },
@@ -697,9 +697,9 @@ test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počít�
   await boardReady(page);
   await page.getByRole('button', { name: 'Vzdát' }).click();
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
-  // prohra s úrovní 3 (1100) při ratingu 1320, dvanáctá až třináctá partie (K = 30): −23
+  // prohra s úrovní 3 stylu „Počítač“ (změřená síla 1090) při ratingu 1320, třináctá partie (K = 30): −24
   await expect.poll(async () => (await state.stats(page)).ratedGames).toBe(13);
-  expect((await state.stats(page)).gameRating).toBe(1297);
+  expect((await state.stats(page)).gameRating).toBe(1296);
   const log = await ls(page, 'sachmat.ratedLog');
   expect(log.games).toMatchObject([{ lvl: 2, st: 'engine', o: 'l', n: 4 }]);
 
