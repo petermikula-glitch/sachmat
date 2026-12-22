@@ -120,3 +120,18 @@ Tabulku všech dvojic (odehráno a kolik čeká stupnice) vypíše `node scripts
 - **Maia** se měřila se stejným modelem a postupem jako v aplikaci, ale v Node, ne v prohlížeči. Náhradní tah
   („lidský“ soupeř, když Maia nemůže hrát) v měření nenastal.
 - Výsledky jsou z jednoho běhu s náhodou (kniha, výběr tahu, losování Maii). Opakování dá čísla v rámci intervalů, ne stejná.
+
+## Doměření úrovní 7–8 (22. 12. 2026, večer)
+
+Úrovně 7–8 měly v prvním měření málo partií (16–52). Další běh hrál jen je:
+
+```
+ENGINES=2 TIME_X=3 GAMES=16 TARGET=100 HIGH_SHARE=1 SLOW_SHARE=0.6 BUDGET_MIN=50 node scripts/calibrate.mjs
+node scripts/calibrate-fit.mjs
+```
+
+88 partií za 52 minut, celkem 1222. Po přepočtu: „Počítač“ 7 má 78 partií (2030 ± 90), „Počítač“ 8 má 60 (2240 ± 100),
+„Jako člověk“ 7 má 60 (1990 ± 100, dřív 1920 ± 180) a „Jako člověk“ 8 má 56 (2130 ± 100, dřív 2070). Ostatní úrovně se
+pohnuly nejvýš o 10 bodů. Tabulka v aplikaci (`OPPONENT_STRENGTH` v `src/lib/ratedLog.ts`) je podle nového přepočtu.
+Stroj byl během měření sdílený s testy, takže časové pojistky motoru mohly zasáhnout častěji než v klidu.
+

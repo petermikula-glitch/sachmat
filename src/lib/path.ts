@@ -1,5 +1,5 @@
 // Cesta: co je na kterém stupni hotové a na kterém stupni hráč je. Čistá logika; obrazovka je views/Path.svelte.
-import { PATH, type PathItem, type PathStage } from '../content/path';
+import { PATH, PATH_GOALS, type PathItem, type PathStage } from '../content/path';
 
 export interface PathState {
   /** splněné lekce kurzu (id) */
@@ -8,6 +8,8 @@ export interface PathState {
   chaptersRead: Set<string>;
   /** koncovky zvládnuté aspoň jednou (id) */
   endgamesSolved: Set<string>;
+  /** výkonové cíle stupně 5: id cíle → kolik má hráč splněno (content/path PATH_GOALS) */
+  goals?: Record<string, number>;
   /** dokončené okruhy Prvních kroků (písmeno figury nebo id okruhu pravidel) */
   stepsDone?: Set<string>;
   /**
@@ -19,6 +21,7 @@ export interface PathState {
 
 export function itemDone(it: PathItem, s: PathState): boolean {
   if (it.kind === 'step') return !!s.stepsDone?.has(it.id);
+  if (it.kind === 'goal') return (s.goals?.[it.id] ?? 0) >= (PATH_GOALS[it.id]?.need ?? Infinity);
   return it.kind === 'lesson' ? s.lessonsPassed.has(it.id) : it.kind === 'chapter' ? s.chaptersRead.has(it.id) : s.endgamesSolved.has(it.id);
 }
 
@@ -52,7 +55,7 @@ export function pathProgress(s: PathState, path: PathStage[] = PATH): StageProgr
   });
 }
 
-/** Stupeň, na kterém hráč pracuje: první nehotový (po čtvrtém hotovém zůstává čtvrtý). */
+/** Stupeň, na kterém hráč pracuje: první nehotový (po posledním hotovém zůstává poslední). */
 export function currentStage(progress: StageProgress[]): StageProgress {
   return progress.find((p) => !p.complete) ?? progress[progress.length - 1];
 }
@@ -67,3 +70,12 @@ export function stageByStrength(strength: number | null, path: PathStage[] = PAT
   const rated = path.filter((st) => st.n > 0);
   return [...rated].reverse().find((st) => strength >= st.range[0]) ?? rated[0];
 }
+
+/**
+ * Stupeň Cesty, do kterého lekce kurzu patří (undefined = lekce na cestě není). Kurz má tři části, Cesta pět
+ * stupňů; aby hráč neviděl dvě různá číslování „stupňů“, kurz u lekce ukazuje stupeň Cesty a svým oddílům říká části.
+ */
+export function stageOfLesson(lessonId: string, path: PathStage[] = PATH): PathStage | undefined {
+  return path.find((st) => st.items.some((it) => it.kind === 'lesson' && it.id === lessonId));
+}
+

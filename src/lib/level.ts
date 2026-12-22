@@ -1,5 +1,6 @@
 // Profil hráče: odhad úrovně a vývoj v čase. Šest dovedností počítá lib/skills.
 // Čistá logika bez přístupu k úložišti – data dodá obrazovka Profil.
+import { outsideEstimate, outsideLabel, type OutsideRating } from './outsideRating';
 import type { IllustrationName } from '../content/illustrations';
 import { hasPlayedDate } from './played';
 import { meanChange, rateChange, ratingChange, NO_REAL_CHANGE, MIN_RATED_GAMES, MIN_RATED_PUZZLES, type Direction } from './significance';
@@ -26,6 +27,8 @@ export interface LevelInput {
   diagnosisRating?: number;
   /** směrodatná chyba přizpůsobivého testu (od 0.31); s ní je `diagnosisRating` na stupnici ratingu úloh */
   diagnosisSe?: number;
+  /** rating z Lichess / Chess.com (lib/outsideRating) – skutečné partie proti lidem */
+  outside?: OutsideRating | null;
   history: LevelGame[];
   themeStats: Record<string, { ok: number; fail: number }>;
   /** cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo?): součet za posledních 14 dní */
@@ -73,7 +76,7 @@ export const BOT_SCALE_SD = 250;
 /** nejistota výsledku vstupního / kontrolního testu včetně převodu */
 export const TEST_SD = 200;
 
-export type StrengthSourceId = 'games' | 'puzzles' | 'test';
+export type StrengthSourceId = 'games' | 'puzzles' | 'test' | 'outside';
 
 export interface StrengthSource {
   id: StrengthSourceId;
@@ -109,8 +112,11 @@ const round10 = (v: number) => Math.round(v / 10) * 10;
 const statSd = (n: number, steady: number) => Math.hypot(steady, 400 / Math.sqrt(Math.max(1, n)));
 
 /** Odhad síly na stupnici Lichess rapid z partií naostro, úloh naslepo a testu – vždy s rozsahem. */
-export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating' | 'diagnosisSe'>): Strength {
+export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating' | 'diagnosisSe' | 'outside'>, now = Date.now()): Strength {
   const sources: StrengthSource[] = [];
+  // rating z Lichess / Chess.com: jediný zdroj ze skutečných partií proti lidem, proto jde první
+  const out = outsideEstimate(p.outside, now);
+  if (out && p.outside) sources.push({ id: 'outside', label: outsideLabel(p.outside), n: p.outside.games, ...out });
   if (p.ratedGames >= 3) {
     const sdStat = statSd(p.ratedGames, 70);
     sources.push({ id: 'games', label: 'Měřené partie', n: p.ratedGames, mid: p.gameRating, sd: Math.hypot(sdStat, BOT_SCALE_SD), sdStat });

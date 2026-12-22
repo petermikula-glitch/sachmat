@@ -1,18 +1,26 @@
 <script lang="ts">
   // Společné shrnutí online partie: přesnost, počty chyb a klíčové momenty obou hráčů vedle sebe.
-  import { parseShared, moveLabel, MOMENT_LABEL, type SharedReview } from '../lib/sharedReview';
+  import { parseShared, moveLabel, MOMENT_LABEL, timeSummary, spanText, type SharedReview } from '../lib/sharedReview';
 
   let {
     shared,
     myColor,
     names,
     whiteStarts = true,
+    times = [],
+    clocked = false,
+    sans = [],
     onpick,
   }: {
     shared: { w: unknown; b: unknown };
     myColor: 'w' | 'b';
     names: { w: string; b: string };
     whiteStarts?: boolean;
+    /** čas na každý půltah (ms, -1 neznámý) a jestli šlo o partii na hodiny */
+    times?: number[];
+    clocked?: boolean;
+    /** zápis tahů partie (pro popisek nejdelšího přemýšlení) */
+    sans?: string[];
     /** ťuknutí na moment: ukázat pozici po tom tahu */
     onpick: (ply: number) => void;
   } = $props();
@@ -21,6 +29,7 @@
     (['w', 'b'] as const).map((c) => ({ c, name: c === myColor ? 'Ty' : names[c], me: c === myColor, r: parseShared(shared[c]) as SharedReview | null })).sort((a, b) => Number(b.me) - Number(a.me)),
   );
   const both = $derived(sides.every((s) => s.r));
+  const timeRows = $derived(sides.map((s) => ({ ...s, t: timeSummary(times, s.c, whiteStarts) })).filter((s) => s.t));
   /** momenty obou hráčů v pořadí partie */
   const moments = $derived(sides.flatMap((s) => (s.r?.moments ?? []).map((m) => ({ ...m, who: s.name, me: s.me }))).sort((a, b) => a.ply - b.ply));
 </script>
@@ -54,6 +63,21 @@
     </ul>
   {:else if both}
     <p class="muted small">Žádná větší chyba na žádné straně – čistá partie.</p>
+  {/if}
+  {#if timeRows.length}
+    <h3>Čas na tah</h3>
+    <ul data-testid="shared-times">
+      {#each timeRows as s (s.c)}
+        <li>
+          <strong>{s.name}</strong>
+          <span class="muted small">
+            obvykle {spanText(s.t!.median)}{#if s.t!.longest}, nejdéle {spanText(s.t!.longest.ms)} nad tahem
+              <button class="link" onclick={() => onpick(s.t!.longest!.ply)}>{moveLabel(s.t!.longest.ply, sans[s.t!.longest.ply - 1] ?? '', whiteStarts)}</button>{/if}{#if clocked && s.t!.fast}
+              · {s.t!.fast} z {s.t!.n} tahů do 3 vteřin{/if}
+          </span>
+        </li>
+      {/each}
+    </ul>
   {/if}
   <p class="muted small">Každému rozebral jeho tahy trenér na jeho zařízení. Ťukni na moment a projděte si ho spolu ve společném rozboru.</p>
 </div>

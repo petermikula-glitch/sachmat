@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PATH } from '../src/content/path';
+import { PATH, PATH_GOALS } from '../src/content/path';
 import { LESSONS } from '../src/content/curriculum';
 import { BOOK } from '../src/content/book';
 import { ENDGAMES } from '../src/content/endgames';
@@ -10,7 +10,7 @@ const empty = (): PathState => ({ lessonsPassed: new Set(), chaptersRead: new Se
 
 describe('cesta: obsah', () => {
   it('všechny položky existují a žádná není na cestě dvakrát', () => {
-    const known = { lesson: new Set(LESSONS.map((l) => l.id)), chapter: new Set(BOOK.map((c) => c.id)), endgame: new Set(ENDGAMES.map((e) => e.id)), step: new Set(FIRST_UNITS.map((u) => u.id)) };
+    const known = { lesson: new Set(LESSONS.map((l) => l.id)), chapter: new Set(BOOK.map((c) => c.id)), endgame: new Set(ENDGAMES.map((e) => e.id)), step: new Set(FIRST_UNITS.map((u) => u.id)), goal: new Set(Object.keys(PATH_GOALS)) };
     const seen = new Set<string>();
     for (const st of PATH)
       for (const it of st.items) {
@@ -24,7 +24,7 @@ describe('cesta: obsah', () => {
     expect(onPath).toEqual(LESSONS.map((l) => l.id));
   });
   it('stupně na sebe navazují', () => {
-    expect(PATH.map((s) => s.n)).toEqual([0, 1, 2, 3, 4]);
+    expect(PATH.map((s) => s.n)).toEqual([0, 1, 2, 3, 4, 5]);
     // stupeň 0 obsahuje všechny okruhy Prvních kroků
     expect(PATH[0].items.map((it) => it.id)).toEqual(FIRST_UNITS.map((u) => u.id));
     for (let i = 1; i < PATH.length; i++) expect(PATH[i].range[0]).toBeGreaterThan(PATH[i - 1].range[0]);
@@ -62,7 +62,8 @@ describe('cesta: postup', () => {
     expect(stageByStrength(500)!.n).toBe(1);
     expect(stageByStrength(1200)!.n).toBe(2);
     expect(stageByStrength(1500)!.n).toBe(3);
-    expect(stageByStrength(2100)!.n).toBe(4);
+    expect(stageByStrength(1800)!.n).toBe(4);
+    expect(stageByStrength(2100)!.n).toBe(5);
   });
 });
 
@@ -90,5 +91,30 @@ describe('cesta: stupeň 0 – První kroky', () => {
     expect(firstNext(Object.fromEntries(FIRST_TASK_IDS.map((id) => [id, 1])))).toBeNull();
     expect(stageByStrength(300)!.n).toBe(1);
     expect(FIRST_TASK_IDS).toHaveLength(17 + 38);
+  });
+});
+
+describe('kurz a cesta mají jedno číslování stupňů', () => {
+  it('každá lekce kurzu patří právě do jednoho stupně Cesty a pořadí stupňů sleduje pořadí lekcí', async () => {
+    const { stageOfLesson } = await import('../src/lib/path');
+    const stages = LESSONS.map((l) => stageOfLesson(l.id)?.n);
+    expect(stages.every((n) => typeof n === 'number' && n >= 1)).toBe(true);
+    // stupně jdou za sebou neklesajícím pořadím – lekce dál v kurzu není na nižším stupni
+    expect([...stages].sort((a, b) => a! - b!)).toEqual(stages);
+    expect(stageOfLesson('neexistuje')).toBeUndefined();
+  });
+});
+
+describe('cesta: stupeň 5 – mistrovská třída', () => {
+  it('cíle se plní počtem výkonů; stupeň je hotový při čtyřech z pěti', () => {
+    const done = (g: Record<string, number>, eg = false): PathState => ({ ...empty(), goals: g, endgamesSolved: new Set(eg ? ['mat-dvema-strelci'] : []) });
+    const st5 = (s: PathState) => pathProgress(s).find((p) => p.stage.n === 5)!;
+    expect(st5(done({}))).toMatchObject({ done: 0, total: 5, complete: false, next: { kind: 'goal', id: 'najdi-plan' } });
+    // těsně pod počtem se cíl nepočítá
+    expect(st5(done({ 'najdi-plan': PATH_GOALS['najdi-plan'].need - 1 })).done).toBe(0);
+    const full = Object.fromEntries(Object.entries(PATH_GOALS).map(([id, g]) => [id, g.need]));
+    expect(st5(done(full))).toMatchObject({ done: 4, complete: true });
+    expect(st5(done(full, true)).done).toBe(5);
+    for (const g of Object.values(PATH_GOALS)) expect(g.href.startsWith('#/')).toBe(true);
   });
 });

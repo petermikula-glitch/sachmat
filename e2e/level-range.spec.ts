@@ -99,9 +99,32 @@ test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo j
   await expect(tac.locator('.rng')).toHaveText(/^\d+–\d+$/);
   await expect(tac).not.toContainText('místo');
   // co se neměří, to o sobě řekne
-  await expect(list.locator('[data-skill="strategie"]')).toContainText('neměří se');
+  await expect(list.locator('[data-skill="strategie"]')).toContainText('zatím málo dat');
   await expect(list.locator('[data-skill="pozornost"]')).toContainText('zatím málo dat');
   await expect(page.locator('main')).not.toContainText('Stupnice 0–100');
   // doporučení vychází ze slabé dovednosti
   await expect(page.getByTestId('focus')).toContainText('Propočet: o');
+  // stejné řádky jsou i v přehledu Tréninku
+  await open(page, 'trenink');
+  const rows = page.getByTestId('skill-rows');
+  await expect(rows.locator('li')).toHaveCount(6);
+  await expect(rows.locator('[data-skill="propocet"]')).toContainText('slabší místo');
+});
+
+test('profil: rating z Lichess je zdroj odhadu síly a vysvětlení ho popisuje', async ({ page }) => {
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.stats': { puzzleRating: 1500, puzzlesSolved: 70, puzzlesFailed: 30, gameRatingBasis: 'naostro' },
+    'sachmat.import': { platform: 'lichess', user: 'nekdo', lastCheck: '2099-01-01', rating: { platform: 'lichess', perf: 'rapid', rating: 1640, rd: 60, games: 120, at: Date.now() } },
+  });
+  await open(page, 'profil');
+  const card = page.locator('.card.level');
+  await expect(card).toContainText('Lichess rapid: 120');
+  // rozsah je užší než jen z úloh (±250) a leží kolem skutečného ratingu
+  const [lo, hi] = (await card.getByTestId('strength-range').innerText()).split('–').map(Number);
+  expect(hi - lo).toBeLessThan(250);
+  expect(lo).toBeLessThan(1640);
+  expect(hi).toBeGreaterThan(1500);
+  await open(page, 'profil/vypocet');
+  await expect(page.getByTestId('how-outside')).toContainText('Lichess rapid: 120 partií');
 });

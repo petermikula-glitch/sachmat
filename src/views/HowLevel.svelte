@@ -1,5 +1,6 @@
 <script lang="ts">
   // „Jak se to počítá“: z čeho je odhad síly, proč je to rozsah a co se do něj nepočítá.
+  import { OUTSIDE_MIN_GAMES } from '../lib/outsideRating';
   import { levelInput } from '../lib/profileData.svelte';
   import { estimateRating, PUZZLE_OFFSET, PUZZLE_OFFSET_SD, BOT_SCALE_SD } from '../lib/level';
   import { stats } from '../lib/store.svelte';
@@ -11,6 +12,7 @@
   const games = $derived(src('games'));
   const puzzles = $derived(src('puzzles'));
   const test = $derived(src('test'));
+  const outside = $derived(src('outside'));
 </script>
 
 <section class="how">
@@ -36,6 +38,14 @@
     <h2>Z čeho se odhad skládá</h2>
     <p>Počítají se jen výkony bez pomoci. Každý zdroj dá vlastní odhad a k němu nejistotu; přesnější zdroj váží víc.</p>
     <dl>
+      <dt>Rating z Lichess nebo Chess.com</dt>
+      <dd data-testid="how-outside">
+        {#if outside}{outside.label}: {outside.n} partií, to odpovídá síle kolem {r10(outside.mid)} ± {r10(1.64 * outside.sd)}.{:else}Zatím nemám. Zadej
+          své jméno v <a href="#/trenink/import">Rozboru partií odjinud</a> – stačí veřejné jméno, žádné heslo.{/if}
+        Je to jediný zdroj ze skutečných partií proti lidem, proto má největší váhu. Beru rapid, jinak klasické tempo nebo blesk, a aspoň
+        {OUTSIDE_MIN_GAMES} partií. Rapid z Lichess je přímo stupnice odhadu; ostatní tempa a Chess.com převádím jen přibližně (Chess.com mívá ratingy
+        asi o 250 bodů nižší), proto mají širší rozsah. Údaj se obnovuje jednou denně.
+      </dd>
       <dt>Měřené partie</dt>
       <dd>
         {#if games}Započítáno {games.n}: rating z partií {stats.gameRating}, s nejistotou ± {r10(1.64 * games.sd)}.{:else}Zatím se nepočítají – je potřeba aspoň

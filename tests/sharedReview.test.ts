@@ -33,4 +33,15 @@ describe('společné shrnutí partie', () => {
     expect(moveLabel(1, 'Kg8', false)).toBe('1… Kg8');
     expect(moveLabel(2, 'Va8', false)).toBe('2. Va8');
   });
+  it('čas na tah: medián, nejdelší přemýšlení a rychlé tahy jen z hráčových známých časů', async () => {
+    const { timeSummary, spanText } = await import('../src/lib/sharedReview');
+    //            bílý   černý  bílý   černý  bílý    černý  bílý   černý
+    const times = [2000, 9000, 40000, -1, 5000, 1000, 1000, 120000];
+    expect(timeSummary(times, 'w')).toEqual({ n: 4, median: 5000, longest: { ply: 3, ms: 40000 }, fast: 2 });
+    expect(timeSummary(times, 'b')).toEqual({ n: 3, median: 9000, longest: { ply: 8, ms: 120000 }, fast: 1 });
+    // partie, kde začíná černý: liché půltahy patří bílému
+    expect(timeSummary(times, 'b', false)!.n).toBe(4);
+    expect(timeSummary([1000, -1, 2000], 'w')).toBeNull();
+    expect([spanText(8000), spanText(125000), spanText(12000000), spanText(3 * 86400000)]).toEqual(['8 s', '2 min 5 s', '3 h 20 min', '3 dny']);
+  });
 });

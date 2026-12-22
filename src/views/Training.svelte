@@ -20,6 +20,7 @@
   import { recommendFocus } from '../lib/level';
   import ReviewQueueCard from '../components/ReviewQueueCard.svelte';
   import { currentStage, pathProgress } from '../lib/path';
+  import SkillRows from '../components/SkillRows.svelte';
   import { weakSkillNow } from '../lib/profileData.svelte';
   import { pathStateNow } from '../lib/pathState.svelte';
   import { rated } from '../lib/ratedLog.svelte';
@@ -232,6 +233,8 @@
     </span>
     <span class="go" aria-hidden="true">→</span>
   </a>
+
+  <SkillRows />
 
   {#each GROUPS as g (g.id)}
     {@const a = arranged(g)}

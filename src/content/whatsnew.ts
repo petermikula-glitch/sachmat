@@ -16,6 +16,139 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.64',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Online rating začíná podle tvé úrovně',
+        text: 'Nový hráč už nezačíná vždy na 1200. Když má aplikace odhad tvé síly, dostaneš podle něj výchozí online rating (v rozmezí 800–2000). Prvních deset partií se pořád počítá jako provizorní.',
+        href: '#/online',
+      },
+      {
+        title: 'Blokování platí i pro kód',
+        text: 'Zablokovaný hráč se k tobě nepřipojí ani kódem do otevřené pozvánky nebo do zápasu jeden na jednoho. Do turnaje pro víc hráčů se připojit může.',
+      },
+      {
+        title: 'Soupeři úrovní 7 a 8 změření přesněji',
+        text: 'Nejsilnější soupeři odehráli další zápasy mezi sebou, takže jejich síla v tabulce měřených partií má užší rozsah.',
+      },
+    ],
+  },
+  {
+    version: '0.63',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Závěrečná zkouška Prvních kroků',
+        text: 'Patnáct úloh ze všeho, co se v Prvních krocích učí – z každého okruhu aspoň jedna. Ke splnění je potřeba dvanáct napoprvé; po zkoušce uvidíš, které okruhy si zopakovat.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'První partie tě vede',
+        text: 'V první partii z Prvních kroků je nahoře živý seznam tří zásad zahájení. Odškrtávají se podle toho, co opravdu zahraješ: pěšec ve středu, tři vyvedené lehké figury, rošáda.',
+      },
+      {
+        title: 'Jemná rada navíc',
+        text: 'Když v zahájení táhneš stejnou figurou podruhé, seznam ti připomene, že je lepší nejdřív dostat do hry ostatní. Po dvanácti tazích nebo po partii seznam zmizí.',
+      },
+    ],
+  },
+  {
+    version: '0.62',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Zvlášť rating na hodiny a bez spěchu',
+        text: 'Partie na tři minuty a partie s týdnem na tah měří něco jiného, proto má teď každý druh svůj rating. Žebříček přepneš mezi „Bez spěchu“ a „Na hodiny“. Na hodinách začínáš se svým dosavadním ratingem.',
+        href: '#/online',
+      },
+      {
+        title: 'Čas na tah ve společném shrnutí',
+        text: 'Server si ke každému tahu online partie ukládá, jak dlouho trval. Po partii oba vidíte, kolik jste nad tahem obvykle seděli, kde kdo přemýšlel nejdéle a kolik tahů na hodiny padlo do tří vteřin.',
+      },
+      {
+        title: 'Platí pro nové partie',
+        text: 'Časy se ukládají od této verze; partie dohrané dřív je nemají a shrnutí času se u nich neukáže.',
+      },
+    ],
+  },
+  {
+    version: '0.61',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Stupeň 5: Mistrovská třída',
+        text: 'Cesta má nový poslední stupeň pro sílu 1900 a víc. Nemá lekce, ale výkonové cíle: plány z mistrovských partií, hádání tahů mistrů, těžké úlohy, měřené partie a mat dvěma střelci.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Cíle se plní samy',
+        text: 'U každého cíle vidíš, kolik máš splněno a kolik chybí – třeba „Těžké úlohy 12 / 40“. Počítá se to z toho, co v aplikaci děláš, nic se nezaškrtává ručně.',
+      },
+      {
+        title: 'Těžké úlohy do ratingu 2500',
+        text: 'Do cíle se počítají úlohy s ratingem 2000 a víc vyřešené naslepo. Sbírka jich má přes tři tisíce nad 2300; výš než 2500 zatím nesahá.',
+      },
+    ],
+  },
+  {
+    version: '0.60',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Strategie se konečně měří',
+        text: 'Šestá dovednost už není prázdná. Počítá se z prvních pokusů u úloh „Nejlepší plán“: každá úloha má obtížnost podle své úrovně a odhad počítá i s tím, že při výběru ze tří plánů se dá uhodnout.',
+        href: '#/trenink/plany',
+      },
+      {
+        title: 'Hrubý odhad, a říká to',
+        text: 'Obtížnost strategických úloh je odhadnutá, ne změřená na hráčích, proto má strategie širší rozsah než ostatní dovednosti. Je potřeba aspoň 12 úloh řešených poprvé.',
+      },
+      {
+        title: 'Počítá se jen první pokus',
+        text: 'U každé strategické úlohy se nově ukládá, jak dopadl první pokus. Úlohy vyřešené před touto verzí se do měření nepočítají – nedá se zjistit, jestli to bylo napoprvé.',
+      },
+    ],
+  },
+  {
+    version: '0.59',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Po partii jedna hlavní akce',
+        text: 'Výsledková karta má jedno hlavní tlačítko – projít klíčové momenty, nebo partii s trenérem. AI trenér, sdílení a stažení partie jsou sbalené pod „Další možnosti“ a „Nová partie“ už po partii není zvýrazněná.',
+      },
+      {
+        title: 'Dovednosti přímo v Tréninku',
+        text: 'Přehled Tréninku ukazuje šest dovedností jako řádky: číslo na stupnici tvé úrovně a nálepku „slabší místo“ tam, kde to data unesou. Ťuknutím přejdeš na cvičení.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Kurz a Cesta mluví stejně',
+        text: 'Kurz má teď části 1–3 a u každé lekce ukazuje, do kterého stupně Cesty patří. Test lekce „Realizace výhody“ nově zkouší výměny a přechod do koncovky, tedy to, co lekce učí.',
+      },
+    ],
+  },
+  {
+    version: '0.58',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Úroveň podle tvého ratingu z Lichess',
+        text: 'Když v Rozboru partií odjinud zadáš své jméno na Lichess nebo Chess.com, aplikace si jednou denně načte tvůj rating a použije ho jako hlavní zdroj odhadu síly. Stačí veřejné jméno, žádné heslo.',
+        href: '#/trenink/import',
+      },
+      {
+        title: 'Skutečné partie váží nejvíc',
+        text: 'Rating z partií proti lidem je přesnější kotva než partie proti soupeřům v aplikaci. Rozsah tvé úrovně se s ním zúží a profil ho ukazuje mezi zdroji.',
+      },
+      {
+        title: 'Převod je poctivě hrubý',
+        text: 'Rapid z Lichess se bere přímo. Blesk, klasické tempo a Chess.com se převádějí jen přibližně, proto mají širší rozsah. Je potřeba aspoň 10 partií v daném tempu.',
+      },
+    ],
+  },
+  {
     version: '0.57',
     date: 'prosinec 2026',
     items: [

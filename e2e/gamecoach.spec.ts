@@ -705,7 +705,7 @@ test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počít�
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   // prohra s úrovní 3 stylu „Počítač“ (změřená síla 1090) při ratingu 1320, třináctá partie (K = 30): −24
   await expect.poll(async () => (await state.stats(page)).ratedGames).toBe(13);
-  expect((await state.stats(page)).gameRating).toBe(1296);
+  expect((await state.stats(page)).gameRating).toBe(1297);
   const log = await ls(page, 'sachmat.ratedLog');
   expect(log.games).toMatchObject([{ lvl: 2, st: 'engine', o: 'l', n: 4 }]);
 

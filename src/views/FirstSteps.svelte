@@ -1,13 +1,14 @@
 <script lang="ts">
   // První kroky: jedna figura na šachovnici a úkol „dojdi na hvězdy“ / „seber soupeřovy figury“.
   // Pro úplné začátečníky – učí, jak se která figura pohybuje a jak bere (lib/firstSteps).
+  import { untrack } from 'svelte';
   import Board from '../components/Board.svelte';
   import type { Square } from 'chess.js';
   import { persist, bumpDay, go, settings, saveSettings } from '../lib/store.svelte';
   import { kv } from '../lib/kv';
   import { sound } from '../lib/sound';
   import RulePlay from '../components/RulePlay.svelte';
-  import { RULE_UNITS, SPECIAL_UNITS, NOTATION_UNITS, RULE_TASKS } from '../lib/firstRules';
+  import { RULE_UNITS, SPECIAL_UNITS, NOTATION_UNITS, RULE_TASKS, examTasks, unitOfTask, EXAM_SIZE, EXAM_PASS, type RuleTask } from '../lib/firstRules';
   import { STEP_UNITS, STEP_TASKS, nextStep, pieceNow, startState, stepDone, stepFen, stepMove, stepMoves, stepRating, unitDone, type StepProgress, type StepTask } from '../lib/firstSteps';
 
   /** id úlohy z adresy (#/prvni-kroky/<id>); bez něj přehled */
@@ -59,6 +60,49 @@
   const allDone = $derived(!firstOpen);
   const titleOf = (x: string) => STEP_UNITS.find((u) => u.tasks.some((t) => t.id === x))?.title ?? ALL_RULE_UNITS.find((u) => u.tasks.some((t) => t.id === x))?.title ?? '';
   const textOf = (x: string) => STEP_TASKS.find((t) => t.id === x)?.text ?? RULE_TASKS.find((t) => t.id === x)?.text ?? '';
+
+  // ---- závěrečná zkouška: 15 úloh napříč okruhy, počítají se odpovědi napoprvé ----
+  let exam = $state.raw<RuleTask[]>([]);
+  let examRun = $state(0);
+  let examK = $state(0);
+  let examOk = $state(0);
+  let examAnswered = $state(false);
+  let examDone = $state(false);
+  let examMissed = $state<string[]>([]);
+  function startExam() {
+    exam = examTasks();
+    examRun++;
+    examK = 0;
+    examOk = 0;
+    examAnswered = false;
+    examDone = false;
+    examMissed = [];
+  }
+  $effect.pre(() => {
+    if (id === 'zkouska' && !exam.length) untrack(startExam);
+  });
+  function onExam(firstTry: boolean) {
+    examAnswered = true;
+    if (firstTry) examOk++;
+    else {
+      const u = unitOfTask(exam[examK].id)?.title;
+      if (u && !examMissed.includes(u)) examMissed = [...examMissed, u];
+    }
+  }
+  function examNext() {
+    examAnswered = false;
+    if (examK + 1 < EXAM_SIZE) {
+      examK++;
+      return;
+    }
+    examDone = true;
+    // nejlepší výsledek zkoušky se ukládá k postupu Prvních kroků (klíč „zkouska“ = počet napoprvé)
+    if ((progress.zkouska ?? 0) < examOk) {
+      progress = { ...progress, zkouska: examOk };
+      persist('sachmat.firstSteps', progress);
+    }
+    if (examOk >= EXAM_PASS) bumpDay('drills');
+  }
 
   function onRule(firstTry: boolean) {
     if (!rule) return;
@@ -117,6 +161,8 @@
     settings.opponentStyle = 'engine';
     settings.guard = 'mistake';
     saveSettings();
+    // partie ukáže živý seznam tří zásad zahájení (components/OpeningChecklist)
+    localStorage.setItem('sachmat.firstGame', '1');
     go('/hra?rezim=trener');
   }
 
@@ -124,7 +170,33 @@
   const PIECE_WORD = { r: 'věží', b: 'střelcem', q: 'dámou', n: 'jezdcem', k: 'králem', p: 'pěšcem' } as const;
 </script>
 
-{#if rule && ruleUnit}
+{#if id === 'zkouska'}
+  <a class="back" href="#/prvni-kroky">← První kroky</a>
+  {#if examDone}
+    <div class="card exam-result" data-testid="exam-result">
+      <h1>{examOk >= EXAM_PASS ? 'Zkouška splněna! 🎉' : 'Ještě to chce doladit'}</h1>
+      <p><strong>{examOk} z {EXAM_SIZE}</strong> napoprvé. Ke splnění je potřeba {EXAM_PASS}.</p>
+      {#if examMissed.length}
+        <p>Zopakuj si: {examMissed.join(', ')}.</p>
+      {/if}
+      <div class="row">
+        {#if examOk >= EXAM_PASS}
+          <button class="primary" onclick={firstGame}>Zahrát první partii</button>
+        {/if}
+        <button class:primary={examOk < EXAM_PASS} onclick={startExam}>Zkusit znovu</button>
+        <a class="button" href="#/prvni-kroky">Zpět na přehled</a>
+      </div>
+    </div>
+  {:else if exam[examK]}
+    <p class="muted small" data-testid="exam-progress">Závěrečná zkouška · úloha {examK + 1} z {EXAM_SIZE} · napoprvé zatím {examOk}</p>
+    {#key examRun + ':' + examK}
+      <RulePlay task={exam[examK]} ondone={onExam} />
+    {/key}
+    {#if examAnswered}
+      <div class="row after"><button class="primary" onclick={examNext}>{examK + 1 < EXAM_SIZE ? 'Další úloha →' : 'Vyhodnotit zkoušku'}</button></div>
+    {/if}
+  {/if}
+{:else if rule && ruleUnit}
   <a class="back" href="#/prvni-kroky">← První kroky</a>
   <p class="muted small">{ruleUnit.title} · úloha {ruleUnit.tasks.indexOf(rule) + 1} z {ruleUnit.tasks.length} · <span>{ruleUnit.rule}</span></p>
   {#key rule.id}
@@ -241,6 +313,13 @@
       {/each}
     </ul>
     {/each}
+    <h2>Závěrečná zkouška</h2>
+    <div class="card" data-testid="exam-card">
+      <p>{EXAM_SIZE} úloh ze všeho, co ses tu naučil: šach a mat, zvláštní tahy, hodnota figur, názvy polí a zápis. Ke splnění je potřeba {EXAM_PASS} napoprvé.</p>
+      {#if progress.zkouska}<p class="muted small">Tvůj nejlepší výsledek: {progress.zkouska} z {EXAM_SIZE}{progress.zkouska >= EXAM_PASS ? ' – splněno ✓' : ''}.</p>{/if}
+      <a class="button" class:primary={allDone && (progress.zkouska ?? 0) < EXAM_PASS} href="#/prvni-kroky/zkouska">Spustit zkoušku</a>
+    </div>
+
     <h2>První partie</h2>
     <div class="card first-game" data-testid="first-game">
       <p>Až budeš vědět, jak figury chodí, zahraj si partii s trenérem proti nejslabšímu soupeři. Stačí se držet tří zásad:</p>

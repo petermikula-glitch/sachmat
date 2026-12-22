@@ -32,6 +32,9 @@ export interface Friend {
   name: string;
   rating: number;
   ratedGames: number;
+  /** rating a počet hodnocených partií na hodiny (od 0.62; starší server je neposílá) */
+  ratingClock?: number;
+  ratedClockGames?: number;
   online: boolean;
   games: number;
   myScore: number;
@@ -102,6 +105,8 @@ export interface OnlineGame {
   counted?: boolean | null;
   /** přátelská partie: do vzájemného skóre ano, rating nemění */
   friendly?: boolean;
+  /** čas na každý půltah v ms (-1 = neznámý); starší server neposílá */
+  moveTimes?: number[];
   /** shrnutí rozboru obou hráčů (každý posílá své); null u nedohrané partie */
   shared?: { w: unknown; b: unknown } | null;
   rated?: boolean | null;
@@ -304,7 +309,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
-export async function register(name: string): Promise<Identity> {
+/** `strength` = odhad síly z aplikace; nový hráč podle něj dostane výchozí online rating (jinak 1200). */
+export async function register(name: string, strength?: number): Promise<Identity> {
   const me = identity();
   if (me) {
     const p = await call<OnlinePlayer>('player', { method: 'POST', body: JSON.stringify({ name }) });
@@ -312,7 +318,7 @@ export async function register(name: string): Promise<Identity> {
     localStorage.setItem(KEY, JSON.stringify(updated));
     return updated;
   }
-  const p = await call<Identity>('player', { method: 'POST', body: JSON.stringify({ name }) });
+  const p = await call<Identity>('player', { method: 'POST', body: JSON.stringify({ name, strength }) });
   localStorage.setItem(KEY, JSON.stringify(p));
   return p;
 }
@@ -321,7 +327,7 @@ export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
   create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
     call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
-  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number }; friends: Friend[] }>('friends'),
+  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number }; friends: Friend[] }>('friends'),
   block: (id: string, blocked: boolean) =>
     call<{ friends: Friend[] }>(`friends/${encodeURIComponent(id)}/block`, { method: 'POST', body: JSON.stringify({ blocked }) }),
   get: (id: string, since = -1, signal?: AbortSignal) =>
@@ -458,7 +464,7 @@ export interface OnlineCache {
   games: OnlineGame[];
   friends: Friend[];
   events: OnlineEvent[];
-  me: { rating: number; ratedGames: number } | null;
+  me: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number } | null;
   at: number;
 }
 export function readOnlineCache(): OnlineCache | null {

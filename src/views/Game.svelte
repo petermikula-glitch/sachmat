@@ -42,6 +42,8 @@
   import { openingOf, type Opening } from '../lib/openings';
   import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
+  import OpeningChecklist from '../components/OpeningChecklist.svelte';
+  import { FIRST_GAME_MOVES } from '../lib/firstGame';
   import GameReport from '../components/GameReport.svelte';
   import { lostOnTime } from '../lib/verdict';
   import { archiveGame, gameId as archiveId } from '../lib/archive.svelte';
@@ -214,6 +216,14 @@
     say('coach', res.lines, 'Tvůj rozbor vs. motor', undefined, false);
   }
 
+  /** první vedená partie z Prvních kroků: živý seznam tří zásad zahájení; po dohrané partii se vypne */
+  let firstGame = $state(localStorage.getItem('sachmat.firstGame') === '1');
+  $effect(() => {
+    if (firstGame && game.result && game.moves.length >= 2) {
+      firstGame = false;
+      localStorage.removeItem('sachmat.firstGame');
+    }
+  });
   const myMoveIdx = $derived(
     game.reviews.map((r, i) => (r ? i : -1)).filter((i) => i >= 0),
   );
@@ -1613,6 +1623,9 @@
   </div>
 
   <div class="side">
+    {#if firstGame && !game.result && game.startFen === START && myMoveIdx.length < FIRST_GAME_MOVES}
+      <OpeningChecklist startFen={game.startFen} moves={game.moves} color={game.myColor} />
+    {/if}
     {#if walk && game.result}
       <WalkPanel
         reviews={game.reviews}
@@ -1638,11 +1651,19 @@
 
     <GameFeed review={walk ? null : viewReview} messages={feed.messages} startFen={game.startFen} moves={game.moves} onshow={selectPly} onreplay={playFromHere} />
 
-    <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
+    {#if game.result && game.moves.length >= 2}
+      <!-- po partii je jedna hlavní akce v kartě výsledku (klíčové momenty / projít partii); zbytek je sbalený -->
+      <details class="more" data-testid="game-more">
+        <summary>Další možnosti: AI trenér, sdílení a stažení partie</summary>
+        <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
+      </details>
+    {:else}
+      <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
+    {/if}
 
     <div class="actions">
-      <!-- během rozehrané partie není „Nová partie“ hlavní akce (rozehranou by zahodila) -->
-      <button class:primary={!!game.result || !game.moves.length} onclick={openNew}>Nová partie</button>
+      <!-- „Nová partie“ je hlavní akce jen před partií: rozehranou by zahodila a po partii je hlavní akcí rozbor -->
+      <button class:primary={!game.moves.length || (!!game.result && game.moves.length < 2)} onclick={openNew}>Nová partie</button>
       <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>
@@ -1810,5 +1831,18 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .more {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+  }
+  .more summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .more[open] summary {
+    margin-bottom: 0.6rem;
   }
 </style>

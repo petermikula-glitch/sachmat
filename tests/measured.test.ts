@@ -14,7 +14,7 @@ describe('měřená partie', () => {
     expect(proposeLevel(1320, 'engine')).toBe(3);
     expect(proposeLevel(300, 'engine')).toBe(0);
     // stejný hráč, jiný styl: proti Maie vychází vyrovnaný soupeř až na nejvyšší úrovni
-    expect(proposeLevel(1320, 'human')).toBe(3);
+    expect(proposeLevel(1340, 'human')).toBe(3);
     expect(proposeLevel(1320, 'maia')).toBe(7);
     expect(proposeLevel(3000, 'human')).toBe(LEVELS.length - 1);
     expect(measuredRange(3)).toEqual([2, 4]);

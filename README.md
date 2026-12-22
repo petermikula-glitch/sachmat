@@ -21,6 +21,20 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.64** (dodělávky online hry a kalibrace soupeřů):
+  - `POST /api/player` bere `strength` a nastaví výchozí `rating` i `rating_clock` (800–2000, po 50); klient ho posílá z `estimateRating`, když už odhad má. `assertCanInvite` i v připojení kódem (`join` partie a zápasu). Další zápasy úrovní 7–8 v `docs/kalibrace/` a přepočítaná tabulka `OPPONENT_STRENGTH`.
+- **Novinky ve verzi 0.63** (zbytek etapy 4 – závěrečná zkouška a vedená první partie):
+  - `examTasks` / `unitOfTask` (`lib/firstRules.ts`): zkouška 15 úloh napříč okruhy na `#/prvni-kroky/zkouska`, nejlepší výsledek v `sachmat.firstSteps.zkouska`. **`src/lib/firstGame.ts`** (`openingChecks`) a **`src/components/OpeningChecklist.svelte`**: živý seznam tří zásad v partii spuštěné z Prvních kroků (příznak `sachmat.firstGame`).
+- **Novinky ve verzi 0.62** (zbytek etapy 5 – oddělený rating a časy na tah (nálezy B4, B9)):
+  - Migrace `20270102090000_clock_rating`: `players.rating_clock`, `rated_clock` (naplněné dosavadním ratingem), `games.move_ms`. `updateRatings` volí sloupce podle toho, jestli má partie hodiny; v partii se u hráčů ukazuje rating jejího druhu; `friends` vrací oba. Čas na půltah zapisuje obsluha tahu, klient ho shrnuje v `timeSummary` (`lib/sharedReview.ts`) a ukazuje v `SharedReviewCard`.
+- **Novinky ve verzi 0.61** (etapa 6 – stupeň 5 Cesty):
+  - `content/path.ts`: stupeň 5 „Mistrovská třída“ a položky `kind: 'goal'` (`PATH_GOALS`: Najdi plán 12, Hádej tah 5, těžké úlohy 40, měřené partie 20). Počty dodává `pathState.svelte.ts` (`goals`), `itemDone` je porovná s potřebným počtem.
+- **Novinky ve verzi 0.60** (dodělávka – měření strategie):
+  - `choiceEstimate` v `src/lib/skills.ts`: odhad největší věrohodností s hádáním (1/3) z prvních pokusů u úloh „Nejlepší plán“, obtížnost podle úrovně úlohy (`PLAN_LEVEL_RATING`), nejistota stupnice `STRATEGY_SCALE_SD`. První pokusy ukládá `src/lib/planFirst.ts` do `sachmat.plansFirst` (synchronizace bere dřívější pokus).
+- **Novinky ve verzi 0.59** (dodělávky etapy 3 – po partii, dovednosti v Tréninku, stupně, test lekce):
+  - `Game.svelte`: po partii jsou `GameExtras` sbalené v `<details>` a „Nová partie“ není hlavní akce. **`src/components/SkillRows.svelte`** v přehledu Tréninku. `stageOfLesson` (`lib/path.ts`): kurz říká svým oddílům části a u lekce ukazuje stupeň Cesty. Lekce „Realizace výhody“ se testuje úlohami „Nejlepší plán“ (výměny, koncovka).
+- **Novinky ve verzi 0.58** (etapa 6, první část – rating z Lichess / Chess.com jako zdroj odhadu síly):
+  - **`src/lib/outsideRating.ts`** (`fromLichess`, `fromChesscom`, `outsideEstimate`, tabulka převodu `OUTSIDE_SHIFT`) a nový zdroj `outside` v `estimateRating`. Rating se načítá veřejným API při zadání jména a při denní kontrole nových partií (`fetchRating` v `importCheck.svelte.ts`), ukládá se do `sachmat.import`. Vysvětlení na stránce „Jak se to počítá“.
 - **Novinky ve verzi 0.57** (etapa 5, zbytek bodu 4 – blokování, nález A6):
   - Migrace `20270101090000_blocks`: tabulka `blocks`, sloupec `players.renamed_at`. Server: `assertCanInvite` ve výzvě k partii, zápasu, souboji a v odvetě; `POST /api/friends/:id/block {blocked}`; přejmenování jednou za 24 h. Klient: „Blokovat“ / „Odblokovat“ v seznamu přátel (`Online.svelte`).
 - **Novinky ve verzi 0.56** (etapa 5, část 6 – společné shrnutí, nápady D2 a B9):

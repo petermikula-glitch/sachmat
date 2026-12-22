@@ -9,8 +9,11 @@ import { ENDGAMES } from '../content/endgames';
 import { REPERTOIRES } from '../content/repertoire';
 import { readStore } from './repcustom';
 import { estimateRating, weekKey, type LevelInput, type Snapshot } from './level';
-import { skillEstimates, weakestSkill, type SkillEst } from './skills';
+import { skillEstimates, weakestSkill, PLAN_LEVEL_RATING, type SkillEst } from './skills';
+import { readPlanFirst } from './planFirst';
+import { PLAN_PUZZLES } from '../content/plans';
 import { rated } from './ratedLog.svelte';
+import { importState } from './importCheck.svelte';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -42,6 +45,7 @@ export function levelInput(now = today()): LevelInput {
     ratedGames: stats.ratedGames ?? 0,
     diagnosisRating: course.diagnosis?.rating,
     diagnosisSe: course.diagnosis?.se,
+    outside: importState.rating ?? null,
     history,
     themeStats,
     guard,
@@ -56,6 +60,12 @@ export function levelInput(now = today()): LevelInput {
   };
 }
 
+/** První pokusy u strategických úloh s obtížností podle úrovně úlohy. */
+function planFirstItems(): { r: number; ok: 0 | 1 }[] {
+  const first = readPlanFirst();
+  return PLAN_PUZZLES.filter((p) => first[p.id]).map((p) => ({ r: PLAN_LEVEL_RATING[p.level] ?? 1500, ok: first[p.id].ok }));
+}
+
 /** Šest dovedností z měřených výkonů (lib/skills). Volej uvnitř $derived. */
 export function skillsNow(input: LevelInput = levelInput()): SkillEst[] {
   return skillEstimates({
@@ -67,6 +77,7 @@ export function skillsNow(input: LevelInput = levelInput()): SkillEst[] {
     evalQuiz: input.evalQuiz,
     endgames: input.endgames,
     repertoire: input.repertoire,
+    planFirst: planFirstItems(),
   });
 }
 /** dovednost s největším prokazatelným propadem – pro „Na čem teď pracovat“ */

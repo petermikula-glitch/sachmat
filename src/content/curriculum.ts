@@ -569,7 +569,9 @@ export const LESSONS: Lesson[] = [
       label: 'Technika',
       note: 'Dotáhni vyhranou pozici do vítězství proti počítači.',
     },
-    test: { kind: 'puzzles', themes: ['endgame', 'advancedPawn', 'promotion'], count: 8, pass: 6 },
+    // test (0.59): strategické úlohy na výměny a přechod do koncovky – to, co lekce učí. Dřív taktické úlohy
+    // z koncovek, které zkoušely něco jiného.
+    test: { kind: 'plans', themes: ['vymeny', 'koncovka'], count: 5, pass: 4 },
     rating: [1500, 1950],
   },
   {

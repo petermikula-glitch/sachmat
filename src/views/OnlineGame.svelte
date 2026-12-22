@@ -1107,6 +1107,9 @@
             myColor={game.myColor}
             names={{ w: game.white?.name ?? 'Bílý', b: game.black?.name ?? 'Černý' }}
             whiteStarts={game.startFen.split(' ')[1] === 'w'}
+            times={game.moveTimes ?? []}
+            clocked={!!game.clock}
+            sans={positions.sans}
             onpick={showMove}
           />
         {/if}
