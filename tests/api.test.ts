@@ -555,3 +555,70 @@ describe('tematická partie', () => {
     expect(re.white_id).toBe(b.id);
   });
 });
+
+describe('přátelská partie a omezení nabídek', () => {
+  // tahy pěšci – bez opakování pozice (to by partii ukončilo remízou)
+  const QUIET = ['a2a3', 'a7a6', 'b2b3', 'b7b6', 'c2c3', 'c7c6', 'd2d3', 'd7d6', 'g2g3', 'g7g6', 'h2h3', 'h7h6', 'a3a4', 'a6a5', 'b3b4', 'b6b5', 'c3c4', 'c6c5', 'd3d4', 'd6d5'];
+  it('přátelská partie se počítá do skóre, rating nemění; odveta je taky přátelská', async () => {
+    const a = await player('Přátelská A');
+    const b = await player('Přátelská B');
+    const [, g] = await call('games', a.token, { color: 'w', friendly: true });
+    expect(g.friendly).toBe(true);
+    await call(`games/${g.id}/join`, b.token, {});
+    // 20 půltahů a vzdání → partie se počítá
+    await playMoves(g.id, a.token, b.token, QUIET);
+    const [, done] = await call(`games/${g.id}/resign`, b.token, {});
+    expect(done).toMatchObject({ status: 'finished', result: '1-0', counted: true, rated: false, friendly: true });
+    const ratings = (await pg.query<Json>('SELECT rating, rated_games FROM players WHERE id = ANY($1)', [[a.id, b.id]])).rows;
+    expect(ratings.every((r) => r.rating === 1200 && r.rated_games === 0)).toBe(true);
+    expect(done.h2h).toMatchObject({ me: 0, opp: 1, games: 1 });
+    await call(`games/${g.id}/rematch`, b.token, {});
+    const [re] = (await pg.query<Json>('SELECT friendly FROM games WHERE id = (SELECT rematch_id FROM games WHERE id = $1)', [g.id])).rows;
+    expect(re.friendly).toBe(true);
+  });
+
+  it('remízu jde nabídnout jednou za 10 půltahů; visící nabídka se neposílá znovu', async () => {
+    const a = await player('Remíza A');
+    const b = await player('Remíza B');
+    const [, g] = await call('games', a.token, { color: 'w' });
+    await call(`games/${g.id}/join`, b.token, {});
+    await playMoves(g.id, a.token, b.token, ['e2e4', 'e7e5']);
+    expect((await call(`games/${g.id}/draw`, a.token, { action: 'offer' }))[0]).toBe(200);
+    // opakovaná nabídka, dokud visí: nic se nestane (a nic se neposílá)
+    const [s1, same] = await call(`games/${g.id}/draw`, a.token, { action: 'offer' });
+    expect(s1).toBe(200);
+    expect(same.drawOffer).toBe('w');
+    expect((await call(`games/${g.id}/draw`, b.token, { action: 'decline' }))[0]).toBe(200);
+    // hned znovu nejde
+    const [s2, err] = await call(`games/${g.id}/draw`, a.token, { action: 'offer' });
+    expect(s2).toBe(429);
+    expect(err.error).toMatch(/za 5 tahů/);
+    // soupeř nabídnout může – má vlastní počítadlo
+    expect((await call(`games/${g.id}/draw`, b.token, { action: 'offer' }))[0]).toBe(200);
+    expect((await call(`games/${g.id}/draw`, a.token, { action: 'decline' }))[0]).toBe(200);
+    // po deseti půltazích zase ano
+    let cur = (await call(`games/${g.id}`, a.token))[1];
+    for (const [i, u] of QUIET.slice(0, 10).entries()) {
+      const [s, res] = await call(`games/${g.id}/move`, i % 2 === 0 ? a.token : b.token, { uci: u, version: cur.version, ply: 2 + i });
+      expect(s, JSON.stringify(res)).toBe(200);
+      cur = res;
+    }
+    expect((await call(`games/${g.id}/draw`, a.token, { action: 'offer' }))[0]).toBe(200);
+  });
+
+  it('nejvýš tři nezodpovězené výzvy témuž hráči a deset čekajících partií', async () => {
+    const a = await player('Výzvy A');
+    const b = await player('Výzvy B');
+    const [, g] = await call('games', a.token, { color: 'w' });
+    await call(`games/${g.id}/join`, b.token, {});
+    await playMoves(g.id, a.token, b.token, ['e2e4', 'e7e5']);
+    await call(`games/${g.id}/resign`, a.token, {});
+    for (let i = 0; i < 3; i++) expect((await call('games', a.token, { color: 'w', opponent: b.id }))[0]).toBe(201);
+    const [s, err] = await call('games', a.token, { color: 'w', opponent: b.id });
+    expect(s).toBe(429);
+    expect(err.error).toMatch(/3 výzvy/);
+    // obyčejné pozvánky (bez vyzvaného) do deseti čekajících partií celkem
+    for (let i = 0; i < 7; i++) expect((await call('games', a.token, { color: 'w' }))[0]).toBe(201);
+    expect((await call('games', a.token, { color: 'w' }))[0]).toBe(429);
+  });
+});

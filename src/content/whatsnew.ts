@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.55',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Přátelská partie',
+        text: 'Při zakládání online partie můžeš zaškrtnout „Přátelská partie“. Hraje se normálně a počítá se do vzájemného skóre, rating ale nezmění. Odveta po ní je taky přátelská.',
+        href: '#/online',
+      },
+      {
+        title: 'Ztlumení reakcí soupeře',
+        text: 'V nabídce reakcí je nové tlačítko „Ztlumit reakce soupeře“. Jeho smajlíky a rychlé zprávy se ti pak neukazují; nastavení platí pro všechny partie na tomto zařízení.',
+      },
+      {
+        title: 'Méně zahlcování',
+        text: 'Remízu jde nabídnout znovu až po pěti tazích a visící nabídka se neposílá podruhé. Jednomu hráči můžeš poslat nejvýš tři výzvy, na které neodpověděl, a mít nejvýš deset čekajících partií.',
+      },
+    ],
+  },
+  {
     version: '0.54',
     date: 'prosinec 2026',
     items: [

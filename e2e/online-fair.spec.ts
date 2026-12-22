@@ -219,3 +219,23 @@ test('tematická partie: začne z vybrané pozice a oba vidí, že se nepočít�
   await clickMove(anna, 'e1', 'g1');
   await expect(status(bara)).toContainText('Jsi na tahu');
 });
+
+test('přátelská partie: oba vidí, že rating nemění; reakce soupeře jdou ztlumit', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  await anna.getByRole('checkbox', { name: /Přátelská partie/ }).check();
+  const id = await createGame(anna, 'Bílé');
+  await joinByCode(bara, id);
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  for (const page of [anna, bara]) await expect(page.locator('.rated-note')).toContainText('Přátelská partie – rating nemění');
+  // Anna si ztlumí reakce soupeře; Bářina reakce se jí pak neukáže, Báře její vlastní ano
+  await anna.getByRole('button', { name: 'Poslat reakci' }).click();
+  await anna.getByRole('button', { name: /Ztlumit reakce soupeře/ }).click();
+  await expect(anna.getByRole('button', { name: /Zase ukazovat reakce soupeře/ })).toBeVisible();
+  await bara.getByRole('button', { name: 'Poslat reakci' }).click();
+  await bara.getByRole('button', { name: 'Reakce 👍' }).click();
+  await expect(bara.locator('.bubble')).toHaveText('👍');
+  // reakce ke Anně dorazila (verze partie se zvýšila), bublina se ale neukázala
+  await expect.poll(async () => (await serverSql<{ reaction_b: string }>(anna, 'SELECT reaction_b FROM games WHERE id = $1', [id]))[0].reaction_b).toContain('👍');
+  await anna.waitForTimeout(2500);
+  await expect(anna.locator('.bubble')).toHaveCount(0);
+});

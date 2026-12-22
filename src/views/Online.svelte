@@ -28,6 +28,8 @@
   let offline = $state(false);
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
+  /** přátelská partie: rating nemění */
+  let newFriendly = $state(false);
   /** tematická partie: id výchozí pozice ('' = normální partie) */
   let newTheme = $state('');
   const theme = $derived(THEMATIC.find((t) => t.id === newTheme));
@@ -122,6 +124,7 @@
         newMode === 'clock' ? newClock : null,
         challengeTo ?? undefined,
         theme ? thematicFen(theme) : undefined,
+        newFriendly,
       );
       challengeTo = null;
       go(`/online/${g.id}`);
@@ -368,6 +371,9 @@
             <label><input type="radio" bind:group={newColor} value="b" /> Černé</label>
             <label><input type="radio" bind:group={newColor} value="random" /> Náhodně</label>
           </div>
+        </fieldset>
+        <fieldset>
+          <label class="check"><input type="checkbox" bind:checked={newFriendly} disabled={!!theme} /> Přátelská partie (rating se nezmění)</label>
         </fieldset>
         <fieldset>
           <legend class="muted">Začít z pozice</legend>

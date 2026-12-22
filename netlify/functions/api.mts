@@ -71,6 +71,11 @@ interface GameRow {
   counted?: boolean | null;
   /** která upozornění k běžícímu tahu už odešla (hodinová kontrola, sweepGames) */
   nudge?: number | null;
+  /** přátelská partie: do vzájemného skóre ano, rating nemění */
+  friendly?: boolean | null;
+  /** půltah poslední nabídky remízy každého hráče */
+  draw_ply_w?: number | null;
+  draw_ply_b?: number | null;
   rated?: boolean | null;
   finished_at?: string | Date | null;
   /** stav partie, na kterou ukazuje rematch_id (nabídka odvety čeká / už se hraje) */
@@ -206,6 +211,7 @@ function view(g: GameRow, me: Player) {
     // partie ještě nezačala (méně než 2 půltahy) → kterýkoli hráč ji může zrušit (v zápase jen jednou, viz extras)
     canAbort: !!myColor && notStarted(g),
     abortedBy: g.aborted_by ?? null,
+    friendly: !!g.friendly,
     // dohraná partie: počítá se do vzájemného skóre / do ratingu? (null = dohráno před zavedením pravidla)
     counted: g.status === 'finished' ? (g.counted ?? null) : null,
     rated: g.status === 'finished' ? (g.rated ?? null) : null,
@@ -440,6 +446,11 @@ function deadline(g: GameRow): Date | null {
 }
 
 const MOVE_LIMITS = [24, 72, 168];
+/** kolik půltahů musí uběhnout, než hráč smí znovu nabídnout remízu */
+const DRAW_OFFER_GAP = 10;
+/** nejvíc otevřených výzev téhož hráče témuž soupeři a nejvíc čekajících partií jednoho hráče */
+const OPEN_CHALLENGES_PER_TARGET = 3;
+const OPEN_WAITING_GAMES = 10;
 const REACTIONS = ['👍', '👏', '😮', '😅', '🤔', '🔥', '😂', '🤝'];
 /** rychlé zprávy (bez volného textu – nic nevhodného se nedá napsat) */
 const QUICK_MESSAGES = [
@@ -508,7 +519,9 @@ async function saveIfVersion(
   if (!rows.length) throw new HttpError(409, 'Partie se mezitím změnila, načítám znovu.');
   // partie právě skončila → přepočítat rating obou hráčů (díky zámku verze jen jednou)
   if (finishing && next.result) {
-    if (counted) await rateGame(next);
+    // přátelská partie rating nemění (do vzájemného skóre se počítá dál)
+    if (counted && next.friendly) await db.sql`UPDATE games SET rated = FALSE WHERE id = ${g.id}`;
+    else if (counted) await rateGame(next);
     if (next.event_id) await advanceEvent(next.event_id);
   }
 }
@@ -2485,6 +2498,14 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
       invited = opp;
     }
+    // omezení počtu čekajících partií a výzev: jinak jde přítele zahltit desítkami výzev a upozornění
+    const [open] = await db.sql<{ waiting: number; same: number }>`
+      SELECT COUNT(*)::int AS waiting, COUNT(*) FILTER (WHERE invited_id::text = ${invited}::text)::int AS same
+      FROM games WHERE creator_id = ${me.id} AND status = 'waiting' AND event_id IS NULL`;
+    if ((open?.waiting ?? 0) >= OPEN_WAITING_GAMES) throw new HttpError(429, `Máš už ${OPEN_WAITING_GAMES} čekajících partií. Nejdřív některou zruš.`);
+    if (invited && (open?.same ?? 0) >= OPEN_CHALLENGES_PER_TARGET)
+      throw new HttpError(429, `Tomuto hráči už jsi poslal(a) ${OPEN_CHALLENGES_PER_TARGET} výzvy, na které neodpověděl.`);
+    const friendly = body.friendly === true;
     // tematická partie: začíná z dané pozice (zahájení nebo koncovka, kterou chtějí hráči procvičit)
     let start = START;
     if (body.startFen != null) {
@@ -2501,9 +2522,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const id = await newGameId();
     await db.sql`
       INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
-        clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms)
+        clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms, friendly)
       VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${start}, ${start}, ${limit},
-        ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited}, ${clockMs != null ? FIRST_MOVE_MS : null})`;
+        ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited}, ${clockMs != null ? FIRST_MOVE_MS : null}, ${friendly})`;
     if (invited) {
       const tcLabel = tc ? ` na hodiny ${tc[0]} + ${tc[1]}` : '';
       context.waitUntil(
@@ -2616,7 +2637,18 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       if (!myColor || g.status !== 'active') throw new HttpError(409, 'Partie neběží.');
       const what = body.action;
       if (what === 'offer') {
+        // nabídka už visí → nic se nemění a soupeř nedostane další upozornění
+        if (g.draw_offer === myColor) break;
+        // další nabídka až po DRAW_OFFER_GAP půltazích – jinak jde soupeře zahltit upozorněními
+        const plies = pliesOf(g);
+        const last = myColor === 'w' ? g.draw_ply_w : g.draw_ply_b;
+        if (last != null && plies - last < DRAW_OFFER_GAP) {
+          const wait = Math.ceil((DRAW_OFFER_GAP - (plies - last)) / 2);
+          throw new HttpError(429, `Remízu můžeš nabídnout znovu za ${wait} ${wait === 1 ? 'tah' : wait < 5 ? 'tahy' : 'tahů'}.`);
+        }
         await saveIfVersion(g, { draw_offer: myColor });
+        if (myColor === 'w') await db.sql`UPDATE games SET draw_ply_w = ${plies} WHERE id = ${g.id}`;
+        else await db.sql`UPDATE games SET draw_ply_b = ${plies} WHERE id = ${g.id}`;
         notifyOpponent(context, g, me, 'draw-offer');
       } else if (what === 'accept') {
         if (!g.draw_offer || g.draw_offer === myColor) throw new HttpError(409, 'Žádná nabídka remízy.');
@@ -2678,10 +2710,10 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       const mine = g.result ? (myColor === 'w' ? 'b' : 'w') : myColor;
       await db.sql`
         INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
-          clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms)
+          clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms, friendly)
         VALUES (${newId}, ${me.id}, ${mine === 'w' ? me.id : null}, ${mine === 'b' ? me.id : null}, ${g.start_fen}, ${g.start_fen}, ${g.move_limit_hours},
           ${g.clock_initial_ms}, ${g.clock_increment_ms}, ${g.clock_initial_ms}, ${g.clock_initial_ms}, ${opp},
-          ${g.clock_initial_ms != null ? FIRST_MOVE_MS : null})`;
+          ${g.clock_initial_ms != null ? FIRST_MOVE_MS : null}, ${!!g.friendly})`;
       try {
         await saveIfVersion(g, { rematch_id: newId });
       } catch (e) {
