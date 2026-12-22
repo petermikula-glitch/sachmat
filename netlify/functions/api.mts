@@ -457,6 +457,9 @@ function deadline(g: GameRow): Date | null {
 }
 
 const MOVE_LIMITS = [24, 72, 168];
+/** v jakém rozsahu smí nový hráč začít podle odhadu síly z aplikace */
+const SEED_MIN = 800;
+const SEED_MAX = 2000;
 /** kolik půltahů musí uběhnout, než hráč smí znovu nabídnout remízu */
 const DRAW_OFFER_GAP = 10;
 /** nejvíc otevřených výzev téhož hráče témuž soupeři a nejvíc čekajících partií jednoho hráče */
@@ -990,6 +993,8 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
       if (joined) break;
       if (e.status !== 'open') throw new HttpError(409, 'Přihlášky už jsou uzavřené.');
       if (e.invited_id && e.invited_id !== me.id) throw new HttpError(403, 'Tahle výzva je pro jiného hráče.');
+      // zápas jeden na jednoho: zablokovaný hráč se k autorovi nepřipojí (do turnaje pro víc hráčů ano)
+      if (e.kind === 'match') await assertCanInvite(me, e.creator_id);
       const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM event_players WHERE event_id = ${e.id}`;
       const max = e.kind === 'match' ? 2 : MAX_TOURNAMENT_PLAYERS;
       if (n >= max) throw new HttpError(409, 'Už je plno.');
@@ -2430,7 +2435,11 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     }
     await countSignup(context.ip);
     // token zařízení je v player_tokens (players.token_hash zůstává jen u starších hráčů)
-    const [p] = await db.sql<Player>`INSERT INTO players (name) VALUES (${name}) RETURNING id, name`;
+    // výchozí rating podle odhadu síly z aplikace (když ho klient pošle): omezený rozsah, zaokrouhlený na 50,
+    // a pořád provizorní – prvních 10 partií se počítá s velkým K. Bez odhadu 1200 jako dřív.
+    const est = Number(body.strength);
+    const seed = Number.isFinite(est) && est > 0 ? Math.round(Math.max(SEED_MIN, Math.min(SEED_MAX, est)) / 50) * 50 : 1200;
+    const [p] = await db.sql<Player>`INSERT INTO players (name, rating, rating_clock) VALUES (${name}, ${seed}, ${seed}) RETURNING id, name`;
     const token = await deviceToken(p.id, userAgent(req));
     return Response.json({ id: p.id, name: p.name, token }, { status: 201 });
   }
@@ -2671,6 +2680,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       if (myColor) return gameResponse(id, me);
       if (g.status !== 'waiting') throw new HttpError(409, 'Partie už má oba hráče.');
       if (g.invited_id && g.invited_id !== me.id) throw new HttpError(403, 'Tahle výzva je pro jiného hráče.');
+      // autor pozvánky mě zablokoval → ani kódem se k němu nepřipojím
+      if (g.creator_id && !g.event_id) await assertCanInvite(me, g.creator_id);
       await saveIfVersion(g, {
         white_id: g.white_id ?? me.id,
         black_id: g.black_id ?? me.id,

@@ -309,7 +309,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
-export async function register(name: string): Promise<Identity> {
+/** `strength` = odhad síly z aplikace; nový hráč podle něj dostane výchozí online rating (jinak 1200). */
+export async function register(name: string, strength?: number): Promise<Identity> {
   const me = identity();
   if (me) {
     const p = await call<OnlinePlayer>('player', { method: 'POST', body: JSON.stringify({ name }) });
@@ -317,7 +318,7 @@ export async function register(name: string): Promise<Identity> {
     localStorage.setItem(KEY, JSON.stringify(updated));
     return updated;
   }
-  const p = await call<Identity>('player', { method: 'POST', body: JSON.stringify({ name }) });
+  const p = await call<Identity>('player', { method: 'POST', body: JSON.stringify({ name, strength }) });
   localStorage.setItem(KEY, JSON.stringify(p));
   return p;
 }

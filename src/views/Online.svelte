@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { estimateRating } from '../lib/level';
+  import { levelInput } from '../lib/profileData.svelte';
   import { THEMATIC, thematicFen } from '../content/thematic';
   import { onMount, onDestroy } from 'svelte';
   import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, isAborted, savedMoveLimit, rankLabel, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
@@ -60,7 +62,7 @@
     busy = true;
     error = '';
     try {
-      me = await register(name.trim());
+      me = await register(name.trim(), seedStrength());
       editName = false;
       refresh();
     } catch (e) {
@@ -263,6 +265,11 @@
 
   const waitingTurn = $derived(games.filter(myTurn));
   const listed = $derived(games.filter((g) => !(g.status === 'waiting' && g.invited?.me)));
+  /** odhad síly pro výchozí online rating nového hráče (jen když už nějaký odhad je) */
+  function seedStrength(): number | undefined {
+    const e = estimateRating(levelInput());
+    return e.confidence > 0 ? e.rating : undefined;
+  }
 </script>
 
 {#if !me || editName}

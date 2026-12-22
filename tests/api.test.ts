@@ -683,6 +683,9 @@ describe('blokování a přejmenování', () => {
     const [sa, ea] = await call('games', a.token, { color: 'w', opponent: b.id });
     expect(sa).toBe(400);
     expect(ea.error).toMatch(/odblokuj/);
+    // ani kódem se zablokovaný k otevřené pozvánce nepřipojí
+    const [, open] = await call('games', a.token, { color: 'w' });
+    expect((await call(`games/${open.id}/join`, b.token, {}))[0]).toBe(403);
     await call(`friends/${b.id}/block`, a.token, { blocked: false });
     expect((await call('games', b.token, { color: 'w', opponent: a.id }))[0]).toBe(201);
     expect((await call(`friends/${a.id}/block`, a.token, { blocked: true }))[0]).toBe(400);
@@ -726,5 +729,20 @@ describe('oddělený rating pro partie na hodiny', () => {
     const [, f] = await call('friends', a.token);
     expect(f.me).toMatchObject({ rating: 1220, ratedGames: 1, ratingClock: 1180, ratedClockGames: 1 });
     expect((f.friends as Json[]).find((x) => x.id === b.id)).toMatchObject({ rating: 1180, ratingClock: 1220 });
+  });
+});
+
+describe('výchozí online rating podle odhadu síly', () => {
+  it('nový hráč začne podle poslaného odhadu v mezích 800–2000; bez odhadu na 1200', async () => {
+    const mk = async (name: string, strength?: unknown) => {
+      const [s, p] = await call('player', undefined, { name, strength });
+      expect(s).toBe(201);
+      return (await pg.query<Json>('SELECT rating, rating_clock, rated_games FROM players WHERE id = $1', [p.id])).rows[0];
+    };
+    expect(await mk('Odhad žádný')).toMatchObject({ rating: 1200, rating_clock: 1200, rated_games: 0 });
+    expect(await mk('Odhad střed', 1430)).toMatchObject({ rating: 1450, rating_clock: 1450 });
+    expect(await mk('Odhad vysoký', 2900)).toMatchObject({ rating: 2000 });
+    expect(await mk('Odhad nízký', 300)).toMatchObject({ rating: 800 });
+    expect(await mk('Odhad nesmysl', 'abc')).toMatchObject({ rating: 1200 });
   });
 });

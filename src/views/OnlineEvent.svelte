@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { estimateRating } from '../lib/level';
+  import { levelInput } from '../lib/profileData.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { api, identity, register, points, eventUrl, rankLabel, MOVE_LIMITS, type OnlineEvent } from '../lib/online';
   import { go } from '../lib/store.svelte';
@@ -19,7 +21,7 @@
     if (!nick.trim()) return;
     busy = true;
     try {
-      me = await register(nick.trim());
+      me = await register(nick.trim(), seedStrength());
       error = '';
       await load();
     } catch (err) {
@@ -107,6 +109,11 @@
     }, 10000);
   });
   onDestroy(() => clearInterval(timer));
+  /** odhad síly pro výchozí online rating nového hráče (jen když už nějaký odhad je) */
+  function seedStrength(): number | undefined {
+    const e = estimateRating(levelInput());
+    return e.confidence > 0 ? e.rating : undefined;
+  }
 </script>
 
 <section class="event">
