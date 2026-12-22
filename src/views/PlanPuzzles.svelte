@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordPlanFirst } from '../lib/planFirst';
   import { recordUse } from '../lib/usage.svelte';
   import { untrack } from 'svelte';
   import Board from '../components/Board.svelte';
@@ -55,6 +56,8 @@
     picked = i;
     const ok = p.options[i].correct;
     ok ? sound.good() : sound.warn();
+    // první pokus se zapisuje zvlášť a už se nepřepisuje – z něj se měří strategie (lib/skills)
+    recordPlanFirst(p.id, ok);
     if (!(p.id in done) || done[p.id] === false) {
       done = { ...done, [p.id]: ok };
       persist('sachmat.plans', done);

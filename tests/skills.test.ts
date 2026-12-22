@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skillEstimates, weakestSkill, SKILL_THEMES, type SkillInput } from '../src/lib/skills';
+import { skillEstimates, weakestSkill, choiceEstimate, SKILL_THEMES, STRATEGY_MIN, type SkillInput } from '../src/lib/skills';
 import { estimateRating, recommendFocus, type LevelGame } from '../src/lib/level';
 import type { RatedPuzzle } from '../src/lib/ratedLog';
 
@@ -24,11 +24,11 @@ function puzzles(n: number, tags: string[], rate: number, start = 0): RatedPuzzl
 }
 
 describe('dovednosti na společné stupnici', () => {
-  it('bez dat nic netvrdí: žádné číslo ani verdikt, strategie říká, že se neměří', () => {
+  it('bez dat nic netvrdí: žádné číslo ani verdikt', () => {
     const s = skillEstimates(input());
     expect(s.map((x) => x.id)).toEqual(['pozornost', 'taktika', 'propocet', 'strategie', 'zahajeni', 'koncovky']);
     expect(s.every((x) => x.kind === 'none' && x.verdict === null)).toBe(true);
-    expect(by(s, 'strategie').value).toBe('neměří se');
+    expect(by(s, 'strategie').value).toBe('zatím málo dat');
     expect(weakestSkill(s)).toBeUndefined();
   });
 
@@ -86,3 +86,54 @@ describe('dovednosti na společné stupnici', () => {
     expect(recommendFocus([], weakTheme)!.href).toBe('#/ulohy?filtr=vidlicka');
   });
 });
+
+describe('strategie z úloh s výběrem odpovědi', () => {
+  /** jednoduchý opakovatelný generátor */
+  const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296), seed / 4294967296);
+  const play = (theta: number, n: number, rnd: () => number) =>
+    Array.from({ length: n }, (_, i) => {
+      const r = [1100, 1500, 1850][i % 3];
+      const pr = 1 / 3 + (2 / 3) / (1 + Math.pow(10, (r - theta) / 400));
+      return { r, ok: (rnd() < pr ? 1 : 0) as 0 | 1 };
+    });
+
+  it('odhad s hádáním trefuje skutečnou sílu a rozsah ji většinou obsahuje', () => {
+    const rnd = rng(7);
+    for (const theta of [1000, 1400, 1800]) {
+      let sum = 0;
+      let covered = 0;
+      const runs = 300;
+      for (let k = 0; k < runs; k++) {
+        const e = choiceEstimate(play(theta, 30, rnd))!;
+        sum += e.theta;
+        if (Math.abs(e.theta - theta) <= 1.64 * e.se) covered++;
+      }
+      // na okrajích stupnice se odhad stahuje dovnitř (málo informace), proto volnější mez
+      expect(Math.abs(sum / runs - theta), `θ=${theta}`).toBeLessThan(170);
+      expect(covered / runs, `θ=${theta}`).toBeGreaterThan(0.8);
+    }
+    expect(choiceEstimate([])).toBeNull();
+  });
+
+  it('samé uhodnuté odpovědi nevydává za sílu: tři ze tří špatně vyjde nízko, vše správně vysoko', () => {
+    const all = (ok: 0 | 1) => Array.from({ length: 15 }, (_, i) => ({ r: [1100, 1500, 1850][i % 3], ok }));
+    expect(choiceEstimate(all(0))!.theta).toBeLessThan(700);
+    expect(choiceEstimate(all(1))!.theta).toBeGreaterThan(2000);
+  });
+
+  it('dovednost Strategie: až od dvanácti prvních pokusů, s širokým rozsahem a opatrným verdiktem', () => {
+    const rnd = rng(11);
+    const few = by(skillEstimates(input({ planFirst: play(1500, STRATEGY_MIN - 1, rnd) })), 'strategie');
+    expect(few.kind).toBe('none');
+    const s = by(skillEstimates(input({ strength: strength(300, 1800), planFirst: play(1500, 36, rnd) })), 'strategie');
+    expect(s.kind).toBe('scale');
+    expect(s.hi! - s.lo!).toBeGreaterThan(600);
+    // hráč se stejnou silou ve strategii jako celkově nedostane nálepku
+    expect(s.verdict).toBe(0);
+    // falešná nálepka u hráče beze slabiny je vzácná
+    let flagged = 0;
+    for (let k = 0; k < 200; k++) if (by(skillEstimates(input({ strength: strength(300, 1800), planFirst: play(1500, 36, rnd) })), 'strategie').verdict !== 0) flagged++;
+    expect(flagged / 200).toBeLessThan(0.05);
+  });
+});
+

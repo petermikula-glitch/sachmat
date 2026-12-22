@@ -3,7 +3,7 @@
 //  · co se změřit dá, je odhad na stejné stupnici jako úroveň (Lichess rapid) s rozsahem, jen z měřených výkonů
 //    bez pomoci a z klouzavého okna (posledních 400 hodnocených úloh, posledních 10 partií bez pomoci);
 //  · „slabší místo“ / „silnější místo“ se řekne jen u rozdílu většího než dvojnásobek nejistoty;
-//  · co se na společné stupnici změřit nedá (strategie), to o sobě řekne a ukáže jen, co má hráč odcvičeno.
+//  · strategie (od 0.60) se měří z prvních pokusů u úloh „Nejlepší plán“ – hrubě, s přiznanou nejistotou stupnice.
 import type { RatedPuzzle } from './ratedLog';
 import type { LevelGame, SkillId, Strength } from './level';
 import { groupVsRest } from './themePerf';
@@ -17,6 +17,46 @@ export const ENDGAME_THEMES = ['endgame', 'rookEndgame', 'pawnEndgame'];
 export const OPENING_THEMES = ['opening'];
 /** témata, která se kvůli dovednostem zapisují k hodnocené úloze navíc k tématům z filtrů */
 export const SKILL_THEMES = [...CALC_THEMES, ...ENDGAME_THEMES, ...OPENING_THEMES];
+
+/** nejmíň strategických úloh řešených poprvé, aby se strategie odhadla */
+export const STRATEGY_MIN = 12;
+/** obtížnost strategické úlohy podle její úrovně 1–3 (stupnice Lichess rapid; odhad, ne měření) */
+export const PLAN_LEVEL_RATING: Record<number, number> = { 1: 1100, 2: 1500, 3: 1850 };
+/** nejistota té stupnice */
+export const STRATEGY_SCALE_SD = 200;
+/** pravděpodobnost uhodnutí při výběru ze tří plánů */
+const GUESS = 1 / 3;
+
+/**
+ * Odhad síly z úloh s výběrem odpovědi (model s hádáním): P(správně) = c + (1 − c) / (1 + 10^((r − θ)/400)).
+ * Největší věrohodnost hledaná půlením na 400–2600; směrodatná chyba z Fisherovy informace.
+ */
+export function choiceEstimate(items: { r: number; ok: 0 | 1 }[], guess = GUESS): { theta: number; se: number } | null {
+  if (!items.length) return null;
+  const K = Math.LN10 / 400;
+  const parts = (theta: number) => {
+    let grad = 0;
+    let info = 0;
+    for (const it of items) {
+      const e = 1 / (1 + Math.pow(10, (it.r - theta) / 400));
+      const pr = guess + (1 - guess) * e;
+      const dp = (1 - guess) * K * e * (1 - e);
+      grad += ((it.ok - pr) * dp) / (pr * (1 - pr));
+      info += (dp * dp) / (pr * (1 - pr));
+    }
+    return { grad, info };
+  };
+  let lo = 400;
+  let hi = 2600;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (parts(mid).grad > 0) lo = mid;
+    else hi = mid;
+  }
+  const theta = (lo + hi) / 2;
+  const info = parts(theta).info;
+  return { theta, se: info > 0 ? Math.min(600, 1 / Math.sqrt(info)) : 600 };
+}
 
 /** kolik posledních partií bez pomoci se bere pro pozornost */
 export const ATTENTION_WINDOW = 10;
@@ -59,6 +99,8 @@ export interface SkillInput {
   evalQuiz: { total: number; points: number };
   endgames: { mastered: number; total: number };
   repertoire: { cards: number; total: number };
+  /** první pokusy u strategických úloh: obtížnost úlohy na stupnici ratingu a výsledek */
+  planFirst?: { r: number; ok: 0 | 1 }[];
 }
 
 const r10 = (v: number) => Math.round(v / 10) * 10;
@@ -158,27 +200,48 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     p.repertoire.cards ? `Repertoár: naučeno ${p.repertoire.cards} z ${p.repertoire.total} variant (neměří se, jen přehled).` : '',
   );
 
-  // ---- Strategie: na společné stupnici ji aplikace změřit neumí
-  const sDone = [p.plans.total ? `plány ${p.plans.ok}/${p.plans.total} napoprvé` : '', p.evalQuiz.total ? `hodnocení pozice ${cz1(p.evalQuiz.points / p.evalQuiz.total)} b. ze 3` : ''].filter(Boolean).join(', ');
-  const strategy: SkillEst = {
+  // ---- Strategie: první pokusy u úloh „Nejlepší plán“ (výběr ze tří plánů) s obtížností podle úrovně úlohy
+  const sDone = [p.plans.total ? `plány ${p.plans.ok}/${p.plans.total}` : '', p.evalQuiz.total ? `hodnocení pozice ${cz1(p.evalQuiz.points / p.evalQuiz.total)} b. ze 3` : ''].filter(Boolean).join(', ');
+  const first = p.planFirst ?? [];
+  let strategy: SkillEst = {
     id: 'strategie',
     label: 'Strategie',
     href: '#/trenink/plany',
     kind: 'none',
-    n: p.plans.total + p.evalQuiz.total,
+    n: first.length,
     verdict: null,
-    value: 'neměří se',
-    detail: `Strategické úlohy nemají obtížnost na stupnici ratingu, takže je s ostatními srovnat nejde.${sDone ? ` Odcvičeno: ${sDone}.` : ' Zkus Nejlepší plán nebo Hodnocení pozice.'}`,
+    value: 'zatím málo dat',
+    detail: `Potřebuju aspoň ${STRATEGY_MIN} strategických úloh „Nejlepší plán“ řešených poprvé; máš ${first.length}.${sDone ? ` Odcvičeno dřív: ${sDone}.` : ''}`,
   };
+  const st = first.length >= STRATEGY_MIN ? choiceEstimate(first) : null;
+  if (st) {
+    // obtížnost úloh je odhadnutá z jejich úrovně, ne změřená na hráčích – proto přičtená nejistota stupnice
+    const sd = Math.hypot(st.se, STRATEGY_SCALE_SD);
+    const half = 1.64 * sd;
+    const d = st.theta - p.strength.rating;
+    const dse = Math.hypot(sd, p.strength.sd);
+    strategy = {
+      ...strategy,
+      kind: 'scale',
+      rating: r10(st.theta),
+      lo: r10(st.theta - half),
+      hi: r10(st.theta + half),
+      diff: Math.round(d),
+      se: Math.round(dse),
+      verdict: p.strength.confidence > 0 && Math.abs(d) >= Z * dse ? (d > 0 ? 1 : -1) : 0,
+      value: num(r10(st.theta)),
+      detail: `${first.length} strategických úloh napoprvé: ${first.filter((x) => x.ok).length} správně. Hrubý odhad – obtížnost úloh je určená podle jejich úrovně a při výběru ze tří se dá i uhodnout.`,
+    };
+  }
 
   return [attention, tactics, calc, strategy, open, endg];
 }
 
 /**
- * Dovednost s největším prokazatelným propadem mezi těmi na společné stupnici (propočet, koncovky, zahájení),
+ * Dovednost s největším prokazatelným propadem mezi těmi na společné stupnici (propočet, strategie, koncovky, zahájení),
  * ve tvaru pro „Na čem teď pracovat“. Pozornost a témata úloh řeší `recommendFocus` zvlášť.
  */
 export function weakestSkill(skills: SkillEst[]): { label: string; note: string; href: string } | undefined {
   const w = skills.filter((s) => s.kind === 'scale' && s.verdict === -1 && s.diff !== undefined).sort((a, b) => a.diff! - b.diff!)[0];
-  return w ? { label: w.label, note: `o ${r10(Math.abs(w.diff!))} ± ${r10(1.64 * w.se!)} bodů pod tvou taktikou jako celkem`, href: w.href } : undefined;
+  return w ? { label: w.label, note: `o ${r10(Math.abs(w.diff!))} ± ${r10(1.64 * w.se!)} bodů pod ${w.id === 'strategie' ? 'tvou celkovou úrovní' : 'tvou taktikou jako celkem'}`, href: w.href } : undefined;
 }

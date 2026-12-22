@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.60',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Strategie se konečně měří',
+        text: 'Šestá dovednost už není prázdná. Počítá se z prvních pokusů u úloh „Nejlepší plán“: každá úloha má obtížnost podle své úrovně a odhad počítá i s tím, že při výběru ze tří plánů se dá uhodnout.',
+        href: '#/trenink/plany',
+      },
+      {
+        title: 'Hrubý odhad, a říká to',
+        text: 'Obtížnost strategických úloh je odhadnutá, ne změřená na hráčích, proto má strategie širší rozsah než ostatní dovednosti. Je potřeba aspoň 12 úloh řešených poprvé.',
+      },
+      {
+        title: 'Počítá se jen první pokus',
+        text: 'U každé strategické úlohy se nově ukládá, jak dopadl první pokus. Úlohy vyřešené před touto verzí se do měření nepočítají – nedá se zjistit, jestli to bylo napoprvé.',
+      },
+    ],
+  },
+  {
     version: '0.59',
     date: 'prosinec 2026',
     items: [

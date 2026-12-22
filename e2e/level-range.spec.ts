@@ -99,7 +99,7 @@ test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo j
   await expect(tac.locator('.rng')).toHaveText(/^\d+–\d+$/);
   await expect(tac).not.toContainText('místo');
   // co se neměří, to o sobě řekne
-  await expect(list.locator('[data-skill="strategie"]')).toContainText('neměří se');
+  await expect(list.locator('[data-skill="strategie"]')).toContainText('zatím málo dat');
   await expect(list.locator('[data-skill="pozornost"]')).toContainText('zatím málo dat');
   await expect(page.locator('main')).not.toContainText('Stupnice 0–100');
   // doporučení vychází ze slabé dovednosti
