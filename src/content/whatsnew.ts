@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.57',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Blokování hráče',
+        text: 'V seznamu přátel je u každého hráče „Blokovat“. Zablokovaný ti nemůže poslat výzvu k partii, zápasu, souboji ani odvetu a jeho nevyřízené výzvy zmizí. Rozehrané partie běží dál.',
+        href: '#/online',
+      },
+      {
+        title: 'Diskrétně a vratně',
+        text: 'Zablokovaný hráč se o blokování nedozví – uvidí jen, že teď výzvy nepřijímáš. V seznamu ti zůstane s tlačítkem „Odblokovat“.',
+      },
+      {
+        title: 'Přezdívka jednou za den',
+        text: 'Přezdívka je nadpisem upozornění u soupeře, proto ji jde změnit nejvýš jednou za 24 hodin.',
+      },
+    ],
+  },
+  {
     version: '0.56',
     date: 'prosinec 2026',
     items: [

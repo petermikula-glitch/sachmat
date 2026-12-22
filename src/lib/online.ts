@@ -38,6 +38,8 @@ export interface Friend {
   oppScore: number;
   /** probíhající partie přítele (dá se sledovat) */
   liveGame: string | null;
+  /** zablokoval jsem ho: nemůže mě vyzvat */
+  blocked?: boolean;
 }
 
 /** Rychlé zprávy v online partii (stejný seznam je na serveru). */
@@ -320,6 +322,8 @@ export const api = {
   create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
     call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
   friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number }; friends: Friend[] }>('friends'),
+  block: (id: string, blocked: boolean) =>
+    call<{ friends: Friend[] }>(`friends/${encodeURIComponent(id)}/block`, { method: 'POST', body: JSON.stringify({ blocked }) }),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
   join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),

@@ -261,3 +261,22 @@ test('společné shrnutí: po rozboru vidí oba přesnost a klíčové momenty o
   expect(JSON.parse(row.review_w).moments.length).toBeGreaterThan(0);
   expect(JSON.parse(row.review_b)).toMatchObject({ blunders: 0 });
 });
+
+test('blokování: zablokovaný přítel zůstane v seznamu k odblokování a nemůže vyzvat', async ({ page: anna, newDevice }) => {
+  const { bara, ids } = await two(anna, newDevice);
+  await quickGame(anna, bara, FOOLS_MATE);
+  // přehled se sám obnovuje jednou za 45 s – načteme ho znovu
+  await anna.reload();
+  const row = anna.locator('.friends li', { hasText: 'Bára' });
+  // potvrzovací dialog se přijme sám (pomocník testů)
+  await row.getByRole('button', { name: 'Blokovat hráče Bára' }).click();
+  await expect(row).toContainText('zablokován');
+  await expect(row.getByRole('button', { name: /Vyzvat/ })).toHaveCount(0);
+  // Bára Annu vyzvat nemůže a nedozví se proč
+  const res = await apiCall(bara, 'games', { color: 'w', opponent: ids[0] });
+  expect(res.status).toBe(403);
+  expect(res.data.error).toBe('Tento hráč teď výzvy nepřijímá.');
+  await row.getByRole('button', { name: 'Odblokovat' }).click();
+  await expect(row.getByRole('button', { name: /Vyzvat/ })).toBeVisible();
+  expect((await apiCall(bara, 'games', { color: 'w', opponent: ids[0] })).status).toBe(201);
+});

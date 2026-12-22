@@ -597,6 +597,7 @@ async function friends(me: Player) {
     ORDER BY MAX(m.updated_at) DESC
     LIMIT 50`;
   const [self] = await db.sql<{ rating: number; rated_games: number }>`SELECT rating, rated_games FROM players WHERE id = ${me.id}`;
+  const blocked = new Set((await db.sql<{ blocked_id: string }>`SELECT blocked_id FROM blocks WHERE player_id = ${me.id}`).map((r) => r.blocked_id));
   const now = Date.now();
   return {
     me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0 },
@@ -610,8 +611,22 @@ async function friends(me: Player) {
       myScore: r.my_score,
       oppScore: r.games - r.my_score,
       liveGame: r.live_game,
+      blocked: blocked.has(r.id),
     })),
   };
+}
+
+// ---------- blokování ----------
+
+/**
+ * Smím tohoto hráče vyzvat? Když mě zablokoval, výzva neprojde (a nic se mu neposílá); zpráva neříká proč –
+ * blokovaný se nemá dozvědět, že je blokovaný. Když jsem ho zablokoval já, řeknu to rovnou.
+ */
+async function assertCanInvite(me: Player, opp: string) {
+  const rows = await db.sql<{ player_id: string }>`
+    SELECT player_id FROM blocks WHERE (player_id = ${opp} AND blocked_id = ${me.id}) OR (player_id = ${me.id} AND blocked_id = ${opp})`;
+  if (rows.some((r) => r.player_id === me.id)) throw new HttpError(400, 'Tohoto hráče máš zablokovaného. Nejdřív ho odblokuj.');
+  if (rows.length) throw new HttpError(403, 'Tento hráč teď výzvy nepřijímá.');
 }
 
 // ---------- zápasy a turnaje ----------
@@ -926,6 +941,7 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
       if (!known.length) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
       const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
       if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
+      await assertCanInvite(me, opp);
       invited = opp;
     }
     const rawName = String(body.name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
@@ -2236,6 +2252,7 @@ async function duelRoutes(req: Request, parts: string[], body: Record<string, un
     if (typeof body.opponent === 'string' && body.opponent) {
       const [p] = await db.sql<Player>`SELECT id, name FROM players WHERE id = ${body.opponent} AND deleted_at IS NULL`.catch(() => []);
       if (!p || p.id === me.id) throw new HttpError(400, 'Tohoto hráče vyzvat nejde.');
+      await assertCanInvite(me, p.id);
       invited = p.id;
     }
     let id = '';
@@ -2381,7 +2398,13 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const name = cleanName(body.name);
     if (req.headers.get('authorization')) {
       const me = await auth(req);
-      await db.sql`UPDATE players SET name = ${name} WHERE id = ${me.id}`;
+      if (name !== me.name) {
+        // přezdívka je nadpis upozornění u soupeře – nejvýš jedna změna za 24 hodin
+        const [changed] = await db.sql<{ id: string }>`
+          UPDATE players SET name = ${name}, renamed_at = NOW()
+          WHERE id = ${me.id} AND (renamed_at IS NULL OR renamed_at < NOW() - INTERVAL '24 hours') RETURNING id`;
+        if (!changed) throw new HttpError(429, 'Přezdívku jde změnit jednou za den. Zkus to zítra.');
+      }
       return Response.json({ id: me.id, name });
     }
     await countSignup(context.ip);
@@ -2497,6 +2520,21 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
   if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));
 
+  // POST /api/friends/:id/block {blocked: boolean} – zablokovaný hráč mě nemůže vyzvat (partie, zápas, souboj, odveta)
+  if (parts[0] === 'friends' && parts[2] === 'block' && method === 'POST') {
+    const opp = String(parts[1]);
+    if (!/^[0-9a-f-]{36}$/i.test(opp) || opp === me.id) throw new HttpError(400, 'Neplatný hráč.');
+    if (body.blocked === false) await db.sql`DELETE FROM blocks WHERE player_id = ${me.id} AND blocked_id = ${opp}`;
+    else {
+      const [exists] = await db.sql`SELECT 1 FROM players WHERE id = ${opp}`;
+      if (!exists) throw new HttpError(404, 'Hráč nenalezen.');
+      await db.sql`INSERT INTO blocks (player_id, blocked_id) VALUES (${me.id}, ${opp}) ON CONFLICT DO NOTHING`;
+      // jeho nevyřízené výzvy ke mně zmizí
+      await db.sql`DELETE FROM games WHERE status = 'waiting' AND event_id IS NULL AND creator_id = ${opp} AND invited_id = ${me.id}`;
+    }
+    return Response.json(await friends(me));
+  }
+
   // GET /api/games – moje partie (i výzvy, které mi někdo poslal).
   // Podle autora jen pozvánky, které ještě čekají: pořadatel turnaje je „autorem“ všech jeho partií, ale do
   // „Moje partie“ patří jen ty, ve kterých hraje. Partie zrušená před začátkem zmizí ze seznamu po dvou dnech.
@@ -2536,6 +2574,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       if (!known.length || opp === me.id) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
       const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
       if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
+      await assertCanInvite(me, opp);
       invited = opp;
     }
     // omezení počtu čekajících partií a výzev: jinak jde přítele zahltit desítkami výzev a upozornění
@@ -2744,6 +2783,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       const opp = myColor === 'w' ? g.black_id : g.white_id;
       const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
       if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
+      await assertCanInvite(me, opp!);
       const newId = await newGameId();
       // barvy se prohodí (po partii zrušené před začátkem zůstávají – nic se neodehrálo); tematická partie
       // se hraje znovu ze stejné pozice, takže si oba vyzkouší obě strany

@@ -653,3 +653,49 @@ describe('společné shrnutí rozboru', () => {
     expect(both.shared.w.moments[0]).toEqual({ ply: 3, cls: 'blunder', san: 'g4', best: 'd4' });
   });
 });
+
+describe('blokování a přejmenování', () => {
+  it('zablokovaný hráč nemůže vyzvat (partie, zápas, odveta, souboj) a nedozví se proč; odblokování to vrátí', async () => {
+    const a = await player('Blok A');
+    const b = await player('Blok B');
+    const [, g] = await call('games', a.token, { color: 'w' });
+    await call(`games/${g.id}/join`, b.token, {});
+    await playMoves(g.id, a.token, b.token, ['e2e4', 'e7e5']);
+    await call(`games/${g.id}/resign`, a.token, {});
+    // B má u A nevyřízenou výzvu; A si B zablokuje → výzva zmizí
+    const [, pending] = await call('games', b.token, { color: 'w', opponent: a.id });
+    const [s, list] = await call(`friends/${b.id}/block`, a.token, { blocked: true });
+    expect(s).toBe(200);
+    expect((list.friends as Json[]).find((f) => f.id === b.id)).toMatchObject({ blocked: true });
+    expect((await call(`games/${pending.id}`, a.token))[0]).toBe(404);
+    for (const [path, body] of [
+      ['games', { color: 'w', opponent: a.id }],
+      ['events', { kind: 'match', gamesCount: 2, opponent: a.id, moveLimitHours: 24 }],
+      [`games/${g.id}/rematch`, {}],
+    ] as [string, Json][]) {
+      const [st, err] = await call(path, b.token, body);
+      expect(st, path).toBe(403);
+      expect(err.error).toBe('Tento hráč teď výzvy nepřijímá.');
+    }
+    // B o blokování neví: v jeho seznamu přátel A není označený
+    expect(((await call('friends', b.token))[1].friends as Json[]).find((f) => f.id === a.id)?.blocked).toBe(false);
+    // A sám zablokovaného vyzvat nemůže, dokud ho neodblokuje
+    const [sa, ea] = await call('games', a.token, { color: 'w', opponent: b.id });
+    expect(sa).toBe(400);
+    expect(ea.error).toMatch(/odblokuj/);
+    await call(`friends/${b.id}/block`, a.token, { blocked: false });
+    expect((await call('games', b.token, { color: 'w', opponent: a.id }))[0]).toBe(201);
+    expect((await call(`friends/${a.id}/block`, a.token, { blocked: true }))[0]).toBe(400);
+  });
+
+  it('přezdívku jde změnit jednou za den; stejné jméno se nepočítá', async () => {
+    const a = await player('Jméno první');
+    expect((await call('player', a.token, { name: 'Jméno první' }))[0]).toBe(200);
+    expect((await call('player', a.token, { name: 'Jméno druhé' }))[0]).toBe(200);
+    const [s, err] = await call('player', a.token, { name: 'Jméno třetí' });
+    expect(s).toBe(429);
+    expect(err.error).toMatch(/jednou za den/);
+    await pg.query(`UPDATE players SET renamed_at = NOW() - INTERVAL '25 hours' WHERE id = $1`, [a.id]);
+    expect((await call('player', a.token, { name: 'Jméno třetí' }))[0]).toBe(200);
+  });
+});
