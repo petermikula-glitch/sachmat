@@ -2,7 +2,7 @@
 // Strážce pozornosti, „Co hrozí?“ a „Proč tento tah?“, vzdání, nová partie přes rozehranou, sebereflexe,
 // klávesnice, vyskakovací rady a pokračování po obnovení stránky. Testy popisují stávající chování (pojistka
 // pro úpravy obrazovky), proto hlídají i tvar uložené partie (sachmat.game).
-import { test, expect, seed, open, ls, state, text, game, boardReady, boardInView, clickMove, squareCenter, pieceAt, arrows, flipped, waitForMoves, waitForResult, START_FEN } from './helpers';
+import { test, expect, seed, open, ls, state, text, game, boardReady, boardInView, clickMove, squareCenter, pieceAt, arrows, flipped, waitForMoves, waitForResult, START_FEN, editOptions } from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -68,6 +68,7 @@ test('nová partie s trenérem: úvodní rada, hodnocení tahu, tvar uložené p
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Zrušit' })).toHaveCount(0);
   await expect(dialog.locator('label.mode.sel')).toContainText('S trenérem');
+  await editOptions(page);
   await expect(dialog.locator('select')).toHaveValue('off');
   await expect(dialog).not.toContainText('Hodiny');
   // síla soupeře je jen „Úroveň N“ – na rating zatím přepočtená není, tak se číslo neukazuje
@@ -454,6 +455,7 @@ test('vzdání partie s trenérem: výsledek, statistiky, archiv, hodnocení; no
 
   // černými: soupeř táhne první, šachovnice je otočená, statistiky se nezmění
   await page.getByRole('button', { name: 'Nová partie' }).click();
+  await editOptions(page);
   await dialog.locator('.seg label', { hasText: 'Černé' }).click();
   await dialog.getByRole('button', { name: 'Začít' }).click();
   await expect(dialog).toHaveCount(0);
@@ -540,6 +542,7 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   const dialog = page.getByRole('dialog', { name: 'Nová partie' });
   await expect(dialog.getByRole('button', { name: 'Zrušit' })).toBeVisible();
   // volby okna: styl soupeře mění popisek, naostro nabídne hodiny a skryje Strážce
+  await editOptions(page);
   await expect(dialog.locator('select')).toHaveValue('blunder');
   await dialog.locator('label', { hasText: 'Jako člověk' }).click();
   await expect(dialog).toContainText('chybuje jako člověk');
@@ -556,6 +559,7 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   await dialog.getByRole('button', { name: 'Zrušit' }).click();
   expect((await state.settings(page)).level ?? 2).not.toBe(4);
   await page.getByRole('button', { name: 'Nová partie' }).click();
+  await editOptions(page);
   await expect(dialog.locator('input[type=range]')).toHaveValue('4');
   await expect(dialog.locator('label', { hasText: 'Jako člověk' }).locator('input')).toBeChecked();
   await dialog.getByRole('button', { name: 'Začít' }).click();
@@ -579,6 +583,7 @@ test('jedna partie naostro nepřepíše výchozí režim; odkaz s ?rezim= ho v o
   await expect(selected).toContainText('S trenérem');
   // jedna partie naostro (s hodinami – a vysvětlením, že soupeřův čas ubývá jen naoko)
   await dialog.locator('label.mode', { hasText: 'Naostro' }).click();
+  await editOptions(page);
   await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog).toContainText('Tvůj čas běží, jen když jsi na tahu');
   await expect(dialog).toContainText('na čas neprohraje');
@@ -648,6 +653,7 @@ test('nová partie, zatímco soupeř vybírá tah: rozběhnuté hledání do nov
   await expect(status(page)).toContainText('Soupeř přemýšlí');
   // 2. partie bílými ze stejné (výchozí) pozice: na tahu jsem já
   await page.getByRole('button', { name: 'Nová partie' }).click();
+  await editOptions(page);
   await dialog.getByRole('radio', { name: 'Bílé' }).check();
   await dialog.getByRole('button', { name: 'Začít' }).click();
   await expect(status(page)).toContainText('Jsi na tahu (bílý).');
@@ -706,6 +712,7 @@ test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počít�
   // okno nové partie: měřená je výchozí, barva se nevolí, „Bez hodin“ chybí, soupeř jen kolem navrženého
   await page.getByRole('button', { name: 'Nová partie' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await editOptions(page);
   await expect(dialog.getByRole('radio', { name: 'Měřená partie' })).toBeChecked();
   await expect(dialog).toContainText('Barva: vylosuju ji při startu.');
   await expect(dialog.getByRole('radio', { name: 'Bílé' })).toHaveCount(0);
@@ -725,6 +732,7 @@ test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počít�
 
   // tréninková partie naostro: volby jsou volné a do ratingu se nepočítá
   await page.getByRole('button', { name: 'Nová partie' }).click();
+  await editOptions(page);
   await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeVisible();
   await expect(dialog.locator('label', { hasText: 'Bez hodin' })).toBeVisible();
@@ -786,6 +794,7 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Tvůj rozbor vs. motor');
   // v okně nové partie je už snížená síla soupeře
   await page.getByRole('button', { name: 'Nová partie' }).click();
+  await editOptions(page);
   await expect(page.getByRole('dialog', { name: 'Nová partie' }).locator('input[type=range]')).toHaveValue('1');
   // po obnovení stránky se sebereflexe znovu nenabízí a partie se nezapočítá podruhé
   await page.reload();
@@ -989,6 +998,7 @@ test('„Zahrát si tuto pozici znovu“ z prohlížení tahu: nová partie s tr
   const dialog = page.getByRole('dialog', { name: 'Nová partie' });
   await expect(dialog.locator('label.mode.sel')).toContainText('Naostro');
   // měřená partie barvu losuje; u tréninkové platí barva z nastavení
+  await editOptions(page);
   await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeChecked();
 });

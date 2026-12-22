@@ -107,6 +107,9 @@ test('vstupní test: po chybě jde hráč rovnou dál k lehčí úloze; po odcho
 
   // „Začít znovu“: nová sada nepoužije nic z toho, co už hráč viděl
   await open(page);
+  // počkat na úvodní obrazovku: dvě změny adresy hned po sobě by test nechaly otevřený
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await expect(page.locator('.side')).toHaveCount(0);
   await open(page, 'kurz/test');
   await page.getByRole('button', { name: 'Začít znovu' }).click();
   await expect(side).toContainText(/Vstupní test · úloha 1 \(nejvýš 18\)/);

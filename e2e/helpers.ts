@@ -407,3 +407,10 @@ export async function sentPushes(page: Page, endpoint: string): Promise<SentPush
   const res = await page.request.get('/__e2e/push', { params: { endpoint } });
   return (await res.json()).sent;
 }
+
+/** Okno nové partie: rozbalí podrobné volby (barva, soupeř, hodiny…), pokud jsou sbalené za shrnutím. */
+export async function editOptions(page: Page) {
+  const edit = page.getByRole('dialog', { name: 'Nová partie' }).getByRole('button', { name: 'Upravit volby' });
+  await edit.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+  if (await edit.isVisible().catch(() => false)) await edit.click();
+}

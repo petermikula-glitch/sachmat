@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.36',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Nová partie na dvě ťuknutí',
+        text: 'Okno nové partie se dřív ptalo na sedm věcí najednou a tlačítko „Začít“ bylo až pod okrajem. Teď vybereš jen, jestli hraješ s trenérem, nebo naostro, a můžeš začít.',
+        href: '#/hra',
+      },
+      {
+        title: 'Shrnutí místo formuláře',
+        text: 'Pod volbou režimu je jedna věta, s čím se partie spustí: soupeř, barva, hodiny a jestli se počítá do úrovně.',
+      },
+      {
+        title: 'Upravit volby',
+        text: 'Barvu, sílu a styl soupeře, hodiny i Strážce najdeš pod „Upravit volby“. Aplikace si je pamatuje jako dřív.',
+      },
+    ],
+  },
+  {
     version: '0.35',
     date: 'prosinec 2026',
     items: [

@@ -1,5 +1,5 @@
 // Partie s počítačem: naostro na čas (hodiny, zápis do historie, profil), remíza opakováním, pád praporku.
-import { test, expect, seed, open, ls, state, text, game, boardReady, clickMove, waitForMoves, waitForResult, START_FEN } from './helpers';
+import { test, expect, seed, open, ls, state, text, game, boardReady, clickMove, waitForMoves, waitForResult, START_FEN, editOptions } from './helpers';
 import type { Page } from '@playwright/test';
 
 const SETTINGS = { onboarded: true, coachPopup: false, color: 'w' };
@@ -37,6 +37,7 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   await open(page, 'hra');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();
   // tréninková partie naostro: barvu, soupeře i hodiny si hráč volí sám (měřená partie barvu losuje)
+  await editOptions(page);
   await page.locator('label', { hasText: 'Tréninková' }).click();
   await page.locator('label', { hasText: '5 + 3' }).click();
   await page.getByRole('button', { name: 'Začít' }).click();
