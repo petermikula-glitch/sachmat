@@ -145,12 +145,12 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
     ownerPlans: [
       'Hlídej pole d5 figurami (jezdec f6, střelec e6) a ve vhodné chvíli zahraj …d5.',
       'Sloupec c je tvůj: věže na c8 a tlak na bílé dámské křídlo.',
-      'Pěšec d6 je zaostalý – nedovol na něj soustředěný tlak.',
+      'Pěšec d6 je opožděný – nedovol na něj soustředěný tlak.',
     ],
     otherPlans: [
       'Ovládni pole d5: vyměň jeho obránce a postav tam jezdce.',
       'Úder f4–f5 vyžene střelce z e6 a získá prostor.',
-      'Zaostalý pěšec d6 je cíl pro figury na sloupci d.',
+      'Opožděný pěšec d6 je cíl pro figury na sloupci d.',
     ],
     links: [plan('sicilian-e5'), game('smyslov-rudakovskij', 'Smyslov – Rudakovskij'), BOOK_PAWNS],
   },

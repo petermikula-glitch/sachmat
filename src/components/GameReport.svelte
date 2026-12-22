@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
+  import { count } from '../lib/plural';
   import KeyMoments from './KeyMoments.svelte';
   import { tempoStats, tempoSentence, secText } from '../lib/tempo';
   import { brokenRules, ruleById } from '../lib/teacher';
@@ -7,6 +8,7 @@
   import { archive } from '../lib/archive.svelte';
   import { momentLabel, replayBadge, replayKey } from '../lib/replay';
   import { replays } from '../lib/replays.svelte';
+  import { gameVerdict, ACCURACY_HELP, MARKS_LEGEND } from '../lib/verdict';
 
   let {
     reviews,
@@ -18,7 +20,13 @@
     onpick,
     rulesActive,
     gameId,
+    outcome,
+    onTime = false,
   }: {
+    /** výsledek z pohledu hráče – slovní hodnocení se řídí výsledkem a hrubými chybami, ne průměrnou přesností */
+    outcome?: 'win' | 'draw' | 'loss' | null;
+    /** prohra na čas */
+    onTime?: boolean;
     /** Moje zásady platné během partie – ukáže se, které partie dodržela */
     rulesActive?: string[];
     /** partie v Mých partiích → u klíčových momentů nabídka „Přehraj si zlom znovu“ */
@@ -79,14 +87,10 @@
   }
   const broken = $derived(rulesActive?.length ? brokenRules(rulesActive, reviews, times) : null);
   const verdict = $derived(
-    acc >= 90
-      ? 'Výborně odehraná partie.'
-      : acc >= 80
-        ? 'Dobrá partie, pár míst šlo zahrát lépe.'
-        : acc >= 65
-          ? 'Solidní základ, ale chyby tě stály body.'
-          : 'Těžká partie – projdi si ji s trenérem, ať se chyby neopakují.',
+    gameVerdict({ outcome, onTime, moves: mine.length, accuracy: acc, blunders: counts.blunder ?? 0, mistakes: counts.mistake ?? 0 }),
   );
+  /** vysvětlení přesnosti a značek – po ťuknutí na číslo přesnosti */
+  let showHelp = $state(false);
 </script>
 
 <section class="card report" aria-label="Hodnocení partie">
@@ -101,9 +105,15 @@
   {:else if mine.length}
     <div class="head">
       <h2>Hodnocení partie</h2>
-      <div class="acc" aria-label="Přesnost {acc} procent"><strong>{acc}&nbsp;%</strong><span>přesnost</span></div>
+      <button class="acc" aria-label="Přesnost {acc} procent – co to znamená?" aria-expanded={showHelp} aria-controls="acc-help" onclick={() => (showHelp = !showHelp)}>
+        <strong>{acc}&nbsp;%</strong><span>přesnost <span class="i" aria-hidden="true">ⓘ</span></span>
+      </button>
     </div>
-    <p class="muted">{verdict} Tvých tahů: {mine.length}.{#if onpick}{' '}Ťukni na řádek a ukážu ti ty tahy v partii.{/if}</p>
+    {#if verdict}<p class="verdict">{verdict}</p>{/if}
+    {#if showHelp}
+      <p class="help small" id="acc-help">{ACCURACY_HELP}<br />Značky u tahů: {MARKS_LEGEND}.</p>
+    {/if}
+    <p class="muted">Tvých tahů: {mine.length}.{#if onpick}{' '}Ťukni na řádek a ukážu ti ty tahy v partii.{/if}</p>
     <ul class="rows">
       {#each ROWS as r}
         {#if r.key !== 'only' || counts.only}
@@ -148,7 +158,7 @@
     {/if}
     {#if moments.length}
       <button class="primary walk" onclick={() => (showMoments = true)}>
-        🧩 Najdi lepší tah – {moments.length === 1 ? '1 klíčový moment' : `${moments.length} klíčové momenty`}
+        🧩 Najdi lepší tah – {count(moments.length, 'klíčový moment', 'klíčové momenty', 'klíčových momentů')}
       </button>
       <p class="muted small">Vrátím tě do pozic, kde jsi nejvíc ztratil. Zkus v klidu najít, co šlo zahrát lépe.</p>
     {/if}
@@ -218,7 +228,31 @@
   .acc {
     display: grid;
     justify-items: center;
+    gap: 0;
     line-height: 1.1;
+    padding: 0.15rem 0.3rem;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    color: inherit;
+  }
+  .acc .i {
+    font-size: 0.85em;
+  }
+  .verdict {
+    margin: 0.4rem 0 0;
+    font-weight: 600;
+  }
+  .help {
+    margin: 0.4rem 0 0;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.6rem;
+    background: var(--panel-2);
+    line-height: 1.4;
+  }
+  .verdict + .muted,
+  .help + .muted {
+    margin-top: 0.3rem;
   }
   .acc strong {
     font-size: 1.6rem;

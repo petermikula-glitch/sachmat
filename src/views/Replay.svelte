@@ -226,7 +226,7 @@
           <h2>{spec.title}</h2>
           <p>{spec.task}</p>
           <p class="muted small">
-            Soupeř: {style === 'maia' ? 'Maia' : 'lidský soupeř'} · {LEVELS[level]?.label} ({LEVELS[level]?.elo}) · tvoje tahy: {myMoves} / {spec.moves}
+            Soupeř: {style === 'maia' ? 'Maia' : 'lidský soupeř'} · {LEVELS[level]?.label} · tvoje tahy: {myMoves} / {spec.moves}
           </p>
           {#if status === 'thinking'}<p class="muted">Soupeř přemýšlí…</p>{/if}
           {#if note}<p class="muted small">{note}</p>{/if}

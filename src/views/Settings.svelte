@@ -213,11 +213,10 @@
         <button role="radio" aria-checked={settings.gameMode !== 'real'} class:on={settings.gameMode !== 'real'} onclick={() => ((settings.gameMode = 'coach'), saveSettings())}>🎓 S trenérem</button>
         <button role="radio" aria-checked={settings.gameMode === 'real'} class:on={settings.gameMode === 'real'} onclick={() => ((settings.gameMode = 'real'), saveSettings())}>⚔️ Naostro</button>
       </div>
-      <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Vybrat jde i u každé nové partie.</span>
+      <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Jednu partii jde zahrát i jinak – výchozí volba se tím nezmění.</span>
     </div>
     <label class="field">
-      Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>
-      <span class="muted">({LEVELS[settings.level].elo})</span>
+      <span>Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong></span>
       <input type="range" min="0" max={LEVELS.length - 1} bind:value={settings.level} onchange={saveSettings} />
     </label>
     <label class="switch">
@@ -256,7 +255,7 @@
     <span class="muted small">Trenér hodnotí i tvůj myšlenkový postup, nejen tah. Nejvýš čtyřikrát za partii.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.reflect} onchange={saveSettings} />
-      Po partii nejdřív vlastní rozbor, pak engine
+      Po partii nejdřív vlastní rozbor, pak motor
     </label>
     <span class="muted small">Kde byl podle tebe zlom? Co tě překvapilo? Trenér pak tvůj odhad porovná s rozborem.</span>
     <div class="aicode">
@@ -388,12 +387,12 @@
   <details class="card more">
     <summary><h2>Zdroje a licence</h2></summary>
     <ul class="small">
-      <li>Engine: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
+      <li>Šachový motor: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
       <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett, GPL-2.0+), „merida“ (Armando H. Marroquin, GPL-2.0+), „chessnut“ (Alexis Luengas, Apache-2.0), „fantasy“ (Maurizio Monge, MIT) a „mpchess“ (Maxime Chupin, GPL-3.0+) – převzaté ze sady Lichess. Figury „Ilustrované“ a ilustrace vznikly pro tuto aplikaci.</li>
       <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
       <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>
       <li>Texty v knížce jsou původní. Vycházejí z klasické šachové literatury, která je volným dílem (Capablanca, Lasker, Nimcovič, Steinitz).</li>
-      <li>Úlohy: vlastní úvodní sada ověřená enginem Stockfish 19 a přes 40 000 úloh z otevřené databáze Lichess (licence CC0, verze z 1. 12. 2026).</li>
+      <li>Úlohy: vlastní úvodní sada ověřená motorem Stockfish 19 a přes 40 000 úloh z otevřené databáze Lichess (licence CC0, verze z 1. 12. 2026).</li>
     </ul>
     <p class="small">
       Aplikace je open source (GPL-3.0):

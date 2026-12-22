@@ -1,0 +1,204 @@
+// Férové online partie: zrušení před začátkem, limit na první tah v partii na hodiny, denní limit hodnocených
+// partií a pořadatelův seznam partií. Dva hráči (dva prohlížeče) proti skutečnému API – viz e2e/README.md.
+// (Která partie se počítá a odveta jako nabídka jsou v online.spec.ts; pravidla po jednom hlídá tests/online-fair.test.ts.)
+import { test, expect, seed, open, hash, boardInView, clickMove, apiCall, serverSql, sentPushes } from './helpers';
+import { status, moves, enter, createGame, joinByCode, play, playerId, quickGame, FOOLS_MATE } from './online-helpers';
+import type { Page } from '@playwright/test';
+
+test.use({ api: true });
+
+const abortBtn = (page: Page) => page.getByRole('button', { name: 'Zrušit partii' });
+const ratings = (page: Page, ids: string[]) =>
+  serverSql<{ rating: number; rated_games: number }>(page, 'SELECT rating, rated_games FROM players WHERE id IN ($1, $2) ORDER BY name', ids);
+
+/** Dva hráči s přezdívkami; vrací druhou stránku a id obou. */
+async function two(anna: Page, newDevice: () => Promise<Page>) {
+  await seed(anna);
+  const bara = await newDevice();
+  await enter(anna, 'Anna');
+  await enter(bara, 'Bára');
+  for (const page of [anna, bara]) await expect(page.locator('main')).toContainText('Hraješ jako');
+  return { bara, ids: [await playerId(anna), await playerId(bara)] };
+}
+
+test('partii jde zrušit, dokud oba neodehráli první tah – bez výsledku, ratingu i skóre', async ({ page: anna, newDevice }) => {
+  const { bara, ids } = await two(anna, newDevice);
+  const id = await createGame(anna, 'Bílé', { clock: true });
+  const push = `https://fcm.googleapis.com/fcm/send/e2e-abort-${id}`;
+  expect((await apiCall(anna, 'push/subscribe', { subscription: { endpoint: push, keys: { p256dh: 'x', auth: 'y' } } })).status).toBe(200);
+  await joinByCode(bara, id);
+  await expect(status(anna)).toContainText('Jsi na tahu');
+
+  // před prvním tahem není co vzdávat ani remizovat: oba mají jen „Zrušit partii“
+  for (const page of [anna, bara]) {
+    await expect(abortBtn(page)).toBeVisible();
+    await expect(page.locator('.abort-hint')).toHaveText('Než oba zahrajete první tah, jde partie zrušit – nic se nepočítá.');
+    await expect(page.getByRole('button', { name: /Vzdát/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /remíz/ })).toHaveCount(0);
+  }
+
+  // zruší ji Bára, která ani není na tahu (potvrzovací dialog se přijme sám)
+  await abortBtn(bara).click();
+  await expect(status(bara)).toContainText('Partie zrušena před začátkem');
+  await expect(status(anna)).toContainText('Partie zrušena – soupeř ji zrušil před začátkem');
+  for (const page of [anna, bara]) {
+    await expect(status(page)).toContainText('Zrušená partie se nikam nepočítá.');
+    await expect(status(page)).not.toContainText('Vzájemné skóre');
+    await expect(abortBtn(page)).toHaveCount(0);
+    // není co rozebírat ani sdílet
+    await expect(page.locator('.together')).toHaveCount(0);
+  }
+  expect(await serverSql(anna, 'SELECT status, result, reason, aborted_by, counted, rated, moves FROM games WHERE id = $1', [id])).toEqual([
+    { status: 'finished', result: null, reason: 'aborted', aborted_by: 'b', counted: false, rated: false, moves: '' },
+  ]);
+  expect(await ratings(anna, ids)).toEqual([{ rating: 1200, rated_games: 0 }, { rating: 1200, rated_games: 0 }]);
+  expect((await sentPushes(anna, push)).map((p) => p.payload.body)).toContain('Bára zrušil(a) partii před začátkem. Nic se nepočítá.');
+
+  // v seznamu je jako zrušená a skóre s Bárou zůstává prázdné
+  await open(anna, 'online');
+  await expect(anna.locator(`a[href="#/online/${id}"] .chip`)).toHaveText('Zrušena');
+  await expect(anna.locator('.friends li')).toContainText(['Bára 1200? · skóre 0:0 (0 partií)']);
+
+  // po prvním tahu obou už zrušit nejde – jen remíza a vzdání
+  const next = await createGame(anna, 'Bílé');
+  await open(bara, 'online');
+  await joinByCode(bara, next);
+  await play(anna, bara, 'e2', 'e4', 'e4');
+  // po jednom tahu ještě ano
+  await expect(abortBtn(anna)).toBeVisible();
+  await play(bara, anna, 'e7', 'e5', 'e5');
+  for (const page of [anna, bara]) {
+    await expect(abortBtn(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Vzdát/ })).toBeVisible();
+  }
+  expect(await apiCall(bara, `games/${next}/abort`, {})).toMatchObject({ status: 409, data: { error: 'Partie už začala – teď ji můžeš jen vzdát.' } });
+});
+
+test('partie na hodiny: kdo do 10 minut nezačne, tomu se partie zruší sama', async ({ page: anna, newDevice }) => {
+  const { bara, ids } = await two(anna, newDevice);
+  const id = await createGame(anna, 'Bílé', { clock: true });
+  await joinByCode(bara, id);
+  await expect(status(anna)).toContainText(/Na první tah máš ještě (9|10) min\./);
+  await expect(status(bara)).toContainText(/Soupeř má na první tah ještě (9|10) min\./);
+  // před vypršením si soupeř nic nárokovat nemůže
+  expect(await apiCall(bara, `games/${id}/claim`, {})).toMatchObject({ status: 409, data: { error: 'Soupeři ještě čas nedošel.' } });
+
+  // 11 minut bez tahu (čas posuneme v databázi; změna verze probudí čekající stránky)
+  await serverSql(anna, `UPDATE games SET turn_started_at = NOW() - INTERVAL '11 minutes', version = version + 1 WHERE id = $1`, [id]);
+  await expect(status(anna)).toContainText('Partie zrušena – první tah nepřišel včas');
+  await expect(status(bara)).toContainText('Partie zrušena – soupeř nezačal hrát');
+  expect(await serverSql(anna, 'SELECT status, result, reason, aborted_by FROM games WHERE id = $1', [id])).toEqual([
+    { status: 'finished', result: null, reason: 'nostart', aborted_by: 'w' },
+  ]);
+  expect(await ratings(anna, ids)).toEqual([{ rating: 1200, rated_games: 0 }, { rating: 1200, rated_games: 0 }]);
+
+  // totéž platí pro první tah černého: limit běží od tahu bílého
+  await open(anna, 'online');
+  const next = await createGame(anna, 'Bílé', { clock: true });
+  await open(bara, 'online');
+  await joinByCode(bara, next);
+  await play(anna, bara, 'e2', 'e4', 'e4');
+  await expect(status(bara)).toContainText(/Na první tah máš ještě (9|10) min\./);
+  await expect(anna.getByRole('timer')).toHaveText(['10:00', '10:00']);
+  await serverSql(anna, `UPDATE games SET turn_started_at = NOW() - INTERVAL '11 minutes', version = version + 1 WHERE id = $1`, [next]);
+  await expect(status(bara)).toContainText('Partie zrušena – první tah nepřišel včas');
+  await expect(status(anna)).toContainText('Partie zrušena – soupeř nezačal hrát');
+  await expect(moves(anna)).toHaveText(['e4']);
+  // zrušená partie na hodiny nikomu čas ani rating nevzala a nikdo na ní „neprohrál“
+  expect(await serverSql(anna, 'SELECT result, aborted_by, counted FROM games WHERE id = $1', [next])).toEqual([{ result: null, aborted_by: 'b', counted: false }]);
+});
+
+test('denní limit: šestá partie se stejným soupeřem je nehodnocená a aplikace to říká předem', async ({ page: anna, newDevice }) => {
+  test.slow();
+  const { bara, ids } = await two(anna, newDevice);
+  // pět hodnocených partií za sebou (přes API): Bára pokaždé dá mat
+  for (let i = 0; i < 5; i++) expect(await quickGame(anna, bara, FOOLS_MATE)).toMatchObject({ status: 'finished', rated: true });
+  const before = await ratings(anna, ids);
+  expect(before.map((r) => r.rated_games)).toEqual([5, 5]);
+  expect(before[0].rating).toBeLessThan(1200);
+
+  // šestá partie v aplikaci: už při hře je vidět, že se do ratingu nepočítá
+  const id = await createGame(anna, 'Bílé');
+  await joinByCode(bara, id);
+  for (const page of [anna, bara]) await expect(status(page)).toContainText('Nehodnocená partie – dnes už spolu máte 5 hodnocených. Rating se nezmění.');
+  await play(anna, bara, 'f2', 'f3', 'f3');
+  await play(bara, anna, 'e7', 'e5', 'e5');
+  await play(anna, bara, 'g2', 'g4', 'g4');
+  await expect(status(bara)).toContainText('Jsi na tahu');
+  await boardInView(bara);
+  await clickMove(bara, 'd8', 'h4');
+  await expect(status(bara)).toContainText('Vyhrál jsi (mat)');
+  for (const page of [anna, bara]) await expect(status(page)).toContainText('Do ratingu se nepočítá – dnes už spolu máte 5 hodnocených partií. Do vzájemného skóre ano.');
+  // rating se nehnul, vzájemné skóre partii započítalo
+  expect(await ratings(anna, ids)).toEqual(before);
+  await expect(status(bara)).toContainText('Vzájemné skóre: Ty 6 : 0 Anna (6 partií)');
+  expect(await serverSql(anna, 'SELECT counted, rated FROM games WHERE id = $1', [id])).toEqual([{ counted: true, rated: false }]);
+  await open(anna, 'online');
+  await expect(anna.locator('.board')).toContainText('5 partií');
+  await expect(anna.locator('main')).toContainText('Se stejným soupeřem se hodnotí nejvýš 5 partií denně.');
+});
+
+test('zápas na hodiny: zrušená partie se hraje znovu; kdo nezačne včas, partii prohrává, až si soupeř výhru vezme', async ({ page: anna, newDevice }) => {
+  const { bara, ids } = await two(anna, newDevice);
+  // přátelé = už spolu hráli; pak zápas na 2 partie na hodiny (přes API, rozhraní zápasu je v jiných testech)
+  await quickGame(anna, bara, FOOLS_MATE);
+  const before = await ratings(anna, ids);
+  const ev = (await apiCall(anna, 'events', { kind: 'match', gamesCount: 2, clock: '5+3', opponent: ids[1] })).data;
+  const joined = (await apiCall(bara, `events/${ev.id}/join`, {})).data;
+  const g1 = joined.games[0];
+  const [white, black] = g1.white.id === ids[0] ? [anna, bara] : [bara, anna];
+
+  // bílý partii zruší → hraje se znovu se stejnými barvami a jeho zrušení je vybrané
+  await open(white, `online/${g1.id}`);
+  await open(black, `online/${g1.id}`);
+  await expect(white.locator('.abort-hint')).toHaveText('Než oba zahrajete první tah, jde partie jednou zrušit – hraje se pak znovu.');
+  await expect(white.getByRole('button', { name: /Vzdát/ })).toBeVisible();
+  await abortBtn(white).click();
+  await expect(status(white)).toContainText('Partie zrušena před začátkem');
+  await expect(status(black)).toContainText('Partie zrušena – soupeř ji zrušil před začátkem');
+  await black.getByRole('button', { name: 'Hraje se znovu →' }).click();
+  await white.getByRole('button', { name: 'Hraje se znovu →' }).click();
+  await expect.poll(() => hash(white)).not.toBe(`/online/${g1.id}`);
+  const g1b = (await hash(white)).split('/')[2];
+  await expect.poll(() => hash(black)).toBe(`/online/${g1b}`);
+  await expect(status(white)).toContainText('Jsi na tahu');
+  await expect(abortBtn(white)).toHaveCount(0);
+  await expect(white.getByRole('button', { name: /Vzdát/ })).toBeVisible();
+  await expect(abortBtn(black)).toBeVisible();
+  expect(await apiCall(white, `games/${g1b}/abort`, {})).toMatchObject({ status: 409 });
+
+  // bílý nezačne do 10 minut: partie neskončí sama, soupeř si může vzít výhru (nebo počkat)
+  await serverSql(anna, `UPDATE games SET turn_started_at = NOW() - INTERVAL '11 minutes', version = version + 1 WHERE id = $1`, [g1b]);
+  await expect(status(white)).toContainText('Čas na první tah vypršel – zahraj hned, jinak partii prohraješ.');
+  const offer = black.locator('.card.offer');
+  await expect(offer).toContainText('nezačal hrát včas');
+  await offer.getByRole('button', { name: /vzít si výhru/ }).click();
+  await expect(status(black)).toContainText('Vyhrál jsi (vypršel čas na tah)');
+  await expect(status(white)).toContainText('Prohrál jsi (vypršel čas na tah)');
+  // bod do zápasu ano, do ratingu ani vzájemného skóre ne (partie nezačala)
+  await expect(status(black)).toContainText('Krátká partie (méně než 10 tahů) – do ratingu ani vzájemného skóre se nepočítá. Do tabulky ano.');
+  expect(await ratings(anna, ids)).toEqual(before);
+  const after = (await apiCall(anna, `events/${ev.id}`)).data;
+  expect(after.games.map((g: { round: number; status: string }) => [g.round, g.status])).toEqual([[1, 'finished'], [2, 'active']]);
+  expect(after.standings.map((r: { points: number }) => r.points)).toEqual([1, 0]);
+});
+
+test('pořadatel turnaje má v „Moje partie“ jen partie, ve kterých sám hraje', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  const cyril = await newDevice();
+  const dana = await newDevice();
+  await enter(cyril, 'Cyril');
+  await enter(dana, 'Dana');
+  for (const page of [cyril, dana]) await expect(page.locator('main')).toContainText('Hraješ jako');
+  const ev = (await apiCall(anna, 'events', { kind: 'tournament', name: 'Čtyřka', moveLimitHours: 72 })).data;
+  for (const page of [bara, cyril, dana]) expect((await apiCall(page, `events/${ev.id}/join`, {})).status).toBe(200);
+  const started = (await apiCall(anna, `events/${ev.id}/start`, {})).data;
+  expect(started.games).toHaveLength(6);
+
+  // dřív tu pořadatelka viděla všech šest partií, tři z nich cizí jako „Táhne soupeř“
+  // (Anna na přehledu Online už je – načteme ho znovu, ať nečekáme na pravidelné obnovení)
+  await anna.reload();
+  const list = anna.locator('.games a[href^="#/online/"]:not([href^="#/online/z/"])');
+  await expect(list).toHaveCount(3);
+  for (const name of ['Bára', 'Cyril', 'Dana']) await expect(list.filter({ hasText: name })).toHaveCount(1);
+});

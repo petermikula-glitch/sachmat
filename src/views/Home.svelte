@@ -1,10 +1,11 @@
 <script lang="ts">
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
+  import { plural, count, dny } from '../lib/plural';
   import WeekCard from '../components/WeekCard.svelte';
   import WeekReport from '../components/WeekReport.svelte';
   import { importState, checkNewGames } from '../lib/importCheck.svelte';
   import { course } from '../lib/course.svelte';
-  import { retestDue } from '../lib/courseutil';
+  import { retestDue, DIAG_MINUTES } from '../lib/courseutil';
   import { unseenWeekReport } from '../lib/weekReportState';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { BOOK } from '../content/book';
@@ -52,7 +53,7 @@
   const plan = $derived(todayPlan());
   const steps = $derived(plan.steps);
   const extra = $derived(plan.extra && plan.extra.done < plan.extra.goal ? plan.extra : undefined);
-  const minutesWord = (n: number) => (n === 1 ? 'minutu' : n < 5 ? 'minuty' : 'minut');
+  const minutesWord = (n: number) => plural(n, 'minutu', 'minuty', 'minut');
   function setLength(v: string) {
     settings.planMinutes = (v === 'auto' ? 'auto' : Number(v)) as PlanLength;
     saveSettings();
@@ -123,7 +124,7 @@
       <h1>{greeting}{name ? `, ${name}` : ''}</h1>
       <span class="streak" class:off={!days}>
         <Icon name="flame" size={18} />
-        {days ? `${days} ${days === 1 ? 'den' : days < 5 ? 'dny' : 'dní'} v řadě` : 'Začni dnes sérii tréninku'}
+        {days ? `${days} ${dny(days)} v řadě` : 'Začni dnes sérii tréninku'}
       </span>
       <a class="lvl" href="#/profil"><Illustration name={tierBadge(tier.index)} size={24} decorative />Úroveň: <strong>{tier.name}</strong> →</a>
     </div>
@@ -229,7 +230,7 @@
     <a class="card resume" href="#/trenink/import">
       <span class="ico"><Icon name="upload" size={24} /></span>
       <span class="grow">
-        <strong>{fresh === 1 ? '1 nová partie' : fresh < 5 ? `${fresh} nové partie` : `${fresh} nových partií`} na {importState.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</strong>
+        <strong>{count(fresh, 'nová partie', 'nové partie', 'nových partií')} na {importState.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</strong>
         <span class="muted small">Rozeber je s trenérem – chyby se uloží do Mých chyb.</span>
       </span>
       <span class="go" aria-hidden="true">→</span>
@@ -270,7 +271,7 @@
         <span class="row">
           {#if n.kind === 'down'}<button class="small-btn" onclick={undoHelpNotice}>Vrátit zpět</button>{/if}
           {#if n.kind === 'up'}<button class="small-btn primary" onclick={undoHelpNotice}>Vrátit pomoc</button>{/if}
-          {#if n.kind === 'real'}<a class="button small-btn primary" href="#/hra" onclick={dismissHelpNotice}>Hrát naostro</a>{/if}
+          {#if n.kind === 'real'}<a class="button small-btn primary" href="#/hra?rezim=naostro" onclick={dismissHelpNotice}>Hrát naostro</a>{/if}
           <button class="small-btn" onclick={dismissHelpNotice}>{n.kind === 'down' ? 'Rozumím' : 'Teď ne'}</button>
         </span>
       </span>
@@ -302,7 +303,7 @@
       <span class="ico"><Icon name="target" size={24} /></span>
       <span class="grow">
         <strong>Čas na kontrolní test</strong>
-        <span class="muted small">Od posledního testu uplynuly čtyři týdny. Dvacet minut ukáže, co se zlepšilo a co ne.</span>
+        <span class="muted small">Od posledního testu uplynuly čtyři týdny. Asi {DIAG_MINUTES} minut s novými úlohami ukáže, co se zlepšilo a co ne.</span>
       </span>
       <span class="go" aria-hidden="true">→</span>
     </a>

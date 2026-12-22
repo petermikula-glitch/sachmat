@@ -14,6 +14,14 @@ export async function reviewGame(
 }
 
 /**
+ * Kolik vlastních tahů je už rozebraných, když jsou hotové pozice až po `lastPos` (index pozice = počet tahů před ní).
+ * Vlastní tah `i` (index v zápisu) je hotový, jakmile je rozebraná pozice před ním i po něm (`i + 1`).
+ */
+export function ownMovesReviewed(own: number[], lastPos: number): number {
+  return own.filter((i) => i + 1 <= lastPos).length;
+}
+
+/**
  * Rozbor partie: hodnocení mých tahů a navíc šance bílého (0–100) v každé rozebrané
  * pozici – pro graf partie (null tam, kde se nepočítalo).
  */
@@ -40,7 +48,8 @@ export async function reviewGameFull(
   });
   const list = [...needed].sort((a, b) => a - b);
   const analyses = new Map<number, Analysis>();
-  let done = 0;
+  // průběh se hlásí ve vlastních tazích (ne v rozebraných pozicích – těch je zhruba dvakrát víc)
+  const own = moves.map((_, i) => i).filter((i) => fens[i].split(' ')[1] === color);
   for (const i of list) {
     if (signal?.cancelled) throw new Error('zrušeno');
     const pos = new Chess(fens[i]);
@@ -50,7 +59,7 @@ export async function reviewGameFull(
         ? { fen: fens[i], bestmove: null, lines: [] }
         : await engine.analyse(fens[i], { depth: 12, movetime: 900, multipv: 2 }),
     );
-    onProgress(++done, list.length);
+    onProgress(ownMovesReviewed(own, i), own.length);
   }
   const reviews = moves.map((u, i) =>
     fens[i].split(' ')[1] === color

@@ -567,7 +567,7 @@ const BASE: Chapter[] = [
         t: 'board',
         fen: '4k3/p4p1p/5p2/3P4/8/1P6/P5PP/4K3 w - - 0 1',
         marks: ['f7', 'f6', 'a7', 'd5'],
-        caption: 'Černý má zdvojené pěšce na sloupci f (f7, f6) a izolované pěšce a7 a h7. Bílý má na d5 volného pěšce – před ním ani na sousedních sloupcích nestojí žádný soupeřův pěšec.',
+        caption: 'Černý má zdvojené pěšce na sloupci f (f7, f6) a izolované pěšce a7 a h7. Bílý má na d5 volného pěšce – před ním na jeho sloupci ani na sousedních sloupcích nestojí žádný soupeřův pěšec.',
       },
       {
         t: 'list',
@@ -575,7 +575,7 @@ const BASE: Chapter[] = [
           '**Izolovaný pěšec** nemá vedle sebe vlastního pěšce, a tak ho musí krýt figury.',
           '**Zdvojení pěšci** stojí na stejném sloupci a navzájem si překážejí.',
           '**Opožděný pěšec** zůstal pozadu za sousedy a pole před ním bývá slabé.',
-          '**Volný pěšec** nemá před sebou soupeřovy pěšce. V koncovce je to často rozhodující výhoda – „volné pěšce je třeba tlačit“.',
+          '**Volný pěšec** je pěšec, před kterým – na jeho sloupci ani na sousedních sloupcích – nestojí žádný soupeřův pěšec. V koncovce je to často rozhodující výhoda – „volné pěšce je třeba tlačit“.',
         ],
       },
       { t: 'h', text: 'Jak si udělat plán' },

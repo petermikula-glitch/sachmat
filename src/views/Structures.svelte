@@ -2,6 +2,7 @@
   // Moje typické pozice: ve kterých pěšcových strukturách hráč hraje nejčastěji, jaké plány se v nich hodí
   // a odkazy na jeho partie i na související cvičení. Výpočet je v lib/structures.ts (s mezipamětí).
   import { archive, type ArchivedGame } from '../lib/archive.svelte';
+  import { ulohy } from '../lib/plural';
   import { summarizeCached, scoreText, MIN_GAMES, type StructureRow } from '../lib/structures';
   import { STRUCTURES } from '../content/structures';
   import { MASTER_PLANS } from '../content/masterPlans';
@@ -110,7 +111,7 @@
         <ul class="links">
           {#each s.links as l}
             <li>
-              <a href={l.href}>{l.label}</a>{#if l.href.startsWith('#/trenink/najdi-plan/')}{' '}<span class="muted small">({n} {n === 1 ? 'úloha' : n < 5 ? 'úlohy' : 'úloh'})</span>{/if}
+              <a href={l.href}>{l.label}</a>{#if l.href.startsWith('#/trenink/najdi-plan/')}{' '}<span class="muted small">({n} {ulohy(n)})</span>{/if}
             </li>
           {/each}
         </ul>

@@ -7,6 +7,7 @@
 //     7 dní chybělo) → partie → teorie (`dailyPlan`).
 import type { MistakeKind } from './coach';
 import { FILTERS } from '../content/themes';
+import { DIAG_MINUTES } from './courseutil';
 
 // ---------- pilíře ----------
 
@@ -549,7 +550,10 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const topKind = p.kinds.find((k) => k.kind !== 'pozicni') ?? p.kinds[0];
   const tacticTop = !!topKind && TACTIC_KINDS.includes(topKind.kind);
   const cycleOn = !!p.cycle && p.cycle.week <= 4 && FILTERS.some((x) => x.id === p.cycle!.focus);
-  const diag = !!p.lesson?.diagnostic;
+  /** hráč ještě nemá vstupní test */
+  const needsDiag = !!p.lesson?.diagnostic;
+  // test zabere čtvrt hodiny: do lehkého dne po pauze nepatří, přijde na řadu hned další den
+  const diag = needsDiag && !p.comeback;
 
   type Cand = { step: PlanStep; ex?: string };
   const plan: Cand[] = [];
@@ -679,8 +683,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         id: 'lekce',
         ex: 'kurz',
         label: 'Vstupní test kurzu',
-        why: 'Krátký test ukáže, co už umíš, a zařadí tě do kurzu na správnou úroveň.',
-        minutes: 8,
+        why: `Test na asi ${DIAG_MINUTES} minut ukáže, co už umíš, a zařadí tě do kurzu na správnou úroveň. Dá se přerušit a dokončit později.`,
+        minutes: DIAG_MINUTES,
         href: '#/kurz/test',
         done: p.lesson!.doneToday ? 1 : 0,
         goal: 1,
@@ -756,7 +760,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     if (a) exIn.delete(a.ex!);
     mainSteps = [a, b];
   }
-  add(mainSteps[0]);
+  // den vstupního testu: test zabere většinu času, hlavní krok jen když se k němu vejde
+  if (!diag || (mainSteps[0] && fits(mainSteps[0].step.minutes))) add(mainSteps[0]);
   const mainSecondary = mainSteps[1];
 
   // ---- 3) druhý pilíř: co za posledních 7 dní nejvíc chybělo ----
@@ -779,7 +784,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   }
 
   // ---- teorie: lekce kurzu (střídá se se čtením), nebo čtení ----
-  const inCourse = !!p.lesson && !diag;
+  const inCourse = !!p.lesson && !needsDiag;
   let theory: PlanStep | undefined;
   if (inCourse) {
     const readDay = !p.lesson!.doneToday && !!p.nextChapter && ago('kurz') === 1 && ago('cteni') > 1;
@@ -831,7 +836,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
             label: 'Partie s trenérem',
             why: 'Hraj pomalu: před každým tahem „Co hrozí? Je můj tah bezpečný?“',
             minutes: G,
-            href: '#/hra',
+            // krok jmenuje režim → okno nové partie ho předvolí, ať je výchozí režim jakýkoli
+            href: '#/hra?rezim=trener',
             done: Math.min(1, p.today.games),
             goal: 1,
             pillar: 'partie',
@@ -872,7 +878,9 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const reason = needs.reason[main] ?? (main === 'pozornost' ? 'proti přehlédnutím' : undefined);
   const lead = p.comeback ? `Návrat po pauze · ≈ ${sum} min zlehka` : `Dnes ≈ ${sum} min`;
   const focus = diag
-    ? `nejdřív vstupní test, pak ${PILLAR_LABEL[main]}`
+    ? steps.length > 1
+      ? `nejdřív vstupní test, pak ${PILLAR_LABEL[main]}`
+      : 'vstupní test kurzu'
     : `hlavně ${PILLAR_LABEL[main]}${reason ? ` (${reason})` : ''}${second ? `, k tomu ${PILLAR_LABEL[second]}` : steps.some((s) => s.id === 'partie') ? ', k tomu partie' : ''}`;
 
   return { steps, summary: `${lead} · ${focus}`, budget: B, total: sum, main, second, needs, extra };

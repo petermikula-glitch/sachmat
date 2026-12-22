@@ -219,18 +219,49 @@ describe('připomínka tréninku', () => {
 describe('rozpis turnaje', () => {
   it('každý s každým právě jednou a vyrovnané barvy', async () => {
     const { roundRobin } = await import('../netlify/functions/api.mts');
-    for (const n of [3, 4, 5, 6, 8]) {
+    for (const n of [3, 4, 5, 6, 7, 8]) {
       const ids = Array.from({ length: n }, (_, i) => `p${i}`);
-      const pairs = roundRobin(ids).flat();
+      const rounds = roundRobin(ids);
+      const pairs = rounds.flat();
       expect(pairs).toHaveLength((n * (n - 1)) / 2);
       expect(new Set(pairs.map((p) => [...p].sort().join())).size).toBe(pairs.length);
+      // v jednom kole hraje každý nejvýš jednou
+      for (const r of rounds) expect(new Set(r.flat()).size).toBe(r.length * 2);
       for (const id of ids) {
         const whites = pairs.filter((p) => p[0] === id).length;
         const games = pairs.filter((p) => p.includes(id)).length;
         expect(games).toBe(n - 1);
-        expect(Math.abs(whites - (games - whites))).toBeLessThanOrEqual(2);
+        // lichý počet hráčů: stejně bílých a černých; sudý: rozdíl jedné partie (dřív až 3 : 1 a 4 : 2)
+        expect(Math.abs(whites - (games - whites)), `${n} hráčů, ${id}`).toBe(n % 2 ? 0 : 1);
       }
     }
+  });
+});
+
+describe('tabulka turnaje', () => {
+  const P = (id: string, name: string) => ({ id, name, rating: 1200 });
+  const G = (w: string, b: string, result: string) => ({ id: w + b, white_id: w, black_id: b, status: 'finished', result, event_round: 1, moves: '' });
+
+  it('úplná shoda (tři hráči se porazí do kruhu) = dělené místo, ne abeceda', async () => {
+    const { standings } = await import('../netlify/functions/api.mts');
+    const t = standings([P('z', 'Zora'), P('a', 'Adam'), P('m', 'Míla')], [G('a', 'm', '1-0'), G('m', 'z', '1-0'), G('z', 'a', '1-0')]);
+    expect(t.map((r) => r.points)).toEqual([1, 1, 1]);
+    expect(t.map((r) => r.rank)).toEqual([1, 1, 1]);
+  });
+
+  it('při rovnosti bodů i pomocného hodnocení rozhodne vzájemná partie', async () => {
+    const { standings } = await import('../netlify/functions/api.mts');
+    // zápas dvou hráčů 1 : 1 → dělené místo
+    expect(standings([P('a', 'Adam'), P('b', 'Bára')], [G('a', 'b', '1-0'), G('b', 'a', '1-0')]).map((r) => r.rank)).toEqual([1, 1]);
+    const t = standings(
+      [P('b', 'Bára'), P('a', 'Zdeněk'), P('c', 'Cyril'), P('d', 'Dana')],
+      [G('a', 'b', '1-0'), G('b', 'c', '1/2-1/2'), G('b', 'd', '1-0'), G('c', 'a', '1-0'), G('a', 'd', '1/2-1/2'), G('c', 'd', '1-0')],
+    );
+    // Zdeněk (a) i Bára (b) mají 1½ bodu a stejné SB; Zdeněk vyhrál vzájemnou partii, i když je v abecedě až za ní
+    expect(t.map((r) => [r.name, r.points, r.rank])).toEqual([['Cyril', 2.5, 1], ['Zdeněk', 1.5, 2], ['Bára', 1.5, 3], ['Dana', 0.5, 4]]);
+    expect(t[1].sb).toBe(t[2].sb);
+    // nedohraný turnaj: nikdo nehrál → všichni dělí první místo
+    expect(standings([P('a', 'A'), P('b', 'B'), P('c', 'C')], []).map((r) => r.rank)).toEqual([1, 1, 1]);
   });
 });
 

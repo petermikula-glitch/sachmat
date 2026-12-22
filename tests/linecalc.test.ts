@@ -95,7 +95,7 @@ describe('judgeLine – kde se výpočet rozešel', () => {
     expect(t.title).toBe('✓ Výpočet sedí');
     expect(t.text).toBe(
       'Celou variantu jsi spočítal správně. V 1. tahu jsi počítal s obranou …Je4, řešení pokračuje …Dxb4. ' +
-        'Podle enginu je tvoje obrana pro soupeře stejně dobrá, takže to chyba není.',
+        'Podle motoru je tvoje obrana pro soupeře stejně dobrá, takže to chyba není.',
     );
   });
 
@@ -152,7 +152,7 @@ describe('judgeLine – kde se výpočet rozešel', () => {
     for (const evaluate of [undefined, async () => null, async () => Promise.reject(new Error('engine'))] as (Evaluate | undefined)[]) {
       const v = await judgeLine(PIN, PIN_SOL, line, { evaluate });
       expect(v).toMatchObject({ ok: false, kind: 'reply', at: 1, unverified: true });
-      expect(verdictText(PIN, PIN_SOL, line, v).text).toContain('Bez enginu jsem nemohl ověřit');
+      expect(verdictText(PIN, PIN_SOL, line, v).text).toContain('Bez motoru jsem nemohl ověřit');
     }
   });
 

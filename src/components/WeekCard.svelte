@@ -2,6 +2,7 @@
   // Tento týden: co je odtrénováno, srovnání s minulým týdnem a malý cíl s plněním.
   import { stats, today, persist } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
+  import { dny, partie, ulohy } from '../lib/plural';
   import { weekRange, prevWeek, weekStats, suggestGoal, goalLines, weekSentence, type WeekGoal } from '../lib/week';
 
   let { compact = false }: { compact?: boolean } = $props();
@@ -34,9 +35,9 @@
 <section class="card week" aria-label="Tento týden">
   <h2>Tento týden {#if doneAll}<span class="chip ok">cíl splněn 🎉</span>{/if}</h2>
   <p class="nums">
-    <span><strong>{cur.days}</strong> {cur.days === 1 ? 'den' : cur.days < 5 ? 'dny' : 'dní'}</span>
-    <span><strong>{cur.games}</strong> {cur.games === 1 ? 'partie' : cur.games < 5 && cur.games > 0 ? 'partie' : 'partií'}</span>
-    <span><strong>{cur.puzzles}</strong> úloh</span>
+    <span><strong>{cur.days}</strong> {dny(cur.days)}</span>
+    <span><strong>{cur.games}</strong> {partie(cur.games)}</span>
+    <span><strong>{cur.puzzles}</strong> {ulohy(cur.puzzles)}</span>
     {#if cur.blunders !== null}<span><strong>{cz1(cur.blunders)}</strong> hr. chyby / partie</span>{/if}
   </p>
   {#if !compact}<p class="muted small">{weekSentence(cur, prev)}</p>{/if}

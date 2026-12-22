@@ -92,7 +92,7 @@ test('zapsaná varianta: stejně dobrá obrana soupeře není chyba', async ({ p
   await solve(page);
   const calc = main.locator('.calc');
   await expect(calc).toContainText('Výpočet sedí', { timeout: 30_000 });
-  await expect(calc).toContainText('V 1. tahu jsi počítal s obranou …Je4, řešení pokračuje …Dxb4. Podle enginu je tvoje obrana pro soupeře stejně dobrá');
+  await expect(calc).toContainText('V 1. tahu jsi počítal s obranou …Je4, řešení pokračuje …Dxb4. Podle motoru je tvoje obrana pro soupeře stejně dobrá');
   await expect.poll(() => ls(page, 'sachmat.lineCalc')).toMatchObject({ total: 1, ok: 1, fair: 1 });
 });
 

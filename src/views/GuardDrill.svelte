@@ -290,7 +290,7 @@
           Průměrně {avgTime} s na rozhodnutí.
           {correct >= 8 ? 'Výborná pozornost!' : correct >= 6 ? 'Dobře, kontrola funguje.' : 'Ještě to chce trénink – zpomal a projdi šachy, braní a hrozby.'}
         </p>
-        {#if todayStats}<p class="muted small">Dnes celkem: {todayStats.ok} správně, {todayStats.fail} chybně. Nejlepší kolo: {drill.best}/{ROUNDS}.</p>{/if}
+        {#if todayStats}<p class="muted small">Cvičení pozornosti dnes: {todayStats.ok} správně, {todayStats.fail} chybně. Nejlepší kolo Strážce: {drill.best}/{ROUNDS}.</p>{/if}
         <button class="primary" onclick={restart}>Další kolo</button>
       {:else if round}
         {#if round.mode === 'safe?' && phase === 'decide'}

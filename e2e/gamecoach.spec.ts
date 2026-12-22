@@ -70,6 +70,10 @@ test('nová partie s trenérem: úvodní rada, hodnocení tahu, tvar uložené p
   await expect(dialog.locator('label.mode.sel')).toContainText('S trenérem');
   await expect(dialog.locator('select')).toHaveValue('off');
   await expect(dialog).not.toContainText('Hodiny');
+  // síla soupeře je jen „Úroveň N“ – na rating zatím přepočtená není, tak se číslo neukazuje
+  await expect(dialog).toContainText('Síla soupeře: Úroveň 3');
+  await expect(dialog).toContainText('Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.');
+  await expect(dialog).not.toContainText('≈');
   await dialog.locator('label', { hasText: 'Počítač' }).click();
   await expect(dialog).toContainText('Stockfish s omezenou silou');
   await dialog.getByRole('button', { name: 'Začít' }).click();
@@ -81,7 +85,7 @@ test('nová partie s trenérem: úvodní rada, hodnocení tahu, tvar uložené p
   expect(g).toMatchObject({ startFen: START_FEN, moves: [], myColor: 'w', level: 2, style: 'engine', mode: 'coach', reviews: [], result: null, tips: [], counted: false });
   expect(await state.settings(page)).toMatchObject({ color: 'w', level: 2, opponentStyle: 'engine', gameMode: 'coach', realClock: '15+10' });
   await expect(feed(page).locator('.msg.coach h3')).toHaveText('Partie s trenérem');
-  await expect(feed(page)).toContainText('Hraješ bílými proti soupeři:');
+  await expect(feed(page)).toContainText('Hraješ bílými proti soupeři: Úroveň 3.');
   await expect(feed(page)).toContainText('Strážce pozornosti je vypnutý');
   await expect(status(page)).toContainText('Jsi na tahu (bílý).');
   await expect(page.locator('.toolbar button')).toHaveCount(6);
@@ -468,6 +472,43 @@ test('vzdání partie s trenérem: výsledek, statistiky, archiv, hodnocení; no
   expect(await state.settings(page)).toMatchObject({ color: 'b' });
 });
 
+/** dohraná partie s hodnocením vlastních tahů; tahy na indexech 4, 10 a 16 jsou hrubé chyby */
+const reviewedGame = (moves: string[], outcome: string, result: string) => {
+  const blunders = [4, 10, 16];
+  return {
+    ...saved(moves, { result, outcome, counted: true, recorded: true }),
+    reviews: moves.map((u, i) => (i % 2 ? null : { ...review(i + 1, u, u, blunders.includes(i) ? 'blunder' : 'best'), accuracy: blunders.includes(i) ? 70 : 100 })),
+  };
+};
+
+test('hodnocení partie: verdikt se řídí výsledkem a hrubými chybami, ne průměrnou přesností', async ({ page }) => {
+  // 10 vlastních tahů, z toho 3 hrubé chyby; průměrná přesnost 91 % (dřív „Výborně odehraná partie“)
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': reviewedGame(LONG_MOVES, 'loss', 'Vzdal jsi partii.') });
+  await open(page, 'hra');
+  const report = page.locator('.report');
+  await expect(report.locator('h2')).toHaveText('Hodnocení partie');
+  await expect(report.locator('.verdict')).toHaveText('Partii rozhodly 3 hrubé chyby. Zbytek jsi hrál přesně – 91 %.');
+  await expect(report).not.toContainText('Výborně odehraná');
+  await expect(report).toContainText('Tvých tahů: 10.');
+  // ťuknutí na přesnost vysvětlí, co číslo znamená, a značky u tahů
+  await expect(report.locator('#acc-help')).toHaveCount(0);
+  await report.getByRole('button', { name: /Přesnost 91 procent/ }).click();
+  await expect(report.locator('#acc-help')).toContainText('Jedna hrubá chyba ji sníží jen málo');
+  await expect(report.locator('#acc-help')).toContainText('?! nepřesnost · ? chyba · ?? hrubá chyba');
+  await report.getByRole('button', { name: /Přesnost 91 procent/ }).click();
+  await expect(report.locator('#acc-help')).toHaveCount(0);
+});
+
+test('hodnocení krátké partie (tři vlastní tahy): jen fakta, žádná věta o partii', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': reviewedGame(QUIET_MOVES.slice(0, 6), 'win', 'Vyhrál jsi – soupeř se vzdal.') });
+  await open(page, 'hra');
+  const report = page.locator('.report');
+  await expect(report.locator('h2')).toHaveText('Hodnocení partie');
+  await expect(report.locator('.acc')).toContainText('90');
+  await expect(report).toContainText('Tvých tahů: 3.');
+  await expect(report.locator('.verdict')).toHaveCount(0);
+});
+
 test('vzdání bez jediného ohodnoceného tahu: karta hodnocení řekne, že není co hodnotit', async ({ page }) => {
   // rozehraná partie bez rozborů (uložená tak, jak zůstane, když trenér žádný tah ohodnotit nestihl)
   await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES) });
@@ -529,6 +570,51 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   expect(await state.archive(page)).toHaveLength(0);
 });
 
+test('jedna partie naostro nepřepíše výchozí režim; odkaz s ?rezim= ho v okně nové partie předvolí', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, level: 2 } });
+  await open(page, 'hra');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  const selected = dialog.locator('label.mode.sel');
+  await expect(selected).toContainText('S trenérem');
+  // jedna partie naostro (s hodinami – a vysvětlením, že soupeřův čas ubývá jen naoko)
+  await dialog.locator('label.mode', { hasText: 'Naostro' }).click();
+  await expect(dialog).toContainText('Tvůj čas běží, jen když jsi na tahu');
+  await expect(dialog).toContainText('na čas neprohraje');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await boardReady(page);
+  expect(await game(page)).toMatchObject({ mode: 'real', moves: [] });
+  // výchozí režim (Nastavení → „Jak hrát novou partii“) zůstává; hodiny, síla a styl si pamatují poslední volbu
+  expect(await state.settings(page)).toMatchObject({ gameMode: 'coach', realClock: '15+10', level: 2 });
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(selected).toContainText('S trenérem');
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+
+  // odkaz, který režim jmenuje („Hrát naostro“), ho předvolí – výchozí se tím nemění
+  await page.evaluate(() => (location.hash = '#/hra?rezim=naostro'));
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(selected).toContainText('Naostro');
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+  expect((await state.settings(page)).gameMode).toBe('coach');
+});
+
+test('krok plánu „Partie s trenérem“ otevře okno s trenérem, i když je výchozí režim naostro', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, gameMode: 'real' } });
+  await open(page, 'hra?rezim=trener');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await expect(dialog.locator('label.mode.sel')).toContainText('S trenérem');
+  await expect(dialog).not.toContainText('Hodiny');
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect(dialog).toHaveCount(0);
+  await boardReady(page);
+  expect((await game(page)).mode).toBe('coach');
+  expect((await state.settings(page)).gameMode).toBe('real');
+  // bez režimu v adrese platí zase výchozí z Nastavení
+  await page.evaluate(() => (location.hash = '#/hra'));
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  await expect(dialog.locator('label.mode.sel')).toContainText('Naostro');
+});
+
 test('rozehraná partie naostro se při nové partii počítá jako prohra (i do ratingu)', async ({ page }) => {
   await seed(page, { 'sachmat.settings': { ...QUIET, adaptive: true }, 'sachmat.game': saved(LONG_MOVES, { mode: 'real' }) });
   await open(page, 'hra');
@@ -541,7 +627,7 @@ test('rozehraná partie naostro se při nové partii počítá jako prohra (i do
   await dialog.getByRole('button', { name: 'Začít' }).click();
   await expect.poll(() => asked).toContain('rozehraná se počítá jako prohra');
   await expect(dialog).toHaveCount(0);
-  // prohra s úrovní 3 (≈ 1100) při odhadu 1000: −22; síla soupeře zůstane, jak si ji hráč vybral
+  // prohra s úrovní 3 (vnitřní síla 1100) při odhadu 1000: −22; síla soupeře zůstane, jak si ji hráč vybral
   expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
   expect((await state.settings(page)).level).toBe(2);
   expect(await game(page)).toMatchObject({ moves: [], result: null });
@@ -588,7 +674,7 @@ test('partie s trenérem se do ratingu nepočítá, přizpůsobení soupeře ale
   await page.getByRole('button', { name: 'Vzdát' }).click();
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   await expect(feed(page).locator('.msg').first()).toContainText(
-    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro. Příští soupeř: Úroveň 2 (≈ 900).',
+    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro. Příští soupeř: Úroveň 2.',
   );
   const st = await state.stats(page);
   expect(st).toMatchObject({ games: 1, losses: 1, gameRating: 1000 });
@@ -608,11 +694,11 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   await page.getByRole('button', { name: 'Vzdát' }).click();
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   await expect(feed(page).locator('.msg').first()).toContainText('Teď partii rozeberu tah po tahu');
-  // prohra s úrovní 3 (≈ 1100) při odhadu 1000: −22; přizpůsobení síly sníží příštího soupeře o úroveň
-  await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2 (≈ 900).');
+  // prohra s úrovní 3 (vnitřní síla 1100) při odhadu 1000: −22; přizpůsobení síly sníží příštího soupeře o úroveň
+  await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2.');
   expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
   expect((await state.settings(page)).level).toBe(1);
-  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });
+  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak motor' });
   await expect(dialog).toBeVisible({ timeout: 120_000 });
   const g = await game(page);
   expect(g).toMatchObject({ reviewed: true, recorded: true, counted: true, outcome: 'loss' });
@@ -644,7 +730,7 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   expect(await ls(page, 'sachmat.thinking')).toMatchObject({ reflections: 1 });
   await dialog.getByRole('button', { name: 'Zavřít' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Tvůj rozbor vs. engine');
+  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Tvůj rozbor vs. motor');
   // v okně nové partie je už snížená síla soupeře
   await page.getByRole('button', { name: 'Nová partie' }).click();
   await expect(page.getByRole('dialog', { name: 'Nová partie' }).locator('input[type=range]')).toHaveValue('1');
@@ -662,7 +748,7 @@ test('sebereflexi jde přeskočit', async ({ page }) => {
   await seed(page, { 'sachmat.settings': { ...QUIET, reflect: true }, 'sachmat.game': saved(LONG_MOVES, { mode: 'real', result: 'Vzdal ses.', outcome: 'loss', counted: true }) });
   await open(page, 'hra');
   // dohraná, ale nerozebraná partie naostro: rozbor se po otevření dokončí sám
-  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });
+  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak motor' });
   await expect(dialog).toBeVisible({ timeout: 120_000 });
   await dialog.getByRole('button', { name: 'Přeskočit' }).click();
   await expect(dialog).toHaveCount(0);
@@ -858,6 +944,8 @@ test('pozice odjinud (Editor): rozehranou partii nepřepíše bez potvrzení a h
   await page.getByRole('button', { name: 'Zahrát s trenérem' }).click();
   await boardReady(page);
   // potvrzení (confirm) testy přijímají automaticky → nová partie z pozice editoru, vždy s trenérem
+  // (šachovnici má i Editor, proto se čeká až na zápis nové partie, ne jen na desku)
+  await expect.poll(async () => (await game(page)).mode).toBe('coach');
   const g = await game(page);
   expect(g.mode).toBe('coach');
   expect(g.moves.length).toBeLessThanOrEqual(1);

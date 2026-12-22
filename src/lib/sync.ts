@@ -287,6 +287,15 @@ function mergeCourse(a: Json, b: Json): Json {
   if (hist.size) out.diagHistory = [...hist.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, d]) => d).slice(-12);
   const active = [str(a.active), str(b.active)].sort()[1];
   if (active) out.active = active;
+  // každý test jiný: počet dokončených testů je maximum, použité úlohy a pozice sjednocení (viz courseutil.ts)
+  if (typeof a.diagCount === 'number' || typeof b.diagCount === 'number') out.diagCount = Math.max(num(a.diagCount), num(b.diagCount));
+  const ua = isObj(a.diagUsed) ? a.diagUsed : null;
+  const ub = isObj(b.diagUsed) ? b.diagUsed : null;
+  if (ua || ub) {
+    const union = (k: string, ok: (x: Json) => boolean, max: number) =>
+      [...new Set([...(Array.isArray(ub?.[k]) ? (ub![k] as Json[]) : []), ...(Array.isArray(ua?.[k]) ? (ua![k] as Json[]) : [])].filter(ok))].slice(-max);
+    out.diagUsed = { puzzles: union('puzzles', (x) => typeof x === 'string', 400), evals: union('evals', (x) => typeof x === 'number', 240) };
+  }
   return out;
 }
 

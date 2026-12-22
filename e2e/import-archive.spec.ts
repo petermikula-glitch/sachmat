@@ -69,7 +69,7 @@ test('partie z Lichess s hodinami: čas na tah, Moje partie, týden podle dne pa
   await boardReady(page);
   await expect(page.locator('.card.head')).toContainText('Souper (1532) · Lichess');
   await expect(page.getByRole('link', { name: 'otevřít originál' })).toHaveAttribute('href', 'https://lichess.org/abcd1234');
-  await expect(page.locator('.report .tempo')).toContainText('do 5 vteřin');
+  await expect(page.locator('.report .tempo:not(.crit)')).toContainText('do 5 vteřin');
   await expect(page.locator('.moves .mv')).toHaveCount(24);
   // AI trenér je jen pro hráče s přístupovým kódem
   await expect(page.getByText('Rozbor partie s AI trenérem')).toHaveCount(0);

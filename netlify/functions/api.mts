@@ -63,6 +63,17 @@ interface GameRow {
   event_id?: string | null;
   event_round?: number | null;
   analysis?: string | null;
+  /** kdo partii zrušil před začátkem (zrušená partie: status 'finished', result null) */
+  aborted_by?: 'w' | 'b' | null;
+  /** limit na první tah v partii na hodiny (null = bez limitu – partie založené před zavedením) */
+  first_move_ms?: number | null;
+  /** počítá se do vzájemného skóre / do ratingu (null = dohráno před zavedením pravidla) */
+  counted?: boolean | null;
+  rated?: boolean | null;
+  finished_at?: string | Date | null;
+  /** stav partie, na kterou ukazuje rematch_id (nabídka odvety čeká / už se hraje) */
+  rematch_status?: 'waiting' | 'active' | 'finished' | null;
+  rematch_creator?: string | null;
 }
 
 class HttpError extends Error {
@@ -150,18 +161,24 @@ async function adoptLegacyToken(hash: string, ua: string | null): Promise<boolea
 async function loadGame(id: string): Promise<GameRow> {
   const rows = await db.sql<GameRow>`
     SELECT g.*, w.name AS white_name, b.name AS black_name, w.rating AS white_rating, b.rating AS black_rating,
-      i.name AS invited_name
+      i.name AS invited_name, r.status AS rematch_status, r.creator_id AS rematch_creator
     FROM games g
     LEFT JOIN players w ON w.id = g.white_id
     LEFT JOIN players b ON b.id = g.black_id
     LEFT JOIN players i ON i.id = g.invited_id
+    LEFT JOIN games r ON r.id = g.rematch_id
     WHERE g.id = ${id.toUpperCase()}`;
   if (!rows.length) throw new HttpError(404, 'Partie s tímto kódem neexistuje.');
   return rows[0];
 }
 
+const pliesOf = (g: Pick<GameRow, 'moves'>) => (g.moves ? g.moves.split(' ').length : 0);
+
 function view(g: GameRow, me: Player) {
   const myColor = g.white_id === me.id ? 'w' : g.black_id === me.id ? 'b' : null;
+  // nabídka odvety (nebo opakovaná partie zápasu); odkaz na partii, která už neexistuje, se neukazuje
+  const rematch =
+    g.rematch_id && g.rematch_status ? { id: g.rematch_id, status: g.rematch_status, mine: g.rematch_creator === me.id } : null;
   return {
     id: g.id,
     startFen: g.start_fen,
@@ -171,7 +188,8 @@ function view(g: GameRow, me: Player) {
     result: g.result,
     reason: g.reason,
     drawOffer: g.draw_offer,
-    rematchId: g.rematch_id,
+    rematchId: rematch?.id ?? null,
+    rematch,
     version: g.version,
     white: g.white_id ? { id: g.white_id, name: g.white_name ?? '?', rating: g.white_rating ?? null } : null,
     black: g.black_id ? { id: g.black_id, name: g.black_name ?? '?', rating: g.black_rating ?? null } : null,
@@ -181,6 +199,14 @@ function view(g: GameRow, me: Player) {
     updatedAt: new Date(g.updated_at).toISOString(),
     moveLimitHours: g.move_limit_hours,
     deadline: deadline(g)?.toISOString() ?? null,
+    // partie na hodiny před prvním tahem obou hráčů: do kdy musí hráč na tahu začít
+    firstMoveDeadline: firstMoveDeadline(g)?.toISOString() ?? null,
+    // partie ještě nezačala (méně než 2 půltahy) → kterýkoli hráč ji může zrušit (v zápase jen jednou, viz extras)
+    canAbort: !!myColor && notStarted(g),
+    abortedBy: g.aborted_by ?? null,
+    // dohraná partie: počítá se do vzájemného skóre / do ratingu? (null = dohráno před zavedením pravidla)
+    counted: g.status === 'finished' ? (g.counted ?? null) : null,
+    rated: g.status === 'finished' ? (g.rated ?? null) : null,
     serverTime: new Date().toISOString(),
     reactions: { w: g.reaction_w, b: g.reaction_b },
     event: g.event_id ? { id: g.event_id, round: g.event_round ?? null } : null,
@@ -220,6 +246,62 @@ function clockRunning(g: GameRow): 'w' | 'b' | null {
   const plies = g.moves ? g.moves.split(' ').length : 0;
   if (plies < 2) return null;
   return turnOf(g);
+}
+
+/**
+ * Limit na první tah v partii na hodiny. Hodiny se spouštějí až po prvním tahu obou hráčů – bez tohoto limitu
+ * by šlo partii (a s ní celý zápas) navždy zablokovat tím, že hráč nezačne hrát.
+ * Běží hráči na tahu od připojení soupeře (bílý), resp. od prvního tahu bílého (černý).
+ */
+const FIRST_MOVE_MS = 10 * 60_000;
+
+/** Partie běží, ale ještě opravdu nezačala: oba hráči nemají odehraný první tah. */
+const notStarted = (g: GameRow) => g.status === 'active' && pliesOf(g) < 2;
+
+/** Do kdy musí hráč na tahu zahrát svůj první tah (jen partie na hodiny založené s limitem). */
+function firstMoveDeadline(g: GameRow): Date | null {
+  if (!notStarted(g) || g.clock_initial_ms == null || g.first_move_ms == null || !g.turn_started_at) return null;
+  return new Date(new Date(g.turn_started_at).getTime() + g.first_move_ms);
+}
+
+/** Zruší partii, která ještě nezačala: bez výsledku, nepočítá se nikam. */
+async function abortGame(g: GameRow, by: 'w' | 'b', reason: 'aborted' | 'nostart'): Promise<void> {
+  await saveIfVersion(g, { status: 'finished', result: null, reason, draw_offer: null, aborted_by: by });
+}
+
+/**
+ * Hráč na tahu nezačal hrát včas → volná partie se zruší (bez výsledku). Vrací true, když je partie zrušená
+ * (nebo ji mezitím změnil někdo jiný). Partie zápasu se neruší – tam si soupeř může vzít výhru (claim).
+ */
+async function noStart(g: GameRow, context: Context): Promise<boolean> {
+  const idle = turnOf(g);
+  try {
+    await abortGame(g, idle, 'nostart');
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 409) return true;
+    throw e;
+  }
+  context.waitUntil(
+    notify(idle === 'w' ? g.white_id : g.black_id, {
+      title: 'Partie zrušena',
+      body: 'První tah nepřišel včas, partie se zrušila. Nic se nepočítá.',
+      gameId: g.id,
+    }).catch((e) => console.error(e)),
+  );
+  return true;
+}
+
+/** Vypršel limit na první tah ve volné partii na hodiny? (Partie zápasu čeká na soupeřovo „vzít si výhru“.) */
+function firstMoveOverdue(g: GameRow, now = Date.now(), grace = 0): boolean {
+  if (g.event_id) return false;
+  const dl = firstMoveDeadline(g);
+  return !!dl && now > dl.getTime() + grace;
+}
+
+/** Co má server u partie vyřídit sám, jakmile se na ni někdo podívá: spadlý praporek, nezahájená partie. */
+async function expireIfDue(g: GameRow, context: Context): Promise<boolean> {
+  if (firstMoveOverdue(g)) return noStart(g, context);
+  return flagIfExpired(g, context);
 }
 
 /** Zbývající čas obou hráčů v daném okamžiku (může být záporný). */
@@ -270,29 +352,78 @@ async function flagIfExpired(g: GameRow, context: Context): Promise<boolean> {
   return true;
 }
 
-/** Vzájemné skóre dvou hráčů z dokončených partií (výhra 1, remíza ½). */
-async function headToHead(g: GameRow, me: Player) {
+// ---------- která partie se počítá ----------
+// Jedno pravidlo pro rating i vzájemné skóre (dřív se rating počítal od 2 půltahů a skóre i ze vzdání před 1. tahem):
+// partie se počítá, když má výsledek a buď aspoň 20 půltahů (10 tahů každého), nebo skončila matem, patem
+// či na čas (praporek, vypršelý limit na tah) poté, co oba hráči táhli. Krátké partie ukončené vzdáním nebo
+// dohodou se nepočítají – jinak jde rating nahnat za pár vteřin.
+// Do tabulky zápasu a turnaje se dál počítá každá dohraná partie (standings).
+
+/** od kolika půltahů se partie počítá bez ohledu na způsob konce */
+const COUNT_PLIES = 20;
+/** konce, po kterých se počítá i kratší partie (když už oba hráči táhli) */
+const COUNT_ENDINGS = ['mate', 'stalemate', 'flag', 'timeout'];
+/** nejvýš tolik hodnocených partií stejné dvojice za den (UTC); další se hrají, ale rating nemění */
+const RATED_PER_DAY = 5;
+
+export function gameCounts(g: Pick<GameRow, 'white_id' | 'black_id' | 'moves' | 'result' | 'reason'>): boolean {
+  if (!g.result || !g.white_id || !g.black_id || g.white_id === g.black_id) return false;
+  const plies = pliesOf(g);
+  return plies >= COUNT_PLIES || (plies >= 2 && COUNT_ENDINGS.includes(g.reason ?? ''));
+}
+
+/**
+ * Vzájemné skóre dvou hráčů z partií, které se počítají (výhra 1, remíza ½), a kolik hodnocených partií
+ * spolu dnes (UTC) už dohráli. Partie dohrané před zavedením pravidla (counted NULL) platí podle tehdejšího
+ * pravidla ratingu: aspoň 2 půltahy.
+ */
+async function pairStats(g: GameRow, me: Player) {
   if (!g.white_id || !g.black_id || (g.white_id !== me.id && g.black_id !== me.id)) return null;
   const opp = g.white_id === me.id ? g.black_id : g.white_id;
-  const rows = await db.sql<{ result: string; white_id: string }>`
-    SELECT result, white_id FROM games
+  const rows = await db.sql<{ result: string; white_id: string; counted: boolean; rated: boolean; today: boolean }>`
+    SELECT result, white_id, COALESCE(counted, moves LIKE '% %') AS counted, COALESCE(rated, moves LIKE '% %') AS rated,
+      (COALESCE(finished_at, updated_at) AT TIME ZONE 'UTC')::date = (NOW() AT TIME ZONE 'UTC')::date AS today
+    FROM games
     WHERE status = 'finished' AND result IS NOT NULL
       AND ((white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}))`;
   let mine = 0;
   let theirs = 0;
+  let games = 0;
   for (const r of rows) {
+    if (!r.counted) continue;
+    games++;
     if (r.result === '1/2-1/2') {
       mine += 0.5;
       theirs += 0.5;
     } else if ((r.result === '1-0') === (r.white_id === me.id)) mine++;
     else theirs++;
   }
-  return { me: mine, opp: theirs, games: rows.length };
+  return { h2h: { me: mine, opp: theirs, games }, ratedToday: rows.filter((r) => r.rated && r.today).length };
+}
+
+/** Už hráč tuhle partii zápasu / turnaje jednou zrušil? (Zrušená partie se hraje znovu se stejnými barvami.) */
+async function abortedBefore(g: GameRow, color: 'w' | 'b'): Promise<boolean> {
+  if (!g.event_id) return false;
+  const rows = await db.sql`
+    SELECT 1 FROM games
+    WHERE event_id = ${g.event_id} AND event_round = ${g.event_round ?? null} AND white_id = ${g.white_id} AND black_id = ${g.black_id}
+      AND status = 'finished' AND result IS NULL AND aborted_by = ${color} LIMIT 1`;
+  return rows.length > 0;
+}
+
+/** Údaje k partii, které se dopočítávají dotazem (jen pro její hráče): skóre, denní limit, možnost zrušení. */
+async function extras(g: GameRow, me: Player) {
+  const pair = await pairStats(g, me);
+  const myColor = g.white_id === me.id ? 'w' : g.black_id === me.id ? 'b' : null;
+  const out: Record<string, unknown> = { h2h: pair?.h2h ?? null, ratedToday: pair?.ratedToday ?? null, ratedCap: RATED_PER_DAY, countPlies: COUNT_PLIES };
+  // v zápase a turnaji smí každý hráč tutéž partii zrušit jen jednou
+  if (myColor && g.event_id && notStarted(g) && (await abortedBefore(g, myColor))) out.canAbort = false;
+  return out;
 }
 
 async function gameResponse(id: string, me: Player, status = 200) {
   const g = await loadGame(id);
-  return Response.json({ ...view(g, me), h2h: await headToHead(g, me) }, { status });
+  return Response.json({ ...view(g, me), ...(await extras(g, me)) }, { status });
 }
 
 /** Do kdy musí hráč na tahu táhnout (jen u partií s limitem). */
@@ -339,6 +470,9 @@ async function saveIfVersion(
 ): Promise<void> {
   const next = { ...g, ...patch };
   const reset = !!opts.resetClock;
+  const finishing = g.status !== 'finished' && next.status === 'finished';
+  // při konci partie se jednou provždy zapíše, jestli se počítá (viz gameCounts)
+  const counted = finishing ? gameCounts(next) : (g.counted ?? null);
   // čas zápisu bereme z funkce (stejné hodiny jako při odpočtu), ne z databáze
   const nowIso = new Date(opts.now ?? Date.now()).toISOString();
   const rows = await db.sql`
@@ -349,25 +483,42 @@ async function saveIfVersion(
       rematch_id = ${next.rematch_id},
       clock_w_ms = ${next.clock_w_ms}, clock_b_ms = ${next.clock_b_ms},
       turn_started_at = CASE WHEN ${reset} THEN ${nowIso}::timestamptz ELSE turn_started_at END,
+      aborted_by = ${next.aborted_by ?? null}, counted = ${counted},
+      rated = CASE WHEN ${finishing && !counted} THEN FALSE ELSE rated END,
+      finished_at = CASE WHEN ${finishing} THEN NOW() ELSE finished_at END,
       version = version + 1, updated_at = NOW()
     WHERE id = ${g.id} AND version = ${g.version}
     RETURNING id`;
   if (!rows.length) throw new HttpError(409, 'Partie se mezitím změnila, načítám znovu.');
   // partie právě skončila → přepočítat rating obou hráčů (díky zámku verze jen jednou)
-  if (g.status !== 'finished' && next.status === 'finished' && next.result) {
-    await updateRatings(next);
+  if (finishing && next.result) {
+    if (counted) await rateGame(next);
     if (next.event_id) await advanceEvent(next.event_id);
   }
 }
 
 /**
- * Elo mezi přáteli. Počítají se jen partie, kde oba hráči odehráli aspoň jeden tah
- * (zrušená partie po prvním tahu nic nemění). K = 40 pro prvních 10 partií, pak 24.
+ * Partie, která se počítá, změní rating – nejvýš ale RATED_PER_DAY partií stejné dvojice za den (UTC).
+ * Další partie téhož dne se počítají do vzájemného skóre, rating už nemění.
+ */
+async function rateGame(g: GameRow) {
+  const [row] = await db.sql<{ rated: boolean }>`
+    UPDATE games SET rated = (
+      SELECT COUNT(*) < ${RATED_PER_DAY}::int FROM games o
+      WHERE o.id <> ${g.id} AND o.status = 'finished' AND o.result IS NOT NULL
+        AND ((o.white_id = ${g.white_id} AND o.black_id = ${g.black_id}) OR (o.white_id = ${g.black_id} AND o.black_id = ${g.white_id}))
+        AND COALESCE(o.rated, o.moves LIKE '% %')
+        AND (COALESCE(o.finished_at, o.updated_at) AT TIME ZONE 'UTC')::date = (NOW() AT TIME ZONE 'UTC')::date)
+    WHERE id = ${g.id} RETURNING rated`;
+  if (row?.rated) await updateRatings(g);
+}
+
+/**
+ * Elo mezi přáteli. Které partie rating mění, rozhoduje gameCounts a denní limit (rateGame).
+ * K = 40 pro prvních 10 partií, pak 24.
  */
 async function updateRatings(g: GameRow) {
   if (!g.white_id || !g.black_id || g.white_id === g.black_id) return;
-  const plies = g.moves ? g.moves.split(' ').length : 0;
-  if (plies < 2) return;
   const ps = await db.sql<{ id: string; rating: number; rated_games: number }>`
     SELECT id, rating, rated_games FROM players WHERE id IN (${g.white_id}, ${g.black_id})`;
   const w = ps.find((p) => p.id === g.white_id);
@@ -382,7 +533,7 @@ async function updateRatings(g: GameRow) {
   await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${db_}), rated_games = rated_games + 1 WHERE id = ${b.id}`;
 }
 
-/** Přátelé = hráči, se kterými jsem hrál(a) (nebo mě vyzvali). */
+/** Přátelé = hráči, se kterými jsem hrál(a) (nebo mě vyzvali). Skóre jen z partií, které se počítají (gameCounts). */
 async function friends(me: Player) {
   const rows = await db.sql<{
     id: string;
@@ -400,8 +551,8 @@ async function friends(me: Player) {
       WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id}) AND g.white_id IS NOT NULL AND g.black_id IS NOT NULL
     )
     SELECT p.id, p.name, p.rating, p.rated_games, p.last_seen,
-      COUNT(*) FILTER (WHERE m.status = 'finished')::int AS games,
-      COALESCE(SUM(CASE WHEN m.status <> 'finished' OR m.result IS NULL THEN 0
+      COUNT(*) FILTER (WHERE m.status = 'finished' AND m.result IS NOT NULL AND COALESCE(m.counted, m.moves LIKE '% %'))::int AS games,
+      COALESCE(SUM(CASE WHEN m.status <> 'finished' OR m.result IS NULL OR NOT COALESCE(m.counted, m.moves LIKE '% %') THEN 0
         WHEN m.result = '1/2-1/2' THEN 0.5
         WHEN (m.result = '1-0') = (m.white_id = ${me.id}) THEN 1 ELSE 0 END), 0)::float AS my_score,
       (SELECT g2.id FROM games g2 WHERE g2.status = 'active' AND (g2.white_id = p.id OR g2.black_id = p.id)
@@ -473,23 +624,27 @@ async function newEventId(): Promise<string> {
 }
 
 /** Založí rovnou rozehranou partii mezi dvěma hráči (zápas, turnaj). */
-async function insertActiveGame(e: EventRow, white: string, black: string, round: number): Promise<string> {
+async function insertActiveGame(e: EventRow, white: string, black: string, round: number, newId?: string): Promise<string> {
   const tc = e.clock ? TIME_CONTROLS[e.clock] : undefined;
   const clockMs = tc ? tc[0] * 60_000 : null;
   const incMs = tc ? tc[1] * 1000 : null;
-  const id = await newGameId();
+  const id = newId ?? (await newGameId());
   await db.sql`
     INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, status, move_limit_hours, turn_started_at,
-      clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, event_id, event_round)
+      clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, event_id, event_round, first_move_ms)
     VALUES (${id}, ${e.creator_id}, ${white}, ${black}, ${START}, ${START}, 'active', ${e.move_limit_hours}, NOW(),
-      ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${e.id}, ${round})`;
+      ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${e.id}, ${round}, ${clockMs != null ? FIRST_MOVE_MS : null})`;
   return id;
 }
 
-/** Rozpis „každý s každým“ (kruhová metoda). Vrací kola s dvojicemi [bílý, černý]. */
+/**
+ * Rozpis „každý s každým“ (kruhová metoda). Vrací kola s dvojicemi [bílý, černý].
+ * Barvy: při lichém počtu má každý stejně bílých a černých, při sudém se liší o jednu.
+ */
 export function roundRobin(ids: string[]): [string, string][][] {
-  const list: (string | null)[] = [...ids];
-  if (list.length % 2) list.push(null);
+  // Lichý počet: volný los je „hráč“ na pevném místě. (Dřív obíhal s ostatními a pevný byl skutečný hráč –
+  // při 5 a 7 hráčích pak barvy vycházely až 3 : 1 a 4 : 2.)
+  const list: (string | null)[] = ids.length % 2 ? [null, ...ids] : [...ids];
   const n = list.length;
   const rounds: [string, string][][] = [];
   for (let r = 0; r < n - 1; r++) {
@@ -519,7 +674,7 @@ interface EventGame {
   moves: string;
 }
 
-function standings(players: { id: string; name: string; rating: number }[], games: EventGame[]) {
+export function standings(players: { id: string; name: string; rating: number }[], games: EventGame[]) {
   const t = new Map(players.map((p) => [p.id, { ...p, points: 0, played: 0, wins: 0, draws: 0, losses: 0, sb: 0 }]));
   const beaten = new Map<string, { opp: string; pts: number }[]>();
   for (const g of games) {
@@ -540,7 +695,27 @@ function standings(players: { id: string; name: string; rating: number }[], game
   }
   // pomocné hodnocení Sonneborn–Berger: body poražených soupeřů + polovina remizujících
   for (const r of t.values()) r.sb = (beaten.get(r.id) ?? []).reduce((a, x) => a + x.pts * (t.get(x.opp)?.points ?? 0), 0);
-  return [...t.values()].sort((a, b) => b.points - a.points || b.sb - a.sb || b.wins - a.wins || a.name.localeCompare(b.name, 'cs'));
+  const rows = [...t.values()].sort((a, b) => b.points - a.points || b.sb - a.sb);
+  // Při rovnosti bodů i pomocného hodnocení rozhodnou vzájemné partie (body mezi shodnými hráči), pak počet
+  // výher. Kdo je shodný i potom, dělí místo (`rank`) – dřív rozhodovala abeceda a pohár dostal první podle jména.
+  const out: ((typeof rows)[number] & { rank: number })[] = [];
+  for (let i = 0; i < rows.length; ) {
+    let j = i;
+    while (j < rows.length && rows[j].points === rows[i].points && rows[j].sb === rows[i].sb) j++;
+    const group = rows.slice(i, j);
+    const ids = new Set(group.map((r) => r.id));
+    const direct = new Map(
+      group.map((r) => [r.id, (beaten.get(r.id) ?? []).filter((x) => ids.has(x.opp)).reduce((a, x) => a + x.pts, 0)] as const),
+    );
+    group.sort((a, b) => direct.get(b.id)! - direct.get(a.id)! || b.wins - a.wins || a.name.localeCompare(b.name, 'cs'));
+    group.forEach((r, k) => {
+      const prev = group[k - 1];
+      const tied = !!prev && direct.get(prev.id) === direct.get(r.id) && prev.wins === r.wins;
+      out.push({ ...r, rank: tied ? out[out.length - 1].rank : i + k + 1 });
+    });
+    i = j;
+  }
+  return out;
 }
 
 async function eventView(e: EventRow, me: Player) {
@@ -548,7 +723,8 @@ async function eventView(e: EventRow, me: Player) {
     SELECT p.id, p.name, p.rating FROM event_players ep JOIN players p ON p.id = ep.player_id
     WHERE ep.event_id = ${e.id} ORDER BY ep.joined_at`;
   const games = await db.sql<EventGame>`
-    SELECT id, white_id, black_id, status, result, event_round, moves FROM games WHERE event_id = ${e.id}
+    SELECT id, white_id, black_id, status, result, event_round, moves FROM games
+    WHERE event_id = ${e.id} AND NOT (status = 'finished' AND result IS NULL)
     ORDER BY event_round, id`;
   const name = new Map(players.map((p) => [p.id, p.name]));
   const [inv] = e.invited_id ? await db.sql<{ name: string }>`SELECT name FROM players WHERE id = ${e.invited_id}` : [];
@@ -579,12 +755,44 @@ async function eventView(e: EventRow, me: Player) {
   };
 }
 
-/** Po skončení partie: v zápase založí další partii (nebo zápas ukončí), turnaj ukončí po poslední partii. */
+/**
+ * Partie zápasu nebo turnaje zrušená před začátkem se hraje znovu se stejnými barvami (zrušená se v tabulce
+ * ani v seznamu partií neukazuje). Vrací kód nové partie; když zápas mezitím skončil, nic nezakládá.
+ */
+async function replayEventGame(g: GameRow): Promise<string | null> {
+  if (!g.event_id || !g.white_id || !g.black_id) return null;
+  const [e] = await db.sql<EventRow>`SELECT * FROM events WHERE id = ${g.event_id}`;
+  if (!e || e.status !== 'active') return null;
+  const id = await newGameId();
+  // Nejdřív si zrušená partie „zabere“ kód nové (stejné pole jako u odvety – hráč, který ji má otevřenou, se
+  // dostane dál), teprve pak se nová založí. Ze souběžných požadavků tak uspěje jen jeden a partie nevznikne dvakrát.
+  const claimed = await db.sql`
+    UPDATE games SET rematch_id = ${id}, version = version + 1
+    WHERE id = ${g.id} AND rematch_id IS NOT DISTINCT FROM ${g.rematch_id ?? null} RETURNING id`;
+  if (!claimed.length) return null;
+  await insertActiveGame(e, g.white_id, g.black_id, g.event_round ?? 1, id);
+  return id;
+}
+
+/**
+ * Zrušená partie zápasu bez nové partie (požadavek, který ji rušil, nedoběhl) by zápas zastavila – nová se
+ * proto založí dodatečně, jakmile se na zrušenou partii někdo podívá.
+ */
+async function replayIfMissing(g: GameRow): Promise<boolean> {
+  if (!g.event_id || g.status !== 'finished' || g.result || g.rematch_status) return false;
+  return !!(await replayEventGame(g));
+}
+
+/**
+ * Po skončení partie: v zápase založí další partii (nebo zápas ukončí), turnaj ukončí po poslední partii.
+ * Partie zrušené před začátkem (bez výsledku) se nepočítají – místo nich se hraje nová (replayEventGame).
+ */
 async function advanceEvent(eventId: string) {
   const e = await loadEvent(eventId);
   if (e.status !== 'active') return;
   const games = await db.sql<EventGame>`
-    SELECT id, white_id, black_id, status, result, event_round, moves FROM games WHERE event_id = ${e.id} ORDER BY event_round`;
+    SELECT id, white_id, black_id, status, result, event_round, moves FROM games
+    WHERE event_id = ${e.id} AND NOT (status = 'finished' AND result IS NULL) ORDER BY event_round`;
   if (games.some((g) => g.status !== 'finished')) return;
   if (e.kind === 'tournament') {
     await db.sql`UPDATE events SET status = 'finished', updated_at = NOW() WHERE id = ${e.id} AND status = 'active'`;
@@ -607,7 +815,8 @@ async function advanceEvent(eventId: string) {
   // další partie: barvy se prohodí
   const last = games[games.length - 1];
   const round = games.length + 1;
-  const exists = await db.sql`SELECT 1 FROM games WHERE event_id = ${e.id} AND event_round = ${round}`;
+  const exists = await db.sql`
+    SELECT 1 FROM games WHERE event_id = ${e.id} AND event_round = ${round} AND NOT (status = 'finished' AND result IS NULL)`;
   if (exists.length) return;
   const gid = await insertActiveGame(e, last.black_id, last.white_id, round);
   const score = `${table[0].name} ${fmtScore(table[0].points)} : ${fmtScore(table[1].points)} ${table[1].name}`;
@@ -787,9 +996,6 @@ function notifyOpponent(context: Context, g: GameRow, actor: Player, kind: strin
     case 'draw-accept':
       title = 'Remíza';
       body = `${n} přijal(a) remízu.`;
-      break;
-    case 'rematch':
-      body = `${n} chce odvetu! Barvy se prohodily.`;
       break;
     case 'timeout':
       title = 'Konec partie';
@@ -2222,17 +2428,22 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
   if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));
 
-  // GET /api/games – moje partie (i výzvy, které mi někdo poslal)
+  // GET /api/games – moje partie (i výzvy, které mi někdo poslal).
+  // Podle autora jen pozvánky, které ještě čekají: pořadatel turnaje je „autorem“ všech jeho partií, ale do
+  // „Moje partie“ patří jen ty, ve kterých hraje. Partie zrušená před začátkem zmizí ze seznamu po dvou dnech.
   if (parts[0] === 'games' && parts.length === 1 && method === 'GET') {
     const rows = await db.sql<GameRow>`
       SELECT g.*, w.name AS white_name, b.name AS black_name, w.rating AS white_rating, b.rating AS black_rating,
-        i.name AS invited_name
+        i.name AS invited_name, r.status AS rematch_status, r.creator_id AS rematch_creator
       FROM games g
       LEFT JOIN players w ON w.id = g.white_id
       LEFT JOIN players b ON b.id = g.black_id
       LEFT JOIN players i ON i.id = g.invited_id
-      WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id} OR g.creator_id = ${me.id} OR g.invited_id = ${me.id})
+      LEFT JOIN games r ON r.id = g.rematch_id
+      WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id} OR g.invited_id = ${me.id}
+          OR (g.creator_id = ${me.id} AND g.status = 'waiting'))
         AND (g.status <> 'finished' OR g.updated_at > NOW() - INTERVAL '14 days')
+        AND NOT (g.status = 'finished' AND g.result IS NULL AND g.updated_at < NOW() - INTERVAL '2 days')
       ORDER BY g.updated_at DESC
       LIMIT 50`;
     return Response.json({ games: rows.map((g) => view(g, me)) });
@@ -2261,9 +2472,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const id = await newGameId();
     await db.sql`
       INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
-        clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id)
+        clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms)
       VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${START}, ${START}, ${limit},
-        ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited})`;
+        ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited}, ${clockMs != null ? FIRST_MOVE_MS : null})`;
     if (invited) {
       const tcLabel = tc ? ` na hodiny ${tc[0]} + ${tc[1]}` : '';
       context.waitUntil(
@@ -2284,19 +2495,19 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const since = Number(new URL(req.url).searchParams.get('since') ?? '-1');
     const deadline = Date.now() + LONG_POLL_MS;
     let g = await loadGame(id);
-    if (await flagIfExpired(g, context)) g = await loadGame(id);
+    if ((await expireIfDue(g, context)) || (await replayIfMissing(g))) g = await loadGame(id);
     // u partie na hodiny kontrolujeme častěji, aby tah soupeře přišel rychle
     const step = g.clock_initial_ms != null && g.status === 'active' ? 450 : 1200;
     while (g.version <= since && Date.now() < deadline && !req.signal.aborted) {
       await sleep(step);
       const rows = await db.sql<{ version: number }>`SELECT version FROM games WHERE id = ${id}`;
       if (rows.length && rows[0].version > since) g = await loadGame(id);
-      else if (clockRunning(g) && clockLeft(g)[clockRunning(g)!] <= 0) {
-        await flagIfExpired(await loadGame(id), context);
+      else if ((clockRunning(g) && clockLeft(g)[clockRunning(g)!] <= 0) || firstMoveOverdue(g)) {
+        await expireIfDue(await loadGame(id), context);
         g = await loadGame(id);
       }
     }
-    return Response.json({ ...view(g, me), h2h: await headToHead(g, me) });
+    return Response.json({ ...view(g, me), ...(await extras(g, me)) });
   }
 
   if (method !== 'POST') throw new HttpError(405, 'Nepovolená metoda.');
@@ -2313,6 +2524,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         black_id: g.black_id ?? me.id,
         status: 'active',
       }, { resetClock: true });
+      // přijatá odveta: hráč, který ji nabídl, to uvidí u dohrané partie hned (změna verze ho probudí)
+      await db.sql`UPDATE games SET version = version + 1 WHERE rematch_id = ${id}`;
       notifyOpponent(context, await loadGame(id), me, 'join');
       break;
     }
@@ -2333,6 +2546,11 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         throw new HttpError(400, 'Nepovolený tah.');
       }
       const now = Date.now();
+      // první tah přišel až po limitu (a nikdo se mezitím nedíval) → volná partie se ruší stejně jako u diváka
+      if (firstMoveOverdue(g, now, LAG_GRACE_MS)) {
+        await noStart(g, context);
+        break;
+      }
       const clockPatch: Partial<GameRow> = {};
       if (g.clock_initial_ms != null && clockRunning(g)) {
         // tah soupeře se k hráči dostane se zpožděním (síť, dotazování) – to mu do času nepočítáme
@@ -2380,42 +2598,104 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       break;
     }
     case 'cancel': {
-      // zrušit může autor, výzvu může odmítnout i vyzvaný
+      // zrušit může autor, výzvu (i nabídku odvety) může odmítnout i vyzvaný
       if ((g.creator_id !== me.id && g.invited_id !== me.id) || g.status !== 'waiting')
         throw new HttpError(409, 'Partii už nelze zrušit.');
-      await db.sql`DELETE FROM games WHERE id = ${g.id} AND status = 'waiting'`;
+      const gone = await db.sql`DELETE FROM games WHERE id = ${g.id} AND status = 'waiting' RETURNING id`;
+      // soupeř ji ve stejné chvíli přijal → partie běží a zrušit už nejde
+      if (!gone.length) throw new HttpError(409, 'Partii už nelze zrušit.');
+      // byla to nabídka odvety → dohraná partie na ni přestane odkazovat (a druhý hráč to hned uvidí)
+      await db.sql`UPDATE games SET rematch_id = NULL, version = version + 1 WHERE rematch_id = ${g.id}`;
       return Response.json({ deleted: true });
     }
+    case 'abort': {
+      // Zrušení partie, která ještě nezačala (oba hráči nemají odehraný první tah): bez výsledku, nepočítá se
+      // do ratingu ani do vzájemného skóre. Smí kterýkoli z obou hráčů – jinak by šlo partii zablokovat tím,
+      // že hráč nezačne hrát (hodiny se spouštějí až po prvním tahu obou).
+      if (!myColor || g.status !== 'active') throw new HttpError(409, 'Partii už nelze zrušit.');
+      if (!notStarted(g)) throw new HttpError(409, 'Partie už začala – teď ji můžeš jen vzdát.');
+      // V zápase a turnaji se zrušená partie hraje znovu se stejnými barvami; každý hráč ji smí zrušit jen
+      // jednou, jinak by se dala donekonečna odkládat. Podruhé zbývá hrát, nebo se vzdát (bod pro soupeře).
+      if (await abortedBefore(g, myColor)) throw new HttpError(409, 'Tuhle partii už jsi jednou zrušil(a). Teď ji můžeš jen vzdát.');
+      await abortGame(g, myColor, 'aborted');
+      // (novou partii mohl mezitím založit i souběžný dotaz na stav – proto se kód čte z partie)
+      await replayEventGame(g);
+      const replayId = g.event_id ? (await loadGame(id)).rematch_id : null;
+      context.waitUntil(
+        notify(myColor === 'w' ? g.black_id : g.white_id, {
+          title: 'Partie zrušena',
+          body: replayId
+            ? `${me.name} zrušil(a) partii před začátkem. Hraje se znovu.`
+            : `${me.name} zrušil(a) partii před začátkem. Nic se nepočítá.`,
+          gameId: replayId ?? g.id,
+        }).catch((e) => console.error(e)),
+      );
+      break;
+    }
     case 'rematch': {
+      // Odveta je nabídka: založí se partie, která čeká na soupeře (stejně jako výzva příteli). Dokud ji soupeř
+      // nepřijme, nic neběží – žádný limit na tah, žádné hodiny. Odmítnutím (cancel) nabídka zmizí.
+      // Dřív odveta rovnou spustila partii se soupeřovým časem; tuhle adresu volají i starší verze aplikace,
+      // proto i jim vrací jen nabídku.
       if (!myColor || g.status !== 'finished') throw new HttpError(409, 'Odvetu lze nabídnout až po partii.');
-      if (g.rematch_id) return gameResponse(g.rematch_id, me);
+      // nabídka už existuje (třeba ji mezitím poslal soupeř) → vrátí se ta
+      if (g.rematch_id && g.rematch_status) return gameResponse(g.rematch_id, me);
+      const opp = myColor === 'w' ? g.black_id : g.white_id;
+      const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
+      if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
       const newId = await newGameId();
-      // barvy se prohodí
+      // barvy se prohodí (po partii zrušené před začátkem zůstávají – nic se neodehrálo)
+      const mine = g.result ? (myColor === 'w' ? 'b' : 'w') : myColor;
       await db.sql`
-        INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, status, move_limit_hours, turn_started_at,
-          clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms)
-        VALUES (${newId}, ${me.id}, ${g.black_id}, ${g.white_id}, ${START}, ${START}, 'active', ${g.move_limit_hours}, NOW(),
-          ${g.clock_initial_ms}, ${g.clock_increment_ms}, ${g.clock_initial_ms}, ${g.clock_initial_ms})`;
+        INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
+          clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms)
+        VALUES (${newId}, ${me.id}, ${mine === 'w' ? me.id : null}, ${mine === 'b' ? me.id : null}, ${START}, ${START}, ${g.move_limit_hours},
+          ${g.clock_initial_ms}, ${g.clock_increment_ms}, ${g.clock_initial_ms}, ${g.clock_initial_ms}, ${opp},
+          ${g.clock_initial_ms != null ? FIRST_MOVE_MS : null})`;
       try {
         await saveIfVersion(g, { rematch_id: newId });
       } catch (e) {
         await db.sql`DELETE FROM games WHERE id = ${newId}`;
         throw e;
       }
-      notifyOpponent(context, await loadGame(newId), me, 'rematch');
+      context.waitUntil(
+        notify(opp, {
+          title: `Šachmat – ${me.name}`,
+          body: `${me.name} nabízí ${g.result ? 'odvetu' : 'novou partii'}. Klepni a přijmi, nebo odmítni.`,
+          gameId: newId,
+        }).catch((e) => console.error(e)),
+      );
       return gameResponse(newId, me, 201);
     }
     case 'claim': {
       // výhra, když soupeři vypršel čas na tah
       if (!myColor || g.status !== 'active') throw new HttpError(409, 'Partie neběží.');
       if (turnOf(g) === myColor) throw new HttpError(409, 'Na tahu jsi ty.');
+      // Partie, která ještě nezačala (soupeř nezahrál první tah včas): volná partie se jen zruší (bez výsledku),
+      // v zápase a turnaji ji soupeř prohrává – jinak by nepřítomný hráč zablokoval celý zápas.
+      const early = notStarted(g);
       if (g.clock_initial_ms != null) {
+        if (early) {
+          const first = firstMoveDeadline(g);
+          if (!first || Date.now() <= first.getTime()) throw new HttpError(409, 'Soupeři ještě čas nedošel.');
+          if (!g.event_id) {
+            await noStart(g, context);
+            break;
+          }
+          await saveIfVersion(g, { status: 'finished', result: myColor === 'w' ? '1-0' : '0-1', reason: 'timeout', draw_offer: null });
+          notifyOpponent(context, await loadGame(id), me, 'timeout');
+          break;
+        }
         if (!(await flagIfExpired(g, context))) throw new HttpError(409, 'Soupeři ještě čas nedošel.');
         break;
       }
       const dl = deadline(g);
       if (!dl) throw new HttpError(409, 'Tato partie nemá limit na tah.');
       if (Date.now() < dl.getTime()) throw new HttpError(409, 'Soupeři ještě čas nevypršel.');
+      if (early && !g.event_id) {
+        await noStart(g, context);
+        break;
+      }
       const draw = !canMate(replay(g), myColor);
       await saveIfVersion(g, {
         status: 'finished',

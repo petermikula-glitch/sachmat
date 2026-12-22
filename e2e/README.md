@@ -8,8 +8,8 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | Soubor | Co hlídá |
 | --- | --- |
 | `smoke.spec.ts` | všechny obrazovky se načtou, bez chyb v konzoli a bez vodorovného přetečení |
-| `session.spec.ts` | úvodní průvodce; lišta „dnešní trénink“: Přeskočit → následující krok, splněný krok → „Další krok“ |
-| `course.spec.ts` | test lekce přes „Ukaž řešení“ a výsledek v seznamu lekcí; pokračování ve vstupním testu; celé kolo „Co se změnilo?“ |
+| `session.spec.ts` | úvodní průvodce (úroveň nastaví i obtížnost úloh); lišta „dnešní trénink“: Přeskočit → následující krok, splněný krok → „Další krok“ |
+| `course.spec.ts` | test lekce přes „Ukaž řešení“ a výsledek v seznamu lekcí; vstupní test: po chybě nebo „Nevím“ rovnou dál, pokračování se stejnou sadou, „Začít znovu“ s novou; celé kolo „Co se změnilo?“ |
 | `game.spec.ts` | partie naostro na čas (hodiny přežijí obnovení, zápis do historie jen jednou, profil); remíza trojím opakováním; pád praporku |
 | `gamecoach.spec.ts` | partie s trenérem: nová partie a tvar uložené partie, pokračování po obnovení, vracení tahu, nápověda (i otázkami), Strážce pozornosti, „Co hrozí?“ a „Proč tento tah?“, vzdání a zápis do statistik a archivu, nová partie přes rozehranou, sebereflexe a odhad ratingu, klávesnice, vyskakovací rady („Ukázat tah“ i před odpovědí soupeře), hra z pozice (bez změny výchozího nastavení), karta hodnocení bez ohodnocených tahů, nová partie během hledání tahu soupeře |
 | `review.spec.ts` | „skvělý tah“ má v zápisu „!“ a řádek hodnocení na něj skočí |
@@ -21,7 +21,8 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 | `newdrills.spec.ts` | celé kolo „Je tu vůbec něco?“ (rozhodnutí, tah, zpětná vazba) a „Varianta naráz“ (zadání celé varianty, kontrola, přehrání řešení); souhrn a uložení výsledku |
 | `scan-lineend.spec.ts` | celé kolo „Rychlý sken“ v obou režimech (ťukání na figury, omyl, vypršení času, vysvětlení, souhrn, uložení a zapamatovaná volba) a „Jak to skončí?“ (odpovědi bez konečné pozice, odhalení a přehrání varianty, souhrn a uložení); pevná sada úloh |
 | `offline.spec.ts` | po uložení do mezipaměti (service worker) fungují bez sítě i neotevřené obrazovky a engine táhne |
-| `online.spec.ts` | **se serverem:** online partie dvou hráčů – pozvání kódem i odkazem, tahy naživo u soupeře, hodiny, odmítnutá remíza, vzdání, mat, výsledek v seznamu partií, u přátel, v žebříčku, v historii a archivu; odveta s prohozenými barvami; tah mimo pořadí a nepovolený tah; divák |
+| `online.spec.ts` | **se serverem:** online partie dvou hráčů – pozvání kódem i odkazem, tahy naživo u soupeře, hodiny a limit na první tah, odmítnutá remíza, vzdání, mat, výsledek v seznamu partií, u přátel, v žebříčku, v historii a archivu; partie na 20 půltahů je hodnocená, krátká partie ukončená vzdáním se nepočítá do ratingu ani vzájemného skóre; odveta jako nabídka (přijetí s prohozenými barvami, odmítnutí, stažení, volání starší verze aplikace); výchozí limit 3 dny na tah; tah mimo pořadí a nepovolený tah; divák |
+| `online-fair.spec.ts` | **se serverem:** zrušení partie před prvním tahem obou hráčů (bez výsledku, ratingu i skóre); partie na hodiny bez prvního tahu do 10 minut se zruší sama; denní limit 5 hodnocených partií se stejným soupeřem; zápas na hodiny – zrušená partie se hraje znovu (jen jednou na hráče), kdo nezačne včas, partii prohrává; pořadatel turnaje vidí v „Moje partie“ jen své partie |
 | `sync.spec.ts` | **se serverem:** propojení zařízení kódem (jednorázový), data z prvního zařízení na druhém a změna zpět; odstraněná chyba se nevrací; změny téže položky na obou zařízeních se sloučí |
 | `account.spec.ts` | **se serverem:** účet – založení v Nastavení (záchranný kód s „Mám ho uložený“, otisk hesla v databázi), přihlášení na prázdném zařízení z úvodního průvodce (špatné heslo, „Zapomněl jsem heslo“ se záchranným kódem, data účtu hned po přihlášení), změna na druhém zařízení doputuje na první, odhlášení smaže data zařízení a zneplatní jeho token; přihlášení na zařízení s jinými daty: „Přidat do účtu“ / „Nahradit daty z účtu“ / zrušení; odhlášení bez spojení s varováním o neodeslaných změnách |
 | `account-admin.spec.ts` | **se serverem:** seznam přihlášených zařízení na dvou zařízeních („Toto zařízení“, odhlášení jiného zařízení s heslem), odhlášené zařízení při dalším spuštění ukáže upozornění na úvodu a synchronizace se dál nezkouší („Přihlásit se“, „Smazat data“), hráč bez účtu upozornění nedostane; smazání účtu (potvrzení jménem a heslem, data na serveru i v zařízení zmizí); správa hráčů `#/sprava` (špatný a správný klíč, hledání, obnova hesla → přihlášení dočasným heslem, vynucená změna hesla, dočasné heslo podruhé neplatí) (snímky obrazovky: `SHOT_DIR=…`) |
@@ -45,8 +46,10 @@ a proklikají ji jako hráč. Běží v GitHub Actions u každého pull requestu
 
 Ostatní testy server nepotřebují a volání `/api/*` záměrně nechávají selhat jako „bez připojení“.
 
-Ze serverových funkcí zatím testy nepokrývají zápasy a turnaje, společný rozbor po partii, výzvu příteli,
-limit na tah (vypršení času) a skutečný odběr upozornění v prohlížeči (zkouší se jen to, co by server odeslal).
+Ze serverových funkcí zatím prohlížečové testy nepokrývají obrazovku zápasu a turnaje, společný rozbor po partii,
+výzvu příteli, vypršení limitu na tah po začátku partie a skutečný odběr upozornění v prohlížeči (zkouší se jen
+to, co by server odeslal). Pravidla online partií po jednom (která partie se počítá, denní limit, zrušení, limit
+na první tah, odveta, zápasy, rozpis a tabulka turnaje) hlídají `tests/online-fair.test.ts` a `tests/api.test.ts`.
 
 ## Testovací server (`/api/*`)
 

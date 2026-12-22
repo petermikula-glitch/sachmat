@@ -29,7 +29,8 @@
     type Arrow,
   } from '../lib/coach';
   import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
-  import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending } from '../lib/store.svelte';
+  import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending, route } from '../lib/store.svelte';
+  import { dialogMode } from '../lib/gameMode';
   import { sound } from '../lib/sound';
   import { addMistake, addGameRecord, history } from '../lib/training.svelte';
   import { rules } from '../lib/rules.svelte';
@@ -38,6 +39,7 @@
   import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
+  import { lostOnTime } from '../lib/verdict';
   import { archiveGame, gameId as archiveId } from '../lib/archive.svelte';
   import { logOpening } from '../lib/openingLog.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
@@ -136,7 +138,15 @@
   let newColor = $state<'w' | 'b' | 'random'>(settings.color);
   let newLevel = $state(settings.level);
   let newStyle = $state<'engine' | 'human' | 'maia'>(settings.opponentStyle ?? 'human');
-  let newMode = $state<'coach' | 'real'>(settings.gameMode ?? 'coach');
+  /**
+   * Režim v okně nové partie: pokaždé začíná na výchozím z Nastavení (nebo na tom, který jmenuje adresa –
+   * `#/hra?rezim=naostro`); volba pro jednu partii výchozí režim nepřepisuje.
+   */
+  let newMode = $state<'coach' | 'real'>(dialogMode(route.path, settings.gameMode));
+  function openNew() {
+    newMode = dialogMode(route.path, settings.gameMode);
+    showNew = true;
+  }
   /** partie naostro: během hry žádné rady, nápovědy ani hodnocení */
   const real = $derived(game.mode === 'real');
   const live = $derived(real && !game.result);
@@ -191,7 +201,7 @@
     reflect.result = res;
     recordThinking('reflect', res.verdict === 'exact' || res.verdict === 'near' || (res.verdict === 'none' && reflect.guess === null));
     if (reflect.note.trim()) addJournal(reflect.note, 'partie');
-    say('coach', res.lines, 'Tvůj rozbor vs. engine', undefined, false);
+    say('coach', res.lines, 'Tvůj rozbor vs. motor', undefined, false);
   }
 
   const myMoveIdx = $derived(
@@ -1026,7 +1036,7 @@
       if (settings.level !== before) {
         newLevel = settings.level;
         saveSettings();
-        note += ` Příští soupeř: ${LEVELS[settings.level].label} (${LEVELS[settings.level].elo}).`;
+        note += ` Příští soupeř: ${LEVELS[settings.level].label}.`;
       }
     }
     return note;
@@ -1276,7 +1286,6 @@
       settings.color = newColor;
       settings.level = newLevel;
       settings.opponentStyle = newStyle;
-      settings.gameMode = newMode;
       settings.realClock = newClock;
       saveSettings();
     }
@@ -1388,7 +1397,7 @@
     }
     restoreGate();
     if (!loadGame()) {
-      if (!gateShown) showNew = true;
+      if (!gateShown) openNew();
       return;
     }
     clock.set(game.clock);
@@ -1582,7 +1591,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport rulesActive={game.rules} reviews={game.reviews} times={game.times} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport rulesActive={game.rules} reviews={game.reviews} times={game.times} outcome={game.outcome} onTime={lostOnTime(game.result)} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}
@@ -1597,7 +1606,8 @@
     <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
 
     <div class="actions">
-      <button class="primary" onclick={() => (showNew = true)}>Nová partie</button>
+      <!-- během rozehrané partie není „Nová partie“ hlavní akce (rozehranou by zahodila) -->
+      <button class:primary={!!game.result || !game.moves.length} onclick={openNew}>Nová partie</button>
       <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>

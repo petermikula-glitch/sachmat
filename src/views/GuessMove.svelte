@@ -152,7 +152,7 @@
     points += p;
     p >= 2 ? sound.good() : p === 1 ? sound.move() : sound.warn();
     const verdict =
-      p === 2 ? 'Skoro stejně dobrý tah jako mistrův. +2 body.' : p === 1 ? 'Hratelné, ale mistrův tah je lepší. +1 bod.' : loss === null ? 'Nepodařilo se ověřit enginem. 0 bodů.' : 'Tenhle tah pozici zhoršuje. 0 bodů.';
+      p === 2 ? 'Skoro stejně dobrý tah jako mistrův. +2 body.' : p === 1 ? 'Hratelné, ale mistrův tah je lepší. +1 bod.' : loss === null ? 'Nepodařilo se ověřit motorem. 0 bodů.' : 'Tenhle tah pozici zhoršuje. 0 bodů.';
     feedback = { guess: cz(mv.san), guessFrom: from, guessTo: to, points: p, text: `Tvůj tah ${cz(mv.san)}, mistr zahrál ${cz(master.san)}. ${verdict}` };
     phase = 'feedback';
   }
@@ -183,7 +183,7 @@
     <h1>Hádej tah</h1>
     <p>
       Hraj za jednoho z mistrů a u každého jeho tahu tipni, co zahrál. Za přesnou shodu jsou 3 body, za stejně dobrý tah
-      podle enginu 2 body, za hratelný 1 bod. Nejlepší cvičení na „myšlení jako silný hráč“.
+      podle motoru 2 body, za hratelný 1 bod. Nejlepší cvičení na „myšlení jako silný hráč“.
     </p>
     <ul class="list">
       {#each FAMOUS_GAMES as g}
@@ -249,7 +249,7 @@
           <p class="muted small">Zahraj tah na šachovnici za {side === 'w' ? game.white : game.black}.</p>
           <div class="row"><button class="link" onclick={giveUp}>Ukončit</button></div>
         {:else if phase === 'judging'}
-          <p class="muted">Porovnávám s enginem…</p>
+          <p class="muted">Porovnávám s motorem…</p>
         {:else if feedback}
           <p class={feedback.points >= 2 ? 'good-text' : feedback.points === 1 ? '' : 'bad-text'}><strong>{feedback.text}</strong></p>
           {#if note}<div class="note"><CoachText text={note} /></div>{/if}

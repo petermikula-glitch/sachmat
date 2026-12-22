@@ -1,5 +1,6 @@
 <script lang="ts">
   import { stats, today } from '../lib/store.svelte';
+  import { plural } from '../lib/plural';
   import { mistakes, drill, endgameProgress, themeStats, history } from '../lib/training.svelte';
   import { ENDGAMES } from '../content/endgames';
   import Icon, { type IconName } from '../components/Icon.svelte';
@@ -64,13 +65,13 @@
       hint: 'proti přehlédnutím',
       pick: () =>
         due
-          ? { href: '#/trenink/chyby', why: `${due} ${due === 1 ? 'pozice čeká' : due < 5 ? 'pozice čekají' : 'pozic čeká'} na zopakování` }
+          ? { href: '#/trenink/chyby', why: `${due} ${plural(due, 'pozice čeká', 'pozice čekají', 'pozic čeká')} na zopakování` }
           : haste && haste.pct >= 50
             ? { href: '#/trenink/jetu', why: `${haste.pct} % chyb hraješ ve spěchu` }
             : { href: '#/trenink/strazce', why: top ? `proti chybě: ${KIND_SHORT[top]}` : 'základ proti přehlédnutím' },
       tiles: () => [
         { href: '#/trenink/chyby', icon: 'target', title: 'Moje chyby', sub: due ? `${due} na řadě` : 'z tvých partií' },
-        { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
+        { href: '#/trenink/strazce', icon: 'shield', title: 'Strážce', sub: drillToday ? `pozornost dnes ${drillToday.ok}/${drillToday.ok + drillToday.fail}` : 'je tah bezpečný?' },
         { href: '#/trenink/jetu', icon: 'bolt', title: 'Je tu vůbec něco?', sub: jetuStats.best ? `rekord ${jetuStats.best}/${JETU_ROUNDS}` : 'kombinace, nebo klid?' },
         { href: '#/trenink/zmena', icon: 'eye', title: 'Co se změnilo?', sub: 'po tahu soupeře' },
         { href: '#/trenink/sken', icon: 'clock', title: 'Rychlý sken', sub: scanBest() ? `rekord ${scanBest()}/${SCAN_ROUNDS}` : 'co visí? pár sekund na pozici' },
@@ -132,7 +133,7 @@
         { href: '#/trenink/repertoar', icon: 'book', title: 'Zahájení', sub: 'můj repertoár' },
         { href: '#/trenink/koncovky', icon: 'crown', title: 'Koncovky', sub: ownNew ? `${ownNew} z tvých partií · ${egSolved}/${ENDGAMES.length}` : `zvládnuto ${egSolved}/${ENDGAMES.length}` },
         { href: '#/trenink/technika', icon: 'trophy', title: 'Technika', sub: 'dotáhni výhru' },
-        { href: '#/trenink/obrana', icon: 'shield', title: 'Ubraň horší pozici', sub: defendStats.tries ? defendSummary(defendStats) : 'vydrž proti enginu' },
+        { href: '#/trenink/obrana', icon: 'shield', title: 'Ubraň horší pozici', sub: defendStats.tries ? defendSummary(defendStats) : 'vydrž proti počítači' },
       ],
     },
   ];

@@ -193,10 +193,10 @@ describe('texty', () => {
     const coach = introMessage({ myColor: 'w', level: 2, style: 'human' }, 'coach', true);
     expect(coach.title).toBe('Partie s trenérem');
     expect(coach.lines).toHaveLength(3);
-    expect(coach.lines[0]).toBe('Hraješ bílými proti soupeři: Úroveň 3 (≈ 1100), hraje jako člověk.');
+    expect(coach.lines[0]).toBe('Hraješ bílými proti soupeři: Úroveň 3, hraje jako člověk.');
     expect(coach.lines[1]).toContain('Strážce pozornosti je zapnutý');
     expect(introMessage({ myColor: 'b', level: 0, style: 'engine' }, 'coach', false).lines.slice(0, 2)).toEqual([
-      'Hraješ černými proti soupeři: Úroveň 1 (≈ 600).',
+      'Hraješ černými proti soupeři: Úroveň 1.',
       'Strážce pozornosti je vypnutý – chyby rozebereme po tahu.',
     ]);
     const real = introMessage({ myColor: 'w', level: 2, style: 'maia' }, 'real', true);

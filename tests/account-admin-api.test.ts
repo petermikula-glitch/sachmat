@@ -267,7 +267,9 @@ describe('smazání účtu', () => {
     // sdílená historie a rozdělané věci
     const g = (s: string) => `${s}${a.id.slice(0, 5).toUpperCase()}`;
     await game(g('F'), a.id, b.id, 'finished');
-    await game(g('A'), b.id, a.id, 'active');
+    // rozehraná partie na 20 půltahů (od té délky se počítá do ratingu, i když skončí vzdáním)
+    const TWENTY = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 e8g8 b1d2 a7a6 a2a4 c8e6 h2h3 h7h6 f1e1 f8e8';
+    await game(g('A'), b.id, a.id, 'active', `UPDATE games SET moves = '${TWENTY}' WHERE id = $1`);
     await game(g('W'), a.id, a.id, 'waiting', 'UPDATE games SET black_id = NULL WHERE id = $1');
     await game(g('I'), b.id, b.id, 'waiting', `UPDATE games SET black_id = NULL, invited_id = '${a.id}' WHERE id = $1`);
     await query("INSERT INTO duels (id, creator_id, opponent_id, puzzles, creator_result, opponent_result, finished_at) VALUES ($1, $2, $3, '[]', '{}', '{}', NOW())", [g('D'), a.id, b.id]);
@@ -323,9 +325,13 @@ describe('smazání účtu', () => {
     expect(fr.friends.map((f: Json) => f.id)).not.toContain(a.id);
     expect((await call('games', { token: b.token, body: { color: 'w', opponent: a.id } }))[0]).toBe(400);
     expect((await call('duels', { token: b.token, body: { puzzles: Array.from({ length: 10 }, (_, i) => `p${i}xx`), opponent: a.id } }))[0]).toBe(400);
-    // rating soupeře se za vzdané partie započítal
+    // rating soupeře: vzdaná partie na 20 půltahů se započítala, krátká partie zápasu (2 půltahy) ne
     const [bRow] = await query<Json>('SELECT rated_games FROM players WHERE id = $1', [b.id]);
-    expect(bRow.rated_games).toBe(2);
+    expect(bRow.rated_games).toBe(1);
+    expect(Object.fromEntries((await query<Json>('SELECT id, counted, rated FROM games WHERE id = ANY($1)', [[g('A'), g('E')]])).map((x) => [x.id, [x.counted, x.rated]]))).toEqual({
+      [g('A')]: [true, true],
+      [g('E')]: [false, false],
+    });
   });
 
   it('smazaný hráč (deleted_at) se nepřihlásí zbylým tokenem ani kódem pro propojení', async () => {

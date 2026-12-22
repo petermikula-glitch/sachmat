@@ -164,7 +164,7 @@ test('strategické úlohy: výběr tématu a postup v tématech', async ({ page 
   await expect(title).toHaveText('Izolovaný pěšec v koncovce');
   await side.locator('.opt').first().click();
   await side.getByRole('button', { name: /Další úloha/ }).click();
-  await expect(title).toHaveText('Zaostalý pěšec: nejdřív zablokovat');
+  await expect(title).toHaveText('Opožděný pěšec: nejdřív zablokovat');
   const stored = await ls(page, 'sachmat.plans');
   expect(stored['izolovany-pesec-blokada']).toBe(true);
   expect(typeof stored['izolovany-pesec-koncovka']).toBe('boolean');

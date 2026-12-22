@@ -1,6 +1,7 @@
 <script lang="ts">
   // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
   import MiniChart from '../components/MiniChart.svelte';
+  import { dny, vyhry, remizy, prohry } from '../lib/plural';
   import WeekReport from '../components/WeekReport.svelte';
   import WeekCard from '../components/WeekCard.svelte';
   import TeacherCards from '../components/TeacherCards.svelte';
@@ -85,7 +86,7 @@
         <button class="link" onclick={() => (editing = true)}>{name.trim() ? 'Změnit jméno' : 'Doplnit jméno'}</button>
       {/if}
       <p class="muted small">
-        {#if since}Trénuješ od {fmt(since)} {since.slice(0, 4)} · {daysTrained} {daysTrained === 1 ? 'den' : daysTrained < 5 ? 'dny' : 'dní'} tréninku{:else}Začni první úlohou nebo partií.{/if}
+        {#if since}Trénuješ od {fmt(since)} {since.slice(0, 4)} · {daysTrained} {dny(daysTrained)} tréninku{:else}Začni první úlohou nebo partií.{/if}
         {#if streak()} · série {streak()} 🔥{/if}
       </p>
     </div>
@@ -269,7 +270,7 @@
   <div class="card">
     <h2>V číslech</h2>
     <dl class="nums">
-      <div><dt>Partie</dt><dd><strong>{stats.games}</strong><span class="muted small">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span></dd></div>
+      <div><dt>Partie</dt><dd><strong>{stats.games}</strong><span class="muted small">{stats.wins} {vyhry(stats.wins)} · {stats.draws} {remizy(stats.draws)} · {stats.losses} {prohry(stats.losses)}</span></dd></div>
       <div><dt>Úlohy</dt><dd><strong>{stats.puzzlesSolved}</strong><span class="muted small">vyřešeno napoprvé</span></dd></div>
       <div><dt>Kurz</dt><dd><strong>{input.course.passed} / {input.course.total}</strong><span class="muted small">splněných lekcí</span></dd></div>
       <div><dt>Knížka</dt><dd><strong>{stats.chaptersRead.length}</strong><span class="muted small">přečtených kapitol</span></dd></div>

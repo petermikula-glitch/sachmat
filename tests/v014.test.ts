@@ -129,9 +129,9 @@ describe('týdenní zpráva trenéra – podklady', () => {
       goal: 'Trénovat 4 dny: nesplněno',
       lesson: 'rozdělaná lekce „Vidličky“',
     });
-    expect(text).toContain('Tento týden: 3 dní tréninku, 3 partií (3 naostro), 20 úloh');
-    expect(text).toContain('Týden předtím: 1 dní tréninku, 1 partií');
-    expect(text).toContain('1 výher, 0 remíz, 2 proher');
+    expect(text).toContain('Tento týden: 3 dny tréninku, 3 partie (3 naostro), 20 úloh');
+    expect(text).toContain('Týden předtím: 1 den tréninku, 1 partie');
+    expect(text).toContain('1 výhra, 0 remíz, 2 prohry');
     expect(text).toContain('5 z 8 chyb zahráno do 5 vteřin');
     expect(text).toContain('Nechal jsem figuru bez ochrany 2×');
     expect(text).not.toContain('Dovolil jsem mat');

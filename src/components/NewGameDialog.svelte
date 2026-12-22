@@ -90,8 +90,9 @@
       </div>
     </fieldset>
     <label class="field">
-      Síla soupeře: <strong>{LEVELS[level].label}</strong> <span class="muted">({LEVELS[level].elo})</span>
+      <span>Síla soupeře: <strong>{LEVELS[level].label}</strong></span>
       <input type="range" min="0" max={LEVELS.length - 1} bind:value={level} />
+      <span class="muted small">Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.</span>
     </label>
     <fieldset>
       <legend>Styl soupeře</legend>
@@ -114,7 +115,7 @@
             <label><input type="radio" bind:group={clock} value={c.id} /> {c.label}</label>
           {/each}
         </div>
-        <p class="muted small hint">Minuty na partii + sekundy za každý tah. Čas běží jen tobě na tahu; když aplikaci opustíš, hodiny se zastaví.</p>
+        <p class="muted small hint">Minuty na partii + sekundy za každý tah. Tvůj čas běží, jen když jsi na tahu; mimo aplikaci hodiny stojí. Soupeřův čas ubývá jen naoko – na čas neprohraje.</p>
       </fieldset>
     {/if}
     {#if mode === 'coach'}

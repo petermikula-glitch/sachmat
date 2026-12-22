@@ -16,6 +16,30 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.23',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Soupeři jdou konečně po sobě',
+        text: 'Všech osm úrovní soupeře „Počítač“ teď opravdu sílí jedna po druhé – dřív byly úrovně 5–7 slabší než úroveň 4. Úrovně 1–4 hrají jako dřív, úrovně 5–8 jsou silnější. U úrovní už nejsou čísla ratingu: dokud soupeře nezměříme proti skutečným hráčům, byla by jen hádáním. Vyber si úroveň, se kterou hraješ vyrovnaně.',
+      },
+      {
+        title: 'Hodnocení partie říká, co ji rozhodlo',
+        text: 'Místo „91 % – výborná partie“ po třech hrubých chybách teď první věta řekne, co partii rozhodlo. Ťuknutím na přesnost zjistíš, co číslo znamená. Jedna partie naostro už nepřepíše výchozí režim z Nastavení.',
+      },
+      {
+        title: 'Kontrolní test s novými úlohami',
+        text: 'Vstupní i kontrolní test má pokaždé jiné úlohy a pozice, takže měří, co umíš, a ne co si pamatuješ. Po chybě jdeš rovnou dál. Úroveň zvolená při prvním spuštění nastaví i obtížnost úloh.',
+        href: '#/kurz/test',
+      },
+      {
+        title: 'Férovější online hra',
+        text: 'Partii, která ještě nezačala, může kdokoli zrušit; v partii na hodiny je na první tah 10 minut. Do ratingu a skóre se počítají jen skutečné partie (aspoň 10 tahů, mat, pat nebo čas), nejvýš 5 denně se stejným soupeřem. Odveta začne, až ji soupeř přijme.',
+        href: '#/online',
+      },
+    ],
+  },
+  {
     version: '0.22',
     date: 'prosinec 2026',
     items: [

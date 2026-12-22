@@ -43,7 +43,7 @@
 
 <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="refl-h" use:modal>
   <div class="dialog reflect">
-    <h2 id="refl-h">Nejdřív ty, pak engine</h2>
+    <h2 id="refl-h">Nejdřív ty, pak motor</h2>
     {#if !form.result}
       <p class="muted">Než se podíváš na rozbor: jak jsi partii viděl ty? Tak pracují silní hráči – nejdřív vlastní rozbor.</p>
       <h3>1. Kde byl podle tebe zlom partie?</h3>

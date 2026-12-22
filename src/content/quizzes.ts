@@ -303,7 +303,7 @@ export const QUIZZES: Record<string, Block[]> = {
       question: 'Co je volný pěšec?',
       options: [
         'Pěšec, který ještě netáhl.',
-        'Pěšec, kterému v cestě ani na sousedních sloupcích nestojí soupeřův pěšec.',
+        'Pěšec, před kterým – na jeho sloupci ani na sousedních sloupcích – nestojí žádný soupeřův pěšec.',
         'Pěšec, kterého nic nekryje.',
       ],
       correct: 1,

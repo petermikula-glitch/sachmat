@@ -404,7 +404,7 @@ const BASE_TERMS: Term[] = [
   {
     id: 'opozdeny-pesec',
     term: 'opožděný pěšec',
-    aliases: ['opožděného pěšce'],
+    aliases: ['opožděného pěšce', 'opožděným pěšcem', 'opožděnému pěšci', 'opožděné pěšce'],
     def: 'Pěšec, který zůstal za sousedními pěšci a nemůže bezpečně postoupit. Pole před ním bývá slabé.',
     chapter: 'strategie',
   },
@@ -489,7 +489,7 @@ const BASE_TERMS: Term[] = [
     id: 'predsunuta-zakladna',
     term: 'opěrný bod',
     aliases: ['opěrného bodu', 'opěrném bodě', 'opěrným bodem', 'předsunutá základna', 'silné pole'],
-    def: 'Pole v soupeřově polovině, odkud tvou figuru nemůže vyhnat pěšec. Jezdec na opěrném bodě bývá silnější než věž.',
+    def: 'Pole v soupeřově polovině, odkud tvou figuru nemůže vyhnat pěšec. Jezdec na opěrném bodě hluboko v soupeřově táboře má někdy cenu věže.',
     chapter: 'plany-stredni-hry',
   },
   {
@@ -642,7 +642,7 @@ const BASE_TERMS: Term[] = [
     id: 'volny-pesec',
     term: 'volný pěšec',
     aliases: ['volného pěšce', 'volným pěšcem', 'volné pěšce'],
-    def: 'Pěšec, kterému v cestě ani na sousedních sloupcích nestojí žádný soupeřův pěšec. Volné pěšce je třeba tlačit.',
+    def: 'Pěšec, před kterým – na jeho sloupci ani na sousedních sloupcích – nestojí žádný soupeřův pěšec. Volné pěšce je třeba tlačit.',
     chapter: 'struktura',
   },
   {

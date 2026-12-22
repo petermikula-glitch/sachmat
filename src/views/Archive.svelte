@@ -11,6 +11,7 @@
   import Board from '../components/Board.svelte';
   import EvalGraph from '../components/EvalGraph.svelte';
   import GameReport from '../components/GameReport.svelte';
+  import { lostOnTime } from '../lib/verdict';
   import WalkPanel from '../components/WalkPanel.svelte';
   import ShareGame from '../components/ShareGame.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -285,7 +286,7 @@
             <HumanShare startFen={game.startFen} moves={game.moves} {ply} {review} />
           </article>
         {/if}
-        <GameReport reviews={h.reviews} times={game?.times} gameId={game.id} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
+        <GameReport reviews={h.reviews} times={game?.times} gameId={game.id} outcome={game.outcome} onTime={lostOnTime(game.result)} onwalk={() => ((walk = true), setPly(0))} onpick={show} />
       {/if}
       {#if game.evals?.length}
         <EvalGraph values={game.evals} current={ply} {marks} onselect={setPly} />

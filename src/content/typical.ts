@@ -147,7 +147,7 @@ export const TYPICAL: TypicalPosition[] = [
       'Jezdec hledá cíle: pěšce b7, e6 nebo slabá pole c5 a e5.',
       'Vytvoř druhou slabinu na dámském křídle (b4, a4–a5), ať se soupeř nestíhá bránit na obou stranách.',
     ],
-    tip: 'Kde to jde, stav pěšce na černá pole – na bílých by je napadal černý střelec. Nespěchej, černý nemá žádnou protihru.',
+    tip: 'Kde to jde, stav pěšce na černá pole – na bílých by je napadal černý střelec. Cíl: zlepšit pozici a nic nepustit. Proti přesné obraně to může skončit remízou.',
     level: 2,
   },
   {
@@ -162,7 +162,7 @@ export const TYPICAL: TypicalPosition[] = [
       'Pěšci na bílá pole (…f5, …h5) – tam na ně bílý střelec nedosáhne.',
       'Útoč na slabé pěšce b2 a e3, a když se bílý brání, otevři druhé křídlo.',
     ],
-    tip: 'Hlídej, aby bílý střelec nevnikl na b8 nebo h6 a nezačal sbírat pěšce. Koncovka se vyhrává trpělivostí, ne rychlostí.',
+    tip: 'Hlídej, aby bílý střelec nevnikl na b8 nebo h6 a nezačal sbírat pěšce. Cíl: zlepšit pozici a nic nepustit. Proti přesné obraně to může skončit remízou.',
     level: 2,
   },
   {

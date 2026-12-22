@@ -193,8 +193,8 @@
       if (msg === 'zrušeno') return;
       error =
         msg === ENGINE_UNAVAILABLE || engine.unavailable
-          ? 'Šachový engine se nepodařilo spustit. Zkus obrazovku otevřít znovu.'
-          : 'Engine neodpověděl. Zkus tah zahrát znovu.';
+          ? 'Šachový motor se nepodařilo spustit. Zkus obrazovku otevřít znovu.'
+          : 'Šachový motor neodpověděl. Zkus tah zahrát znovu.';
       // tah, na který engine neodpověděl, vrátíme
       ({ fens, sans, lastMoves, steps, cp, best } = snap);
       phase = 'play';
@@ -263,7 +263,7 @@
         <li>vyrovnej pozici (hodnocení aspoň −0,5), nebo</li>
         <li>dosáhni remízy – pat, opakování, nedostatek materiálu, 50 tahů.</li>
       </ul>
-      <span class="muted small">Soupeř: {LEVELS[level].label} ({LEVELS[level].elo}).</span>
+      <span class="muted small">Soupeř: {LEVELS[level].label}.</span>
     </div>
     <button class="primary wide" disabled={phase === 'loading'} onclick={start}>{phase === 'loading' ? 'Načítám pozici…' : 'Začít'}</button>
     {#if error}<p class="bad-text">{error}</p>{/if}
@@ -271,7 +271,7 @@
       <strong>Jak se bránit</strong>
       <ul>
         <li><strong>Aktivita:</strong> pasivní obrana se většinou prolomí. Hledej figurám aktivní pole, věž patří za volného pěšce (svého i soupeřova) nebo na otevřený sloupec.</li>
-        <li><strong>Výměny vedoucí k remíze:</strong> vyměňuj pěšce (každý vyměněný pěšec je krok k remíze), hledej nestejnobarevné střelce a remízové koncovky.</li>
+        <li><strong>Výměny vedoucí k remíze:</strong> vyměňuj pěšce (každý vyměněný pěšec je krok k remíze), hledej nestejnopolné střelce a remízové koncovky.</li>
         <li><strong>Pevnost:</strong> kryj slabá pole a krále, nenechávej figury bez ochrany a nespěchej.</li>
         <li><strong>Pevná pěšcová struktura:</strong> zbytečně netáhni pěšci – každý tah pěšcem může vytvořit nové slabiny.</li>
         <li><strong>Hledání protihry:</strong> volný pěšec, útok na krále nebo slabého pěšce – soupeř se pak nemůže soustředit jen na svůj plán.</li>
@@ -302,8 +302,7 @@
       <div class="card">
         <h2>Ubraň horší pozici</h2>
         <p>
-          Hraješ za {me === 'w' ? 'bílého' : 'černého'} · {pos.phase === 'koncovka' ? 'koncovka' : 'střední hra'} · soupeř {LEVELS[level].label}
-          ({LEVELS[level].elo}).
+          Hraješ za {me === 'w' ? 'bílého' : 'černého'} · {pos.phase === 'koncovka' ? 'koncovka' : 'střední hra'} · soupeř {LEVELS[level].label}.
         </p>
         <p class="progress-text" aria-live="polite"><strong>{progressText(myMoves, cp)}</strong></p>
         <progress max={DEFEND_GOAL} value={Math.min(myMoves, DEFEND_GOAL)}></progress>

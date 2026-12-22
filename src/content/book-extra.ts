@@ -207,7 +207,7 @@ export const KOMBINACE: Chapter = {
       ],
       caption: 'Jezdec f6 je jediný obránce pole h7. Sxf6! ho odstraní a po Dxf6 přijde Dxh7 mat (dámu kryje jezdec g5).',
     },
-    { t: 'h', text: 'Oběť na základní řadě (vlákání)' },
+    { t: 'h', text: 'Oběť na základní řadě' },
     {
       t: 'p',
       text: 'Obětí donutíš soupeřovu figuru vstoupit na pole, kde překáží nebo kde ji jiná tvoje figura sebere s matem.',
@@ -311,7 +311,7 @@ export const STRUKTURA: Chapter = {
     { t: 'h', text: 'Volný pěšec' },
     {
       t: 'p',
-      text: 'Pěšec, kterému v cestě nestojí ani nehlídá cestu žádný soupeřův pěšec. Čím blíž je k proměně, tím víc soupeřových sil váže. Pravidlo: **volný pěšec musí jít dopředu**, a figura, která ho blokuje, by měla být co nejméně cenná (soupeř ideálně blokuje jezdcem).',
+      text: 'Pěšec, před kterým – na jeho sloupci ani na sousedních sloupcích – nestojí žádný soupeřův pěšec. Čím blíž je k proměně, tím víc soupeřových sil váže. Pravidlo: **volný pěšec musí jít dopředu**, a figura, která ho blokuje, by měla být co nejméně cenná (soupeř ideálně blokuje jezdcem).',
     },
     {
       t: 'board',
@@ -334,7 +334,7 @@ export const STRUKTURA: Chapter = {
     { t: 'h', text: 'Silné pole (opěrný bod)' },
     {
       t: 'p',
-      text: 'Pole, odkud tvou figuru soupeř nemůže vyhnat pěšcem, je **opěrný bod**. Jezdec na opěrném bodě v soupeřově polovině bývá silnější než věž. Když hledáš plán, zeptej se: *Kde je díra v soupeřových pěšcích a jak tam dostanu jezdce?*',
+      text: 'Pole, odkud tvou figuru soupeř nemůže vyhnat pěšcem, je **opěrný bod**. Jezdec na opěrném bodě hluboko v soupeřově táboře má někdy cenu věže. Když hledáš plán, zeptej se: *Kde je díra v soupeřových pěšcích a jak tam dostanu jezdce?*',
     },
     {
       t: 'board',
@@ -380,12 +380,12 @@ export const PRAKTICKA: Chapter = {
       items: [
         '**Nevzdávej se v duchu.** Soupeři, kteří vyhrávají, často polevují.',
         '**Komplikuj.** Hledej tahy, kde musí soupeř přemýšlet: hrozby, aktivní figury, útok na krále.',
-        '**Hledej remízové zbraně:** věčný šach, pat, koncovky s nestejnobarevnými střelci.',
+        '**Hledej remízové zbraně:** věčný šach, pat, koncovky s nestejnopolnými střelci.',
       ],
     },
     {
       t: 'tip',
-      text: 'Obranu horší pozice si můžeš vyzkoušet: u diagramů v knížce klepni na „Zahrát si tuto pozici s trenérem“, nebo v rozboru partie na „Zahrát si tuto pozici znovu“, a zkus pozici udržet proti enginu.',
+      text: 'Obranu horší pozice si můžeš vyzkoušet: u diagramů v knížce klepni na „Zahrát si tuto pozici s trenérem“, nebo v rozboru partie na „Zahrát si tuto pozici znovu“, a zkus pozici udržet proti počítači.',
     },
     { t: 'h', text: 'Čas na přemýšlení' },
     {

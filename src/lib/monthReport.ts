@@ -232,7 +232,7 @@ function recommend(r: Omit<MonthReport, 'recommendations'>): Recommendation[] {
   const stuck = r.effects.find((e) => e.verdict === 'no-effect');
   if (stuck && out.length < 3) out.push({ text: `„${stuck.label}“ zatím v partiích nezabírá – zkus ho vystřídat jiným cvičením na stejnou slabinu.`, href: '#/trenink', link: 'Trénink' });
   // 6) jinak: pokračovat a zkusit partie s menší pomocí
-  if (out.length < 2) out.push({ text: 'Drž tempo a zkus víc partií naostro – tam se ukáže, co si opravdu pamatuješ.', href: '#/hra', link: 'Hrát partii' });
+  if (out.length < 2) out.push({ text: 'Drž tempo a zkus víc partií naostro – tam se ukáže, co si opravdu pamatuješ.', href: '#/hra?rezim=naostro', link: 'Hrát naostro' });
   return out.slice(0, 3);
 }
 

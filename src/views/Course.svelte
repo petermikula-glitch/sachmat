@@ -21,7 +21,9 @@
     recordReview,
     courseProgress,
     selectPuzzles,
+    DIAG_MINUTES,
   } from '../lib/course.svelte';
+  import { plural, pokusy, ulohy } from '../lib/plural';
   import { reviewDueDate, REVIEW_COUNT, REVIEW_PASS, REVIEW_GAPS } from '../lib/teacher';
   import { today } from '../lib/store.svelte';
   import { seeded, evalStats } from '../lib/drills.svelte';
@@ -291,10 +293,11 @@
       {LESSONS.length} lekcí ve {LEVELS.length} úrovních. Každá lekce má výklad s příkladem, procvičování a krátký test – až ho
       splníš, otevře se další lekce. Denní plán vždy navrhne lekci, na které právě jsi.
     </p>
+    <p class="muted small">Čísla u úrovní jsou odhad síly ze vstupního testu, ne turnajový rating.</p>
     {#if !course.diagnosis}
       <a class="card cta" href="#/kurz/test">
         <span class="ico"><Icon name="target" size={26} /></span>
-        <span><strong>Začni vstupním testem</strong><br /><span class="muted small">15–20 minut. Zjistím, co už umíš, a zařadím tě na správnou úroveň.</span></span>
+        <span><strong>Začni vstupním testem</strong><br /><span class="muted small">Asi {DIAG_MINUTES} minut. Zjistím, co už umíš, a zařadím tě na správnou úroveň.</span></span>
       </a>
     {:else}
       <p class="small">
@@ -316,8 +319,8 @@
         <!-- obálka úrovně jen doprovází nadpis (čtečka ji přeskočí) -->
         <span class="lv-art"><Illustration name={`kurz-${lv.level}`} size={72} decorative /></span>
         <span class="lv-txt">
-          <h2 class="sec">Úroveň {lv.level}: {lv.title} <span class="muted small">({lv.rating[0]}–{lv.rating[1]})</span></h2>
-          <span class="muted small">{passedIn} / {inLevel.length} splněno</span>
+          <h2 class="sec">Úroveň {lv.level}: {lv.title}</h2>
+          <span class="muted small">{passedIn} / {inLevel.length} splněno · pro hráče se silou {lv.rating[0]}–{lv.rating[1]}</span>
         </span>
       </summary>
       <p class="muted small">{lv.desc}</p>
@@ -335,10 +338,10 @@
                   <span class="muted small">{l.goal}</span>
                   {#if st?.tries || st?.practice || getResume(`lesson:${l.id}`)}
                     <span class="meta small">
-                      {#if st?.tries}test {st.best ?? 0}/{l.test.count}{st.tries > 1 ? ` · ${st.tries} pokusy` : ''}{/if}
+                      {#if st?.tries}test {st.best ?? 0}/{l.test.count}{st.tries > 1 ? ` · ${st.tries} ${pokusy(st.tries)}` : ''}{/if}
                       {#if st?.passedAt}{' '}· splněno {fmtDate(st.passedAt)}{/if}
                       {#if (reviewDueDate(st) ?? '9999') <= today()}{' '}· <strong class="due">opakování na řadě</strong>{/if}
-                      {#if !st?.tries && st?.practice}procvičeno {st.practice} úloh{/if}
+                      {#if !st?.tries && st?.practice}{plural(st.practice, 'procvičena', 'procvičeny', 'procvičeno')} {st.practice} {ulohy(st.practice)}{/if}
                       {#if getResume(`lesson:${l.id}`)}{' '}· <em>rozdělaný {getResume<Saved>(`lesson:${l.id}`)?.phase === 'test' ? 'test' : 'trénink'}</em>{/if}
                     </span>
                   {/if}
@@ -417,7 +420,7 @@
           {#if nextLesson}
             <div class="row"><a class="button primary" href="#/kurz/{nextLesson.id}">Další lekce: {nextLesson.title} →</a></div>
           {:else}
-            <p>Prošel jsi celým kurzem. Gratuluji! 🎉</p>
+            <p>Máš za sebou celý kurz. Gratuluji! 🎉</p>
           {/if}
         {:else}
           <p class="muted small">Projdi si znovu výklad, vyřeš pár úloh v procvičování a zkus test znovu – úlohy budou jiné.</p>
