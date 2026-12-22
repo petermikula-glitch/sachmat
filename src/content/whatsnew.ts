@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.47',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky: šach, mat a pat',
+        text: 'Druhá část Prvních kroků. Čtyři krátké okruhy: poznat šach, tři způsoby, jak z něj (uhnout, zakrýt, sebrat), rozlišit mat a pat a dát mat jedním tahem.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Odpovídáš tlačítkem nebo tahem',
+        text: 'Na otázky „je to šach?“ a „mat, nebo pat?“ odpovíš tlačítkem, ze šachu a k matu táhneš na šachovnici. Po odpovědi je vždy jedna věta proč.',
+      },
+      {
+        title: 'Rada místo trestu',
+        text: 'Když odpovíš špatně, úloha poradí, na co se dívat, a můžeš to zkusit znovu. Zahraješ-li ze šachu jinou správnou cestou, než se chtělo, řekne ti, že i to platí.',
+      },
+    ],
+  },
+  {
     version: '0.46',
     date: 'prosinec 2026',
     items: [

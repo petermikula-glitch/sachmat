@@ -6,6 +6,8 @@
   import { persist, bumpDay, go } from '../lib/store.svelte';
   import { kv } from '../lib/kv';
   import { sound } from '../lib/sound';
+  import RulePlay from '../components/RulePlay.svelte';
+  import { RULE_UNITS, RULE_TASKS } from '../lib/firstRules';
   import { STEP_UNITS, STEP_TASKS, nextStep, pieceNow, startState, stepDone, stepFen, stepMove, stepMoves, stepRating, unitDone, type StepProgress, type StepTask } from '../lib/firstSteps';
 
   /** id úlohy z adresy (#/prvni-kroky/<id>); bez něj přehled */
@@ -40,8 +42,36 @@
   const legal = $derived(task ? stepMoves(pieceNow(task, s), s.at, enemySet) : []);
   const showLegal = $derived(!!task && rating === null && (wrong || unit?.tasks[0] === task));
   const shapes = $derived(showLegal ? legal.map((sq) => ({ orig: sq, brush: 'green' })) : []);
-  const next = $derived(task ? STEP_TASKS[STEP_TASKS.indexOf(task) + 1] : undefined);
-  const allDone = $derived(nextStep(progress) === null);
+  /** úloha na pravidla (šach, mat, pat) – druhá část prvních kroků */
+  const rule = $derived(id ? RULE_TASKS.find((t) => t.id === id) : undefined);
+  const ruleUnit = $derived(rule ? RULE_UNITS.find((u) => u.tasks.includes(rule)) : undefined);
+  let ruleDone = $state(false);
+  $effect.pre(() => {
+    void id;
+    ruleDone = false;
+  });
+  /** všechny úlohy za sebou: nejdřív tahy figur, potom pravidla */
+  const ORDER = [...STEP_TASKS.map((t) => t.id), ...RULE_TASKS.map((t) => t.id)];
+  const nextId = $derived(id ? ORDER[ORDER.indexOf(id) + 1] : undefined);
+  const next = $derived(nextId ? { id: nextId } : undefined);
+  const firstOpen = $derived(ORDER.find((x) => !(progress[x] > 0)));
+  const allDone = $derived(!firstOpen);
+  const titleOf = (x: string) => STEP_UNITS.find((u) => u.tasks.some((t) => t.id === x))?.title ?? RULE_UNITS.find((u) => u.tasks.some((t) => t.id === x))?.title ?? '';
+  const textOf = (x: string) => STEP_TASKS.find((t) => t.id === x)?.text ?? RULE_TASKS.find((t) => t.id === x)?.text ?? '';
+
+  function onRule(firstTry: boolean) {
+    if (!rule) return;
+    ruleDone = true;
+    const r = firstTry ? 3 : 1;
+    if ((progress[rule.id] ?? 0) < r) {
+      progress = { ...progress, [rule.id]: r };
+      persist('sachmat.firstSteps', progress);
+    }
+    if (!counted && ruleUnit && ruleUnit.tasks.every((t) => (progress[t.id] ?? 0) > 0)) {
+      counted = true;
+      bumpDay('drills');
+    }
+  }
 
   function tap(sq: Square) {
     if (!task || rating !== null) return;
@@ -84,7 +114,22 @@
   const PIECE_WORD = { r: 'věží', b: 'střelcem', q: 'dámou', n: 'jezdcem', k: 'králem', p: 'pěšcem' } as const;
 </script>
 
-{#if task && unit}
+{#if rule && ruleUnit}
+  <a class="back" href="#/prvni-kroky">← První kroky</a>
+  <p class="muted small">{ruleUnit.title} · úloha {ruleUnit.tasks.indexOf(rule) + 1} z {ruleUnit.tasks.length} · <span>{ruleUnit.rule}</span></p>
+  {#key rule.id}
+    <RulePlay task={rule} ondone={onRule} />
+  {/key}
+  {#if ruleDone}
+    <div class="row after">
+      {#if next}
+        <a class="button primary" href="#/prvni-kroky/{next.id}">Další úloha →</a>
+      {:else}
+        <a class="button primary" href="#/prvni-kroky">Hotovo – zpět na přehled</a>
+      {/if}
+    </div>
+  {/if}
+{:else if task && unit}
   <section class="steps-play">
     <div class="board-col">
       <Board fen={stepFen(task, s)} marked={s.stars} {shapes} coordinates onselect={tap} />
@@ -140,10 +185,9 @@
         </div>
       </div>
     {:else}
-      {@const n = nextStep(progress)!}
-      <a class="card cta" href="#/prvni-kroky/{n.id}" data-testid="steps-next">
-        <strong>{Object.keys(progress).length ? 'Pokračovat' : 'Začít'}: {STEP_UNITS.find((u) => u.tasks.includes(n))?.title}</strong>
-        <span class="muted small">{n.text}</span>
+      <a class="card cta" href="#/prvni-kroky/{firstOpen}" data-testid="steps-next">
+        <strong>{Object.keys(progress).length ? 'Pokračovat' : 'Začít'}: {titleOf(firstOpen!)}</strong>
+        <span class="muted small">{textOf(firstOpen!)}</span>
       </a>
     {/if}
     <ul class="units">
@@ -165,7 +209,27 @@
         </li>
       {/each}
     </ul>
-    <p class="muted small">Šach, mat, rošáda a další pravidla přijdou v dalších krocích.</p>
+    <h2>Šach, mat a pat</h2>
+    <ul class="units">
+      {#each RULE_UNITS as u (u.id)}
+        {@const done = u.tasks.filter((t) => (progress[t.id] ?? 0) > 0).length}
+        <li class="card">
+          <div class="uh">
+            <strong>{done === u.tasks.length ? '✓ ' : ''}{u.title}</strong>
+            <span class="muted small">{done} / {u.tasks.length}</span>
+          </div>
+          <p class="muted small">{u.rule}</p>
+          <div class="tasks">
+            {#each u.tasks as t, i (t.id)}
+              <a class="chip" class:done={(progress[t.id] ?? 0) > 0} href="#/prvni-kroky/{t.id}" aria-label="{u.title}, úloha {i + 1}">
+                {i + 1}{#if progress[t.id]}<span class="rating small"> {stars(progress[t.id])}</span>{/if}
+              </a>
+            {/each}
+          </div>
+        </li>
+      {/each}
+    </ul>
+    <p class="muted small">Rošáda, braní mimochodem, hodnota figur a zápis tahů přijdou v dalších krocích.</p>
   </section>
 {/if}
 
@@ -192,6 +256,13 @@
   .steps {
     display: grid;
     gap: 0.8rem;
+  }
+  .steps h2 {
+    margin: 0.4rem 0 0;
+    font-size: 1.15rem;
+  }
+  .after {
+    margin-top: 0.75rem;
   }
   .cta {
     display: grid;

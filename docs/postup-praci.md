@@ -24,7 +24,7 @@ Po každé sloučené verzi ho aktualizuj.
 | 1 | Rychlé opravy | verze 0.23 |
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
-| 4 | První kroky pro nováčky (stupeň 0) | **rozpracováno**: část 1 ve verzi 0.46 |
+| 4 | První kroky pro nováčky (stupeň 0) | **rozpracováno**: části 1 a 2 ve verzích 0.46 a 0.47 |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
 
@@ -33,7 +33,7 @@ Po každé sloučené verzi ho aktualizuj.
 Podklady: `docs/audit-2026-12/content.md` §1.2 a §8 (stupeň 0, 12 krátkých lekcí), `ux.md` 9.3 (prvních 10 minut nováčka).
 
 1. ✅ (0.46) **Tahy figur hrou**: věž, střelec, dáma, jezdec, král, pěšec (`src/lib/firstSteps.ts`, `#/prvni-kroky`); volba „Šachy teprve poznávám“ v úvodním průvodci.
-2. **Šach, mat a pat**: poznat šach a tři způsoby, jak z něj; mat proti patu; mat jedním tahem z nejlehčích úloh.
+2. ✅ (0.47) **Šach, mat a pat**: poznat šach a tři způsoby, jak z něj; mat proti patu; mat jedním tahem (`src/lib/firstRules.ts`).
 3. **Zvláštní tahy a hodnota figur**: rošáda, braní mimochodem, proměna; 1-3-3-5-9 a výhodná výměna.
 4. **Šachovnice a zápis**: najdi pole podle jména; K D V S J, x, +, #, O-O. Remízy.
 5. **První partie**: vedená partie proti nejslabšímu soupeři se třemi zásadami zahájení; šablona plánu pro nováčka (pásmo pod 800) a stupeň 0 na obrazovce Cesta; závěrečná zkouška z 15 smíšených úkolů.

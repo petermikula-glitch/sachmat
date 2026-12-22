@@ -1,5 +1,5 @@
 // První kroky pro úplné začátečníky: jedna figura na šachovnici, úkol „dojdi na hvězdu“ / „seber figuru“.
-import { test, expect, open, hash, ls, squareCenter, pieceAt } from './helpers';
+import { test, expect, open, hash, ls, squareCenter, pieceAt, clickMove } from './helpers';
 
 async function tap(page: import('@playwright/test').Page, sq: string) {
   const [x, y] = await squareCenter(page, sq);
@@ -65,4 +65,50 @@ test('pěšec bere šikmo a na poslední řadě se promění; přehled ukazuje p
   await expect.poll(() => pieceAt(page, 'a8')).toMatch(/white queen/);
   await tap(page, 'h8');
   await expect(page.getByTestId('step-done')).toBeVisible();
+});
+
+test('šach, mat a pat: odpovědi tlačítkem i tahem, špatná odpověď dostane radu', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.clear();
+    localStorage.setItem('sachmat.settings', JSON.stringify({ onboarded: true }));
+  });
+  // je král v šachu? – napoprvé správně
+  await open(page, 'prvni-kroky/s1');
+  await page.locator('cg-board').waitFor();
+  await page.getByRole('button', { name: 'Ano, je v šachu' }).click();
+  await expect(page.getByTestId('rule-done')).toContainText('Správně napoprvé');
+  await expect(page.locator('main')).toContainText('Věž na e2 míří po sloupci e');
+  await page.getByRole('link', { name: 'Další úloha →' }).click();
+  await expect.poll(() => hash(page)).toBe('/prvni-kroky/s2');
+
+  // mat, nebo pat? – nejdřív špatně, pak správně
+  await open(page, 'prvni-kroky/m2');
+  await page.locator('cg-board').waitFor();
+  await page.getByRole('button', { name: 'Mat', exact: true }).click();
+  await expect(page.getByTestId('rule-hint')).toContainText('Je král v šachu?');
+  await page.getByRole('button', { name: 'Pat', exact: true }).click();
+  await expect(page.getByTestId('rule-done')).toHaveText('Správně.');
+
+  // zakryj šach: uhnutí králem je taky cesta, ale chce se zakrytí
+  await open(page, 'prvni-kroky/z2');
+  await page.locator('cg-board').waitFor();
+  await clickMove(page, 'e1', 'f1');
+  await expect(page.getByTestId('rule-hint')).toContainText('To je taky cesta ze šachu (uhni králem)');
+  await expect.poll(() => pieceAt(page, 'e1')).toMatch(/white king/);
+  await clickMove(page, 'd2', 'e3');
+  await expect(page.getByTestId('rule-done')).toBeVisible();
+
+  // mat jedním tahem
+  await open(page, 'prvni-kroky/j1');
+  await page.locator('cg-board').waitFor();
+  await clickMove(page, 'a1', 'a8');
+  await expect(page.getByTestId('rule-done')).toContainText('Správně napoprvé');
+  expect(await ls(page, 'sachmat.firstSteps')).toEqual({ s1: 3, m2: 1, z2: 1, j1: 3 });
+
+  // přehled ukazuje obě části
+  await open(page, 'prvni-kroky');
+  await expect(page.locator('main h2')).toHaveText('Šach, mat a pat');
+  await expect(page.locator('.units li', { hasText: 'Mat jedním tahem' })).toContainText('1 / 3');
 });
