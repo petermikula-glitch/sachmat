@@ -1606,7 +1606,8 @@
     <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
 
     <div class="actions">
-      <button class="primary" onclick={openNew}>Nová partie</button>
+      <!-- během rozehrané partie není „Nová partie“ hlavní akce (rozehranou by zahodila) -->
+      <button class:primary={!!game.result || !game.moves.length} onclick={openNew}>Nová partie</button>
       <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>
