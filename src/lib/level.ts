@@ -25,7 +25,7 @@ export interface LevelInput {
   diagnosisRating?: number;
   history: LevelGame[];
   themeStats: Record<string, { ok: number; fail: number }>;
-  /** Strážce: součet za posledních 14 dní */
+  /** cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo?): součet za posledních 14 dní */
   guard: { ok: number; fail: number };
   thinking: { threatAsked: number; threatOk: number; whyAsked: number; whyOk: number };
   evalQuiz: { total: number; points: number };
@@ -126,7 +126,8 @@ export function skillScores(p: LevelInput): Skill[] {
   const recent = p.history.slice(-10);
   const blund = recent.length ? avg(recent.map((g) => g.blunders)) : null;
 
-  // Pozornost: hrubé chyby v partiích + Strážce + nalezené hrozby
+  // Pozornost: hrubé chyby v partiích + cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo? –
+  // všechna zapisují do stejného počítadla) + nalezené hrozby
   const gN = p.guard.ok + p.guard.fail;
   const attention = blend([
     blund !== null && recent.length >= 2 ? { v: 100 - blund * 28 - avg(recent.map((g) => g.mistakes)) * 6, w: 3 } : null,
@@ -135,9 +136,9 @@ export function skillScores(p: LevelInput): Skill[] {
   ]);
   const attDetail =
     blund !== null && recent.length >= 2
-      ? `${cz1(blund)} hrubé chyby na partii${gN >= 10 ? `, Strážce ${Math.round(pct(p.guard.ok, gN))} %` : ''}`
+      ? `${cz1(blund)} hrubé chyby na partii${gN >= 10 ? `, cvičení pozornosti ${Math.round(pct(p.guard.ok, gN))} %` : ''}`
       : gN >= 10
-        ? `Strážce ${Math.round(pct(p.guard.ok, gN))} %`
+        ? `Cvičení pozornosti ${Math.round(pct(p.guard.ok, gN))} %`
         : 'Zahraj pár partií nebo kolo Strážce.';
 
   // Taktika: rating úloh (600 = 0, 2000 = 100)

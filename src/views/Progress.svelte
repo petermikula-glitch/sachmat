@@ -1,5 +1,6 @@
 <script lang="ts">
   import MiniChart from '../components/MiniChart.svelte';
+  import { plural, dny } from '../lib/plural';
   import Icon from '../components/Icon.svelte';
   import { stats, today, streak } from '../lib/store.svelte';
   import { history, themeStats, drill, mistakes, endgameProgress, addDays, kindLog, kindTotals } from '../lib/training.svelte';
@@ -80,13 +81,14 @@
   const extraTiles = $derived(
     [
       stats.puzzlesSolved + stats.puzzlesFailed > 0 && { label: 'Rating úloh', value: String(stats.puzzleRating), sub: `${stats.puzzlesSolved} vyřešeno` },
-      streak() > 0 && { label: 'Série', value: `${streak()} 🔥`, sub: 'dní v řadě' },
+      streak() > 0 && { label: 'Série', value: `${streak()} 🔥`, sub: `${dny(streak())} v řadě` },
       (stats.blundersSaved > 0 || stats.blundersPlayed > 0) && {
         label: 'Zachráněné hrubé chyby',
         value: String(stats.blundersSaved),
         sub: `zahrané celkem: ${stats.blundersPlayed}`,
       },
-      week.pct !== null && { label: 'Strážce (7 dní)', value: `${week.pct} %`, sub: week.sec !== null ? `${week.sec.toFixed(1).replace('.', ',')} s na pozici` : '' },
+      // čtyři cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo?) zapisují do jednoho počítadla
+      week.pct !== null && { label: 'Cvičení pozornosti (7\u00a0dní)', value: `${week.pct} %`, sub: week.sec !== null ? `${week.sec.toFixed(1).replace('.', ',')} s na pozici` : '' },
       mistakes.length > 0 && { label: 'Opravené chyby', value: `${mastered}/${mistakes.length}`, sub: 'vyřešené aspoň 2×' },
       stats.stormBest > 0 && { label: 'Bouřka úloh', value: String(stats.stormBest), sub: 'nejlepší výsledek' },
       egSolved > 0 && { label: 'Koncovky', value: `${egSolved}/${ENDGAMES.length}`, sub: 'zvládnuté' },
@@ -95,9 +97,9 @@
 
   const advice = $derived.by(() => {
     const out: { text: string; href: string }[] = [];
-    if (due) out.push({ text: `Zopakuj ${due} ${due === 1 ? 'pozici' : due < 5 ? 'pozice' : 'pozic'} z Mých chyb – jsou na řadě.`, href: '#/trenink/chyby' });
+    if (due) out.push({ text: `Zopakuj ${due} ${plural(due, 'pozici', 'pozice', 'pozic')} z Mých chyb – ${plural(due, 'je', 'jsou', 'je')} na řadě.`, href: '#/trenink/chyby' });
     if (blund !== null && blund >= 1) out.push({ text: `V posledních partiích máš průměrně ${blund.toFixed(1).replace('.', ',')} hrubé chyby. Dej si kolo cvičení Strážce, než začneš hrát.`, href: '#/trenink/strazce' });
-    if (week.pct !== null && week.pct < 70) out.push({ text: `Ve Strážci máš tento týden ${week.pct} % – zpomal a před rozhodnutím projdi šachy, braní a hrozby.`, href: '#/trenink/strazce' });
+    if (week.pct !== null && week.pct < 70) out.push({ text: `Ve cvičeních pozornosti máš tento týden ${week.pct} % – zpomal a před rozhodnutím projdi šachy, braní a hrozby.`, href: '#/trenink/strazce' });
     if (weakest[0] && weakest[0].pct < 60) out.push({ text: `Nejslabší téma: ${weakest[0].name} (${weakest[0].pct} %). Přečti si o něm a trénuj úlohy.`, href: '#/ulohy' });
     if (egSolved < ENDGAMES.length) out.push({ text: `Koncovky: zvládnuto ${egSolved} z ${ENDGAMES.length}. Další na řadě: ${ENDGAMES.find((e) => !endgameProgress[e.id]?.solved)?.title}.`, href: '#/trenink/koncovky' });
     if (!history.length) out.push({ text: 'Zahraj si partii s trenérem – z rozboru se začne počítat tvůj pokrok.', href: '#/hra' });
