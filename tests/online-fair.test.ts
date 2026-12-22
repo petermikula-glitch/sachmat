@@ -416,6 +416,23 @@ describe('zápas a turnaj', () => {
     expect(after.games[1]).toMatchObject({ status: 'active', white: { id: black.id }, black: { id: white.id } });
   });
 
+  it('zrušená partie zápasu bez nové partie (nedoběhlý požadavek) se doplní při prvním pohledu – a jen jednou', async () => {
+    const a = await player('Anna');
+    const b = await player('Bára');
+    const { e, g, white, black } = await match(a, b, { moveLimitHours: 72 });
+    // stav, jaký by zůstal po pádu funkce mezi zrušením a založením nové partie
+    await pg.query(`UPDATE games SET status = 'finished', result = NULL, reason = 'aborted', aborted_by = 'w', version = version + 1 WHERE id = $1`, [g.id]);
+    expect((await call(`events/${e.id}`, a.token))[1].games).toHaveLength(0);
+    const [seen1, seen2] = await Promise.all([call(`games/${g.id}`, white.token), call(`games/${g.id}`, black.token)]);
+    const [, ev] = await call(`events/${e.id}`, a.token);
+    expect(ev.games).toHaveLength(1);
+    expect(ev.games[0]).toMatchObject({ round: 1, status: 'active', white: { id: white.id }, black: { id: black.id } });
+    expect((await call(`games/${g.id}`, white.token))[1].rematch).toMatchObject({ id: ev.games[0].id, status: 'active' });
+    expect([seen1[0], seen2[0]]).toEqual([200, 200]);
+    const all = await pg.query(`SELECT 1 FROM games WHERE event_id = $1`, [e.id]);
+    expect(all.rows).toHaveLength(2);
+  });
+
   it('zápas na hodiny: kdo nezačne do 10 minut, partii prohrává (jen když si soupeř výhru vezme)', async () => {
     const a = await player('Anna');
     const b = await player('Bára');

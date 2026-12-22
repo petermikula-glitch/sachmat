@@ -624,11 +624,11 @@ async function newEventId(): Promise<string> {
 }
 
 /** Založí rovnou rozehranou partii mezi dvěma hráči (zápas, turnaj). */
-async function insertActiveGame(e: EventRow, white: string, black: string, round: number): Promise<string> {
+async function insertActiveGame(e: EventRow, white: string, black: string, round: number, newId?: string): Promise<string> {
   const tc = e.clock ? TIME_CONTROLS[e.clock] : undefined;
   const clockMs = tc ? tc[0] * 60_000 : null;
   const incMs = tc ? tc[1] * 1000 : null;
-  const id = await newGameId();
+  const id = newId ?? (await newGameId());
   await db.sql`
     INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, status, move_limit_hours, turn_started_at,
       clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, event_id, event_round, first_move_ms)
@@ -763,10 +763,24 @@ async function replayEventGame(g: GameRow): Promise<string | null> {
   if (!g.event_id || !g.white_id || !g.black_id) return null;
   const [e] = await db.sql<EventRow>`SELECT * FROM events WHERE id = ${g.event_id}`;
   if (!e || e.status !== 'active') return null;
-  const id = await insertActiveGame(e, g.white_id, g.black_id, g.event_round ?? 1);
-  // odkaz ze zrušené partie na novou (stejné pole jako u odvety) – hráč, který ji má otevřenou, se dostane dál
-  await db.sql`UPDATE games SET rematch_id = ${id}, version = version + 1 WHERE id = ${g.id}`;
+  const id = await newGameId();
+  // Nejdřív si zrušená partie „zabere“ kód nové (stejné pole jako u odvety – hráč, který ji má otevřenou, se
+  // dostane dál), teprve pak se nová založí. Ze souběžných požadavků tak uspěje jen jeden a partie nevznikne dvakrát.
+  const claimed = await db.sql`
+    UPDATE games SET rematch_id = ${id}, version = version + 1
+    WHERE id = ${g.id} AND rematch_id IS NOT DISTINCT FROM ${g.rematch_id ?? null} RETURNING id`;
+  if (!claimed.length) return null;
+  await insertActiveGame(e, g.white_id, g.black_id, g.event_round ?? 1, id);
   return id;
+}
+
+/**
+ * Zrušená partie zápasu bez nové partie (požadavek, který ji rušil, nedoběhl) by zápas zastavila – nová se
+ * proto založí dodatečně, jakmile se na zrušenou partii někdo podívá.
+ */
+async function replayIfMissing(g: GameRow): Promise<boolean> {
+  if (!g.event_id || g.status !== 'finished' || g.result || g.rematch_status) return false;
+  return !!(await replayEventGame(g));
 }
 
 /**
@@ -2481,7 +2495,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const since = Number(new URL(req.url).searchParams.get('since') ?? '-1');
     const deadline = Date.now() + LONG_POLL_MS;
     let g = await loadGame(id);
-    if (await expireIfDue(g, context)) g = await loadGame(id);
+    if ((await expireIfDue(g, context)) || (await replayIfMissing(g))) g = await loadGame(id);
     // u partie na hodiny kontrolujeme častěji, aby tah soupeře přišel rychle
     const step = g.clock_initial_ms != null && g.status === 'active' ? 450 : 1200;
     while (g.version <= since && Date.now() < deadline && !req.signal.aborted) {
@@ -2604,7 +2618,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       // jednou, jinak by se dala donekonečna odkládat. Podruhé zbývá hrát, nebo se vzdát (bod pro soupeře).
       if (await abortedBefore(g, myColor)) throw new HttpError(409, 'Tuhle partii už jsi jednou zrušil(a). Teď ji můžeš jen vzdát.');
       await abortGame(g, myColor, 'aborted');
-      const replayId = await replayEventGame(g);
+      // (novou partii mohl mezitím založit i souběžný dotaz na stav – proto se kód čte z partie)
+      await replayEventGame(g);
+      const replayId = g.event_id ? (await loadGame(id)).rematch_id : null;
       context.waitUntil(
         notify(myColor === 'w' ? g.black_id : g.white_id, {
           title: 'Partie zrušena',
