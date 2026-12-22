@@ -6,6 +6,7 @@
   import Onboarding from './components/Onboarding.svelte';
   import Lazy from './components/Lazy.svelte';
   import SessionBar from './components/SessionBar.svelte';
+  import SegNav from './components/SegNav.svelte';
   import Icon, { type IconName } from './components/Icon.svelte';
   import { settings, stats } from './lib/store.svelte';
   import { initTheme } from './lib/theme';
@@ -83,16 +84,34 @@
 
   const parts = $derived(route.path.split('?')[0].split('/').filter(Boolean));
   const section = $derived(parts[0] ?? '');
-  const navKey = $derived(section === 'problem' || section === 'novinky' || section === 'zarizeni' || section === 'sprava' ? 'nastaveni' : section === 'partie' ? 'hra' : section === 'ulohy' || section === 'pokrok' || section === 'kurz' || section === 'profil' ? 'trenink' : section);
+  /** kam která obrazovka patří v dolní liště: pět záložek (Online je část Hrát; profil, pokrok a nastavení část Já) */
+  const JA = ['profil', 'pokrok', 'nastaveni', 'problem', 'novinky', 'zarizeni', 'sprava'];
+  const navKey = $derived(JA.includes(section) ? 'ja' : section === 'partie' || section === 'online' ? 'hra' : section === 'ulohy' || section === 'kurz' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [
     { href: '#/', key: '', label: 'Domů', icon: 'home' },
-    { href: '#/hra', key: 'hra', label: 'Hra', icon: 'knight' },
-    { href: '#/online', key: 'online', label: 'Online', icon: 'users' },
+    { href: '#/hra', key: 'hra', label: 'Hrát', icon: 'knight' },
     { href: '#/trenink', key: 'trenink', label: 'Trénink', icon: 'bolt' },
     { href: '#/knizka', key: 'knizka', label: 'Knížka', icon: 'book' },
-    { href: '#/nastaveni', key: 'nastaveni', label: 'Nastavení', icon: 'gear' },
+    { href: '#/profil', key: 'ja', label: 'Já', icon: 'user' },
   ];
+  const PLAY_SEG = [
+    { href: '#/hra', key: 'hra', label: 'S počítačem' },
+    { href: '#/online', key: 'online', label: 'S kamarádem' },
+  ];
+  const ME_SEG = [
+    { href: '#/profil', key: 'profil', label: 'Přehled' },
+    { href: '#/pokrok', key: 'pokrok', label: 'Podrobnosti' },
+    { href: '#/nastaveni', key: 'nastaveni', label: 'Nastavení' },
+  ];
+  /** přepínač částí záložky se ukazuje jen na jejích hlavních obrazovkách (ne v rozehrané online partii, měsíční zprávě…) */
+  const seg = $derived(
+    !parts[1] && (section === 'hra' || section === 'online')
+      ? { items: PLAY_SEG, label: 'Hrát' }
+      : !parts[1] && ME_SEG.some((x) => x.key === section)
+        ? { items: ME_SEG, label: 'Já' }
+        : null,
+  );
 </script>
 
 <div class="shell">
@@ -115,6 +134,7 @@
       </div>
     {/if}
     <SessionBar />
+    {#if seg}<SegNav items={seg.items} current={section} label={seg.label} />{/if}
     {#key section}
       {#if section === 'hra'}
         <Lazy load={V.Game} />

@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.35** (etapa 3, první část – pět záložek):
+  - **Navigace** (`src/App.svelte`): Domů, Hrát, Trénink, Knížka, Já. `#/online` patří pod Hrát, `#/profil`, `#/pokrok` a `#/nastaveni` pod Já; adresy se nezměnily. Přepínač částí záložky je `src/components/SegNav.svelte` a ukazuje se jen na hlavních obrazovkách záložky.
 - **Novinky ve verzi 0.34** (druhý krok přestavby dovedností):
   - **`recommendFocus`** (`src/lib/level.ts`): rada „na čem teď pracovat“ jen z měřených výkonů bez pomoci – hrubé chyby v posledních partiích bez pomoci (aspoň 5 partií, od 1,0 na partii), potom téma úloh prokazatelně pod průměrem; jinak nic. Nahrazuje „trénuj dovednost s nejnižším skóre“.
   - **`provenWeak`** (`src/lib/themePerf.ts`) jde do denního plánu (`PlanInput.provenWeak`), přehledu Tréninku a profilu pro AI trenéra; starší `weakestTheme` je záloha, dokud měření není.

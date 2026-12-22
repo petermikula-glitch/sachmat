@@ -23,10 +23,24 @@ Po každé sloučené verzi ho aktualizuj.
 |---|---|---|
 | 1 | Rychlé opravy | verze 0.23 |
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
-| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | čeká |
+| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: část 1 ve verzi 0.35 |
 | 4 | První kroky pro nováčky (stupeň 0) | čeká |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
+
+## Etapa 3 – navržené rozdělení na verze
+
+Podklady: `docs/hloubkova-kontrola-2026-12.md` (etapa 3), `docs/audit-2026-12/ux.md` (§1, §9 a tabulka priorit), `content.md` (cesta a stupně).
+
+1. ✅ (0.35) **Pět záložek** (Domů, Hrát, Trénink, Knížka, Já) s přepínači částí. `ux.md` 1.2, 1.3.
+2. **Hrát bez okna se sedmi volbami**: dvě velká tlačítka (S trenérem / Měřená partie) se shrnutím výchozích voleb a „Upravit“. `ux.md` 1.4.
+3. **Trénink jako cesta, ne katalog**: karta „Na řadě“, čtyři řádky dovedností s jedním doporučeným cvičením, zbytek pod „Všechna cvičení“. `ux.md` 1.1 a §9.
+4. **Já**: sloučit Profil a Můj pokrok (překrývají se), sem i zbytek přestavby dovedností (F1.4).
+5. **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je; „Úroveň“ jen pro hráče, kurz má „Stupeň“. `ux.md` 1.5, `content.md`.
+6. **Testy lekcí** z toho, co lekce učí; postup po dvou úspěších v různé dny.
+7. **Jedna fronta opakování** pro vše naučené.
+8. **Tři šablony plánu podle úrovně** (F7.2) a krok „hodnocené úlohy (mix)“.
+9. **Tišší trenér pro pokročilé**, jedna výsledková karta po partii.
 
 ## Etapa 2 – navržené rozdělení na verze
 

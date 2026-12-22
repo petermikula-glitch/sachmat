@@ -75,7 +75,6 @@
   const synced = syncEnabled();
 </script>
 
-<a class="back" href="#/trenink">← Trénink</a>
 <section class="profile">
   <header class="card head">
     <span class="avatar" aria-hidden="true">{(name.trim()[0] ?? '♞').toUpperCase()}</span>

@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.35',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Pět záložek místo šesti',
+        text: 'Dole je teď Domů, Hrát, Trénink, Knížka a Já. Při větším písmu se šestá záložka nevešla a profil s pokrokem neměly vlastní místo.',
+      },
+      {
+        title: 'Hrát: s počítačem i s kamarádem',
+        text: 'Online hra je součást záložky Hrát. Nahoře přepneš mezi partií s počítačem a hrou s kamarádem.',
+        href: '#/hra',
+      },
+      {
+        title: 'Já: přehled, podrobnosti, nastavení',
+        text: 'Profil, Můj pokrok a Nastavení jsou pohromadě pod záložkou Já. Přehled je profil s úrovní, Podrobnosti grafy a tabulka partií.',
+        href: '#/profil',
+      },
+    ],
+  },
+  {
     version: '0.34',
     date: 'prosinec 2026',
     items: [
