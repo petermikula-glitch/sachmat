@@ -30,24 +30,47 @@ interface Job {
   reject: (e: Error) => void;
 }
 
+/**
+ * Síla soupeře „počítač“. Všechny úrovně používají stejný mechanismus: Skill Level Stockfishe
+ * a strop hloubky. Volba UCI_Elo se nepoužívá – Stockfish ji převádí na nízký Skill Level bez stropu
+ * hloubky a úrovně pak nejdou po sobě (měření: docs/kalibrace-souperu.md).
+ */
 export interface PlayStrength {
-  skill?: number; // 0–20
-  elo?: number; // 1320–3190
-  depth?: number;
+  /** Skill Level 0–20: čím nižší, tím častěji engine schválně vybere horší z nejlepších tahů (20 = nikdy) */
+  skill: number;
+  /** strop hloubky propočtu – díky němu síla nezávisí na rychlosti zařízení */
+  depth: number;
+  /** pojistka v ms pro pomalá zařízení; běžně výpočet skončí dřív na stropu hloubky */
   movetime: number;
 }
 
-/** Úrovně soupeře, od začátečníka po velmistra. */
-export const LEVELS: { label: string; elo: string; rating: number; strength: PlayStrength }[] = [
-  { label: 'Úroveň 1', elo: '≈ 600', rating: 600, strength: { skill: 0, depth: 1, movetime: 200 } },
-  { label: 'Úroveň 2', elo: '≈ 900', rating: 900, strength: { skill: 2, depth: 2, movetime: 300 } },
-  { label: 'Úroveň 3', elo: '≈ 1100', rating: 1100, strength: { skill: 4, depth: 4, movetime: 400 } },
-  { label: 'Úroveň 4', elo: '≈ 1300', rating: 1300, strength: { skill: 7, depth: 6, movetime: 500 } },
-  { label: 'Úroveň 5', elo: '≈ 1500', rating: 1500, strength: { elo: 1500, movetime: 600 } },
-  { label: 'Úroveň 6', elo: '≈ 1800', rating: 1800, strength: { elo: 1800, movetime: 800 } },
-  { label: 'Úroveň 7', elo: '≈ 2100', rating: 2100, strength: { elo: 2100, movetime: 1000 } },
-  { label: 'Úroveň 8', elo: '≈ 2500+', rating: 2500, strength: { elo: 2600, movetime: 1500 } },
+/**
+ * Úrovně soupeře od nejslabší po nejsilnější. Pořadí je ověřené zápasy úrovní mezi sebou
+ * (scripts/level-ladder.mjs, výsledky v docs/kalibrace-souperu.md); `rating` je jen vnitřní číslo
+ * pro přepočet skóre z partií – na lidský rating zatím přepočtené není, proto se hráči neukazuje.
+ */
+export const LEVELS: { label: string; rating: number; strength: PlayStrength }[] = [
+  { label: 'Úroveň 1', rating: 600, strength: { skill: 0, depth: 1, movetime: 200 } },
+  { label: 'Úroveň 2', rating: 900, strength: { skill: 2, depth: 2, movetime: 300 } },
+  { label: 'Úroveň 3', rating: 1100, strength: { skill: 4, depth: 4, movetime: 400 } },
+  { label: 'Úroveň 4', rating: 1300, strength: { skill: 7, depth: 6, movetime: 500 } },
+  { label: 'Úroveň 5', rating: 1500, strength: { skill: 11, depth: 9, movetime: 1000 } },
+  { label: 'Úroveň 6', rating: 1800, strength: { skill: 15, depth: 11, movetime: 1500 } },
+  { label: 'Úroveň 7', rating: 2100, strength: { skill: 18, depth: 13, movetime: 2500 } },
+  { label: 'Úroveň 8', rating: 2500, strength: { skill: 20, depth: 14, movetime: 2500 } },
 ];
+
+/**
+ * Příkazy UCI pro tah soupeře dané síly. Tabulka pozic (hash) se před každým tahem maže:
+ * jinak by slabý soupeř četl hluboký rozbor trenéra a v partii s trenérem by hrál silněji než naostro.
+ * Stejné příkazy používá i měření úrovní (scripts/level-ladder.mjs).
+ */
+export function playCommands(s: PlayStrength): { setup: string[]; go: string } {
+  return {
+    setup: ['setoption name Clear Hash', 'setoption name UCI_LimitStrength value false', `setoption name Skill Level value ${s.skill}`],
+    go: `go depth ${s.depth} movetime ${s.movetime}`,
+  };
+}
 
 /**
  * Zpráva chyby (Error.message), když se engine opakovaně nepodařilo spustit. Volající podle ní
@@ -256,18 +279,9 @@ class Engine {
     );
   }
 
-  /** Tah soupeře s omezenou silou. */
+  /** Tah soupeře s omezenou silou (před výpočtem se maže hash, viz playCommands). */
   play(fen: string, s: PlayStrength) {
-    const setup: string[] = [];
-    if (s.elo) {
-      setup.push('setoption name Skill Level value 20');
-      setup.push('setoption name UCI_LimitStrength value true');
-      setup.push(`setoption name UCI_Elo value ${s.elo}`);
-    } else {
-      setup.push('setoption name UCI_LimitStrength value false');
-      setup.push(`setoption name Skill Level value ${s.skill ?? 20}`);
-    }
-    const go = s.depth ? `go depth ${s.depth} movetime ${s.movetime}` : `go movetime ${s.movetime}`;
+    const { setup, go } = playCommands(s);
     return this.search(fen, setup, go, 1);
   }
 
