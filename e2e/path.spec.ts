@@ -38,3 +38,33 @@ test('hotový stupeň 1 posune hráče na stupeň 2; cesta řekne, když odhad s
   await expect(first.locator('summary')).toContainText('8 / 9');
   await expect(first.locator('.num.done')).toHaveText('✓');
 });
+
+test('Trénink: jedna fronta opakování sečte kurz, zahájení a zkažené úlohy', async ({ page }) => {
+  const day = (back: number) => {
+    const d = new Date(Date.now() - back * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.course': {
+      lessons: { 'myslenkovy-postup': { status: 'started', practice: 3, tries: 1, best: 6, firstOk: day(1) } },
+      diagnosis: { date: day(5), rating: 1000, level: 1, areas: {}, eval: { ok: 0, n: 0 } },
+    },
+    'sachmat.rep': { a: { box: 2, due: day(1) }, b: { box: 3, due: day(0) }, c: { box: 4, due: '2099-01-01' } },
+    'sachmat.puzzles': { p1: { ok: 0, fail: 1, due: 0 } },
+    'sachmat.puzzleCounter': 7,
+  });
+  await open(page, 'trenink');
+  const q = page.getByTestId('review-queue');
+  await expect(q.locator('h2')).toContainText('Opakování na dnes');
+  await expect(q.locator('h2')).toContainText('4 ·');
+  await expect(q.locator('li')).toHaveText([/Potvrdit lekci: Myšlenkový postup před tahem/, /2 varianty zahájení/, /1 zkažená úloha/]);
+  await expect(q.locator('li a').first()).toHaveAttribute('href', '#/kurz/myslenkovy-postup');
+});
+
+test('Trénink: bez čehokoli k opakování se fronta neukazuje', async ({ page }) => {
+  await seed(page);
+  await open(page, 'trenink');
+  await expect(page.getByTestId('path-link')).toBeVisible();
+  await expect(page.getByTestId('review-queue')).toHaveCount(0);
+});

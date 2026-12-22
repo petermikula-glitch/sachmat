@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.45',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Jedna fronta opakování',
+        text: 'V Tréninku je nová karta „Opakování na dnes“. Sečte všechno, co je dnes na řadě: pozice z tvých chyb, lekce kurzu k zopakování nebo potvrzení, varianty zahájení a zkažené úlohy.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Nemusíš obcházet pět obrazovek',
+        text: 'Každý řádek vede rovnou tam, kde se opakuje, a nahoře vidíš počet položek a odhad minut. Když dnes na řadě nic není, karta se neukazuje.',
+      },
+      {
+        title: 'Plánování se nemění',
+        text: 'Chyby, lekce i varianty si dál plánují opakování po svém, v prodlužujících se odstupech. Fronta je jen jeden přehled nad nimi.',
+      },
+    ],
+  },
+  {
     version: '0.44',
     date: 'prosinec 2026',
     items: [

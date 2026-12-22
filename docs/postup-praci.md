@@ -23,7 +23,7 @@ Po každé sloučené verzi ho aktualizuj.
 |---|---|---|
 | 1 | Rychlé opravy | verze 0.23 |
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
-| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–6 a 8 a kus 9 ve verzích 0.35–0.44 |
+| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
 | 4 | První kroky pro nováčky (stupeň 0) | čeká |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
@@ -38,7 +38,7 @@ Podklady: `docs/hloubkova-kontrola-2026-12.md` (etapa 3), `docs/audit-2026-12/ux
 4. ✅ částečně (0.35) **Já**: Profil a Můj pokrok jsou části jedné záložky (Přehled / Podrobnosti). Nehotové: obsah se pořád překrývá (týdenní čísla, ratingy) a zbytek přestavby dovedností (F1.4).
 5. ✅ (0.40, 0.44) **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je (`src/content/path.ts`, `#/cesta`); kurz říká „Stupeň“. Nehotové: kurz má dál vlastní tři stupně (ty na cestě jsou čtyři a dělí lekce jinak) – sjednotit, až bude stupeň 0; stupeň nekončí smíšeným testem bez názvů témat; cvičení, zahájení (repertoár) a strategické úlohy na cestě nejsou; cesta není na úvodní obrazovce.
 6. ✅ částečně (0.41) **Testy lekcí**: lekce splněná až druhým úspěšným testem v jiný den (`applyTest`). Nehotové: testy tří strategických lekcí pořád zkoušejí něco jiného, než lekce učí (lekce 17, 19, 20, 21 – `content.md` 2.2); potvrzení lekce je od 0.42 krok denního plánu. Od 0.43 se lekce o struktuře a o plánu testují úlohami „Nejlepší plán“ na svá témata (`kind: 'plans'`). Zbývá: lekce „Realizace převahy“ a „Obrana horších pozic“ mají dál taktické úlohy s volně souvisejícími tématy; lekce 1 (myšlenkový postup) se testuje hledáním visících figur, ne kontrolou před tahem.
-7. **Jedna fronta opakování** pro vše naučené.
+7. ✅ částečně (0.45) **Jedna fronta opakování**: jeden přehled nad pěti zdroji (`reviewQueue`). Nehotové: zdroje mají dál každý vlastní plánování (FSRS jen u chyb), koncovky a přečtené kapitoly se neopakují vůbec, fronta není na úvodní obrazovce ani v denním plánu jako jeden krok.
 8. ✅ (0.38, 0.39) **Tři šablony plánu podle úrovně** (`planTemplate`) a krok „hodnocené úlohy (mix)“ (`ratedMixDue`). Nehotové z F7.2: otázka „Na čem chceš pracovat?“ v úvodním průvodci; šablona se hráči nikde neukazuje; pásmo pod 800 (pravidla, vidění šachovnice) patří k etapě 4.
 9. ✅ částečně (0.40) **Tišší trenér pro pokročilé**: výchozí „menší pomoc“ od síly 1500 (`advancedDefault`). Nehotové: méně vyskakovacích karet za dobré tahy a přísloví v zahájení na menší pomoci (`ux.md` 9.5), jedna výsledková karta po partii.
 

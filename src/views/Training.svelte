@@ -18,6 +18,7 @@
   import { weakestTheme } from '../lib/plan';
   import { provenWeak } from '../lib/themePerf';
   import { recommendFocus } from '../lib/level';
+  import ReviewQueueCard from '../components/ReviewQueueCard.svelte';
   import { currentStage, pathProgress } from '../lib/path';
   import { rated } from '../lib/ratedLog.svelte';
   import { fastShare } from '../lib/tempo';
@@ -226,6 +227,8 @@
     </span>
     <span class="go" aria-hidden="true">→</span>
   </a>
+
+  <ReviewQueueCard />
 
   <a class="card today path-link" href="#/cesta" data-testid="path-link">
     <span class="ico"><Icon name="map" size={26} /></span>

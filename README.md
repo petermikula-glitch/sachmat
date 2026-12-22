@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.45** (etapa 3 – jedna fronta opakování):
+  - **`src/lib/reviewQueue.ts`**, `src/components/ReviewQueueCard.svelte`: přehled všeho, co je dnes k opakování – Moje chyby (FSRS), opakování splněných lekcí, lekce k potvrzení, varianty zahájení na řadě, zkažené úlohy. Plánování jednotlivých zdrojů zůstává, jak bylo. Karta je v Tréninku.
 - **Novinky ve verzi 0.44** (etapa 3 – obrazovka Cesta):
   - **`src/content/path.ts`**: čtyři stupně (Nepřehlížej, Základní taktika, Kombinace a propočet, Strategie a technika) z lekcí kurzu (všech 24, v pořadí kurzu), kapitol knížky a koncovek z trenažéru. **`src/lib/path.ts`**: `pathProgress`, `currentStage` (stupeň hotový = všechny lekce a aspoň 80 % položek), `stageByStrength`. **`src/views/Path.svelte`** na `#/cesta`, odkaz z Tréninku.
 - **Novinky ve verzi 0.43** (etapa 3 – testy strategických lekcí):
