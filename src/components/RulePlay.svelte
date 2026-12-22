@@ -91,7 +91,7 @@
   }
 </script>
 
-<section class="rule-play">
+<section class="rule-play" data-task={task.id}>
   <div class="board-col">
     {#if fen}
       {#key fen + String(missed) + hint}

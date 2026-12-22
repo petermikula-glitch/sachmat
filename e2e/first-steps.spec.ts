@@ -1,5 +1,8 @@
 // První kroky pro úplné začátečníky: jedna figura na šachovnici, úkol „dojdi na hvězdu“ / „seber figuru“.
 import { test, expect, open, hash, ls, squareCenter, pieceAt, clickMove, arrows } from './helpers';
+import type { Page } from '@playwright/test';
+import { Chess } from 'chess.js';
+import { RULE_TASKS, matingMoves, escapeWay } from '../src/lib/firstRules';
 
 async function tap(page: import('@playwright/test').Page, sq: string) {
   const [x, y] = await squareCenter(page, sq);
@@ -109,7 +112,7 @@ test('šach, mat a pat: odpovědi tlačítkem i tahem, špatná odpověď dostan
 
   // přehled ukazuje obě části
   await open(page, 'prvni-kroky');
-  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur', 'Šachovnice, zápis a remízy', 'První partie']);
+  await expect(page.locator('main h2')).toHaveText(['Šach, mat a pat', 'Zvláštní tahy a hodnota figur', 'Šachovnice, zápis a remízy', 'Závěrečná zkouška', 'První partie']);
   await expect(page.locator('.units li', { hasText: 'Mat jedním tahem' })).toContainText('1 / 3');
 });
 
@@ -226,4 +229,56 @@ test('nováček: První kroky jsou stupeň 0 na Cestě a první krok dnešního 
   await expect.poll(() => hash(page)).toBe('/hra?rezim=trener');
   const s = await ls(page, 'sachmat.settings');
   expect(s).toMatchObject({ level: 0, opponentStyle: 'engine', guard: 'mistake' });
+  // v partii běží živý seznam tří zásad (odškrtávání podle tahů hlídá tests/firstGame.test.ts)
+  const list = page.getByTestId('opening-checklist');
+  await expect(list).toContainText('○ Pěšcem do středu');
+  await expect(list).toContainText('Vyveď jezdce a střelce (0 / 3)');
+});
+
+/** Vyřeší úlohu na pravidla, která je právě na obrazovce (podle jejího id a dat aplikace). */
+async function solveRule(page: Page) {
+  const id = await page.locator('.rule-play').getAttribute('data-task');
+  const t = RULE_TASKS.find((x) => x.id === id)!;
+  const btn = (name: string | RegExp) => page.locator('.rule-play').getByRole('button', { name, exact: typeof name === 'string' }).click();
+  if (t.kind === 'check') await btn(t.answer ? 'Ano, je v šachu' : 'Ne, není');
+  else if (t.kind === 'castle') await btn(t.answer ? 'Ano, smí' : 'Ne, nesmí');
+  else if (t.kind === 'verdict') await btn(t.answer === 'mat' ? 'Mat' : t.answer === 'pat' ? 'Pat' : 'Jen šach');
+  else if (t.kind === 'choice') await btn(t.options[t.answer]);
+  else if (t.kind === 'square') {
+    await page.locator('cg-board').waitFor();
+    await tap(page, t.target);
+  } else {
+    const uci =
+      t.kind === 'move'
+        ? t.accept[0]
+        : t.kind === 'mate1'
+          ? matingMoves(t.fen)[0]
+          : new Chess(t.fen).moves({ verbose: true }).map((m) => m.from + m.to).find((u) => escapeWay(t.fen, u) === t.way)!;
+    await page.locator('cg-board').waitFor();
+    await clickMove(page, uci.slice(0, 2), uci.slice(2, 4));
+  }
+  await expect(page.getByTestId('rule-done')).toBeVisible();
+}
+
+test('závěrečná zkouška: patnáct úloh, výsledek a nejlepší skóre v přehledu', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.clear();
+    localStorage.setItem('sachmat.settings', JSON.stringify({ onboarded: true }));
+  });
+  await open(page, 'prvni-kroky');
+  await page.getByTestId('exam-card').getByRole('link', { name: 'Spustit zkoušku' }).click();
+  for (let k = 0; k < 15; k++) {
+    await expect(page.getByTestId('exam-progress')).toContainText(`úloha ${k + 1} z 15`);
+    await solveRule(page);
+    await page.getByRole('button', { name: k < 14 ? 'Další úloha →' : 'Vyhodnotit zkoušku' }).click();
+  }
+  const res = page.getByTestId('exam-result');
+  await expect(res).toContainText('Zkouška splněna!');
+  await expect(res).toContainText('15 z 15 napoprvé');
+  await expect(res.getByRole('button', { name: 'Zahrát první partii' })).toBeVisible();
+  expect((await ls(page, 'sachmat.firstSteps')).zkouska).toBe(15);
+  await open(page, 'prvni-kroky');
+  await expect(page.getByTestId('exam-card')).toContainText('Tvůj nejlepší výsledek: 15 z 15 – splněno ✓');
 });

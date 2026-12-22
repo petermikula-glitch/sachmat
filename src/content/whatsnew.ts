@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.63',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Závěrečná zkouška Prvních kroků',
+        text: 'Patnáct úloh ze všeho, co se v Prvních krocích učí – z každého okruhu aspoň jedna. Ke splnění je potřeba dvanáct napoprvé; po zkoušce uvidíš, které okruhy si zopakovat.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'První partie tě vede',
+        text: 'V první partii z Prvních kroků je nahoře živý seznam tří zásad zahájení. Odškrtávají se podle toho, co opravdu zahraješ: pěšec ve středu, tři vyvedené lehké figury, rošáda.',
+      },
+      {
+        title: 'Jemná rada navíc',
+        text: 'Když v zahájení táhneš stejnou figurou podruhé, seznam ti připomene, že je lepší nejdřív dostat do hry ostatní. Po dvanácti tazích nebo po partii seznam zmizí.',
+      },
+    ],
+  },
+  {
     version: '0.62',
     date: 'prosinec 2026',
     items: [

@@ -42,6 +42,8 @@
   import { openingOf, type Opening } from '../lib/openings';
   import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
+  import OpeningChecklist from '../components/OpeningChecklist.svelte';
+  import { FIRST_GAME_MOVES } from '../lib/firstGame';
   import GameReport from '../components/GameReport.svelte';
   import { lostOnTime } from '../lib/verdict';
   import { archiveGame, gameId as archiveId } from '../lib/archive.svelte';
@@ -214,6 +216,14 @@
     say('coach', res.lines, 'Tvůj rozbor vs. motor', undefined, false);
   }
 
+  /** první vedená partie z Prvních kroků: živý seznam tří zásad zahájení; po dohrané partii se vypne */
+  let firstGame = $state(localStorage.getItem('sachmat.firstGame') === '1');
+  $effect(() => {
+    if (firstGame && game.result && game.moves.length >= 2) {
+      firstGame = false;
+      localStorage.removeItem('sachmat.firstGame');
+    }
+  });
   const myMoveIdx = $derived(
     game.reviews.map((r, i) => (r ? i : -1)).filter((i) => i >= 0),
   );
@@ -1613,6 +1623,9 @@
   </div>
 
   <div class="side">
+    {#if firstGame && !game.result && game.startFen === START && myMoveIdx.length < FIRST_GAME_MOVES}
+      <OpeningChecklist startFen={game.startFen} moves={game.moves} color={game.myColor} />
+    {/if}
     {#if walk && game.result}
       <WalkPanel
         reviews={game.reviews}

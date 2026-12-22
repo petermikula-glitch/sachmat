@@ -214,3 +214,35 @@ export const NOTATION_UNITS: RuleUnit[] = [
 ];
 
 export const RULE_TASKS: RuleTask[] = [...RULE_UNITS, ...SPECIAL_UNITS, ...NOTATION_UNITS].flatMap((u) => u.tasks);
+
+// ---------- závěrečná zkouška ----------
+
+/** kolik úloh má závěrečná zkouška a kolik jich je potřeba napoprvé */
+export const EXAM_SIZE = 15;
+export const EXAM_PASS = 12;
+
+/**
+ * Úlohy závěrečné zkoušky: napříč všemi okruhy pravidel (z každého aspoň jedna), dohromady EXAM_SIZE,
+ * v pořadí okruhů. `rnd` vybírá, která úloha z okruhu přijde.
+ */
+export function examTasks(rnd: () => number = Math.random): RuleTask[] {
+  const units = [...RULE_UNITS, ...SPECIAL_UNITS, ...NOTATION_UNITS];
+  const pools = units.map((u) => [...u.tasks].sort(() => rnd() - 0.5));
+  const out: RuleTask[][] = units.map(() => []);
+  let left = EXAM_SIZE;
+  // po kolech: z každého okruhu jednu, dokud není plno
+  for (let round = 0; left > 0 && round < 5; round++)
+    for (let i = 0; i < units.length && left > 0; i++) {
+      const t = pools[i][round];
+      if (!t) continue;
+      out[i].push(t);
+      left--;
+    }
+  return out.flat();
+}
+
+/** okruh, do kterého úloha patří (pro „zopakuj si“ po zkoušce) */
+export function unitOfTask(id: string): RuleUnit | undefined {
+  return [...RULE_UNITS, ...SPECIAL_UNITS, ...NOTATION_UNITS].find((u) => u.tasks.some((t) => t.id === id));
+}
+

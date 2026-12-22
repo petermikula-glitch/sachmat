@@ -51,7 +51,7 @@ Podklady: `docs/audit-2026-12/content.md` §1.2 a §8 (stupeň 0, 12 krátkých 
 4. ✅ (0.49) **Šachovnice a zápis**: najdi pole podle jména; K D V S J, x, +, #, O-O. Remízy (`NOTATION_UNITS`). Pravidlo 50 tahů je jen ve výkladu okruhu, vlastní úlohu nemá.
 5. ✅ částečně (0.50) **První partie**: karta se třemi zásadami a partie s trenérem proti nejslabšímu soupeři; První kroky jako krok plánu nováčka a stupeň 0 na Cestě.
 
-Co z etapy 4 zbylo: partie není „vedená“ krok za krokem (trenér radí jako v každé partii s trenérem, zásady se během hry nepřipomínají); závěrečná zkouška z 15 smíšených úkolů chybí; šablona plánu pro pásmo pod 800 je jen krok „První kroky“ nahoře, zbytek plánu je šablona „základy“; úlohy na pravidla jsou krátké (2–5 na okruh) a pravidlo 50 tahů nemá vlastní úlohu; nápověda „tečky povolených tahů“ v první partii není.
+Od 0.63 má první partie živý seznam tří zásad a První kroky závěrečnou zkoušku z 15 úloh. Co z etapy 4 zbylo: šablona plánu pro pásmo pod 800 je jen krok „První kroky“ nahoře, zbytek plánu je šablona „základy“; úlohy na pravidla jsou krátké (2–5 na okruh) a pravidlo 50 tahů nemá vlastní úlohu; nápověda „tečky povolených tahů“ v první partii není.
 
 ## Etapa 3 – navržené rozdělení na verze
 
