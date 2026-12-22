@@ -468,6 +468,43 @@ test('vzdání partie s trenérem: výsledek, statistiky, archiv, hodnocení; no
   expect(await state.settings(page)).toMatchObject({ color: 'b' });
 });
 
+/** dohraná partie s hodnocením vlastních tahů; tahy na indexech 4, 10 a 16 jsou hrubé chyby */
+const reviewedGame = (moves: string[], outcome: string, result: string) => {
+  const blunders = [4, 10, 16];
+  return {
+    ...saved(moves, { result, outcome, counted: true, recorded: true }),
+    reviews: moves.map((u, i) => (i % 2 ? null : { ...review(i + 1, u, u, blunders.includes(i) ? 'blunder' : 'best'), accuracy: blunders.includes(i) ? 70 : 100 })),
+  };
+};
+
+test('hodnocení partie: verdikt se řídí výsledkem a hrubými chybami, ne průměrnou přesností', async ({ page }) => {
+  // 10 vlastních tahů, z toho 3 hrubé chyby; průměrná přesnost 91 % (dřív „Výborně odehraná partie“)
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': reviewedGame(LONG_MOVES, 'loss', 'Vzdal jsi partii.') });
+  await open(page, 'hra');
+  const report = page.locator('.report');
+  await expect(report.locator('h2')).toHaveText('Hodnocení partie');
+  await expect(report.locator('.verdict')).toHaveText('Partii rozhodly 3 hrubé chyby. Zbytek jsi hrál přesně – 91 %.');
+  await expect(report).not.toContainText('Výborně odehraná');
+  await expect(report).toContainText('Tvých tahů: 10.');
+  // ťuknutí na přesnost vysvětlí, co číslo znamená, a značky u tahů
+  await expect(report.locator('#acc-help')).toHaveCount(0);
+  await report.getByRole('button', { name: /Přesnost 91 procent/ }).click();
+  await expect(report.locator('#acc-help')).toContainText('Jedna hrubá chyba ji sníží jen málo');
+  await expect(report.locator('#acc-help')).toContainText('?! nepřesnost · ? chyba · ?? hrubá chyba');
+  await report.getByRole('button', { name: /Přesnost 91 procent/ }).click();
+  await expect(report.locator('#acc-help')).toHaveCount(0);
+});
+
+test('hodnocení krátké partie (tři vlastní tahy): jen fakta, žádná věta o partii', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': reviewedGame(QUIET_MOVES.slice(0, 6), 'win', 'Vyhrál jsi – soupeř se vzdal.') });
+  await open(page, 'hra');
+  const report = page.locator('.report');
+  await expect(report.locator('h2')).toHaveText('Hodnocení partie');
+  await expect(report.locator('.acc')).toContainText('90');
+  await expect(report).toContainText('Tvých tahů: 3.');
+  await expect(report.locator('.verdict')).toHaveCount(0);
+});
+
 test('vzdání bez jediného ohodnoceného tahu: karta hodnocení řekne, že není co hodnotit', async ({ page }) => {
   // rozehraná partie bez rozborů (uložená tak, jak zůstane, když trenér žádný tah ohodnotit nestihl)
   await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved(QUIET_MOVES) });

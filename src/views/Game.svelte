@@ -38,6 +38,7 @@
   import { threatQuiz, moveFacts, compareReflection } from '../lib/why';
   import { recordThinking, addJournal, rememberOpeningMistake, openingReminder } from '../lib/memory.svelte';
   import GameReport from '../components/GameReport.svelte';
+  import { lostOnTime } from '../lib/verdict';
   import { archiveGame, gameId as archiveId } from '../lib/archive.svelte';
   import { logOpening } from '../lib/openingLog.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
@@ -1582,7 +1583,7 @@
         onplayhere={playFromHere}
       />
     {:else if game.result && game.moves.length >= 2}
-      <GameReport rulesActive={game.rules} reviews={game.reviews} times={game.times} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
+      <GameReport rulesActive={game.rules} reviews={game.reviews} times={game.times} outcome={game.outcome} onTime={lostOnTime(game.result)} gameId={game.startFen === START ? archiveId(game.startFen, game.moves) : undefined} progress={reviewProgress} failed={reviewFailed} onretry={runFullReview} onwalk={reviewProgress ? undefined : startWalk} onpick={showMove} />
     {/if}
     {#if game.result && game.moves.length >= 4}
       {#if game.evals?.some((v) => v !== null)}

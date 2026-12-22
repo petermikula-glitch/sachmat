@@ -963,7 +963,7 @@
       {#if game.status === 'finished'}
         <div class="card">
           {#if summary && reviews}
-            {#if !walk}<GameReport rulesActive={history.find((h) => h.key === `online-${game?.id}`)?.rules} {reviews} times={onlineTimes(game.id)} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
+            {#if !walk}<GameReport rulesActive={history.find((h) => h.key === `online-${game?.id}`)?.rules} {reviews} times={onlineTimes(game.id)} outcome={game.result === '1/2-1/2' ? 'draw' : (game.result === '1-0') === (game.myColor === 'w') ? 'win' : 'loss'} onTime={game.reason === 'flag' || game.reason === 'timeout'} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}
               <p class="muted">
                 {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do
