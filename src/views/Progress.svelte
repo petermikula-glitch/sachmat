@@ -159,7 +159,7 @@
         <span class="small">{trend(blund, blundPrev, false)}</span>
       </div>
       <div class="card tile">
-        <span class="muted small">Rating z partií</span>
+        <span class="muted small">Rating z partií naostro</span>
         <strong>{stats.gameRating}</strong>
         <span class="small muted">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span>
       </div>

@@ -23,6 +23,8 @@ const reload = () => void kvFlush().then(() => location.reload());
 // přihlášené zařízení se synchronizuje vždy (data účtu mají být aktuální na každém zařízení)
 ensureAccountSync();
 await initialSync(reload);
+// rating z partií jen z partií naostro – jednorázový přepočet starších dat (až po stažení dat z účtu)
+(await import('./lib/gameRatingFix.svelte')).migrateGameRating();
 const { default: App } = await import('./App.svelte');
 mount(App, { target: document.getElementById('app')! });
 startAutoSync(reload);

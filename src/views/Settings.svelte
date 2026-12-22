@@ -283,7 +283,7 @@
       <input type="checkbox" bind:checked={settings.adaptive} onchange={saveSettings} />
       Přizpůsobovat sílu trenéra mým výsledkům
     </label>
-    <span class="muted small">Po výhře trenér trochu přidá, po prohře ubere. Odhad tvého ratingu najdeš v Pokroku.</span>
+    <span class="muted small">Po výhře trenér trochu přidá, po prohře ubere. Odhad tvého ratingu najdeš v Pokroku – počítají se do něj jen partie naostro.</span>
     <div class="field help-level">
       <label class="field">
         Míra pomoci

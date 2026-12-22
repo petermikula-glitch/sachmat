@@ -529,6 +529,24 @@ test('nová partie přes rozehranou: rozehraná se zahodí bez zápisu do statis
   expect(await state.archive(page)).toHaveLength(0);
 });
 
+test('rozehraná partie naostro se při nové partii počítá jako prohra (i do ratingu)', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { ...QUIET, adaptive: true }, 'sachmat.game': saved(LONG_MOVES, { mode: 'real' }) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Nová partie' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  // potvrzovací dotaz (pomůcka testů ho potvrdí sama) varuje, že se rozehraná partie počítá jako prohra
+  let asked = '';
+  page.once('dialog', (d) => (asked = d.message()));
+  await dialog.getByRole('button', { name: 'Začít' }).click();
+  await expect.poll(() => asked).toContain('rozehraná se počítá jako prohra');
+  await expect(dialog).toHaveCount(0);
+  // prohra s úrovní 3 (≈ 1100) při odhadu 1000: −22; síla soupeře zůstane, jak si ji hráč vybral
+  expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
+  expect((await state.settings(page)).level).toBe(2);
+  expect(await game(page)).toMatchObject({ moves: [], result: null });
+});
+
 test('nová partie, zatímco soupeř vybírá tah: rozběhnuté hledání do nové partie netáhne', async ({ page }) => {
   test.slow();
   const release = await holdBook(page);
@@ -560,6 +578,22 @@ test('nová partie, zatímco soupeř vybírá tah: rozběhnuté hledání do nov
   expect(g.moves).toHaveLength(2);
   expect(g.reviews[0]).toMatchObject({ uci: 'e2e4' });
   await expect(status(page)).toContainText('Jsi na tahu (bílý).', { timeout: 20_000 });
+});
+
+test('partie s trenérem se do ratingu nepočítá, přizpůsobení soupeře ale platí', async ({ page }) => {
+  // dost dlouhá partie od začátku (20 půltahů) – naostro by se započítala
+  await seed(page, { 'sachmat.settings': { ...QUIET, adaptive: true }, 'sachmat.game': saved(LONG_MOVES) });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
+  await expect(feed(page).locator('.msg').first()).toContainText(
+    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro. Příští soupeř: Úroveň 2 (≈ 900).',
+  );
+  const st = await state.stats(page);
+  expect(st).toMatchObject({ games: 1, losses: 1, gameRating: 1000 });
+  expect(st.ratedGames ?? 0).toBe(0);
+  expect((await state.settings(page)).level).toBe(1);
 });
 
 test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovnání s rozborem', async ({ page }) => {

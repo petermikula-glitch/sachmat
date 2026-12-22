@@ -454,9 +454,16 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       const src = n(a) >= n(b) ? a : b;
       merged.puzzleRating = src.puzzleRating;
       merged.puzzleStreak = src.puzzleStreak;
-      // odhad ratingu z partií taky ne: platí ze zařízení, kde bylo odehráno víc partií
-      const src2 = num(a.games) >= num(b.games) ? a : b;
+      // odhad ratingu z partií taky ne. Přepočtený jen z partií naostro (0.21.1) má přednost před starým;
+      // jinak platí ze zařízení, kde se do něj započítalo víc partií
+      const naostro = (x: Obj) => x.gameRatingBasis === 'naostro';
+      const rated = (x: Obj) => num(x.ratedGames ?? x.games);
+      const src2 = naostro(a) !== naostro(b) ? (naostro(a) ? a : b) : rated(a) >= rated(b) ? a : b;
       if (typeof src2.gameRating === 'number') merged.gameRating = src2.gameRating;
+      if (naostro(src2)) {
+        merged.ratedGames = src2.ratedGames;
+        merged.gameRatingBasis = 'naostro';
+      }
       return merged;
     }
     case 'sachmat.course':

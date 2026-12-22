@@ -177,7 +177,7 @@ export function isRated(g: Pick<SavedGame, 'startFen' | 'moves'>): boolean {
 
 /**
  * Změna odhadu ratingu po partii (Elo proti síle soupeře). Prvních deset partií se odhad hýbe rychleji.
- * `games` = počet odehraných partií včetně této.
+ * `games` = počet partií započítaných do ratingu včetně této (jen partie naostro).
  */
 export function ratingDelta(rating: number, opp: number, outcome: Outcome, games: number): number {
   const score = outcome === 'win' ? 1 : outcome === 'draw' ? 0.5 : 0;

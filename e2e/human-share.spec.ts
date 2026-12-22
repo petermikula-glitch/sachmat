@@ -63,7 +63,7 @@ const ARCHIVE = [
 const SEED = {
   'sachmat.settings': { onboarded: true, coachPopup: false },
   // hráč s odehranými partiemi → odhad úrovně 1100 („hráčů tvé úrovně“)
-  'sachmat.stats': { gameRating: 1100, ratedGames: 12, games: 12 },
+  'sachmat.stats': { gameRating: 1100, ratedGames: 12, games: 12, gameRatingBasis: 'naostro' },
   'sachmat.archive': ARCHIVE,
 };
 

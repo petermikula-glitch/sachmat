@@ -1,0 +1,38 @@
+// Rating z partií počítá jen partie naostro (od 0.21.1). Dřív se do něj počítaly i partie s trenérem
+// (nápověda, braní tahů zpět, Strážce), takže odhad vycházel vyšší, než odpovídá síle v partii.
+// Jednorázový přepočet: z archivu se vezmou jen partie naostro od výchozí pozice s aspoň 10 tahy
+// a projdou se po sobě stejným Elo výpočtem jako po partii.
+import { LEVELS } from './engine';
+import { ratingDelta, START } from './game';
+
+export interface ArchiveLike {
+  at: number;
+  source: string;
+  mode?: 'coach' | 'real';
+  startFen: string;
+  moves: string[];
+  outcome: 'win' | 'loss' | 'draw';
+  opponent: string;
+}
+
+/** Síla soupeře z popisku v archivu („Počítač · Úroveň 3“); null = nepoznaný soupeř. */
+export function opponentRating(opponent: string): number | null {
+  const m = /Úroveň (\d+)/.exec(opponent);
+  return m ? (LEVELS[Number(m[1]) - 1]?.rating ?? null) : null;
+}
+
+/** Rating z partií naostro: od `start` (odhad bez partií) přes všechny započitatelné partie naostro v archivu. */
+export function recomputeGameRating(games: ArchiveLike[], start: number): { rating: number; rated: number } {
+  const list = games
+    .filter((g) => g.source === 'hra' && g.mode === 'real' && g.startFen === START && g.moves.length >= 20)
+    .map((g) => ({ g, opp: opponentRating(g.opponent) }))
+    .filter((x): x is { g: ArchiveLike; opp: number } => x.opp !== null)
+    .sort((a, b) => a.g.at - b.g.at);
+  let rating = start;
+  let rated = 0;
+  for (const { g, opp } of list) {
+    rated++;
+    rating = Math.max(400, rating + ratingDelta(rating, opp, g.outcome, rated));
+  }
+  return { rating, rated };
+}

@@ -105,6 +105,12 @@
   let marked = $state<string[]>([]);
   let shapes = $state<{ orig: string; dest: string; brush: string }[]>([]);
   let ratingDelta = $state<number | null>(null);
+  /** proč se úloha do ratingu nepočítá (opakovaná, s nápovědou); null = počítá se */
+  let unrated = $state<string | null>(null);
+  /** úloha je nová (ještě nebyla řešena) – jen ta se počítá do ratingu */
+  let firstSeen = true;
+  /** v úloze byla použita nápověda (zvýraznění figury) */
+  let usedHint = false;
   let preSan = $state('');
   let startFen = $state('');
 
@@ -205,6 +211,9 @@
     marked = [];
     shapes = [];
     ratingDelta = null;
+    unrated = null;
+    firstSeen = !progress[p.id];
+    usedHint = false;
     preSan = '';
     written = [];
     locked = null;
@@ -233,7 +242,20 @@
     }
   }
 
+  /**
+   * Rating úloh (Elo proti ratingu úlohy). Počítá se jen první pokus o novou úlohu: opakovanou úlohu
+   * (chybnou k zopakování nebo znovu nabídnutou) už hráč zná. Vyřešení s nápovědou rating nemění
+   * (nápověda ukáže figuru, kterou se táhne); chyba se počítá vždy, i po nápovědě.
+   */
   function updateRating(win: boolean) {
+    if (!firstSeen) {
+      unrated = 'opakovaná úloha – rating se nemění';
+      return;
+    }
+    if (win && usedHint) {
+      unrated = 'vyřešeno s nápovědou – rating se nemění';
+      return;
+    }
     const k = stats.puzzlesSolved + stats.puzzlesFailed < 30 ? 32 : 20;
     const expected = 1 / (1 + Math.pow(10, (puzzle.rating - stats.puzzleRating) / 400));
     const delta = Math.round(k * ((win ? 1 : 0) - expected));
@@ -249,7 +271,10 @@
     counter++;
     localStorage.setItem('sachmat.puzzleCounter', String(counter));
     const pr = (progress[puzzle.id] ??= { ok: 0, fail: 0, due: 0 });
-    if (win) {
+    if (win && usedHint) {
+      // s nápovědou: ani úspěch napoprvé, ani chyba – úloha se brzy zopakuje (po 20 dalších)
+      pr.due = counter + 20;
+    } else if (win) {
       pr.ok++;
       pr.fail = 0;
       pr.due = counter + 1000;
@@ -263,8 +288,8 @@
       stats.puzzleStreak = 0;
     }
     persist('sachmat.puzzles', progress);
-    if (series && !seriesDone) win ? series.ok++ : series.fail++;
-    recordThemes(puzzle.tags, win);
+    if (series && !seriesDone) win && !usedHint ? series.ok++ : series.fail++;
+    if (!(win && usedHint)) recordThemes(puzzle.tags, win);
     updateRating(win);
     saveStats();
     bumpDay('puzzles');
@@ -352,6 +377,7 @@
   function showHint() {
     marked = [parseUci(puzzle.moves[step]).from];
     hinted = true;
+    usedHint = true;
   }
 
   /** „Ukaž řešení“ stojí body – první ťuknutí se jen zeptá */
@@ -483,6 +509,7 @@
               {ratingDelta >= 0 ? '+' : ''}{ratingDelta}</span
             >{/if}</span
         >
+        {#if unrated}<span class="chip muted small">{unrated}</span>{/if}
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
       {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}{noRecord ? ' · dnes už vyřešena, opakování se nepočítá' : ''}</p>{/if}
