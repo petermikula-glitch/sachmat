@@ -4,12 +4,12 @@
   import { settings, saveSettings, stats, go } from '../lib/store.svelte';
   import { setRatedStart } from '../lib/ratedLog.svelte';
   import { modal } from '../lib/modal';
-  import { ONBOARD_LEVELS, onboardRatings } from '../lib/onboarding';
+  import { ONBOARD_ALL, onboardRatings } from '../lib/onboarding';
   import LoginPanel from './account/LoginPanel.svelte';
   import Illustration from './Illustration.svelte';
   import type { IllustrationName } from '../content/illustrations';
 
-  const LEVELS = ONBOARD_LEVELS;
+  const LEVELS = ONBOARD_ALL;
 
   /** první kroky mají ilustraci (je v offline mezipaměti), další jen ikonu */
   const STEPS: { icon: IconName; ilu?: { name: IllustrationName; alt: string }; title: string; text: string }[] = [
@@ -55,6 +55,11 @@
     saveSettings();
   }
 
+  function startFirstSteps() {
+    finish();
+    go('/prvni-kroky');
+  }
+
   function startPlaying() {
     finish();
     go('/hra');
@@ -82,7 +87,12 @@
         {/each}
       </div>
       <div class="row">
-        <button class="primary" onclick={() => (step = 1)}>Pokračovat</button>
+        {#if level !== null && LEVELS[level].novice}
+          <!-- úplný začátečník: žádná prohlídka aplikace, rovnou první kroky s figurami -->
+          <button class="primary" onclick={startFirstSteps}>Naučit se tahy figur</button>
+        {:else}
+          <button class="primary" onclick={() => (step = 1)}>Pokračovat</button>
+        {/if}
         <button class="link" onclick={finish}>Přeskočit</button>
       </div>
       <p class="account-link"><button class="link" onclick={() => (loggingIn = true)}>Už mám účet – přihlásit se</button></p>

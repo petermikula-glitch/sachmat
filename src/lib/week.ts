@@ -71,12 +71,15 @@ export function weekStats(history: WeekGame[], days: Record<string, Day>, from: 
     puzzles += v.puzzles ?? 0;
   }
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-  const b = avg(games.map((g) => g.blunders));
-  const a = avg(games.map((g) => g.accuracy));
+  // hrubé chyby a přesnost jen z partií bez pomoci: v partii s trenérem Strážce chyby zastaví, takže by cíl
+  // „nejvýš X hrubých chyb na partii“ šel nejsnáz splnit hraním s trenérem
+  const real = games.filter((g) => g.mode === 'real' || g.source === 'online' || g.source === 'import');
+  const b = avg(real.map((g) => g.blunders));
+  const a = avg(real.map((g) => g.accuracy));
   return {
     days: active,
     games: games.length,
-    real: games.filter((g) => g.mode === 'real' || g.source === 'online' || g.source === 'import').length,
+    real: real.length,
     blunders: b === null ? null : Math.round(b * 10) / 10,
     accuracy: a === null ? null : Math.round(a),
     puzzles,

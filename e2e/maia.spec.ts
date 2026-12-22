@@ -1,7 +1,7 @@
 // Zkušební soupeř Maia (neuronová síť v prohlížeči): partie proti Maie a náhradní soupeř, když se model nenačte.
 import { Chess } from 'chess.js';
 import type { Page } from '@playwright/test';
-import { test, expect, seed, open, text, game, boardReady, clickMove, waitForMoves } from './helpers';
+import { test, expect, seed, open, text, game, boardReady, clickMove, waitForMoves, editOptions } from './helpers';
 
 const SETTINGS = { onboarded: true, coachPopup: false, color: 'w' };
 
@@ -50,6 +50,7 @@ function replay(startFen: string, moves: string[]): string[] {
 async function startAgainstMaia(page: Page, status: RegExp) {
   await open(page, 'hra');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();
+  await editOptions(page);
   await page.locator('label', { hasText: 'Tréninková' }).click();
   await page.locator('label', { hasText: 'Bez hodin' }).click();
   // dokud si hráč Maiu nevybere, nenačte se ani její kód, natož model
@@ -79,6 +80,7 @@ test('partie proti Maie: tři odpovědi jsou legální a zahrála je síť; po o
   });
   await seed(page, { 'sachmat.settings': SETTINGS });
   await open(page, 'hra');
+  await editOptions(page);
   await expect(page.locator('label', { hasText: 'Maia (zkušební)' })).toBeVisible();
   expect(modelRequests).toEqual([]);
   await startAgainstMaia(page, /Připraveno/);

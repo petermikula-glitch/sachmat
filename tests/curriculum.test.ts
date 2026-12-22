@@ -45,3 +45,20 @@ describe('kurz', () => {
     });
   }
 });
+
+import { LESSONS as ALL_LESSONS } from '../src/content/curriculum';
+import { PLAN_PUZZLES as ALL_PLANS } from '../src/content/plans';
+describe('testy strategických lekcí zkoušejí, co lekce učí', () => {
+  it('lekce o struktuře a o plánu se testují strategickými úlohami na svá témata, a je jich dost na víc pokusů', () => {
+    const planned = ALL_LESSONS.filter((l) => l.test.kind === 'plans');
+    expect(planned.map((l) => l.title)).toEqual(['Pěšcová struktura a slabá pole', 'Plán ve střední hře']);
+    for (const l of planned) {
+      if (l.test.kind !== 'plans') continue;
+      const pool = ALL_PLANS.filter((p) => p.theme && (l.test as { themes: string[] }).themes.includes(p.theme));
+      expect(pool.length, l.title).toBeGreaterThanOrEqual(l.test.count * 2);
+      expect(l.test.pass).toBeLessThanOrEqual(l.test.count);
+    }
+    // lekce o hodnocení pozice se dál testuje hodnocením pozic – to je přesně to, co učí
+    expect(ALL_LESSONS.filter((l) => l.test.kind === 'eval')).toHaveLength(1);
+  });
+});

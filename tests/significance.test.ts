@@ -46,8 +46,13 @@ describe('je ta změna skutečná?', () => {
     expect(ratingChange(40, 200, 20)).toBe(0);
     expect(skillChange(5)).toBe(0);
     expect(skillChange(-9)).toBe(-1);
-    expect(testImproved(1150, 1180)).toBe(false);
-    expect(testImproved(1150, 1250)).toBe(true);
+    expect(testImproved({ rating: 1150 }, { rating: 1180 })).toBe(false);
+    expect(testImproved({ rating: 1150 }, { rating: 1250 })).toBe(true);
+    // přizpůsobivé testy: dolní mez nového rozsahu musí být nad minulým odhadem
+    expect(testImproved({ rating: 1150, se: 90 }, { rating: 1320, se: 90, lo: 1170 })).toBe(true);
+    expect(testImproved({ rating: 1150, se: 90 }, { rating: 1250, se: 90, lo: 1100 })).toBe(false);
+    // starší test (hrubé skóre) se s přizpůsobivým nesrovnává
+    expect(testImproved({ rating: 1000 }, { rating: 1500, se: 90, lo: 1350 })).toBe(false);
   });
 
   it('slabé téma: úspěšnost prokazatelně nižší než ve zbytku', () => {

@@ -34,6 +34,8 @@ export interface RatedPuzzle {
   r: number;
   /** vyřešena? */
   w: 0 | 1;
+  /** témata úlohy (od 0.33) – pro výkon v tématech proti průměru (lib/themePerf) */
+  t?: string[];
 }
 
 /**

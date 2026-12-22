@@ -2,18 +2,23 @@
 import { test, expect, seed, open, boardReady, clickMove, apiCall, START_FEN } from './helpers';
 
 test.describe('bez serveru', () => {
-  test('Trénink: čtyři skupiny s doporučeným cvičením, zbytek pod „Další“; úvod má nejvýš jedno upozornění', async ({ page }) => {
+  test('Trénink: čtyři skupiny, jedno doporučené cvičení, zbytek pod „Další“; úvod má nejvýš jedno upozornění', async ({ page }) => {
     await seed(page);
     await open(page, 'trenink');
     await expect(page.locator('h2.sec')).toHaveText([/^Pozornost/, /^Taktika a propočet/, /^Strategie/, /^Zahájení a koncovky/, 'Partie a rozbor']);
-    await expect(page.locator('.rec-chip')).toHaveCount(4);
+    // jedno doporučení na celou obrazovku (dřív svítilo ve všech čtyřech skupinách); ostatní skupiny mají jen důvod
+    await expect(page.locator('.rec-chip')).toHaveCount(1);
+    await expect(page.getByTestId('group-why')).toHaveCount(3);
+    // profil a pokrok jsou pod záložkou Já, ne mezi odkazy Tréninku
+    await expect(page.locator('nav.links a[href="#/profil"]')).toHaveCount(0);
     // sbalená cvičení jsou dostupná po rozbalení
     const hidden = page.locator('a.tile[href="#/trenink/zmena"]');
     await expect(hidden).toBeHidden();
     await page.locator('details.rest > summary').first().click();
     await expect(hidden).toBeVisible();
-    await expect(page.locator('.links a')).toHaveCount(7);
-    await page.locator('a.today').click();
+    await expect(page.locator('.links a')).toHaveCount(5);
+    // první karta je krok dnešního plánu, druhá odkaz na cestu
+    await page.locator('a.today').first().click();
     await expect(page.locator('main h1, main h2').first()).toBeVisible();
 
     await open(page);

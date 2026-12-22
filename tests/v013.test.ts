@@ -14,20 +14,21 @@ describe('týdenní shrnutí', () => {
   const g = (date: string, blunders: number, extra: Partial<WeekGame> = {}): WeekGame => ({ date, blunders, accuracy: 70, source: 'hra', ...extra });
   const history = [g('2026-12-08', 3), g('2026-12-10', 2, { mode: 'real' }), g('2026-12-15', 1, { source: 'online' }), g('2026-12-16', 2), g('2026-12-16', 0, { source: 'import' })];
   const days = { '2026-12-08': { puzzles: 5 }, '2026-12-10': { games: 1 }, '2026-12-13': {}, '2026-12-15': { puzzles: 8, games: 1 }, '2026-12-16': { games: 1 }, '2026-12-17': { reading: 1 } };
-  it('počítá dny, partie, partie bez pomoci a hrubé chyby; importy se do týdne nepočítají', () => {
+  it('počítá dny, partie a partie bez pomoci; hrubé chyby jen z partií bez pomoci; importy bez dne partie se nepočítají', () => {
     const cur = weekStats(history, days, '2026-12-14', '2026-12-20');
-    expect(cur).toEqual({ days: 3, games: 2, real: 1, blunders: 1.5, accuracy: 70, puzzles: 8 });
+    // dvě partie, z toho jedna bez pomoci (online, 1 hrubá chyba); partie s trenérem (2 chyby) se do chyb nepočítá
+    expect(cur).toEqual({ days: 3, games: 2, real: 1, blunders: 1, accuracy: 70, puzzles: 8 });
     const prev = weekStats(history, days, '2026-12-07', '2026-12-13');
-    expect(prev).toMatchObject({ days: 2, games: 2, real: 1, blunders: 2.5 });
+    expect(prev).toMatchObject({ days: 2, games: 2, real: 1, blunders: 2 });
   });
   it('cíl je o kousek nad minulým týdnem a plnění se počítá správně', () => {
     const prev = weekStats(history, days, '2026-12-07', '2026-12-13');
     const goal = suggestGoal('2026-12-14', prev);
-    expect(goal).toEqual({ week: '2026-12-14', days: 3, real: 2, blunders: 2.2 });
+    expect(goal).toEqual({ week: '2026-12-14', days: 3, real: 2, blunders: 1.7 });
     const lines = goalLines(goal, weekStats(history, days, '2026-12-14', '2026-12-20'));
     expect(lines.map((l) => l.done)).toEqual([true, false, true]);
     expect(lines[1].text).toBe('1 z 2');
-    expect(lines[2].label).toBe('Nejvýš 2,2 hrubé chyby na partii');
+    expect(lines[2].label).toBe('Nejvýš 1,7 hrubé chyby na partii');
   });
   it('bez partií minulý týden nemá cíl na hrubé chyby a věta to řekne lidsky', () => {
     const empty = weekStats([], {}, '2026-12-07', '2026-12-13');
@@ -35,7 +36,7 @@ describe('týdenní shrnutí', () => {
     expect(weekSentence(empty, empty)).toMatch(/ještě netrénoval/);
     const cur = weekStats(history, days, '2026-12-14', '2026-12-20');
     const prev = weekStats(history, days, '2026-12-07', '2026-12-13');
-    expect(weekSentence(cur, prev)).toMatch(/méně hrubých chyb \(2,5 → 1,5 na partii\).*víc dní tréninku \(2 → 3\)/);
+    expect(weekSentence(cur, prev)).toMatch(/méně hrubých chyb \(2,0 → 1,0 na partii\).*víc dní tréninku \(2 → 3\)/);
   });
 });
 

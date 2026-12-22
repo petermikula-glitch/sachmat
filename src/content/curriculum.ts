@@ -1,3 +1,4 @@
+import type { PlanTheme } from './plans';
 // Učební osnova (kurz) – původní texty psané pro tuto aplikaci. Kurz má 3 úrovně po 8 lekcích
 // po vzoru postupných učebnic (krok za krokem): výklad, ukázka, procvičení a test, který odemkne další lekci.
 // Ukázkové pozice jsou původní a každou jsme prověřili Stockfishem (hloubka 18): u taktických lekcí
@@ -23,7 +24,9 @@ export interface Lesson {
     | { kind: 'drill'; href: string; label: string; note: string };
   test:
     | { kind: 'puzzles'; themes: string[]; count: number; pass: number }
-    | { kind: 'eval'; count: number; pass: number };
+    | { kind: 'eval'; count: number; pass: number }
+    /** strategické úlohy „Vyber nejlepší plán“ na témata lekce (content/plans) */
+    | { kind: 'plans'; themes: PlanTheme[]; count: number; pass: number };
   rating: [number, number];
 }
 
@@ -484,7 +487,7 @@ export const LESSONS: Lesson[] = [
       label: 'Typické pozice',
       note: 'Projdi typické struktury a jejich plány – izolovaný pěšec, díra na d5, minoritní útok.',
     },
-    test: { kind: 'eval', count: 6, pass: 4 },
+    test: { kind: 'plans', themes: ['sloupce', 'pesci', 'figury'], count: 6, pass: 4 },
     rating: [1500, 1900],
   },
   {
@@ -537,7 +540,7 @@ export const LESSONS: Lesson[] = [
       label: 'Vyber plán',
       note: 'Ze tří plánů vyber ten nejlepší a přečti si, proč ostatní nefungují.',
     },
-    test: { kind: 'eval', count: 6, pass: 4 },
+    test: { kind: 'plans', themes: ['prulomy', 'kridlo', 'profylaxe', 'vymeny'], count: 6, pass: 4 },
     rating: [1500, 1950],
   },
   {

@@ -71,7 +71,8 @@ describe('týdenní čísla', () => {
 
   it('vlastní partie a partie z Lichess se počítají do týdne, kdy se hrály, jako partie bez pomoci', () => {
     const history = [g('2026-12-15', 2), imp('2026-12-16', 0, 90), imp('2026-12-09', 4)];
-    expect(weekStats(history, {}, ...WEEK)).toMatchObject({ games: 2, real: 1, blunders: 1, accuracy: 80 });
+    // hrubé chyby a přesnost jen z partie bez pomoci (ta z Lichess); partie s trenérem se do nich nepočítá
+    expect(weekStats(history, {}, ...WEEK)).toMatchObject({ games: 2, real: 1, blunders: 0, accuracy: 90 });
     expect(weekStats(history, {}, ...PREV)).toMatchObject({ games: 1, real: 1, blunders: 4 });
   });
   it('hromadný import starých partií aktuální ani minulý týden nezmění', () => {
@@ -86,7 +87,7 @@ describe('týdenní čísla', () => {
   });
   it('import ze starší verze (den rozboru místo dne partie) se dál nepočítá', () => {
     const history = [g('2026-12-15', 2), g('2026-12-16', 0, { source: 'import' })];
-    expect(weekStats(history, {}, ...WEEK)).toMatchObject({ games: 1, real: 0, blunders: 2 });
+    expect(weekStats(history, {}, ...WEEK)).toMatchObject({ games: 1, real: 0, blunders: null });
     expect(gamesPlayed(history, ...WEEK)).toHaveLength(1);
   });
   it('podklady týdenní zprávy počítají výsledky ze stejných partií jako čísla týdne', () => {

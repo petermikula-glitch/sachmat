@@ -13,7 +13,7 @@
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
   import { course } from '../lib/course.svelte';
-  import { fastShare, FAST_MS } from '../lib/tempo';
+  import { fastShare, hasteRisk, hasteRiskText, FAST_MS, HASTE_MIN_ERRORS } from '../lib/tempo';
   import { critSummary, critSummaryText } from '../lib/critical';
   import { precheckSummary } from '../lib/precheck';
   import { tiltSummary } from '../lib/tilt';
@@ -21,7 +21,9 @@
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { skillChange } from '../lib/significance';
-  import { estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { themePerformance, themePerfText, provenWeak, THEME_MIN } from '../lib/themePerf';
+  import { rated } from '../lib/ratedLog.svelte';
+  import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -37,13 +39,17 @@
   const cmp = $derived(modeCompare(history));
   /** podíl chyb zahraných ve spěchu (z partií se změřeným časem na tah, nejvýš 20 posledních) */
   const haste = $derived(fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
+  /** dělá hráč víc chyb, když hraje rychle? (rychlé tahy proti pomalým, posledních 30 partií se změřeným časem) */
+  const risk = $derived(hasteRisk(history.filter((h) => typeof h.timedMoves === 'number').slice(-30)));
   const old = $derived(snapshotBefore(profileLog, today()));
   // změna odhadu jen proti záznamu, který už stál na skutečných datech
   const ratingDelta = $derived(old && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
 
-  const known = $derived(skills.filter((s) => s.score !== null));
-  const best = $derived(known.length >= 2 ? [...known].sort((a, b) => b.score! - a.score!)[0] : null);
-  const worst = $derived(known.length >= 2 ? [...known].sort((a, b) => a.score! - b.score!)[0] : null);
+  /** témata úloh proti průměru hráče – jen ta, kde je rozdíl prokazatelný */
+  const themes = $derived(themePerformance(rated.log.puzzles, stats.puzzleRating));
+  const proven = $derived(themes.filter((t) => t.verdict !== 0));
+  /** na čem pracovat: jen z měřených výkonů bez pomoci (lib/level recommendFocus) */
+  const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating)));
 
   // vývoj odhadu síly po týdnech
   const logKeys = $derived(Object.keys(profileLog).sort().slice(-16));
@@ -69,7 +75,6 @@
   const synced = syncEnabled();
 </script>
 
-<a class="back" href="#/trenink">← Trénink</a>
 <section class="profile">
   <header class="card head">
     <span class="avatar" aria-hidden="true">{(name.trim()[0] ?? '♞').toUpperCase()}</span>
@@ -175,11 +180,12 @@
         <KindIcon kind="spech" size={32} />
         <span>
           <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
-          {haste.pct >= 50
-            ? 'Většina chyb je ze spěchu: pomůže kontrola šachů, braní a hrozeb před každým tahem.'
-            : haste.pct >= 25
-              ? 'Část chyb je ze spěchu, část z propočtu.'
-              : 'Spěch tvůj problém není – chyby vznikají i po rozmyslu, pomůže trénink propočtu.'}
+          {#if risk}
+            <span data-testid="haste-risk">{hasteRiskText(risk)}</span>
+          {:else}
+            Kolik chyb spěch opravdu přidává, řeknu, až budu mít aspoň {HASTE_MIN_ERRORS} chyb z partií se změřeným časem – samotný podíl klame (v rychlé
+            partii je do {FAST_MS / 1000} vteřin většina tahů).
+          {/if}
         </span>
       </p>
     {/if}
@@ -232,8 +238,31 @@
 
   <div class="card">
     <h2>Dovednosti</h2>
-    {#if best && worst && best.id !== worst.id && skillChange(best.score! - worst.score!) !== 0}
-      <p>Nejsilnější: <strong>{best.label.toLowerCase()}</strong>. Nejvíc ti teď pomůže trénovat: <strong>{worst.label.toLowerCase()}</strong>.</p>
+    {#if focus}
+      <p data-testid="focus"><strong>Na čem teď pracovat.</strong> {focus.text} <a href={focus.href}>Trénovat →</a></p>
+    {:else}
+      <p class="muted small" data-testid="focus">Žádná dovednost teď není prokazatelně slabší než ostatní – trénuj podle denního plánu. Čísla 0–100 níž jsou orientační a mezi sebou se nedají srovnávat.</p>
+    {/if}
+    {#if themes.length}
+      <div class="themes" data-testid="theme-perf">
+        <h3>Témata úloh proti tvému průměru</h3>
+        {#if proven.length}
+          <ul class="tp">
+            {#each proven as t (t.id)}
+              <li class:weak={t.verdict === -1}>
+                <a href="#/ulohy?filtr={t.id}">{t.label}</a>
+                <span class="muted small">{themePerfText(t)} · {t.n} úloh</span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="small">Žádné téma se od tvého průměru prokazatelně neliší.</p>
+        {/if}
+        <p class="muted small">
+          Z hodnocených úloh (naslepo, napoprvé): výsledek proti tomu, co se čeká podle obtížnosti úlohy. Ukazuju jen rozdíl větší než běžné
+          kolísání; na téma je potřeba aspoň {THEME_MIN} úloh.
+        </p>
+      </div>
     {/if}
     <ul class="skills">
       {#each skills as s}
@@ -464,6 +493,25 @@
     display: flex;
     justify-content: space-between;
     gap: 0.75rem;
+  }
+  .themes {
+    margin: 0.6rem 0 0.8rem;
+  }
+  .tp {
+    list-style: none;
+    padding: 0;
+    margin: 0.3rem 0;
+    display: grid;
+    gap: 0.3rem;
+  }
+  .tp li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.2rem 0.75rem;
+  }
+  .tp li.weak a {
+    font-weight: 700;
   }
   .conflict {
     border-left: 3px solid var(--accent);

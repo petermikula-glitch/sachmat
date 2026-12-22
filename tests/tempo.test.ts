@@ -92,3 +92,32 @@ describe('„Zpomal“ během partie', () => {
     expect(hastyNudge('mistake', undefined, 12, 0)).toBeNull();
   });
 });
+
+import { hasteRisk, hasteRiskText, tempoStats as ts2 } from '../src/lib/tempo';
+
+describe('dělá hráč víc chyb, když hraje rychle?', () => {
+  const rec = (fastMoves: number, timedMoves: number, fastErr: number, timedErr: number) => ({ fastMoves, timedMoves, fastErr, timedErr });
+  it('porovnává chybovost rychlých a pomalých tahů, ne podíl uspěchaných chyb', () => {
+    // 200 rychlých tahů s 24 chybami (12 %) proti 200 pomalým s 8 (4 %): spěch chyby přidává
+    const yes = hasteRisk([rec(100, 200, 12, 16), rec(100, 200, 12, 16)])!;
+    expect(yes).toMatchObject({ verdict: 1, fastMoves: 200, slowMoves: 200, errors: 32 });
+    expect(yes.ratio).toBeCloseTo(3, 5);
+    expect(hasteRiskText(yes)).toContain('chyba v 12 % případů, pomalé: 4 %');
+    expect(hasteRiskText(yes)).toContain('zdvojnásobuje');
+    // rychlá partie: 75 % chyb je „uspěchaných“, ale rychlých je i 75 % tahů – spěch nic nepřidává
+    const blitz = hasteRisk([rec(300, 400, 15, 20)])!;
+    expect(blitz.verdict).toBe(0);
+    expect(hasteRiskText(blitz)).toContain('prokázaný není');
+    // chyby po dlouhém přemýšlení
+    expect(hasteRisk([rec(200, 400, 4, 24)])!.verdict).toBe(-1);
+  });
+  it('málo chyb nebo starší záznamy bez počtu rychlých tahů: nic netvrdí', () => {
+    expect(hasteRisk([rec(100, 200, 5, 8)])).toBeNull();
+    expect(hasteRisk([{ fastErr: 20, timedErr: 30 }])).toBeNull();
+  });
+  it('statistika partie počítá i rychlé tahy bez chyby', () => {
+    const reviews = Array.from({ length: 12 }, (_, i) => (i % 2 === 0 ? { cls: i === 4 ? 'blunder' : 'good' } : null));
+    const times = Array.from({ length: 12 }, (_, i) => (i % 2 === 0 ? (i < 6 ? 2000 : 20000) : null));
+    expect(ts2(reviews, times)).toMatchObject({ timed: 6, fast: 3, errors: 1, fastErrors: 1 });
+  });
+});

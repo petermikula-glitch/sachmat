@@ -227,6 +227,9 @@ export interface GameRecord {
   /** chyby a hrubé chyby se změřeným časem na tah a kolik z nich bylo zahraných ve spěchu */
   timedErr?: number;
   fastErr?: number;
+  /** vlastní tahy se změřeným časem a z nich zahrané do 5 s (od 0.32) – základ pro porovnání rychlých a pomalých tahů */
+  timedMoves?: number;
+  fastMoves?: number;
   /** průměrný čas na tah (ms) */
   avgMs?: number;
   /** Moje zásady platné během partie a které z nich partie porušila */
@@ -266,7 +269,7 @@ export function addGameRecord(
     ...(active ? { rules: active, rulesBroken: brokenRules(active, reviews, times) } : {}),
     date: today(),
     at: Date.now(),
-    ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs } : {}),
+    ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs, timedMoves: tempo.timed, fastMoves: tempo.fast } : {}),
     ...critRecord(critStats(reviews, times)),
     accuracy: Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length),
     blunders: mine.filter((r) => r.cls === 'blunder').length,

@@ -87,6 +87,14 @@ export function clearlyWorse(group: { ok: number; n: number }, rest: { ok: numbe
  * (etapa 2, část 6) bude vracet vlastní nejistotu.
  */
 export const TEST_MIN_GAIN = 100;
-export function testImproved(before: number, now: number): boolean {
-  return now - before >= TEST_MIN_GAIN;
+/**
+ * Dva přizpůsobivé testy (mají vlastní nejistotu): zlepšení, když dolní mez nového rozsahu leží nad minulým
+ * odhadem. Starší test s novým se nesrovnává (jiná stupnice); dva starší podle prahu výše.
+ */
+export function testImproved(before: { rating: number; se?: number }, now: { rating: number; se?: number; lo?: number }): boolean {
+  const a = before.se !== undefined;
+  const b = now.se !== undefined;
+  if (a !== b) return false;
+  if (b && now.lo !== undefined) return now.lo > before.rating;
+  return now.rating - before.rating >= TEST_MIN_GAIN;
 }

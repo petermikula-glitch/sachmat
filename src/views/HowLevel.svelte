@@ -1,7 +1,7 @@
 <script lang="ts">
   // „Jak se to počítá“: z čeho je odhad síly, proč je to rozsah a co se do něj nepočítá.
   import { levelInput } from '../lib/profileData.svelte';
-  import { estimateRating, PUZZLE_OFFSET, PUZZLE_OFFSET_SD, BOT_SCALE_SD, TEST_SD } from '../lib/level';
+  import { estimateRating, PUZZLE_OFFSET, PUZZLE_OFFSET_SD, BOT_SCALE_SD } from '../lib/level';
   import { stats } from '../lib/store.svelte';
 
   const input = $derived(levelInput());
@@ -54,8 +54,9 @@
       </dd>
       <dt>Vstupní a kontrolní test</dt>
       <dd>
-        {#if test}Poslední test: kolem {r10(test.mid)} ± {r10(1.64 * TEST_SD)}.{:else}Zatím žádný. <a href="#/kurz/test">Udělat test</a>.{/if}
-        Test je krátký, takže je hrubý – hodí se hlavně na začátku, než je dost partií a úloh.
+        {#if test}Poslední test: síla kolem {r10(test.mid)} ± {r10(1.64 * test.sd)}.{:else}Zatím žádný. <a href="#/kurz/test">Udělat test</a>.{/if}
+        Test se ti přizpůsobuje (po vyřešené úloze těžší, po chybě lehčí) a měří na stupnici ratingu úloh, takže se převádí stejně jako úlohy. Má
+        nejvýš 18 úloh, proto je hrubší než stovky úloh z tréninku – hodí se hlavně na začátku.
       </dd>
     </dl>
   </div>

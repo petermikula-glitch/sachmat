@@ -35,7 +35,8 @@ export function fixProfileLog(diagnosisRating: number | undefined): void {
 }
 
 export function migrateGameRating(): void {
-  fixProfileLog(course.diagnosis?.rating);
+  // starší záznamy se přepočítávají jen se starším testem (hrubé skóre); přizpůsobivý test je na jiné stupnici
+  fixProfileLog(course.diagnosis?.se === undefined ? course.diagnosis?.rating : undefined);
   // výchozí statistiky už značku mají – rozhoduje, co je opravdu uložené
   if (!needsFix()) return;
   // výchozí bod: odhad z úloh a vstupního testu (bez partií); bez dat zůstane dosavadní hodnota
@@ -45,6 +46,7 @@ export function migrateGameRating(): void {
     gameRating: stats.gameRating,
     ratedGames: 0,
     diagnosisRating: course.diagnosis?.rating,
+    diagnosisSe: course.diagnosis?.se,
   });
   const start = est.confidence > 0 ? est.rating : stats.gameRating;
   const r = recomputeGameRating(archive, start);

@@ -1,6 +1,6 @@
 // Verze 0.14: čas na tah, rada k přestávce, uspěchané chyby v profilu, kontrolní test,
 // týdenní zpráva trenéra (AI nahrazená pevnou odpovědí) a hlášení problému.
-import { test, expect, seed, open, boardReady, game, playAndWaitReply } from './helpers';
+import { test, expect, seed, open, boardReady, game, playAndWaitReply, editOptions } from './helpers';
 
 const now = Date.now();
 const day = (n: number) => {
@@ -72,6 +72,7 @@ test('po dvou prohrách poradí přestávku; partie ukládá čas nad každým t
   await open(page, 'hra');
   await expect(page.locator('.tired')).toContainText('Dvě prohry za sebou');
   await page.locator('label.mode', { hasText: 'Naostro' }).click();
+  await editOptions(page);
   await page.locator('label', { hasText: 'Tréninková' }).click();
   await page.locator('.seg label', { hasText: 'Bílé' }).click();
   await page.getByRole('button', { name: 'Začít' }).click();

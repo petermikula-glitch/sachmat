@@ -42,7 +42,7 @@ async function testItems(page: Page): Promise<string[]> {
   return (r?.diagnostic?.items ?? []).map((it: any) => (it.kind === 'puzzle' ? it.puzzle.id : `e${it.index}`));
 }
 
-test('vstupní test: po chybě jde hráč rovnou dál; po odchodu nabídne pokračování se stejnou sadou', async ({ page }) => {
+test('vstupní test: po chybě jde hráč rovnou dál k lehčí úloze; po odchodu nabídne pokračování se stejnými úlohami', async ({ page }) => {
   test.slow();
   await seed(page);
   await open(page, 'kurz/test');
@@ -55,7 +55,7 @@ test('vstupní test: po chybě jde hráč rovnou dál; po odchodu nabídne pokra
   const go = side.locator('button.primary', { hasText: 'Pokračovat' });
 
   // 1. úloha: „Nevím“ – počítá se jako nevyřešená a jde se hned dál, bez přehrávání řešení
-  await expect(side).toContainText(/Vstupní test · 1 \/ \d+/);
+  await expect(side).toContainText(/Vstupní test · úloha 1 \(nejvýš 18\)/);
   await boardReady(page);
   await expect(skip).toBeEnabled({ timeout: 10_000 });
   await skip.click();
@@ -65,7 +65,7 @@ test('vstupní test: po chybě jde hráč rovnou dál; po odchodu nabídne pokra
   await go.click();
 
   // 2. úloha: špatný tah – jeden pokus je pryč, šachovnice se zamkne a nabídne se pokračování
-  await expect(side).toContainText(/Vstupní test · 2 \/ \d+/);
+  await expect(side).toContainText(/Vstupní test · úloha 2 \(nejvýš 18\)/);
   await boardReady(page);
   await expect(skip).toBeEnabled({ timeout: 10_000 });
   const second = (await ls(page, 'sachmat.resume')).diagnostic.items[1].puzzle as { fen: string; pre: string; moves: string[] };
@@ -81,10 +81,14 @@ test('vstupní test: po chybě jde hráč rovnou dál; po odchodu nabídne pokra
   const next = side.locator('button.primary', { hasText: 'Další' });
   await expect(next).toBeVisible({ timeout: 30_000 });
   await next.click();
-  await expect(side).toContainText(/Vstupní test · 3 \/ \d+/);
+  await expect(side).toContainText(/Vstupní test · úloha 3 \(nejvýš 18\)/);
 
+  // test se přizpůsobuje: úlohy přibývají po jedné a po dvou nevyřešených je třetí lehčí než první
   const items = await testItems(page);
-  expect(items.length).toBeGreaterThanOrEqual(18);
+  expect(items).toHaveLength(3);
+  const ratings = (await ls(page, 'sachmat.resume')).diagnostic.items.map((it: any) => it.puzzle.rating as number);
+  expect(ratings[1]).toBeLessThan(ratings[0]);
+  expect(ratings[2]).toBeLessThan(ratings[1]);
   // co hráč viděl (dvě zodpovězené a třetí zobrazená), je zapsané v kurzu – další test to nepoužije
   const used = (await ls(page, 'sachmat.course')).diagUsed;
   expect(used.puzzles).toEqual(items.slice(0, 3));
@@ -94,20 +98,98 @@ test('vstupní test: po chybě jde hráč rovnou dál; po odchodu nabídne pokra
   await expect(page.locator('main h1').first()).toBeVisible();
   await open(page, 'kurz/test');
   await expect(page.locator('main')).toContainText('Máš rozdělaný test');
-  await expect(page.locator('main')).toContainText(/Otázka 3 z \d+/);
+  await expect(page.locator('main')).toContainText('Otázka 3 ·');
   await page.getByRole('button', { name: 'Pokračovat v testu' }).click();
-  await expect(side).toContainText(/Vstupní test · 3 \/ \d+/);
+  await expect(side).toContainText(/Vstupní test · úloha 3 \(nejvýš 18\)/);
   await boardReady(page);
   // stejná sada jako před odchodem
   expect(await testItems(page)).toEqual(items);
 
   // „Začít znovu“: nová sada nepoužije nic z toho, co už hráč viděl
   await open(page);
+  // počkat na úvodní obrazovku: dvě změny adresy hned po sobě by test nechaly otevřený
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await expect(page.locator('.side')).toHaveCount(0);
   await open(page, 'kurz/test');
   await page.getByRole('button', { name: 'Začít znovu' }).click();
-  await expect(side).toContainText(/Vstupní test · 1 \/ \d+/);
+  await expect(side).toContainText(/Vstupní test · úloha 1 \(nejvýš 18\)/);
   const again = await testItems(page);
   expect(again.filter((id) => items.slice(0, 3).includes(id))).toEqual([]);
+});
+
+test('vstupní test: výsledek je rozsah na stupnici úloh a propíše se do profilu', async ({ page }) => {
+  // rozdělaný test těsně před vyhodnocením: 18 zodpovězených úloh kolem 1500 (střídavě vyřešená a nevyřešená)
+  const results = Array.from({ length: 18 }, (_, k) => ({ area: ['pozornost', 'dvojity', 'mat', 'kombinace', 'propocet', 'koncovka'][k % 6], rating: 1450 + (k % 3) * 50, ok: k % 2 === 0 }));
+  const last = { kind: 'puzzle', area: 'koncovka', puzzle: { id: 'x1', fen: '8/8/8/8/8/5k2/8/5K1R w - - 0 1', moves: ['h1h3'], rating: 1500, tags: ['endgame'], source: 'lichess' } };
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.resume': { diagnostic: { t: Date.now(), items: [last], i: 1, results, evalOk: 0, evalN: 0, start: 1200, seed: 1, evals: [] } },
+  });
+  await open(page, 'kurz/test');
+  await page.getByRole('button', { name: 'Pokračovat v testu' }).click();
+  const main = page.locator('main');
+  // odhad kolem 1500 s rozsahem; ne jedno číslo
+  const range = main.getByTestId('test-range');
+  await expect(range).toHaveText(/^Odhad: 1[23]\d0–1[67]\d0$/);
+  await expect(main).toContainText('Na stupnici ratingu úloh');
+  const d = (await ls(page, 'sachmat.course')).diagnosis;
+  expect(d.rating).toBeGreaterThan(1400);
+  expect(d.rating).toBeLessThan(1600);
+  expect(d.se).toBeGreaterThan(50);
+  expect(d.lo).toBeLessThan(d.rating);
+  expect(d.level).toBe(2);
+  // nováček bez úloh: rating úloh se nastaví podle testu
+  expect((await ls(page, 'sachmat.stats')).puzzleRating).toBe(d.rating);
+  // profil: test je zdroj odhadu síly, převedený o 300 bodů níž (úlohy → partie)
+  await open(page, 'profil');
+  const card = page.locator('.card.level');
+  await expect(card.getByTestId('strength-range')).toBeVisible();
+  await expect(card).toContainText(`nejspíš kolem ${d.rating - 300}`);
+});
+
+test('kurz: lekce s jedním úspěšným testem čeká na potvrzení jindy a další lekce je otevřená', async ({ page }) => {
+  const day = (back: number) => {
+    const d = new Date(Date.now() - back * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const diagnosis = { date: day(3), rating: 1000, level: 1, areas: {}, eval: { ok: 0, n: 0 } };
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.course': { lessons: { 'myslenkovy-postup': { status: 'started', practice: 4, tries: 1, best: 6, firstOk: day(1) } }, diagnosis },
+  });
+  await open(page, 'kurz');
+  const main = page.locator('main');
+  // včerejší první úspěch jde dnes potvrdit
+  await expect(main.getByTestId('confirm-cta')).toContainText('Potvrď lekci');
+  await expect(main.locator('a.item[href="#/kurz/myslenkovy-postup"]')).toContainText('potvrď test (2. úspěch)');
+  // další lekce je otevřená a je na řadě; první lekce ještě splněná není
+  await expect(main.locator('a.item.current')).toHaveAttribute('href', '#/kurz/visici-figury');
+  await expect(main).toContainText('Splněno 0 /');
+});
+
+test('test strategické lekce: šest úloh „vyber plán“ na téma lekce, výsledek se zapíše', async ({ page }) => {
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    // vstupní test zařadil hráče na stupeň 3 → jeho první lekce (pěšcová struktura) je otevřená
+    'sachmat.course': { lessons: {}, diagnosis: { date: '2026-12-01', rating: 1700, level: 3, areas: {}, eval: { ok: 0, n: 0 } } },
+  });
+  await open(page, 'kurz/pescova-struktura');
+  await page.getByRole('button', { name: /Test \(6 plánů, splnit 4\)/ }).click();
+  const caption = page.getByTestId('plan-test');
+  for (let k = 1; k <= 6; k++) {
+    await expect(caption).toContainText(`Test · ${k} / 6`);
+    const opts = page.locator('.planquiz .opt');
+    await expect(opts).toHaveCount(3);
+    await opts.first().click();
+    // po odpovědi je vidět zdůvodnění a poučení
+    await expect(page.locator('.planquiz .idea')).toBeVisible();
+    await page.locator('.planquiz button.primary').click();
+  }
+  const result = page.locator('.result');
+  await expect(result).toContainText(/Správně \d z 6 \(potřeba 4\)/);
+  const st = (await ls(page, 'sachmat.course')).lessons['pescova-struktura'];
+  expect(st.tries).toBe(1);
+  expect(st.best).toBeGreaterThanOrEqual(0);
 });
 
 test('„Co se změnilo?“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {

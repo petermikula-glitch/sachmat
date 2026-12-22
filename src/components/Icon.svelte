@@ -2,6 +2,7 @@
   // Jednotná sada jednoduchých čárových ikon (24×24, tah 2 px, barva podle textu).
   export const ICONS = {
     home: 'M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5',
+    user: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7',
     knight:
       'M7 21h11M8 18h9M9 18c0-3 1-5 3-7-2 0-4 1-5 0-1-1 0-3 2-5l3-3 1 2c3 1 5 4 5 8v5M12 6.5h.01',
     users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 3.5a4 4 0 0 1 0 7.5M18 14.5c2.4.7 4 2.9 4 6.5',

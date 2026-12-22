@@ -1,4 +1,6 @@
 // AI trenér: posílá otázku a kontext (pozice + analýza Stockfishe) na /api/coach a čte streamovanou odpověď.
+import { provenWeak } from './themePerf';
+import { rated } from './ratedLog.svelte';
 import { Chess } from 'chess.js';
 import { engine } from './engine';
 import { cz, formatScore, pvToSan } from './chessutil';
@@ -21,6 +23,7 @@ export function currentProfile(): string {
     history,
     kinds: kindTotals(3),
     themeStats,
+    provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     evalMissed: evalStats.missed,
     evalTotal: evalStats.total,
     thinking,

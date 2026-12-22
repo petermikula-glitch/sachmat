@@ -16,6 +16,412 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.51',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Dohraná online partie šetří server',
+        text: 'Otevřená dohraná partie se dřív ptala serveru pořád dokola, i když sis jen četl rozbor. Teď s tím po dvou minutách přestane. Dokud čeká nabídka odvety nebo běží společný rozbor, ptá se dál.',
+        href: '#/online',
+      },
+      {
+        title: 'Po návratu se stav načte znovu',
+        text: 'Když se k dohrané partii vrátíš z jiné aplikace nebo zapneš společný rozbor, dotazování se samo obnoví.',
+      },
+      {
+        title: 'Přehled Online se obnovuje klidněji',
+        text: 'Přehled partií, přátel a turnajů se načítá jednou za 45 vteřin místo 15 a hned při návratu na stránku. Tahy v rozehrané partii chodí stejně rychle jako dřív.',
+      },
+    ],
+  },
+  {
+    version: '0.50',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První partie se třemi zásadami',
+        text: 'Na konci Prvních kroků je karta „První partie“: pěšcem do středu, vyveď jezdce a střelce, udělej rošádu. Tlačítko spustí partii s trenérem proti nejslabšímu soupeři, se Strážcem i u obyčejných chyb.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'První kroky jsou stupeň 0 na Cestě',
+        text: 'Cesta má teď pět stupňů. Úplný začátečník začíná stupněm 0 a pokračuje po okruzích; kdo hrát umí, má ho přeskočený.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Začátečníkův plán začíná Prvními kroky',
+        text: 'Kdo si při prvním spuštění zvolil „Šachy teprve poznávám“, má jako první krok dnešního tréninku další okruh Prvních kroků, dokud je nedokončí.',
+      },
+    ],
+  },
+  {
+    version: '0.49',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky: názvy polí',
+        text: 'Čtvrtá část Prvních kroků. Ťukneš na pole podle jména – nejdřív s popisky na okraji šachovnice, potom bez nich.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Zápis tahů',
+        text: 'Pět otázek na to, jak se tah zapíše: K D V S J, braní „x“, šach „+“, rošáda O-O. Tah vidíš na šachovnici šipkou a vybíráš ze tří zápisů.',
+      },
+      {
+        title: 'Remízy',
+        text: 'Pat, trojí opakování a nedostatek materiálu: kdy partie skončí bez vítěze a proč král se střelcem mat nedají, ale král s věží ano.',
+      },
+    ],
+  },
+  {
+    version: '0.48',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky: rošáda',
+        text: 'Třetí část Prvních kroků. Zahraješ malou i velkou rošádu a na třech pozicích si ověříš, kdy se smí: ne ze šachu, ne přes napadené pole – ale napadená věž nevadí.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Braní mimochodem a proměna',
+        text: 'Dva zvláštní tahy pěšce si zahraješ na šachovnici: sebereš pěšce, který kolem tebe poskočil, a dovedeš pěšce na poslední řadu, kde si vybereš dámu.',
+      },
+      {
+        title: 'Hodnota figur',
+        text: 'Pěšec 1, jezdec 3, střelec 3, věž 5, dáma 9. Čtyři otázky, z toho dvě na pozici: vyplatí se tahle výměna?',
+      },
+    ],
+  },
+  {
+    version: '0.47',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky: šach, mat a pat',
+        text: 'Druhá část Prvních kroků. Čtyři krátké okruhy: poznat šach, tři způsoby, jak z něj (uhnout, zakrýt, sebrat), rozlišit mat a pat a dát mat jedním tahem.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Odpovídáš tlačítkem nebo tahem',
+        text: 'Na otázky „je to šach?“ a „mat, nebo pat?“ odpovíš tlačítkem, ze šachu a k matu táhneš na šachovnici. Po odpovědi je vždy jedna věta proč.',
+      },
+      {
+        title: 'Rada místo trestu',
+        text: 'Když odpovíš špatně, úloha poradí, na co se dívat, a můžeš to zkusit znovu. Zahraješ-li ze šachu jinou správnou cestou, než se chtělo, řekne ti, že i to platí.',
+      },
+    ],
+  },
+  {
+    version: '0.46',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'První kroky pro úplné začátečníky',
+        text: 'Nová část pro ty, kdo šachy teprve poznávají. Na šachovnici je jedna figura a jednoduchý úkol: dojdi na hvězdu, seber soupeřovu figuru. Postupně věž, střelec, dáma, jezdec, král a pěšec.',
+        href: '#/prvni-kroky',
+      },
+      {
+        title: 'Učíš se hrou, ne čtením',
+        text: 'U první úlohy každé figury vidíš, kam může. Když ťukneš jinam, úloha ti to řekne a ukáže povolená pole. Za nejkratší řešení jsou tři hvězdičky.',
+      },
+      {
+        title: 'Nová volba při prvním spuštění',
+        text: 'Úvodní průvodce má první volbu „Šachy teprve poznávám“. Vede rovnou na První kroky a nastaví nejslabšího soupeře a nejlehčí úlohy.',
+      },
+    ],
+  },
+  {
+    version: '0.45',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Jedna fronta opakování',
+        text: 'V Tréninku je nová karta „Opakování na dnes“. Sečte všechno, co je dnes na řadě: pozice z tvých chyb, lekce kurzu k zopakování nebo potvrzení, varianty zahájení a zkažené úlohy.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Nemusíš obcházet pět obrazovek',
+        text: 'Každý řádek vede rovnou tam, kde se opakuje, a nahoře vidíš počet položek a odhad minut. Když dnes na řadě nic není, karta se neukazuje.',
+      },
+      {
+        title: 'Plánování se nemění',
+        text: 'Chyby, lekce i varianty si dál plánují opakování po svém, v prodlužujících se odstupech. Fronta je jen jeden přehled nad nimi.',
+      },
+    ],
+  },
+  {
+    version: '0.44',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Moje cesta',
+        text: 'Nová obrazovka ukazuje čtyři stupně od „Nepřehlížej“ po „Strategii a techniku“. Každý stupeň má své lekce kurzu, kapitoly knížky a koncovky z trenažéru – všechno, co už v aplikaci bylo, jen poskládané za sebou.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Co je hotové a co je na řadě',
+        text: 'U každého stupně vidíš, kolik máš splněno, a nahoře jedno tlačítko „Na řadě“. Stupeň je hotový, když máš všechny jeho lekce a aspoň čtyři pětiny položek.',
+      },
+      {
+        title: 'Stupeň podle síly',
+        text: 'Když odhad tvé síly míří na jiný stupeň, než na kterém pracuješ, cesta ti to řekne. Stupeň 0 pro úplné začátečníky a stupeň 5 pro nejsilnější se připravují.',
+      },
+    ],
+  },
+  {
+    version: '0.43',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Test lekce zkouší, co lekce učí',
+        text: 'Lekce „Pěšcová struktura a slabá pole“ a „Plán ve střední hře“ se dřív testovaly náhodnými pozicemi „kdo stojí lépe“. Teď je testují strategické úlohy na jejich témata: vybíráš nejlepší ze tří plánů.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Po odpovědi hned víš proč',
+        text: 'U každého plánu se po výběru ukáže, proč funguje nebo nefunguje, a jedna věta, co si zapamatovat.',
+      },
+      {
+        title: 'Další pokus, jiné úlohy',
+        text: 'Test bere nejdřív úlohy, které jsi ještě neřešil, a při dalším pokusu je losuje jinak.',
+      },
+    ],
+  },
+  {
+    version: '0.42',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Potvrzení lekce v dnešním tréninku',
+        text: 'Když některá lekce kurzu čeká na druhý úspěšný test, dnešní trénink ti ho zařadí jako krok „Potvrď lekci“. Nemusíš na to myslet ani chodit do kurzu.',
+        href: '#/',
+      },
+      {
+        title: 'Opakování má přednost',
+        text: 'V den, kdy je na řadě opakování už splněné lekce, potvrzení počká na další den – oba kroky naráz by byly moc.',
+      },
+      {
+        title: 'Měřená partie proti Maie',
+        text: 'Když Maia nemůže hrát (model se nestáhl) a tah za ni zahraje jiný soupeř, partie se přestane počítat do úrovně a pokračuje jako tréninková. Trenér ti to řekne.',
+      },
+    ],
+  },
+  {
+    version: '0.41',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Lekce je splněná až napodruhé',
+        text: 'Test lekce má šest až osm úloh a jeden úspěch často vyjde náhodou. Lekce kurzu je proto splněná až druhým úspěšným testem v jiný den. Lekce, které už splněné máš, splněné zůstávají.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Nečekáš na další lekci',
+        text: 'Další lekce se otevře hned po prvním úspěšném testu. Na potvrzení tě kurz upozorní jiný den kartou „Potvrď lekci“.',
+      },
+      {
+        title: 'V seznamu vidíš, co čeká na potvrzení',
+        text: 'U lekce s jedním úspěchem je napsáno „1 ze 2 úspěchů“, a od dalšího dne „potvrď test“.',
+        href: '#/kurz',
+      },
+    ],
+  },
+  {
+    version: '0.40',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Tišší trenér pro pokročilé',
+        text: 'Když aplikace odhadne tvou sílu na 1500 a víc, jednou ti sama nastaví „menší pomoc“: Strážce hlídá jen hrubé chyby a trenér se neptá na každou hrozbu. Dá ti o tom vědět na úvodní obrazovce.',
+        href: '#/',
+      },
+      {
+        title: 'Dá se to vrátit',
+        text: 'U upozornění je „Vrátit zpět“ a míru pomoci změníš kdykoli v Nastavení. Podruhé už ti ji aplikace podle síly sama nezmění – dál rozhodují jen výsledky tvých partií s trenérem.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Kurz má stupně, úroveň máš ty',
+        text: 'Slovo „úroveň“ znamenalo tři věci: tebe, soupeře a část kurzu. V kurzu se teď říká „Stupeň 1–3“.',
+        href: '#/kurz',
+      },
+    ],
+  },
+  {
+    version: '0.39',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Plán podle tvé síly',
+        text: 'Denní plán měl dřív jedny váhy pro všechny. Teď má tři šablony podle odhadu síly: základy (pod 1000), střední (1000–1500) a pokročilý (od 1500).',
+        href: '#/',
+      },
+      {
+        title: 'Začátečník bez těžkých cvičení',
+        text: 'V šabloně základy je hlavně pozornost a jednoduchá taktika. Cvičení na dlouhý propočet a strategii (Varianta naráz, Jak to skončí?, Najdi plán, Hodnocení pozice, Ubraň horší pozici) do plánu nechodí – v Tréninku jsou dostupná dál.',
+      },
+      {
+        title: 'Pokročilý víc počítá a plánuje',
+        text: 'Od 1500 má plán víc propočtu a strategie a míň rozcviček pozornosti. Dokud aplikace tvou sílu nezná, platí střední šablona jako dosud. Tvoje chyby z partií váhy dál posouvají.',
+      },
+    ],
+  },
+  {
+    version: '0.38',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Hodnocené úlohy v plánu',
+        text: 'Úlohy na téma jsou trénink bez hodnocení, takže se při tréninku podle plánu rating úloh skoro nehýbal. Dnešní trénink teď jednou za pár dní zařadí „hodnocené úlohy: mix“ – úlohy naslepo podle tvého ratingu.',
+        href: '#/',
+      },
+      {
+        title: 'Z nich se počítá úroveň',
+        text: 'Právě z hodnocených úloh se počítá rating úloh, odhad síly v profilu i to, ve kterém tématu jsi pod svým průměrem. Nápověda a přeskočení se v nich počítají jako nevyřešená.',
+      },
+      {
+        title: 'Měsíční plán má přednost',
+        text: 'Když běží měsíční plán s jedním zaměřením, mix přijde méně často – až po třech dnech bez hodnocené úlohy.',
+      },
+    ],
+  },
+  {
+    version: '0.37',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Trénink doporučuje jedno cvičení',
+        text: 'Dřív svítilo „doporučuji“ ve všech čtyřech skupinách najednou, takže nevybíralo nic. Teď ho má jen skupina, do které patří krok dnešního plánu, nebo ta, na které máš podle změřených výsledků pracovat. U ostatních skupin vidíš jen důvod, proč zrovna tohle cvičení.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Moje partie pod záložkou Hrát',
+        text: 'Archiv partií s rozborem je třetí část záložky Hrát. Odkazy na profil a pokrok z Tréninku zmizely – jsou pod záložkou Já.',
+        href: '#/partie',
+      },
+      {
+        title: 'Datel místo Woodpeckeru',
+        text: 'Cvičení „stejná sada úloh dokola“ se jmenuje česky Datel.',
+      },
+    ],
+  },
+  {
+    version: '0.36',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Nová partie na dvě ťuknutí',
+        text: 'Okno nové partie se dřív ptalo na sedm věcí najednou a tlačítko „Začít“ bylo až pod okrajem. Teď vybereš jen, jestli hraješ s trenérem, nebo naostro, a můžeš začít.',
+        href: '#/hra',
+      },
+      {
+        title: 'Shrnutí místo formuláře',
+        text: 'Pod volbou režimu je jedna věta, s čím se partie spustí: soupeř, barva, hodiny a jestli se počítá do úrovně.',
+      },
+      {
+        title: 'Upravit volby',
+        text: 'Barvu, sílu a styl soupeře, hodiny i Strážce najdeš pod „Upravit volby“. Aplikace si je pamatuje jako dřív.',
+      },
+    ],
+  },
+  {
+    version: '0.35',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Pět záložek místo šesti',
+        text: 'Dole je teď Domů, Hrát, Trénink, Knížka a Já. Při větším písmu se šestá záložka nevešla a profil s pokrokem neměly vlastní místo.',
+      },
+      {
+        title: 'Hrát: s počítačem i s kamarádem',
+        text: 'Online hra je součást záložky Hrát. Nahoře přepneš mezi partií s počítačem a hrou s kamarádem.',
+        href: '#/hra',
+      },
+      {
+        title: 'Já: přehled, podrobnosti, nastavení',
+        text: 'Profil, Můj pokrok a Nastavení jsou pohromadě pod záložkou Já. Přehled je profil s úrovní, Podrobnosti grafy a tabulka partií.',
+        href: '#/profil',
+      },
+    ],
+  },
+  {
+    version: '0.34',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Na čem teď pracovat',
+        text: 'Profil dřív radil trénovat dovednost s nejnižším číslem – jenže ta čísla se mezi sebou nedají srovnávat. Teď radí jen z toho, co je změřené bez pomoci: nejdřív hrubé chyby v partiích naostro a online, potom téma úloh, ve kterém jsi prokazatelně pod svým průměrem. Když nic takového není, neradí nic.',
+        href: '#/profil',
+      },
+      {
+        title: 'Plán a Trénink míří na změřenou slabinu',
+        text: 'Denní plán i přehled Tréninku berou slabé téma úloh ze stejného měření jako profil a u kroku napíšou, o kolik bodů pod průměrem jsi. Dokud změřené není, platí dosavadní pravidlo podle úspěšnosti.',
+      },
+      {
+        title: 'AI trenér ví o změřené slabině',
+        text: 'Do krátkého profilu, který dostává AI trenér, jde místo „nejslabšího tématu podle úspěšnosti“ téma změřené proti tvému průměru.',
+      },
+    ],
+  },
+  {
+    version: '0.33',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Témata úloh proti tvému průměru',
+        text: 'Profil nově ukazuje, ve kterých tématech úloh hraješ prokazatelně líp nebo hůř než jinde, a o kolik bodů: třeba „Vidličky: o 110 ± 70 bodů pod tvým průměrem“. Samotná úspěšnost to neřekne – úlohy dostáváš podle svého ratingu, takže každému vyjde kolem poloviny.',
+        href: '#/profil',
+      },
+      {
+        title: 'Počítá se z hodnocených úloh',
+        text: 'Měří se jen na úlohách naslepo a napoprvé, z posledních čtyř set. U každé se porovná výsledek s tím, co se podle obtížnosti čeká. Čísla se začnou plnit od této verze; na téma je potřeba aspoň 12 úloh.',
+      },
+      {
+        title: 'Mix úloh míří na změřenou slabinu',
+        text: 'Když je některé téma prokazatelně slabší, dostaneš z něj v mixu víc úloh. Dokud to změřené není, platí dosavadní výběr.',
+        href: '#/ulohy',
+      },
+    ],
+  },
+  {
+    version: '0.32',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Spěch: rychlé tahy proti pomalým',
+        text: '„75 % chyb jsi zahrál do 5 vteřin“ samo nic neříká – v rychlé partii je do 5 vteřin většina tahů. Profil teď porovná, jak často chybuješ v rychlých tazích a jak často v pomalých, a řekne, jestli spěch chyby opravdu přidává. Potřebuje k tomu aspoň 15 chyb z nových partií se změřeným časem.',
+        href: '#/profil',
+      },
+      {
+        title: 'Úspěšnost v tématech jen napoprvé',
+        text: 'Do úspěšnosti v tématech úloh se počítá jen první pokus. Opakovaná úloha a další kola Datla, kde řešení znáš, by ji zkreslovaly směrem nahoru.',
+      },
+      {
+        title: 'Týdenní cíl jen z partií bez pomoci',
+        text: 'Hrubé chyby a přesnost v týdenním přehledu a cíl „nejvýš X hrubých chyb na partii“ se počítají jen z partií naostro, online a hraných jinde. S trenérem Strážce chyby zastaví, takže by se cíl plnil sám.',
+      },
+    ],
+  },
+  {
+    version: '0.31',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Vstupní test se ti přizpůsobuje',
+        text: 'Po vyřešené úloze přijde těžší, po chybě lehčí. Test tak najde tvou sílu, ať jsi nováček nebo silný hráč. Dřívější test měl pevnou sadu úloh a uměl vrátit jen čísla mezi 850 a 1750 – začátečníka od průměrného hráče nerozlišil.',
+        href: '#/kurz/test',
+      },
+      {
+        title: 'Výsledek testu je rozsah',
+        text: 'Místo jednoho čísla dostaneš rozsah, třeba 1320–1610. Test má 12 až 18 úloh; skončí dřív, když je odhad dost přesný. Hodnocení pozic se ukazuje zvlášť a do odhadu se nepočítá.',
+      },
+      {
+        title: 'Srovnání testů a medaile poctivě',
+        text: 'Zlepšení mezi dvěma testy se hlásí, až když nový rozsah leží celý nad minulým odhadem. Podle stejného pravidla se dává medaile. Starší testy měřily jinak, proto se s novými nesrovnávají.',
+      },
+    ],
+  },
+  {
     version: '0.30',
     date: 'prosinec 2026',
     items: [

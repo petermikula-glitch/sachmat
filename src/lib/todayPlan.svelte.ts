@@ -1,12 +1,16 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { firstNext, isNovice } from './firstStepsState';
+import { firstStepsProgress } from './pathState.svelte';
+import { estimateRating } from './level';
+import { provenWeak } from './themePerf';
 import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
 import { BOOK } from '../content/book';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { fastShare } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
-import { course, currentLesson } from './course.svelte';
+import { course, currentLesson, awaitingConfirm } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
@@ -23,6 +27,14 @@ function lessonReviewInput(t: string) {
   for (const [id, s] of Object.entries(course.lessons)) if (s.reviews?.includes(t) || s.reviewFail === t) return { id, title: title(id), done: true };
   const due = dueReviews(course.lessons, t).find((d) => LESSONS.some((x) => x.id === d.id));
   return due ? { id: due.id, title: title(due.id), done: false } : undefined;
+}
+
+/** Lekce, kterou jde dnes potvrdit druhým úspěšným testem (nebo byla dnes potvrzena). */
+function lessonConfirmInput(t: string) {
+  const title = (id: string) => LESSONS.find((x) => x.id === id)?.title ?? id;
+  for (const [id, s] of Object.entries(course.lessons)) if (s.passedAt === t && s.firstOk && s.firstOk < t) return { id, title: title(id), done: true };
+  const due = awaitingConfirm(LESSONS, course, t)[0];
+  return due ? { id: due.id, title: due.title, done: false } : undefined;
 }
 
 /** Cvičení, které vypadá, že pomáhá na nejčastější chybu (Co ti pomáhá). */
@@ -79,9 +91,34 @@ function calcInput() {
 
 /** Dnešní plán (kroky, shrnutí, krok navíc). Volej uvnitř $derived – čte reaktivní úložiště. */
 /** dní od poslední měřené partie v záznamu (null = žádná) */
+/** Úplný začátečník s nedokončenými Prvními kroky → další úloha jako krok plánu. */
+function firstStepsInput() {
+  const steps = firstStepsProgress();
+  const novice = isNovice(steps, {
+    puzzleRating: stats.puzzleRating,
+    games: stats.games,
+    lessonsPassed: Object.values(course.lessons).filter((s) => s.status === 'passed').length,
+    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
+  });
+  return novice ? (firstNext(steps) ?? undefined) : undefined;
+}
+
+/** odhad síly pro volbu šablony plánu (null, dokud není z čeho odhadovat) */
+function strengthNow(): number | null {
+  const e = estimateRating({
+    puzzleRating: stats.puzzleRating,
+    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
+    gameRating: stats.gameRating,
+    ratedGames: stats.ratedGames ?? 0,
+    diagnosisRating: course.diagnosis?.rating,
+    diagnosisSe: course.diagnosis?.se,
+  });
+  return e.confidence > 0 ? e.rating : null;
+}
+
+const daysSince = (at: number | undefined): number | null => (at === undefined ? null : Math.max(0, Math.floor((Date.now() - at) / 86_400_000)));
 function daysSinceRated(): number | null {
-  const last = rated.log.games.at(-1)?.at;
-  return last === undefined ? null : Math.max(0, Math.floor((Date.now() - last) / 86_400_000));
+  return daysSince(rated.log.games.at(-1)?.at);
 }
 
 export function todayPlan(): DailyPlan {
@@ -109,9 +146,14 @@ export function todayPlan(): DailyPlan {
     nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
+    strength: strengthNow(),
+    firstSteps: firstStepsInput(),
+    ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
+    provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),
+    lessonConfirm: lessonConfirmInput(t),
     stuck: stuckInput(t),
     helpful: helpfulInput(t),
     cycle: cycle.current && !cycle.current.closed ? { focus: cycle.current.focus, label: cycle.current.label, week: cycleWeek(cycle.current, t) } : undefined,

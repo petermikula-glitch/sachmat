@@ -10,6 +10,8 @@ export interface OnboardLevel {
   /** výchozí obtížnost úloh. U prvních dvou voleb o něco níž: rating úloh z Lichess vychází výš než síla v partii
    * a začátečník má první úlohy vyřešit, ne na nich ztroskotat. */
   puzzles: number;
+  /** úplný začátečník: místo prohlídky aplikace jde rovnou na První kroky (jak se pohybují figury) */
+  novice?: boolean;
 }
 
 export const ONBOARD_LEVELS: OnboardLevel[] = [
@@ -18,6 +20,11 @@ export const ONBOARD_LEVELS: OnboardLevel[] = [
   { label: 'Hraju pravidelně', sub: 'Online rating kolem 1300–1500', level: 3, rating: 1400, puzzles: 1400 },
   { label: 'Jsem zkušený', sub: 'Turnaje, rating 1600+', level: 5, rating: 1700, puzzles: 1700 },
 ];
+
+/** Volba pro toho, kdo ještě neumí táhnout figurami. */
+export const ONBOARD_NOVICE: OnboardLevel = { label: 'Šachy teprve poznávám', sub: 'Učím se, jak figury chodí', level: 0, rating: 600, puzzles: 600, novice: true };
+/** všechny volby úvodního průvodce, od úplného začátečníka */
+export const ONBOARD_ALL: OnboardLevel[] = [ONBOARD_NOVICE, ...ONBOARD_LEVELS];
 
 /**
  * Výchozí ratingy podle zvolené úrovně. Mění jen to, za čím ještě nejsou data: rating z partií, dokud hráč

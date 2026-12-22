@@ -1,6 +1,6 @@
 // Úvodní průvodce: zvolená úroveň nastaví i obtížnost úloh (dřív zůstávala na 1200 i pro začátečníka).
 import { describe, it, expect } from 'vitest';
-import { onboardRatings, ONBOARD_LEVELS } from '../src/lib/onboarding';
+import { onboardRatings, ONBOARD_LEVELS, ONBOARD_ALL, ONBOARD_NOVICE } from '../src/lib/onboarding';
 
 describe('úvodní průvodce: výchozí ratingy podle úrovně', () => {
   const fresh = { games: 0, puzzlesSolved: 0, puzzlesFailed: 0 };
@@ -20,5 +20,12 @@ describe('úvodní průvodce: výchozí ratingy podle úrovně', () => {
     expect(onboardRatings(ONBOARD_LEVELS[0], { games: 0, puzzlesSolved: 3, puzzlesFailed: 1 })).toEqual({ gameRating: 800 });
     expect(onboardRatings(ONBOARD_LEVELS[0], { games: 2, puzzlesSolved: 0, puzzlesFailed: 0 })).toEqual({ puzzleRating: 700 });
     expect(onboardRatings(ONBOARD_LEVELS[3], { games: 2, puzzlesSolved: 5, puzzlesFailed: 0 })).toEqual({});
+  });
+  it('úplný začátečník je první volba: nejslabší soupeř a nejlehčí úlohy', () => {
+    expect(ONBOARD_ALL[0]).toBe(ONBOARD_NOVICE);
+    expect(ONBOARD_ALL).toHaveLength(ONBOARD_LEVELS.length + 1);
+    expect(ONBOARD_NOVICE).toMatchObject({ level: 0, novice: true });
+    expect(onboardRatings(ONBOARD_NOVICE, { games: 0, puzzlesSolved: 0, puzzlesFailed: 0 })).toEqual({ gameRating: 600, puzzleRating: 600 });
+    expect(ONBOARD_NOVICE.puzzles).toBeLessThan(ONBOARD_LEVELS[0].puzzles);
   });
 });

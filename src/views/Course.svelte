@@ -5,6 +5,8 @@
   import CoachText from '../components/CoachText.svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import EvalQuiz from '../components/EvalQuiz.svelte';
+  import PlanQuiz from '../components/PlanQuiz.svelte';
+  import { PLAN_PUZZLES, type PlanPuzzle } from '../content/plans';
   import Icon from '../components/Icon.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { LESSONS, LEVELS, type Lesson } from '../content/curriculum';
@@ -18,6 +20,8 @@
     startLesson,
     addPractice,
     recordTest,
+    awaitingConfirm,
+    type TestOutcome,
     recordReview,
     courseProgress,
     selectPuzzles,
@@ -43,10 +47,14 @@
   let phase = $state<Phase>('read');
   let puzzles = $state<Puzzle[]>([]);
   let evals = $state<EvalPosition[]>([]);
+  /** test ze strategických úloh „Vyber nejlepší plán“ */
+  let plans = $state<PlanPuzzle[]>([]);
   let k = $state(0);
   let score = $state(0);
   let loading = $state(false);
   let passed = $state<boolean | null>(null);
+  /** výsledek testu: první úspěch (čeká na potvrzení jindy), splněno, nebo nesplněno */
+  let outcome = $state<TestOutcome | null>(null);
 
   // jen při změně lekce (ne při každé změně stavu kurzu – ten se mění během procvičování)
   $effect(() => {
@@ -65,12 +73,14 @@
     phase: 'practice' | 'test';
     ids: string[];
     evals?: EvalPosition[];
+    /** id strategických úloh testu */
+    plans?: string[];
     k: number;
     score: number;
   }
   const rkey = $derived(lesson ? `lesson:${lesson.id}` : '');
   const saved = $derived(rkey ? getResume<Saved>(rkey) : null);
-  const savedTotal = $derived(saved ? (saved.evals?.length ?? saved.ids.length) : 0);
+  const savedTotal = $derived(saved ? (saved.plans?.length ?? saved.evals?.length ?? saved.ids.length) : 0);
 
   function saveProg(nextK: number) {
     if (!lesson || (phase !== 'practice' && phase !== 'test')) return;
@@ -78,6 +88,7 @@
       phase,
       ids: puzzles.map((p) => p.id),
       evals: phase === 'test' && lesson.test.kind === 'eval' ? $state.snapshot(evals) : undefined,
+      plans: phase === 'test' && lesson.test.kind === 'plans' ? plans.map((x) => x.id) : undefined,
       k: nextK,
       score,
     });
@@ -86,7 +97,15 @@
   async function resumeSaved() {
     const sv = saved;
     if (!lesson || !sv) return;
-    if (sv.evals?.length) {
+    if (sv.plans?.length) {
+      plans = sv.plans.map((id) => PLAN_PUZZLES.find((x) => x.id === id)).filter((x): x is PlanPuzzle => !!x);
+      if (plans.length !== sv.plans.length) {
+        clearResume(rkey);
+        return;
+      }
+      puzzles = [];
+      evals = [];
+    } else if (sv.evals?.length) {
       evals = sv.evals;
       puzzles = [];
     } else {
@@ -104,7 +123,7 @@
     score = sv.score;
     passed = null;
     phase = sv.phase;
-    const total = sv.evals?.length ?? sv.ids.length;
+    const total = sv.plans?.length ?? sv.evals?.length ?? sv.ids.length;
     if (sv.k >= total) {
       // poslední úloha už byla zodpovězená – rovnou vyhodnotíme
       k = total - 1;
@@ -126,6 +145,24 @@
     saveProg(0);
   }
 
+  /**
+   * Strategické úlohy na témata lekce: nejdřív ty, které hráč ještě neřešil (cvičení „Nejlepší plán“ si výsledky
+   * pamatuje), pak ostatní; pořadí podle semínka – další pokus dostane jiné.
+   */
+  function pickPlans(themes: string[], count: number, seed: number): PlanPuzzle[] {
+    let done: Record<string, boolean> = {};
+    try {
+      done = JSON.parse(localStorage.getItem('sachmat.plans') ?? '{}');
+    } catch {
+      /* bez výsledků */
+    }
+    const rnd = seeded(seed);
+    const pool = PLAN_PUZZLES.filter((x) => x.theme && themes.includes(x.theme))
+      .map((x) => ({ x, r: rnd() }))
+      .sort((a, b) => Number(a.x.id in done) - Number(b.x.id in done) || a.r - b.r);
+    return pool.slice(0, count).map((o) => o.x);
+  }
+
   async function test() {
     if (!lesson) return;
     loading = true;
@@ -136,6 +173,8 @@
       // test o něco těžší než procvičování: horní polovina pásma
       const [lo, hi] = lesson.rating;
       puzzles = selectPuzzles(all, lesson.test.themes, [Math.round((lo + hi) / 2) - 50, hi + 50], lesson.test.count, seed);
+    } else if (lesson.test.kind === 'plans') {
+      plans = pickPlans(lesson.test.themes, lesson.test.count, seed);
     } else {
       const pos = await loadPositions();
       evals = pickFresh(pos.eval, new Set(evalStats.seen), lesson.test.count, seeded(seed)).map((x) => x.item);
@@ -257,14 +296,15 @@
   }
 
   function nextTest() {
-    const total = lesson?.test.kind === 'eval' ? evals.length : puzzles.length;
+    const total = lesson?.test.kind === 'eval' ? evals.length : lesson?.test.kind === 'plans' ? plans.length : puzzles.length;
     if (k + 1 < total) {
       k++;
       return;
     }
     if (!lesson) return;
     clearResume(rkey);
-    passed = recordTest(lesson.id, score, lesson.test.pass);
+    outcome = recordTest(lesson.id, score, lesson.test.pass);
+    passed = outcome !== 'fail';
     bumpDay('drills');
     recordUse('kurz');
     phase = 'result';
@@ -290,21 +330,27 @@
   <section class="narrow">
     <h1>Kurz: od pozornosti ke strategii</h1>
     <p>
-      {LESSONS.length} lekcí ve {LEVELS.length} úrovních. Každá lekce má výklad s příkladem, procvičování a krátký test – až ho
+      {LESSONS.length} lekcí ve {LEVELS.length} stupních. Každá lekce má výklad s příkladem, procvičování a krátký test – až ho
       splníš, otevře se další lekce. Denní plán vždy navrhne lekci, na které právě jsi.
     </p>
-    <p class="muted small">Čísla u úrovní jsou odhad síly ze vstupního testu, ne turnajový rating.</p>
+    <p class="muted small">Čísla u stupňů jsou odhad síly ze vstupního testu, ne turnajový rating.</p>
     {#if !course.diagnosis}
       <a class="card cta" href="#/kurz/test">
         <span class="ico"><Icon name="target" size={26} /></span>
-        <span><strong>Začni vstupním testem</strong><br /><span class="muted small">Asi {DIAG_MINUTES} minut. Zjistím, co už umíš, a zařadím tě na správnou úroveň.</span></span>
+        <span><strong>Začni vstupním testem</strong><br /><span class="muted small">Asi {DIAG_MINUTES} minut. Zjistím, co už umíš, a zařadím tě na správný stupeň.</span></span>
       </a>
     {:else}
       <p class="small">
-        Vstupní test: odhad {course.diagnosis.rating}, začínáš na úrovni {course.diagnosis.level}. Splněno {prog.passed} / {prog.total} lekcí.
+        Vstupní test: odhad {course.diagnosis.rating}, začínáš na stupni {course.diagnosis.level}. Splněno {prog.passed} / {prog.total} lekcí.
         <a href="#/kurz/test">Zopakovat test</a>
       </p>
     {/if}
+    {#each awaitingConfirm(LESSONS, course, today()).slice(0, 1) as c (c.id)}
+      <a class="card cta confirm" href="#/kurz/{c.id}" data-testid="confirm-cta">
+        <span class="ico"><Icon name="check" size={26} /></span>
+        <span><strong>Potvrď lekci: {c.title}</strong><br /><span class="muted small">Jeden test už máš úspěšně za sebou. Druhým úspěchem dnes lekci dokončíš.</span></span>
+      </a>
+    {/each}
     {#if cur}
       <a class="card cta" href="#/kurz/{cur.id}">
         <span class="ico"><Icon name="play" size={26} /></span>
@@ -319,7 +365,7 @@
         <!-- obálka úrovně jen doprovází nadpis (čtečka ji přeskočí) -->
         <span class="lv-art"><Illustration name={`kurz-${lv.level}`} size={72} decorative /></span>
         <span class="lv-txt">
-          <h2 class="sec">Úroveň {lv.level}: {lv.title}</h2>
+          <h2 class="sec">Stupeň {lv.level}: {lv.title}</h2>
           <span class="muted small">{passedIn} / {inLevel.length} splněno · pro hráče se silou {lv.rating[0]}–{lv.rating[1]}</span>
         </span>
       </summary>
@@ -340,6 +386,7 @@
                     <span class="meta small">
                       {#if st?.tries}test {st.best ?? 0}/{l.test.count}{st.tries > 1 ? ` · ${st.tries} ${pokusy(st.tries)}` : ''}{/if}
                       {#if st?.passedAt}{' '}· splněno {fmtDate(st.passedAt)}{/if}
+                      {#if st?.firstOk && st.status !== 'passed'}{' '}· <strong class="due">{st.firstOk < today() ? 'potvrď test (2. úspěch)' : '1 ze 2 úspěchů – potvrď jindy'}</strong>{/if}
                       {#if (reviewDueDate(st) ?? '9999') <= today()}{' '}· <strong class="due">opakování na řadě</strong>{/if}
                       {#if !st?.tries && st?.practice}{plural(st.practice, 'procvičena', 'procvičeny', 'procvičeno')} {st.practice} {ulohy(st.practice)}{/if}
                       {#if getResume(`lesson:${l.id}`)}{' '}· <em>rozdělaný {getResume<Saved>(`lesson:${l.id}`)?.phase === 'test' ? 'test' : 'trénink'}</em>{/if}
@@ -399,6 +446,12 @@
   {#key evals[k].fen}
     <EvalQuiz fen={evals[k].fen} cp={evals[k].cp} best={evals[k].best} onresult={(r) => (r.ok && score++)} onnext={nextReview} nextLabel={k + 1 < evals.length ? 'Další →' : 'Vyhodnotit'} />
   {/key}
+{:else if phase === 'test' && lesson.test.kind === 'plans' && plans[k]}
+  <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
+  <p class="muted small" data-testid="plan-test">Test · {k + 1} / {plans.length} · ke splnění {lesson.test.pass} správných plánů</p>
+  {#key plans[k].id}
+    <PlanQuiz puzzle={plans[k]} onresult={(ok) => onTestEval({ ok })} onnext={nextTest} nextLabel={k + 1 < plans.length ? 'Další →' : 'Vyhodnotit test'} />
+  {/key}
 {:else if phase === 'test' && lesson.test.kind === 'eval' && evals[k]}
   <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
   <p class="muted small">Test · {k + 1} / {evals.length} · ke splnění {lesson.test.pass} dobrých odhadů</p>
@@ -408,14 +461,19 @@
 {:else}
   <a class="back" href="#/kurz">← Kurz</a>
   <article class="lesson">
-    <p class="muted small">Úroveň {lesson.level} · lekce {lessonIdx + 1} / {LESSONS.length}</p>
+    <p class="muted small">Stupeň {lesson.level} · lekce {lessonIdx + 1} / {LESSONS.length}</p>
     <h1>{lesson.title}</h1>
     <p class="goal"><strong>Cíl:</strong> {lesson.goal}</p>
 
     {#if phase === 'result'}
       <div class="card result" class:ok={passed}>
-        <h2>{passed ? '✓ Test splněn!' : 'Test zatím nesplněn'}</h2>
+        <h2>{outcome === 'first' ? '✓ První úspěch!' : passed ? '✓ Lekce splněna!' : 'Test zatím nesplněn'}</h2>
         <p>Správně {score} z {testTotal} (potřeba {lesson.test.pass}).</p>
+        {#if outcome === 'first'}
+          <p data-testid="first-ok">
+            Lekci dokončíš <strong>druhým úspěšným testem v jiný den</strong> – ať je jisté, že to umíš, a ne že to jednou vyšlo. Další lekce je otevřená už teď.
+          </p>
+        {/if}
         {#if passed}
           {#if nextLesson}
             <div class="row"><a class="button primary" href="#/kurz/{nextLesson.id}">Další lekce: {nextLesson.title} →</a></div>
@@ -490,7 +548,7 @@
         <span class="muted small">{lesson.practice.note}</span>
       {/if}
       <button class="primary" disabled={loading} onclick={test}>
-        📝 {course.lessons[lesson.id]?.status === 'passed' ? 'Test znovu' : 'Test'} ({lesson.test.count} {lesson.test.kind === 'eval' ? 'pozic' : 'úloh'}, splnit {lesson.test.pass})
+        📝 {course.lessons[lesson.id]?.status === 'passed' ? 'Test znovu' : 'Test'} ({lesson.test.count} {lesson.test.kind === 'eval' ? 'pozic' : lesson.test.kind === 'plans' ? 'plánů' : 'úloh'}, splnit {lesson.test.pass})
       </button>
       {#if loading}<span class="muted small">Načítám…</span>{/if}
     </div>

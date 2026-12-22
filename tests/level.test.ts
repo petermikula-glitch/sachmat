@@ -1,6 +1,6 @@
 // Profil hráče: odhad úrovně, dovednosti a vývoj.
 import { describe, it, expect } from 'vitest';
-import { estimateRating, realChange, tierLabel, tierOf, skillScores, trends, verdict, weekKey, snapshotBefore, modeCompare, TIERS, type LevelInput, type LevelGame } from '../src/lib/level';
+import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, skillScores, trends, verdict, weekKey, snapshotBefore, modeCompare, TIERS, type LevelInput, type LevelGame } from '../src/lib/level';
 
 const base: LevelInput = {
   today: '2026-12-19',
@@ -49,6 +49,21 @@ describe('odhad úrovně', () => {
     expect(many.hi - many.lo).toBeLessThan(few.hi - few.lo);
     expect(many.hi - many.lo).toBeGreaterThanOrEqual(490);
   });
+  it('přizpůsobivý test je na stupnici úloh a nejistota převodu se s úlohami započte jen jednou', () => {
+    // test 1500 ± 90 na stupnici úloh → síla kolem 1200
+    const t = estimateRating({ ...base, diagnosisRating: 1500, diagnosisSe: 90 });
+    expect(t.rating).toBe(1200);
+    expect(t.sources[0]).toMatchObject({ id: 'test', mid: 1200 });
+    // užší než starší test (± 200), ale ne užší než nejistota převodu úlohy → partie (150)
+    expect(t.sd).toBeGreaterThan(150);
+    expect(t.sd).toBeLessThan(200);
+    // s úlohami k tomu: rozsah se zúží jen o statistickou část, pod 150 se nedostane
+    const both = estimateRating({ ...base, diagnosisRating: 1500, diagnosisSe: 90, puzzlesDone: 400, puzzleRating: 1500 });
+    expect(both.rating).toBe(1200);
+    expect(both.sd).toBeGreaterThan(150);
+    expect(both.sd).toBeLessThan(t.sd);
+    expect(both.sources.map((s) => s.id)).toEqual(['puzzles', 'test']);
+  });
   it('zdroje, které se rozcházejí víc než jejich nejistota, se nezprůměrují mlčky', () => {
     const e = estimateRating({ ...base, ratedGames: 60, gameRating: 900, puzzlesDone: 800, puzzleRating: 2000 });
     expect(e.conflict).toContain('Úlohy ti jdou výrazně líp než partie');
@@ -96,6 +111,26 @@ describe('dovednosti', () => {
   it('taktika vychází z ratingu úloh', () => {
     const s = skillScores({ ...base, puzzlesDone: 50, puzzleRating: 1300 }).find((x) => x.id === 'taktika')!;
     expect(s.score).toBe(50);
+  });
+});
+
+describe('na čem teď pracovat', () => {
+  const weak = { id: 'vidlicka', label: 'Vidličky a dvojí údery', note: 'o 110 ± 70 bodů pod tvým průměrem' };
+  const games = (n: number, blunders: number, extra: Partial<LevelGame> = real) => Array.from({ length: n }, (_, i) => g(`2026-12-${String(i + 1).padStart(2, '0')}`, 70, blunders, extra));
+  it('hrubé chyby v partiích bez pomoci mají přednost', () => {
+    const f = recommendFocus(games(6, 2), weak)!;
+    expect(f.text).toContain('Pozornost: v posledních 6 partiích bez pomoci děláš 2,0 hrubé chyby na partii');
+    expect(f.href).toBe('#/trenink/strazce');
+  });
+  it('jinak téma úloh prokazatelně pod průměrem', () => {
+    expect(recommendFocus(games(6, 0), weak)).toEqual({ text: 'Úlohy na téma „Vidličky a dvojí údery“: o 110 ± 70 bodů pod tvým průměrem.', href: '#/ulohy?filtr=vidlicka' });
+    // málo partií bez pomoci nebo jen partie s trenérem: o pozornosti se nic netvrdí
+    expect(recommendFocus(games(4, 3), weak)!.href).toBe('#/ulohy?filtr=vidlicka');
+    expect(recommendFocus(games(8, 3, { mode: 'coach' }), weak)!.href).toBe('#/ulohy?filtr=vidlicka');
+  });
+  it('bez prokazatelné slabiny neradí nic', () => {
+    expect(recommendFocus(games(8, 0))).toBeNull();
+    expect(recommendFocus([])).toBeNull();
   });
 });
 

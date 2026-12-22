@@ -21,6 +21,58 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.51** (etapa 5, první část – úspornější dotazování serveru, jen klient):
+  - **`OnlineGame.svelte`**: dohraná partie se po 2 minutách přestane dotazovat (`shouldIdle`), pokud neběží společný rozbor a nečeká nabídka odvety; obnoví se při návratu na stránku nebo zapnutí společného rozboru (`wakePoll`). **`Online.svelte`**: přehled se obnovuje po 45 s (dřív 15 s) a při návratu na stránku. Server se neměnil.
+- **Novinky ve verzi 0.50** (etapa 4, pátá část – první partie, stupeň 0, plán nováčka):
+  - **`src/lib/firstStepsState.ts`**: okruhy Prvních kroků pohromadě (`FIRST_UNITS`), co je hotové a na řadě (`firstUnitsDone`, `firstNext`), kdo je začátečník (`isNovice`: volba při prvním spuštění bez odehraných partií, nebo rozdělané První kroky). `src/lib/pathState.svelte.ts` dává stav pro Cestu i Trénink.
+  - **Cesta**: stupeň 0 „První kroky“ (`kind: 'step'`), splněný všemi okruhy nebo tím, že hráč začátečník není. **Plán**: krok „První kroky: okruh“ (`PlanInput.firstSteps`). **První partie**: karta se třemi zásadami zahájení, nastaví úroveň 1 stylu „Počítač“ a Strážce i u chyb.
+- **Novinky ve verzi 0.49** (etapa 4, čtvrtá část – šachovnice, zápis a remízy):
+  - **`NOTATION_UNITS`** (`src/lib/firstRules.ts`): názvy polí (úlohy `kind: 'square'`, dvě s popisky a dvě bez), zápis tahů (výběr ze tří zápisů k tahu ukázanému šipkou; test ověřuje, že správná možnost je přesně zápis aplikace přes `cz`), remízy (pat, nedostatek materiálu, trojí opakování). První kroky mají celkem 17 úloh na tahy figur a 38 na pravidla.
+- **Novinky ve verzi 0.48** (etapa 4, třetí část – zvláštní tahy a hodnota figur):
+  - **`SPECIAL_UNITS`** (`src/lib/firstRules.ts`): rošáda (dva tahy a tři otázky „smí?“, `canCastle`), braní mimochodem a proměna (úlohy `kind: 'move'`), hodnota figur (`kind: 'choice'`, `PIECE_VALUE`). Test ověřuje, že žádaný tah je opravdu rošáda / braní mimochodem / proměna a že odpovědi sedí s pravidly a s tabulkou hodnot.
+- **Novinky ve verzi 0.47** (etapa 4, druhá část – šach, mat a pat):
+  - **`src/lib/firstRules.ts`**: 14 úloh ve čtyřech okruzích (`RULE_UNITS`) – je král v šachu, tři způsoby ze šachu (`escapeWay`), mat / pat / jen šach (`verdictOf`), mat jedním tahem (`isMatingMove`). Pozice jsou skutečné a test každou odpověď ověřuje přes chess.js. **`src/components/RulePlay.svelte`**, zapojeno do `FirstSteps.svelte`; postup ve stejném záznamu `sachmat.firstSteps`.
+- **Novinky ve verzi 0.46** (etapa 4, první část – První kroky):
+  - **`src/lib/firstSteps.ts`**: tahy figur na šachovnici bez králů (`stepMoves`), 17 úloh pro šest figur (`STEP_UNITS`) typu „dojdi na hvězdu“ a „seber figuru“, prohledání do šířky `bestMoves` (test hlídá, že každá úloha jde splnit uvedeným počtem tahů), hodnocení 1–3 hvězdičky. **`src/views/FirstSteps.svelte`** na `#/prvni-kroky`, postup v `sachmat.firstSteps`.
+  - **Úvodní průvodce**: volba „Šachy teprve poznávám“ (`ONBOARD_NOVICE`) vede rovnou na První kroky.
+- **Novinky ve verzi 0.45** (etapa 3 – jedna fronta opakování):
+  - **`src/lib/reviewQueue.ts`**, `src/components/ReviewQueueCard.svelte`: přehled všeho, co je dnes k opakování – Moje chyby (FSRS), opakování splněných lekcí, lekce k potvrzení, varianty zahájení na řadě, zkažené úlohy. Plánování jednotlivých zdrojů zůstává, jak bylo. Karta je v Tréninku.
+- **Novinky ve verzi 0.44** (etapa 3 – obrazovka Cesta):
+  - **`src/content/path.ts`**: čtyři stupně (Nepřehlížej, Základní taktika, Kombinace a propočet, Strategie a technika) z lekcí kurzu (všech 24, v pořadí kurzu), kapitol knížky a koncovek z trenažéru. **`src/lib/path.ts`**: `pathProgress`, `currentStage` (stupeň hotový = všechny lekce a aspoň 80 % položek), `stageByStrength`. **`src/views/Path.svelte`** na `#/cesta`, odkaz z Tréninku.
+- **Novinky ve verzi 0.43** (etapa 3 – testy strategických lekcí):
+  - **Test `kind: 'plans'`** (`src/content/curriculum.ts`, `Course.svelte`, `src/components/PlanQuiz.svelte`): lekce „Pěšcová struktura a slabá pole“ (témata sloupce, pěšci, figury) a „Plán ve střední hře“ (průlomy, křídlo, profylaxe, výměny) se testují šesti úlohami „Vyber nejlepší plán“; lekce o hodnocení pozice zůstává u pozic k ohodnocení.
+- **Novinky ve verzi 0.42**:
+  - **Plán**: krok „Potvrď lekci“ (`PlanInput.lessonConfirm`, `lessonConfirmInput` v `todayPlan.svelte.ts`) pro lekci s jedním úspěšným testem z jiného dne; opakování splněné lekce má přednost.
+  - **Hra**: měřená partie, ve které za Maiu zahraje náhradní soupeř, se přepne na tréninkovou (`maiaDown` v `Game.svelte`).
+- **Novinky ve verzi 0.41** (etapa 3 – testy lekcí):
+  - **`applyTest`**, `awaitingConfirm` (`src/lib/courseutil.ts`), `LessonState.firstOk`: lekce je splněná až druhým úspěšným testem v jiný den; další lekce se otevře po prvním (`isUnlocked`), na řadě je první lekce bez úspěšného testu (`currentLesson`). Synchronizace bere dřívější `firstOk`.
+- **Novinky ve verzi 0.40** (etapa 3 – tišší trenér, stupně kurzu):
+  - **`advancedDefault`** (`src/lib/teacher.ts`), `evaluateHelp(strength)` (`teacher.svelte.ts`): při odhadu síly od 1500 se míra pomoci jednou sníží na „Menší pomoc“ (`help.byStrength`), s upozorněním a „Vrátit zpět“.
+  - **Texty**: část kurzu je „Stupeň“ (`Course.svelte`, `Diagnostic.svelte`); „Úroveň“ zůstává hráči a soupeřům.
+- **Novinky ve verzi 0.39** (etapa 3 – šablony plánu podle úrovně):
+  - **`planTemplate`**, `TEMPLATE_WEIGHTS`, `TEMPLATE_SKIP` (`src/lib/plan.ts`): tři šablony podle odhadu síly (`PlanInput.strength`, z `estimateRating`): základy pod 1000, střední 1000–1500 (i bez známé síly – dosavadní váhy), pokročilý od 1500. Šablona dává výchozí váhy pilířů (`needsProfile`) a v základech vynechává cvičení na dlouhý propočet a strategii.
+- **Novinky ve verzi 0.38** (etapa 3 – krok plánu „hodnocené úlohy“):
+  - **`ratedMixDue`** (`src/lib/plan.ts`): krok úloh je mix naslepo (`#/ulohy?filtr=vse`), když od poslední hodnocené úlohy uběhly aspoň 2 dny (během měsíčního plánu 3) nebo hráč ještě žádnou nemá; jinak úlohy na téma jako dřív. Vstup `PlanInput.ratedPuzzles` z `sachmat.ratedLog`.
+- **Novinky ve verzi 0.37** (etapa 3, třetí část – Trénink):
+  - **`Training.svelte`**: jedno „doporučuji“ na obrazovku (`recGroup`: skupina kroku plánu, který je na řadě, jinak podle `recommendFocus`); ostatní skupiny ukazují u prvního cvičení jen důvod. Odkazy na profil a pokrok jsou pryč (záložka Já), `#/partie` je třetí část přepínače Hrát.
+- **Novinky ve verzi 0.36** (etapa 3, druhá část – nová partie):
+  - **`NewGameDialog.svelte`**: výchozí pohled má jen volbu režimu, jednořádkové shrnutí (`summary`) a „Začít“; podrobné volby (měřená / tréninková, barva, soupeř, styl, hodiny, Strážce) jsou pod „Upravit volby“. V testech je rozbaluje `editOptions` (`e2e/helpers.ts`).
+- **Novinky ve verzi 0.35** (etapa 3, první část – pět záložek):
+  - **Navigace** (`src/App.svelte`): Domů, Hrát, Trénink, Knížka, Já. `#/online` patří pod Hrát, `#/profil`, `#/pokrok` a `#/nastaveni` pod Já; adresy se nezměnily. Přepínač částí záložky je `src/components/SegNav.svelte` a ukazuje se jen na hlavních obrazovkách záložky.
+- **Novinky ve verzi 0.34** (druhý krok přestavby dovedností):
+  - **`recommendFocus`** (`src/lib/level.ts`): rada „na čem teď pracovat“ jen z měřených výkonů bez pomoci – hrubé chyby v posledních partiích bez pomoci (aspoň 5 partií, od 1,0 na partii), potom téma úloh prokazatelně pod průměrem; jinak nic. Nahrazuje „trénuj dovednost s nejnižším skóre“.
+  - **`provenWeak`** (`src/lib/themePerf.ts`) jde do denního plánu (`PlanInput.provenWeak`), přehledu Tréninku a profilu pro AI trenéra; starší `weakestTheme` je záloha, dokud měření není.
+- **Novinky ve verzi 0.33** (první krok přestavby dovedností):
+  - **`src/lib/themePerf.ts`**: výkon v tématech úloh proti průměru hráče v bodech ratingu s nejistotou. U každé hodnocené úlohy (záznam `sachmat.ratedLog`, nově s tématy `t`) se výsledek porovná s očekáváním podle Elo modelu; téma se srovnává se zbylými úlohami, okno je posledních 400 hodnocených úloh, nejmíň 12 na téma, slabina od 2 směrodatných chyb.
+  - **Profil**: sekce „Témata úloh proti tvému průměru“ v kartě Dovednosti. **Úlohy**: mix bere víc úloh z prokazatelně slabého tématu (`weakestProven`), jinak dosavadní pravidlo.
+- **Novinky ve verzi 0.32** (dodělávky k pravidlu „je ta změna skutečná?“):
+  - **Spěch** (`hasteRisk`, `hasteRiskText` v `src/lib/tempo.ts`): chybovost rychlých tahů (do 5 s) proti pomalým, test dvou podílů, od 15 chyb. Záznam partie v historii nově nese `timedMoves` a `fastMoves`; starší partie je nemají a do porovnání se neberou.
+  - **Témata úloh**: `recordThemes` se v Úlohách volá jen u prvního pokusu a v Datlu jen v prvním cyklu sady.
+  - **Týden** (`weekStats` v `src/lib/week.ts`): hrubé chyby a přesnost jen z partií bez pomoci.
+- **Novinky ve verzi 0.31** (etapa 2, šestá část – přizpůsobivý vstupní test):
+  - **`src/lib/adaptiveTest.ts`**: obtížnost další úlohy podle dosavadních odpovědí (první tři po schodech 250/200/150, pak podle odhadu), odhad síly metodou největší věrohodnosti na Elo modelu se slabou výchozí představou (`estimate`), 12–18 úloh, konec při směrodatné chybě ≤ 85 bodů, oblasti se střídají, úlohy z dřívějších testů a z tréninku se nepoužijí. Test začíná na ratingu úloh hráče (u nováčka volba z úvodního průvodce) nebo na minulém testu.
+  - **Výsledek** (`Diagnosis.se/lo/hi`): odhad na stupnici ratingu úloh s rozsahem; hodnocení pozic se do něj nepočítá. V odhadu síly (`estimateRating`) se převádí jako úlohy (− 300) a nejistota převodu se s úlohami započte jen jednou. Starší testy (hrubé skóre 850–1750) zůstávají v historii, s novými se nesrovnávají.
+  - **Srovnání**: zlepšení mezi testy a medaile až když dolní mez nového rozsahu leží nad minulým odhadem; šipka u oblasti až od rozdílu 50 procentních bodů. Rozdělaný test ze starší verze se dojede s původní sadou.
 - **Novinky ve verzi 0.30** (etapa 2, sedmá část – jedno pravidlo „je ta změna skutečná?“):
   - **`src/lib/significance.ts`**: společná pravidla – změna četnosti (`rateChange`, Poisson, 2 směrodatné chyby, aspoň 8 partií v každém období), změna průměru (`meanChange`, přesnost aspoň o 4 body), změna ratingu (`ratingChange`, aspoň 60 bodů a 20 úloh / 8 partií mezi stavy), změna dovednosti (aspoň 8 bodů), slabé téma (`clearlyWorse`, test dvou podílů, aspoň 12 pokusů), zlepšení v testu (aspoň 100 bodů).
   - **Kde platí**: trendy a verdikt v profilu (`trends`, `verdict` v `level.ts`), dlaždice v Mém pokroku, šipky u dovedností, tabulka „Projevuje se trénink v partiích?“ (`transferRows`), měsíční zpráva (typy chyb), nejslabší téma úloh (`weakestTheme`), „Co ti pomáhá“ (`classify` v `effect.ts`: 2 směrodatné chyby a aspoň o 3 dny cvičení víc než v předchozím období), medaile „Zlepšení v kontrolním testu“.

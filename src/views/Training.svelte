@@ -16,6 +16,12 @@
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
   import { LESSONS } from '../content/curriculum';
   import { weakestTheme } from '../lib/plan';
+  import { provenWeak } from '../lib/themePerf';
+  import { recommendFocus } from '../lib/level';
+  import ReviewQueueCard from '../components/ReviewQueueCard.svelte';
+  import { currentStage, pathProgress } from '../lib/path';
+  import { pathStateNow } from '../lib/pathState.svelte';
+  import { rated } from '../lib/ratedLog.svelte';
   import { fastShare } from '../lib/tempo';
   import { own } from '../lib/ownEndgames.svelte';
   import { todaySteps } from '../lib/todayPlan.svelte';
@@ -31,7 +37,11 @@
   const curLesson = $derived(currentLesson(LESSONS, course));
   const coursePassed = $derived(courseProgress(LESSONS, course).passed);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
-  const weak = $derived(weakestTheme(themeStats));
+  // slabina změřená proti průměru (lib/themePerf) má přednost před nejnižší úspěšností
+  const weak = $derived.by(() => {
+    const pw = provenWeak(rated.log.puzzles, stats.puzzleRating);
+    return pw ? { ...pw, rate: 0 } : weakestTheme(themeStats);
+  });
   /** koncovky nalezené ve vlastních partiích, které hráč ještě nezkusil */
   const ownNew = $derived(own.items.filter((e) => e.tries === 0).length);
 
@@ -97,7 +107,7 @@
         { href: '#/trenink/propocet/konec', icon: 'scale', title: 'Jak to skončí?', sub: lineEndStats.best ? `rekord ${lineEndStats.best}/${LINEEND_ROUNDS}` : 'konec varianty v hlavě' },
         { href: '#/trenink/propocet', icon: 'brain', title: 'Propočet', sub: 'naslepo, kandidáti, bilance' },
         { href: '#/trenink/bourka', icon: 'clock', title: 'Bouřka úloh', sub: stats.stormBest ? `rekord ${stats.stormBest}` : '3 minuty naplno' },
-        { href: '#/trenink/datel', icon: 'repeat', title: 'Woodpecker', sub: woodpecker.set ? `cyklus ${woodpecker.set.cycles.length || 1}` : 'sada dokola' },
+        { href: '#/trenink/datel', icon: 'repeat', title: 'Datel', sub: woodpecker.set ? `cyklus ${woodpecker.set.cycles.length || 1}` : 'stejná sada úloh dokola' },
       ],
     },
     {
@@ -172,14 +182,29 @@
     return { ...arrangeTiles(tiles, pick.href, { ...layout, shown: SHOWN }), why: pick.why };
   };
 
+  /**
+   * Jedno doporučení na celou obrazovku: skupina, do které patří krok dnešního plánu, který je na řadě; když
+   * plán nic takového nemá, skupina podle rady „na čem teď pracovat“ (Pozornost při hrubých chybách v partiích
+   * bez pomoci, Taktika při změřeném slabém tématu). Dřív svítilo „doporučuji“ ve všech čtyřech skupinách naráz,
+   * takže nevybíralo nic.
+   */
+  const recGroup = $derived.by(() => {
+    const base = (h: string) => h.split('?')[0];
+    const byPlan = nextStep ? GROUPS.find((g) => g.tiles().some((t) => base(nextStep.href) === base(t.href) || base(nextStep.href).startsWith(base(t.href) + '/'))) : undefined;
+    if (byPlan) return byPlan.id;
+    const focus = recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating));
+    return focus?.href.startsWith('#/ulohy') ? 'propocet' : 'pozornost';
+  });
+
+  /** stupeň cesty, na kterém hráč pracuje */
+  const pathNow = $derived(currentStage(pathProgress(pathStateNow())));
+
   /** rozbor a partie: řádky, ne dlaždice – chodí se sem méně často */
   const LINKS: Tile[] = [
     { href: '#/partie', icon: 'knight', title: 'Moje partie', sub: 'archiv s rozborem' },
     { href: '#/trenink/import', icon: 'upload', title: 'Přidat partii', sub: 'z Lichess, Chess.com nebo vlastní zápis' },
     { href: '#/trenink/zasady', icon: 'list', title: 'Moje zásady', sub: rules.active.length ? `${rules.active.length} vybrané – připomenou se před partií` : 'tři pravidla na každou partii' },
-    { href: '#/profil', icon: 'users', title: 'Můj profil', sub: 'úroveň a vývoj' },
     { href: '#/trenink/struktury', icon: 'compass', title: 'Moje typické pozice', sub: 'pěšcové struktury z tvých partií' },
-    { href: '#/pokrok', icon: 'chart', title: 'Můj pokrok', sub: 'grafy a slabiny' },
     { href: '#/trenink/editor', icon: 'edit', title: 'Editor pozice', sub: 'rozbor motorem' },
   ];
 </script>
@@ -196,17 +221,28 @@
     <span class="go" aria-hidden="true">→</span>
   </a>
 
+  <ReviewQueueCard />
+
+  <a class="card today path-link" href="#/cesta" data-testid="path-link">
+    <span class="ico"><Icon name="map" size={26} /></span>
+    <span class="txt">
+      <strong>Moje cesta: stupeň {pathNow.stage.n} – {pathNow.stage.title}</strong>
+      <span class="muted">Hotovo {pathNow.done} z {pathNow.total}. Lekce, čtení a koncovky po stupních.</span>
+    </span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
+
   {#each GROUPS as g (g.id)}
     {@const a = arranged(g)}
     <!-- ilustrace jen doprovází nadpis (čtečka ji přeskočí); bez mezer kolem, text nadpisu začíná názvem skupiny -->
     <h2 class="sec group-h"><span class="gi"><Illustration name={g.ilu} size={52} decorative /></span><span>{g.title} <span class="muted hint">{g.hint}</span></span></h2>
     <nav class="tiles" aria-label={g.title}>
       {#each a.main as t, i}
-        <a class="tile card" class:pick={i === 0} href={t.href}>
+        <a class="tile card" class:pick={i === 0 && g.id === recGroup} href={t.href}>
           <span class="ico"><Icon name={t.icon} size={22} /></span>
           <strong>{t.title}</strong>
           <span class="muted sub">{t.sub}</span>
-          {#if i === 0}<span class="chip rec-chip" title="Proč doporučuji: {a.why}"><span>doporučuji</span><span class="rec-why">{a.why}</span></span>{/if}
+          {#if i === 0 && g.id === recGroup}<span class="chip rec-chip" title="Proč doporučuji: {a.why}"><span>doporučuji</span><span class="rec-why">{a.why}</span></span>{:else if i === 0}<span class="muted sub why" data-testid="group-why">{a.why}</span>{/if}
         </a>
       {/each}
     </nav>

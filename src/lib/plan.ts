@@ -194,6 +194,31 @@ const TACTIC_KINDS: MistakeKind[] = ['prilezitost', 'prehlednuty-mat'];
 /** Výchozí váhy podle cílů hráče: chyby z nepozornosti hlavně, pak taktika a propočet, pak strategie. */
 export const BASE_WEIGHTS: Record<TrainPillar, number> = { pozornost: 0.34, taktika: 0.24, propocet: 0.24, strategie: 0.18 };
 
+/**
+ * Tři šablony plánu podle síly hráče (odhad na stupnici Lichess rapid). Dřív měl plán jedny váhy pro všechny
+ * a začátečník dostával „Variantu naráz“ nebo „Najdi plán“ stejně jako hráč s 1800 (algorithms.md F7.2).
+ *  - základ (pod 1000): hlavně pozornost a jednoduchá taktika; bez cvičení na dlouhý propočet a strategii,
+ *  - střed (1000–1500, i když síla není známá): dosavadní váhy,
+ *  - pokročilý (od 1500): víc propočtu a strategie.
+ */
+export type PlanTemplate = 'zaklad' | 'stred' | 'pokrocily';
+export function planTemplate(strength: number | null | undefined): PlanTemplate {
+  if (typeof strength !== 'number') return 'stred';
+  return strength < 1000 ? 'zaklad' : strength >= 1500 ? 'pokrocily' : 'stred';
+}
+export const TEMPLATE_WEIGHTS: Record<PlanTemplate, Record<TrainPillar, number>> = {
+  zaklad: { pozornost: 0.46, taktika: 0.32, propocet: 0.14, strategie: 0.08 },
+  stred: BASE_WEIGHTS,
+  pokrocily: { pozornost: 0.22, taktika: 0.24, propocet: 0.3, strategie: 0.24 },
+};
+/** cvičení, která šablona do plánu nezařazuje (v Tréninku jsou dostupná dál) */
+export const TEMPLATE_SKIP: Record<PlanTemplate, string[]> = {
+  zaklad: ['varianta', 'konec', 'zapis', 'obrana', 'najdi-plan', 'hodnoceni'],
+  stred: [],
+  pokrocily: [],
+};
+export const TEMPLATE_LABEL: Record<PlanTemplate, string> = { zaklad: 'základy', stred: 'střední', pokrocily: 'pokročilý' };
+
 /** typ přehlédnutí jako podstatné jméno do krátkých vět („6× nekrytá figura“) */
 const KIND_NOUN: Record<MistakeKind, string> = {
   visici: 'nekrytá figura',
@@ -212,9 +237,12 @@ export interface NeedsInput {
   /** podíl chyb zahraných do pěti vteřin */
   haste?: { pct: number; errors: number };
   /** nejslabší téma úloh */
-  weak?: { id: string; label: string; rate: number } | null;
+  /** `note` = slabina změřená na hodnocených úlohách proti průměru (lib/themePerf): „o 110 ± 70 bodů pod tvým průměrem“ */
+  weak?: { id: string; label: string; rate: number; note?: string } | null;
   /** propočet ve cvičeních: celá varianta správně (Zapiš variantu, Varianta naráz) */
   calc?: { rate: number; n: number };
+  /** šablona plánu podle síly hráče (výchozí střední) */
+  template?: PlanTemplate;
 }
 
 export interface NeedsProfile {
@@ -255,9 +283,10 @@ export function needsProfile(n: NeedsInput): NeedsProfile {
   const errors = A + T + sum(['pozicni']);
   const dw = total > 0 ? 0.5 * Math.min(1, errors / 10) : 0;
   const w = {} as Record<TrainPillar, number>;
-  for (const p of TRAIN_PILLARS) w[p] = (1 - dw) * BASE_WEIGHTS[p] + (total > 0 ? dw * (data[p] / total) : 0);
+  const base = TEMPLATE_WEIGHTS[n.template ?? 'stred'];
+  for (const p of TRAIN_PILLARS) w[p] = (1 - dw) * base[p] + (total > 0 ? dw * (data[p] / total) : 0);
   if (n.haste && n.haste.pct >= 50) w.pozornost += 0.04;
-  if (n.weak && n.weak.rate < 0.6) w.taktika += 0.04;
+  if (n.weak && (n.weak.note || n.weak.rate < 0.6)) w.taktika += 0.04;
   if (n.calc && n.calc.n >= 10 && n.calc.rate < 0.6) w.propocet += 0.05;
   const s = Object.values(w).reduce((a, b) => a + b, 0);
   for (const p of TRAIN_PILLARS) w[p] = Math.round((w[p] / s) * 1000) / 1000;
@@ -268,6 +297,7 @@ export function needsProfile(n: NeedsInput): NeedsProfile {
   else if (n.haste && n.haste.pct >= 50) reason.pozornost = `${n.haste.pct} % chyb do 5 s`;
   const tt = topOf(n.kinds, TACTIC_KINDS);
   if (tt && tt.n >= 2) reason.taktika = `${tt.n}× ${KIND_NOUN[tt.kind]} za 3 měsíce`;
+  else if (n.weak?.note) reason.taktika = `${n.weak.label.split(':')[0].toLowerCase()} – ${n.weak.note}`;
   else if (n.weak && n.weak.rate < 0.7) reason.taktika = `${n.weak.label.split(':')[0].toLowerCase()} – úspěšnost ${Math.round(n.weak.rate * 100)} %`;
   if (n.haste && n.haste.pct < 25) reason.propocet = `${100 - n.haste.pct} % chyb až po rozmyslu`;
   else if (n.calc && n.calc.n >= 10 && n.calc.rate < 0.6) reason.propocet = `celá varianta správně jen v ${Math.round(n.calc.rate * 100)} %`;
@@ -344,6 +374,8 @@ export interface PlanInput {
   dayIndex?: number;
   /** splněná lekce, kterou je čas zopakovat (nebo dnes už zopakovaná) */
   lessonReview?: { id: string; title: string; done: boolean };
+  /** lekce s jedním úspěšným testem, kterou jde dnes potvrdit druhým (nebo už dnes potvrzená) */
+  lessonConfirm?: { id: string; title: string; done: boolean };
   /** slabina, na kterou úlohy nezabírají (hodně úloh na téma, v partiích bez zlepšení) */
   stuck?: { kind: MistakeKind; trained: number };
   /** měsíční plán: zaměření (filtr úloh) a týden */
@@ -367,8 +399,28 @@ export interface PlanInput {
   date?: string;
   /** propočet ve cvičeních (Zapiš variantu, Varianta naráz) */
   calc?: { rate: number; n: number };
+  /** téma úloh prokazatelně pod průměrem hráče (lib/themePerf) a věta k němu */
+  provenWeak?: { id: string; label: string; note: string };
+  /** úplný začátečník s nedokončenými Prvními kroky: další úloha a název okruhu */
+  firstSteps?: { id: string; unit: string };
+  /** odhad síly hráče na stupnici Lichess rapid (null = zatím neznámá) – podle něj se volí šablona plánu */
+  strength?: number | null;
+  /** hodnocené úlohy (mix naslepo): dní od poslední (null = žádná v záznamu) */
+  ratedPuzzles?: { daysSince: number | null };
   /** měřené partie: dní od poslední (null = žádná v záznamu) a kolik partií hráč celkem odehrál */
   rated?: { daysSince: number | null; games: number };
+}
+
+/** po kolika dnech bez hodnocené úlohy plán zařadí mix místo úloh na téma (během měsíčního plánu o den později) */
+export const MIX_EVERY_DAYS = 2;
+/**
+ * Je čas na hodnocené úlohy naslepo? Bez údaje (starší volání) ne. Během měsíčního plánu má přednost jeho
+ * zaměření: mix přijde až po třech dnech bez hodnocené úlohy a nikdy jako úplně první.
+ */
+export function ratedMixDue(r: PlanInput['ratedPuzzles'], cycleOn = false): boolean {
+  if (!r) return false;
+  if (cycleOn) return r.daysSince !== null && r.daysSince >= MIX_EVERY_DAYS + 1;
+  return r.daysSince === null || r.daysSince >= MIX_EVERY_DAYS;
 }
 
 /** po kolika dnech bez měřené partie ji plán zařadí místo partie s trenérem */
@@ -559,8 +611,11 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const count = (ex: string) => p.used?.[ex] ?? 0;
   const ago = (id: string) => (date ? daysAgo(recent, id, date) : Infinity);
   const usedDays = (id: string) => (date ? daysUsed(recent, id, date) : 0);
-  const weak = weakestTheme(p.themeStats);
-  const needs = needsProfile({ kinds: p.kinds, haste: p.haste, weak, calc: p.calc });
+  // slabina změřená proti průměru má přednost před nejnižší úspěšností
+  const weak: NonNullable<NeedsInput['weak']> | null = p.provenWeak ? { ...p.provenWeak, rate: 0 } : weakestTheme(p.themeStats);
+  const template = planTemplate(p.strength);
+  const skip = new Set(TEMPLATE_SKIP[template]);
+  const needs = needsProfile({ kinds: p.kinds, haste: p.haste, weak, calc: p.calc, template });
   const def = deficits(needs.weights, pillarMinutes(date ? recent : {}, date, G));
   const main = needs.order[0];
   /** ostatní pilíře od toho, co za týden nejvíc chybělo */
@@ -606,7 +661,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
       return 0;
     })[0];
   };
-  const pick = (pillar: TrainPillar, maxMin = Infinity, prefer: string[] = []) => pickFrom(POOLS[pillar].filter((k) => DRILLS[k].minutes <= maxMin), prefer);
+  const pick = (pillar: TrainPillar, maxMin = Infinity, prefer: string[] = []) => pickFrom(POOLS[pillar].filter((k) => DRILLS[k].minutes <= maxMin && !skip.has(k)), prefer);
 
   // ---- úlohy (pozornost / taktika) ----
   const kindIn = (of: MistakeKind[]) => p.kinds.filter((k) => of.includes(k.kind) && k.n >= 2).sort((a, b) => b.n - a.n)[0];
@@ -619,6 +674,9 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     if (k && KIND_FILTER[k.kind]) {
       filterId = KIND_FILTER[k.kind]!;
       why = `V partiích nejčastěji ${KIND_TEXT[k.kind]} (${k.n}× za poslední 3 měsíce).`;
+    } else if (weak?.note) {
+      filterId = weak.id;
+      why = `Tvoje změřená slabina v úlohách – ${weak.note}.`;
     } else if (weak && weak.rate < 0.7) {
       filterId = weak.id;
       why = `Tvoje nejslabší téma úloh – úspěšnost ${Math.round(weak.rate * 100)} %.`;
@@ -631,12 +689,18 @@ export function dailyPlan(p: PlanInput): DailyPlan {
       filterId = p.cycle!.focus;
       why = `Měsíční plán, týden ${p.cycle!.week} ze 4: zaměření ${p.cycle!.label.toLowerCase()}.`;
     }
+    // úlohy na téma jsou trénink bez hodnocení; aby se rating úloh (a s ním úroveň) hýbal, přijde jednou za pár dní mix
+    const mix = ratedMixDue(p.ratedPuzzles, cycleOn);
+    if (mix) {
+      filterId = 'vse';
+      why = 'Úlohy naslepo podle tvého ratingu – z nich se počítá tvoje úroveň. Nápověda a přeskočení se počítají jako nevyřešená.';
+    }
     const f = FILTERS.find((x) => x.id === filterId)!;
     return {
       ex: 'ulohy',
       step: {
         id,
-        label: `${goal} úloh: ${f.label}`,
+        label: mix ? `${goal} hodnocených úloh: mix` : `${goal} úloh: ${f.label}`,
         why,
         minutes: Math.round(goal * UNIT_MINUTES.ulohy),
         href: `#/ulohy?filtr=${filterId}`,
@@ -731,6 +795,21 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     add(drillStep(k, 'rozcvicka', 'pozornost', k === 'sken' ? 'Rozcvička: rychle najdi nekryté figury obou stran.' : undefined));
   }
 
+  // úplný začátečník: nejdřív První kroky (tahy figur a pravidla), teprve potom zbytek plánu
+  if (p.firstSteps && fits(5))
+    add({
+      step: {
+        id: 'prvni-kroky',
+        ex: 'prvni-kroky',
+        label: `První kroky: ${p.firstSteps.unit}`,
+        why: 'Nejdřív jak chodí figury a základní pravidla – jeden okruh denně stačí.',
+        minutes: 5,
+        href: `#/prvni-kroky/${p.firstSteps.id}`,
+        done: Math.min(1, p.today.drills),
+        goal: 1,
+        pillar: 'teorie',
+      },
+    });
   // opakování splněné lekce (3, 10 a 30 dní po splnění) – krátké a má svůj den
   if (p.lessonReview && fits(3, 4))
     add({
@@ -742,6 +821,21 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         minutes: 3,
         href: `#/kurz/${p.lessonReview.id}/opakovani`,
         done: p.lessonReview.done ? 1 : 0,
+        goal: 1,
+        pillar: 'teorie',
+      },
+    });
+  // potvrzení lekce druhým úspěšným testem (první byl jiný den) – když dnes není opakování jiné lekce
+  else if (p.lessonConfirm && fits(8))
+    add({
+      step: {
+        id: 'potvrzeni',
+        ex: 'kurz',
+        label: `Potvrď lekci: ${p.lessonConfirm.title}`,
+        why: 'Jeden test této lekce už máš úspěšně za sebou. Druhým úspěchem v jiný den ji dokončíš – ať je jisté, že to umíš.',
+        minutes: 8,
+        href: `#/kurz/${p.lessonConfirm.id}`,
+        done: p.lessonConfirm.done ? 1 : 0,
         goal: 1,
         pillar: 'teorie',
       },

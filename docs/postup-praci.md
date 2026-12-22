@@ -22,11 +22,50 @@ Po každé sloučené verzi ho aktualizuj.
 | Etapa | Obsah | Stav |
 |---|---|---|
 | 1 | Rychlé opravy | verze 0.23 |
-| 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | **rozpracováno**: části 1–5 a 7 ve verzích 0.24–0.30 (0.24–0.29 sloučeno); zbývá část 6 (přizpůsobivý vstupní test) |
-| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | čeká |
-| 4 | První kroky pro nováčky (stupeň 0) | čeká |
-| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
+| 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
+| 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
+| 4 | První kroky pro nováčky (stupeň 0) | verze 0.46–0.50; zbytky níže |
+| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | **rozpracováno**: část 1 (jen klient) ve verzi 0.51 |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
+
+## Etapa 5 – navržené rozdělení na verze
+
+Podklady: `docs/audit-2026-12/online.md` (nálezy A1–A15, B1–B10, tabulka priorit).
+
+1. ✅ (0.51) **Úspornější dotazování, jen klient** (A7, první úroveň): dohraná partie se po 2 minutách přestane ptát, přehled Online po 45 s.
+2. **Server: hodinová kontrola** v `netlify/functions/remind.mts` (A2, B2): ukončit partie s vypršenými hodinami, uzavřít turnajové partie po limitu na tah, připomenout hráči blížící se limit. Potřebuje vytáhnout z `api.mts` společnou funkci na ukončení partie (dnes je jen uvnitř obsluhy požadavku).
+3. **Server: tah se ukládá proti seznamu tahů, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
+4. **Hodnocená / přátelská partie, ztlumení a blokování** (A6, B1, B4) – nový sloupec, migrace.
+5. **Tematická partie z pozice** s výměnou barev (D1).
+6. **Společný rozbor po partii** s klíčovými momenty obou hráčů (D2, B9).
+
+Body 2–6 mění serverovou funkci a databázi, které se nasazují sloučením do `main`. Dělat je, až je půjde vyzkoušet v náhledu na dvou zařízeních; proto je tahle větev neobsahuje.
+
+## Etapa 4 – navržené rozdělení na verze
+
+Podklady: `docs/audit-2026-12/content.md` §1.2 a §8 (stupeň 0, 12 krátkých lekcí), `ux.md` 9.3 (prvních 10 minut nováčka).
+
+1. ✅ (0.46) **Tahy figur hrou**: věž, střelec, dáma, jezdec, král, pěšec (`src/lib/firstSteps.ts`, `#/prvni-kroky`); volba „Šachy teprve poznávám“ v úvodním průvodci.
+2. ✅ (0.47) **Šach, mat a pat**: poznat šach a tři způsoby, jak z něj; mat proti patu; mat jedním tahem (`src/lib/firstRules.ts`).
+3. ✅ (0.48) **Zvláštní tahy a hodnota figur**: rošáda, braní mimochodem, proměna; 1-3-3-5-9 a výhodná výměna (`SPECIAL_UNITS`).
+4. ✅ (0.49) **Šachovnice a zápis**: najdi pole podle jména; K D V S J, x, +, #, O-O. Remízy (`NOTATION_UNITS`). Pravidlo 50 tahů je jen ve výkladu okruhu, vlastní úlohu nemá.
+5. ✅ částečně (0.50) **První partie**: karta se třemi zásadami a partie s trenérem proti nejslabšímu soupeři; První kroky jako krok plánu nováčka a stupeň 0 na Cestě.
+
+Co z etapy 4 zbylo: partie není „vedená“ krok za krokem (trenér radí jako v každé partii s trenérem, zásady se během hry nepřipomínají); závěrečná zkouška z 15 smíšených úkolů chybí; šablona plánu pro pásmo pod 800 je jen krok „První kroky“ nahoře, zbytek plánu je šablona „základy“; úlohy na pravidla jsou krátké (2–5 na okruh) a pravidlo 50 tahů nemá vlastní úlohu; nápověda „tečky povolených tahů“ v první partii není.
+
+## Etapa 3 – navržené rozdělení na verze
+
+Podklady: `docs/hloubkova-kontrola-2026-12.md` (etapa 3), `docs/audit-2026-12/ux.md` (§1, §9 a tabulka priorit), `content.md` (cesta a stupně).
+
+1. ✅ (0.35) **Pět záložek** (Domů, Hrát, Trénink, Knížka, Já) s přepínači částí. `ux.md` 1.2, 1.3.
+2. ✅ (0.36) **Hrát bez okna se sedmi volbami**: volba režimu, shrnutí výchozích voleb a „Upravit volby“. `ux.md` 1.4. (Okno zůstalo oknem – po příchodu na Hrát bez rozehrané partie se pořád otevře samo.)
+3. ✅ částečně (0.37) **Trénink jako cesta, ne katalog**: jedno doporučení na obrazovku, Moje partie pod Hrát, profil a pokrok pod Já. Nehotové z `ux.md` 1.1 a §9.2: řádky dovedností místo dlaždic, „Všechna cvičení“ na jedné stránce, přejmenování žargonu („Varianta naráz“, „Je tu vůbec něco?“, „Najdi plán“ × „Nejlepší plán“), přesun Zásad a Typických pozic pod Já a Přidat partii / Editoru pod Hrát.
+4. ✅ částečně (0.35) **Já**: Profil a Můj pokrok jsou části jedné záložky (Přehled / Podrobnosti). Nehotové: obsah se pořád překrývá (týdenní čísla, ratingy) a zbytek přestavby dovedností (F1.4).
+5. ✅ (0.40, 0.44) **Obrazovka „Cesta“** se stupni 1–4 z toho, co už je (`src/content/path.ts`, `#/cesta`); kurz říká „Stupeň“. Nehotové: kurz má dál vlastní tři stupně (ty na cestě jsou čtyři a dělí lekce jinak) – sjednotit, až bude stupeň 0; stupeň nekončí smíšeným testem bez názvů témat; cvičení, zahájení (repertoár) a strategické úlohy na cestě nejsou; cesta není na úvodní obrazovce.
+6. ✅ částečně (0.41) **Testy lekcí**: lekce splněná až druhým úspěšným testem v jiný den (`applyTest`). Nehotové: testy tří strategických lekcí pořád zkoušejí něco jiného, než lekce učí (lekce 17, 19, 20, 21 – `content.md` 2.2); potvrzení lekce je od 0.42 krok denního plánu. Od 0.43 se lekce o struktuře a o plánu testují úlohami „Nejlepší plán“ na svá témata (`kind: 'plans'`). Zbývá: lekce „Realizace převahy“ a „Obrana horších pozic“ mají dál taktické úlohy s volně souvisejícími tématy; lekce 1 (myšlenkový postup) se testuje hledáním visících figur, ne kontrolou před tahem.
+7. ✅ částečně (0.45) **Jedna fronta opakování**: jeden přehled nad pěti zdroji (`reviewQueue`). Nehotové: zdroje mají dál každý vlastní plánování (FSRS jen u chyb), koncovky a přečtené kapitoly se neopakují vůbec, fronta není na úvodní obrazovce ani v denním plánu jako jeden krok.
+8. ✅ (0.38, 0.39) **Tři šablony plánu podle úrovně** (`planTemplate`) a krok „hodnocené úlohy (mix)“ (`ratedMixDue`). Nehotové z F7.2: otázka „Na čem chceš pracovat?“ v úvodním průvodci; šablona se hráči nikde neukazuje; pásmo pod 800 (pravidla, vidění šachovnice) patří k etapě 4.
+9. ✅ částečně (0.40) **Tišší trenér pro pokročilé**: výchozí „menší pomoc“ od síly 1500 (`advancedDefault`). Nehotové: méně vyskakovacích karet za dobré tahy a přísloví v zahájení na menší pomoci (`ux.md` 9.5), jedna výsledková karta po partii.
 
 ## Etapa 2 – navržené rozdělení na verze
 
@@ -37,7 +76,7 @@ Každá verze má být samostatně nasaditelná.
 3. ✅ (0.28) **Kalibrace soupeřů.** Zápasy každý s každým včetně stylů „jako člověk“ a Maia, tabulka sil s nejistotou, rating zvlášť podle stylu. Viz F3.1–F3.3.
 4. ✅ (0.26) **Jedno číslo úrovně s rozsahem** a stránka „Jak se to počítá“. Viz `algorithms.md` §12, `ux.md` 3.1 a 3.6.
 5. ✅ (0.27) **Měřená partie** s pevnými pravidly a její zařazení do týdenního plánu; krátká prohra naostro se počítá. Viz F3.3, F-FIX-6, F7.1.
-6. **Přizpůsobivý vstupní test.** Viz F2.1–F2.3, `content.md` §2.4, `benchmark.md` (návrh testu).
+6. ✅ (0.31) **Přizpůsobivý vstupní test.** Viz F2.1–F2.3, `content.md` §2.4, `benchmark.md` (návrh testu).
 7. ✅ (0.30) **Jedno pravidlo „je ta změna skutečná?“** pro šipky, nejslabší téma, „co ti pomáhá“ a medaile; dovednosti jen z výkonů bez pomoci. Viz F1.3, F1.4, F5.x, F6.x.
 
 ### Co je hotové z části 1 a co z ní zbylo
@@ -48,7 +87,7 @@ Každá verze má být samostatně nasaditelná.
 
 ### Co zbylo z části 2
 
-- Denní plán posílá hráče hlavně na úlohy podle tématu, které jsou teď bez hodnocení – rating úloh se tedy hýbe jen v mixu a taktice dne. Při přestavbě plánu (část 5, etapa 3) zařadit krok „hodnocené úlohy (mix)“.
+- Vyřešeno v 0.38: denní plán jednou za pár dní zařadí hodnocené úlohy naslepo (`ratedMixDue`).
 - Úloha viděná jinde (Bouřka, Datel, kurz, test) se v Úlohách dál bere jako nová (`algorithms.md` F6.1).
 
 ### Co zbylo z části 4
@@ -67,25 +106,40 @@ Výsledky: `docs/kalibrace/README.md`. Změřené síly jsou v `OPPONENT_STRENGT
 - Výběr tahu „jako člověk“ v jasně vyhraných pozicích je skoro náhodný mimo mat jedním tahem (`human.ts:95`, z četby kódu, neměřeno).
 - Údaj z prosincové kontroly „Jako člověk poráží Počítač 19–1“ se nepotvrdil (10 výher, 1 remíza, 3 prohry na úrovni 1).
 
+### Co zbylo z části 6
+
+- **Blok pro úplné nováčky** (pravidla, „která figura visí“, mat jednou figurou) v testu není: nejslabší hráč dostává nejlehčí úlohy na pozornost z databáze (od ratingu asi 520). Patří k etapě 4 (první kroky pro nováčky).
+- **Znalostní otázky** (opozice, zásady zahájení, plán – `content.md` §2.4) v testu nejsou; měří jen taktiku a zvlášť hodnocení pozice.
+- **Oblasti**: z 12–18 úloh připadají na oblast 2–3, „nejvíc ti chybí“ je tedy dál hrubé. Oblast „Koncovky“ pořád bere obecnou značku `endgame` (`content.md` F16).
+- Čas na úlohu se neměří (odhalil by hádání).
+- Simulace v `tests/adaptiveTest.test.ts` počítá s ideální bankou úloh; skutečná banka má na okrajích (pod 600, nad 2200) úloh málo, tam bude odhad hrubší.
+
+### Dodělávky po etapě 2
+
+Uživatel 22. 12. 2026: pokračovat postupně podle plánu, na větvi, do `main` sloučit až nakonec.
+
+- ✅ (0.32) Statistika témat jen z prvních pokusů, spěch proti podílu všech rychlých tahů, týdenní cíl jen z partií bez pomoci.
+- ✅ (0.33) První krok přestavby dovedností: témata úloh proti průměru hráče na stupnici ratingu (`src/lib/themePerf.ts`).
+- ✅ (0.34) Rada „na čem teď pracovat“ jen z měřených výkonů (`recommendFocus`); denní plán, Trénink a profil pro AI trenéra berou slabé téma z `provenWeak`.
+- Zbývá z F1.4: šest skóre 0–100 (`skillScores`) se dál počítá postaru a ukazuje jako orientační. Nahradit je odhady na společné stupnici z klouzavého okna (Propočet přes `themePerf` na vícetahových tématech, Koncovky a Zahájení z prvních pokusů bez nápovědy) – nejlíp spolu s přestavbou profilu v etapě 3.
+
 ### Co zbylo z části 7
 
 Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a F6.x (`algorithms.md`):
 
 - **Dovednosti** (F1.4) jsou dál šest skóre 0–100 z různých zdrojů; jen Pozornost a část Strategie teď berou partie bez pomoci. Přestavba na odhad na společné stupnici s nejistotou z klouzavého okna je velká práce (L) a hotová není.
-- **Statistika témat** (F6.2) míchá první pokusy s opakováním; `weakestTheme` z ní čte dál.
-- **Spěch** (F5.2): podíl uspěchaných chyb se neporovnává s podílem všech rychlých tahů.
+- **Statistika témat** (F6.2): od 0.32 jen první pokusy v Úlohách a první cyklus Datla; úlohy z kurzu se počítají dál a starší čísla se nepřepočítala.
+- **Spěch** (F5.2): od 0.32 profil porovnává chybovost rychlých a pomalých tahů. Práh 5 s je pořád stejný pro všechna tempa a denní plán se dál řídí starým podílem (`fastShare`, `plan.ts`).
 - **Typy chyb** (F5.1) se dál vypisují jako počet bez jmenovatele a z míchaných zdrojů; četnosti se s partiemi bez pomoci nepárují.
-- **Týdenní cíl** „nejvýš X hrubých chyb na partii“ (F5.5) počítá i partie s trenérem.
-- **Medaile za test** má práh 100 bodů, mírnější než dvě směrodatné chyby (asi 200); zpřísnit, až test z části 6 vrátí vlastní nejistotu.
 
 ### Co zbylo z části 5
 
 - Změny ratingu se po partii zaokrouhlují na celé body (`ratingDelta`): výhra nad soupeřem o 700 bodů slabším dá +1. S rozmezím ± 1 úroveň kolem navrženého soupeře to už nejde nahánět, zlomkové změny tedy nejsou nutné.
-- Když Maia nemůže hrát a tah za ni zahraje „lidský“ soupeř (`opponent.ts`), partie zůstává měřená (`algorithms.md` F3.4).
+- Vyřešeno v 0.42: když za Maiu zahraje náhradní soupeř, měřená partie se přepne na tréninkovou.
 
 ## Co z etapy 1 zůstalo otevřené
 
-- Online: server neřeší vypršené časy sám (jen při otevření partie); rating jde nahánět do denního limitu krátkými partiemi zakončenými matem; nabídky odvety a remízy nemají omezení počtu. Patří do etapy 5.
+- Online: server neřeší vypršené časy sám (jen při otevření partie); rating jde nahánět do denního limitu krátkými partiemi zakončenými matem; nabídky odvety a remízy nemají omezení počtu. Etapa 5, body 2 a 4.
 - Krok plánu „N úloh“ (`ux.md` B7): od 0.25 se úloha počítá až po tahu hráče; tah podle ukázané šipky se ale počítá dál.
 - Test lekce stále nutí úlohu po chybě dořešit (jen vstupní test jde rovnou dál).
 

@@ -10,6 +10,13 @@ export interface Diagnosis {
   level: 1 | 2 | 3;
   areas: Partial<Record<Area, { ok: number; n: number }>>;
   eval: { ok: number; n: number };
+  /**
+   * Přizpůsobivý test (od 0.31): `rating` je odhad na stupnici ratingu úloh, `se` jeho směrodatná chyba
+   * a `lo`–`hi` rozsah (90 %). Starší testy tyhle údaje nemají a jejich `rating` je hrubé skóre 850–1750.
+   */
+  se?: number;
+  lo?: number;
+  hi?: number;
 }
 
 export interface LessonState {
@@ -23,6 +30,39 @@ export interface LessonState {
   reviews?: string[];
   /** den posledního neúspěšného opakování */
   reviewFail?: string;
+  /**
+   * den prvního úspěšného testu (od 0.41). Lekce je splněná až druhým úspěšným testem v jiný den – jeden
+   * úspěch z šesti úloh je často náhoda (content.md 2.2). Další lekce se otevře už po prvním.
+   */
+  firstOk?: string;
+}
+
+export type TestOutcome = 'passed' | 'first' | 'fail';
+
+/**
+ * Zapíše výsledek testu lekce do jejího stavu. Vrací 'first' po prvním úspěchu (lekce čeká na potvrzení jindy),
+ * 'passed', když je lekce splněná (druhý úspěch v jiný den, nebo už splněná byla), jinak 'fail'.
+ */
+export function applyTest(st: LessonState, score: number, pass: number, today: string): TestOutcome {
+  st.tries++;
+  st.best = Math.max(st.best ?? 0, score);
+  if (score < pass) return 'fail';
+  if (st.status === 'passed') return 'passed';
+  if (st.firstOk && st.firstOk !== today) {
+    st.status = 'passed';
+    st.passedAt = today;
+    return 'passed';
+  }
+  st.firstOk ??= today;
+  return 'first';
+}
+
+/** Lekce s jedním úspěšným testem, které čekají na potvrzení; `today` omezí na ty, které jde potvrdit už dnes. */
+export function awaitingConfirm<T extends LessonLike>(lessons: T[], s: CourseState, today?: string): T[] {
+  return lessons.filter((l) => {
+    const st = s.lessons[l.id];
+    return !!st?.firstOk && st.status !== 'passed' && (today === undefined || st.firstOk < today);
+  });
 }
 
 export interface CourseState {
@@ -95,17 +135,20 @@ export interface DiagChange {
 
 /** Porovnání dvou testů po oblastech (jen oblasti, které jsou v obou). */
 export function compareDiagnoses(prev: Diagnosis, cur: Diagnosis, labels: { id: Area; label: string }[]): DiagChange[] {
-  const pct = (r: { ok: number; n: number } | undefined) => (r && r.n ? Math.round((r.ok / r.n) * 100) : null);
+  type R = { ok: number; n: number } | undefined;
+  const pct = (r: R) => (r && r.n ? Math.round((r.ok / r.n) * 100) : null);
+  // jedna úloha ze tří je 33 bodů: šipku dostane jen rozdíl aspoň o dvě úlohy ze tří (nebo o polovinu u víc úloh)
+  const dir = (x: R, y: R, b: number, n: number): 1 | 0 | -1 => (Math.min(x?.n ?? 0, y?.n ?? 0) >= 3 && Math.abs(n - b) >= 50 ? (n > b ? 1 : -1) : 0);
   const out: DiagChange[] = [];
   for (const a of labels) {
     const b = pct(prev.areas[a.id]);
     const n = pct(cur.areas[a.id]);
     if (b === null || n === null) continue;
-    out.push({ id: a.id, label: a.label.split(' (')[0], before: b, now: n, dir: n > b ? 1 : n < b ? -1 : 0 });
+    out.push({ id: a.id, label: a.label.split(' (')[0], before: b, now: n, dir: dir(prev.areas[a.id], cur.areas[a.id], b, n) });
   }
   const eb = pct(prev.eval);
   const en = pct(cur.eval);
-  if (eb !== null && en !== null) out.push({ id: 'eval', label: 'Hodnocení pozice', before: eb, now: en, dir: en > eb ? 1 : en < eb ? -1 : 0 });
+  if (eb !== null && en !== null) out.push({ id: 'eval', label: 'Hodnocení pozice', before: eb, now: en, dir: dir(prev.eval, cur.eval, eb, en) });
   return out;
 }
 
@@ -127,7 +170,9 @@ export function isUnlocked(lessons: LessonLike[], id: string, s: CourseState): b
   if (i < 0) return false;
   if (i <= startIndex(lessons, s)) return true;
   if (s.lessons[id]) return true;
-  return s.lessons[lessons[i - 1].id]?.status === 'passed';
+  const prev = s.lessons[lessons[i - 1].id];
+  // dál se smí už po prvním úspěšném testu (potvrzení přijde jindy) – hráč nemá čekat den na další lekci
+  return prev?.status === 'passed' || !!prev?.firstOk;
 }
 
 export function isSkipped(lessons: LessonLike[], id: string, s: CourseState): boolean {
@@ -138,7 +183,9 @@ export function isSkipped(lessons: LessonLike[], id: string, s: CourseState): bo
 /** Lekce, na které hráč právě je: první otevřená a nesplněná od místa startu. */
 export function currentLesson<T extends LessonLike>(lessons: T[], s: CourseState): T | undefined {
   const from = startIndex(lessons, s);
-  return lessons.slice(from).find((l) => s.lessons[l.id]?.status !== 'passed' && isUnlocked(lessons, l.id, s));
+  const open = lessons.slice(from).filter((l) => s.lessons[l.id]?.status !== 'passed' && isUnlocked(lessons, l.id, s));
+  // lekce, která jen čeká na potvrzení testu, hráče nezdržuje: na řadě je první bez úspěšného testu
+  return open.find((l) => !s.lessons[l.id]?.firstOk) ?? open[0];
 }
 
 export function courseProgress(lessons: LessonLike[], s: CourseState): { passed: number; total: number } {

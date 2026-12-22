@@ -46,6 +46,20 @@
   /** rada k přestávce (série proher, klesající přesnost) – počítá se při otevření okna */
   const tired = $derived(fatigueAdvice(history, Date.now(), new Date().getHours()));
 
+  /** podrobné volby (barva, soupeř, hodiny…) jsou sbalené, dokud si je hráč nerozbalí */
+  let edit = $state(false);
+  const STYLE = { human: 'jako člověk', engine: 'počítač', maia: 'Maia' } as const;
+  const COLOR = { w: 'za bílé', b: 'za černé', random: 'barva náhodně' } as const;
+  const GUARD = { blunder: 'Strážce u hrubých chyb', mistake: 'Strážce i u chyb', off: 'Strážce vypnutý' } as const;
+  /** jednořádkové shrnutí toho, s čím se partie spustí */
+  const summary = $derived.by(() => {
+    const opp = `Soupeř: ${LEVELS[level].label}, ${STYLE[style]}`;
+    const ck = CLOCKS.find((c) => c.id === clock)?.label ?? '';
+    if (mode === 'coach') return `${opp} · ${COLOR[color]} · ${GUARD[settings.guard]}.`;
+    if (measured) return `Měřená partie – počítá se do tvé úrovně. ${opp} (navrhuju podle tvé síly) · barvu vylosuju · hodiny ${ck}.`;
+    return `Tréninková partie naostro – do úrovně se nepočítá. ${opp} · ${COLOR[color]} · ${clock === 'none' ? 'bez hodin' : `hodiny ${ck}`}.`;
+  });
+
   /** platí pravidla měřené partie (los barvy, hodiny, soupeř kolem navrženého) */
   const strict = $derived(mode === 'real' && measured);
   const range = $derived(strict ? measuredRange(proposal) : [0, LEVELS.length - 1]);
@@ -100,6 +114,7 @@
         </label>
       </div>
     </fieldset>
+    {#if edit}
     {#if mode === 'real'}
       <fieldset>
         <legend>Počítá se do úrovně?</legend>
@@ -169,6 +184,13 @@
       </select>
     </label>
     {/if}
+    {:else}
+      <!-- jedno rozhodnutí (jak hrát) a start; ostatní volby jsou shrnuté a jdou upravit -->
+      <div class="summary" data-testid="new-summary">
+        <p>{summary}</p>
+        <button class="link" onclick={() => (edit = true)}>Upravit volby</button>
+      </div>
+    {/if}
     <div class="row">
       <button class="primary start" onclick={onstart}>Začít</button>
       {#if canCancel}<button onclick={oncancel}>Zrušit</button>{/if}
@@ -177,6 +199,15 @@
 </div>
 
 <style>
+  .summary {
+    margin: 0.4rem 0 0.8rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--muted) 10%, transparent);
+  }
+  .summary p {
+    margin: 0 0 0.3rem;
+  }
   .lot {
     margin: 0.2rem 0 0.6rem;
   }

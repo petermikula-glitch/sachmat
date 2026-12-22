@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
   import { plural, count, dny } from '../lib/plural';
   import WeekCard from '../components/WeekCard.svelte';
@@ -78,7 +79,8 @@
   const nextStepId = $derived(steps.find((x) => x.done < x.goal)?.id);
   /** nejvýš jedno upozornění najednou – podle důležitosti */
   // učitel: podle posledních partií s trenérem ubere pomoc, nebo navrhne ji vrátit
-  evaluateHelp();
+  // odhad síly je potřeba kvůli výchozí míře pomoci pro pokročilé
+  evaluateHelp(untrack(() => (strength.confidence > 0 ? strength.rating : null)));
   /** měsíc, za který je nepřečtená měsíční zpráva (jen v prvních dnech nového měsíce) */
   const monthReport = $derived(monthNoticeNow());
   // medaile: při prvním spuštění se dřív získané neohlašují zpětně (viz firstRunSeen)
@@ -264,7 +266,10 @@
       <span class="grow">
         {#if n.kind === 'down'}
           <strong>Ubral jsem ti pomoc: {HELP_LEVELS[n.to].name.toLowerCase()}</strong>
-          <span class="muted small">Posledních pět partií s trenérem šlo skoro bez hrubých chyb. {HELP_LEVELS[n.to].text}</span>
+          <span class="muted small"
+            >{n.why === 'strength' ? `Podle odhadu síly (kolem ${strength.rating}) už nepotřebuješ, aby se tě trenér ptal na každou hrozbu.` : 'Posledních pět partií s trenérem šlo skoro bez hrubých chyb.'}
+            {HELP_LEVELS[n.to].text}</span
+          >
         {:else if n.kind === 'up'}
           <strong>Hrubé chyby se vracejí</strong>
           <span class="muted small">V posledních partiích jich bylo víc. Chceš zpátky víc pomoci ({HELP_LEVELS[n.to].name.toLowerCase()})?</span>
