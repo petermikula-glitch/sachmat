@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from 'svelte';
+  import { partie } from '../lib/plural';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -853,7 +854,7 @@
         {#if game.h2h && game.h2h.games > 0 && opponent}
           <span class="limit small">
             Vzájemné skóre: <strong>Ty {half(game.h2h.me)} : {half(game.h2h.opp)} {opponent.name}</strong>
-            <span class="muted">({game.h2h.games} {game.h2h.games < 5 ? 'partie' : 'partií'})</span>
+            <span class="muted">({game.h2h.games} {partie(game.h2h.games)})</span>
           </span>
         {/if}
         {#if game.status === 'active' && deadlineLeft !== null}
@@ -966,7 +967,7 @@
             {#if !walk}<GameReport rulesActive={history.find((h) => h.key === `online-${game?.id}`)?.rules} {reviews} times={onlineTimes(game.id)} outcome={game.result === '1/2-1/2' ? 'draw' : (game.result === '1-0') === (game.myColor === 'w') ? 'win' : 'loss'} onTime={game.reason === 'flag' || game.reason === 'timeout'} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}
               <p class="muted">
-                {savedMistakes === 1 ? 'Jedna chyba se uložila' : `${savedMistakes} chyby se uložily`} do
+                {savedMistakes === 1 ? 'Jedna chyba se uložila' : savedMistakes < 5 ? `${savedMistakes} chyby se uložily` : `${savedMistakes} chyb se uložilo`} do
                 <a href="#/trenink/chyby">Mých chyb</a> – vrátí se ti jako úlohy.
               </p>
             {/if}

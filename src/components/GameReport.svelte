@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
+  import { count } from '../lib/plural';
   import KeyMoments from './KeyMoments.svelte';
   import { tempoStats, tempoSentence, secText } from '../lib/tempo';
   import { brokenRules, ruleById } from '../lib/teacher';
@@ -157,7 +158,7 @@
     {/if}
     {#if moments.length}
       <button class="primary walk" onclick={() => (showMoments = true)}>
-        🧩 Najdi lepší tah – {moments.length === 1 ? '1 klíčový moment' : `${moments.length} klíčové momenty`}
+        🧩 Najdi lepší tah – {count(moments.length, 'klíčový moment', 'klíčové momenty', 'klíčových momentů')}
       </button>
       <p class="muted small">Vrátím tě do pozic, kde jsi nejvíc ztratil. Zkus v klidu najít, co šlo zahrát lépe.</p>
     {/if}
