@@ -1,0 +1,46 @@
+// Rating úloh: počítá se jen první pokus o novou úlohu; vyřešení s nápovědou rating nemění.
+// Úloha je napodobená (page.route) – stejná jako v explain-openings.spec.ts.
+import { test, expect, seed, open, boardReady, clickMove, pieceAt, state } from './helpers';
+
+const PUZZLE = ['Jtq2i', '8/8/p7/1pk1b3/4Pp2/1P3Pp1/P5K1/2N5 b - - 1 37', 'c5b4 c1d3 b4a3 d3e5', 1500, 'crushing endgame fork short'];
+
+async function solve(page: import('@playwright/test').Page, hint = false) {
+  await open(page, 'ulohy/dnes');
+  await boardReady(page);
+  await expect(page.getByRole('button', { name: /Nápověda/ })).toBeEnabled();
+  if (hint) await page.getByRole('button', { name: /Nápověda/ }).click();
+  await clickMove(page, 'c1', 'd3');
+  await expect.poll(() => pieceAt(page, 'a3')).toMatch(/black king/);
+  await clickMove(page, 'd3', 'e5');
+  await expect(page.locator('main h2.ok')).toHaveText('Vyřešeno! 🎉', { timeout: 15_000 });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/data/lichess-puzzles.json', (r) => r.fulfill({ json: [PUZZLE] }));
+});
+
+test('nová úloha bez nápovědy: rating úloh stoupne', async ({ page }) => {
+  await seed(page, { 'sachmat.stats': { puzzleRating: 1200, puzzlesSolved: 40, puzzlesFailed: 10 } });
+  await solve(page);
+  // Elo proti úloze 1500 při ratingu 1200, K = 20: +17
+  expect((await state.stats(page)).puzzleRating).toBe(1217);
+});
+
+test('vyřešení s nápovědou: rating se nemění a nepočítá se jako vyřešená napoprvé', async ({ page }) => {
+  await seed(page, { 'sachmat.stats': { puzzleRating: 1200, puzzlesSolved: 40, puzzlesFailed: 10 } });
+  await solve(page, true);
+  await expect(page.locator('main')).toContainText('vyřešeno s nápovědou – rating se nemění');
+  expect(await state.stats(page)).toMatchObject({ puzzleRating: 1200, puzzlesSolved: 40, puzzlesFailed: 10 });
+});
+
+test('opakovaná úloha: rating se nemění', async ({ page }) => {
+  await seed(page, {
+    'sachmat.stats': { puzzleRating: 1200, puzzlesSolved: 40, puzzlesFailed: 10 },
+    'sachmat.puzzles': { Jtq2i: { ok: 0, fail: 1, due: 0 } },
+  });
+  await solve(page);
+  await expect(page.locator('main')).toContainText('opakovaná úloha – rating se nemění');
+  expect((await state.stats(page)).puzzleRating).toBe(1200);
+  // úspěšné zopakování se ale počítá (úloha je zvládnutá)
+  expect((await state.stats(page)).puzzlesSolved).toBe(41);
+});

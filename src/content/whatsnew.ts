@@ -16,6 +16,26 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.22',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rating z partií jen z partií naostro',
+        text: 'Partie s trenérem (nápověda, braní tahů zpět, Strážce) se do ratingu už nepočítají – rating teď ukazuje, jak hraješ sám. Dosavadní rating se jednou přepočítal jen z tvých partií naostro; výchozí bod je odhad z úloh a vstupního testu.',
+        href: '#/profil',
+      },
+      {
+        title: 'Opuštěná partie naostro je prohra',
+        text: 'Když začneš novou partii, zatímco partie naostro ještě běží, počítá se rozehraná jako prohra – stejně jako na Lichess. Aplikace se nejdřív zeptá.',
+      },
+      {
+        title: 'Poctivější rating úloh',
+        text: 'Do ratingu úloh se počítá jen první pokus o novou úlohu. Opakovaná úloha (řešení už znáš) a úloha vyřešená s nápovědou rating nemění – u úlohy uvidíš proč.',
+        href: '#/ulohy',
+      },
+    ],
+  },
+  {
     version: '0.21',
     date: 'prosinec 2026',
     items: [

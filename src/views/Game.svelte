@@ -1002,17 +1002,24 @@
 
   let ratingNote = '';
   /**
-   * Odhad ratingu z partií s trenérem (Elo proti síle soupeře) a případně
-   * přizpůsobení síly soupeře. Počítají se jen partie od začátku s aspoň 10 tahy.
+   * Odhad ratingu z partií naostro (Elo proti síle soupeře) a případně přizpůsobení síly soupeře.
+   * Do ratingu se počítají jen partie naostro od začátku s aspoň 10 tahy – s trenérem (nápověda,
+   * braní tahů zpět, Strážce) by výsledek neodpovídal skutečné síle. Přizpůsobení soupeře platí pro obě.
    */
-  function updateRating(outcome: Outcome): string {
+  function updateRating(outcome: Outcome, adapt = true): string {
     if (!isRated(game)) return '';
-    const delta = ratingDelta(stats.gameRating, LEVELS[game.level]?.rating ?? 1200, outcome, stats.games);
-    stats.gameRating = Math.max(400, stats.gameRating + delta);
-    // kolik partií se do odhadu opravdu započítalo (krátké partie a partie z pozic se nepočítají)
-    stats.ratedGames = (stats.ratedGames ?? Math.max(0, stats.games - 1)) + 1;
-    let note = `Odhad tvého ratingu: ${stats.gameRating} (${delta >= 0 ? '+' : ''}${delta}).`;
-    if (settings.adaptive) {
+    let note: string;
+    if (game.mode === 'real') {
+      // kolik partií se do odhadu opravdu započítalo (krátké partie, partie z pozic a s trenérem se nepočítají)
+      const rated = (stats.ratedGames ?? Math.max(0, stats.games - 1)) + 1;
+      const delta = ratingDelta(stats.gameRating, LEVELS[game.level]?.rating ?? 1200, outcome, rated);
+      stats.gameRating = Math.max(400, stats.gameRating + delta);
+      stats.ratedGames = rated;
+      note = `Odhad tvého ratingu: ${stats.gameRating} (${delta >= 0 ? '+' : ''}${delta}).`;
+    } else {
+      note = 'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro.';
+    }
+    if (adapt && settings.adaptive) {
       const before = settings.level;
       if (outcome === 'win') settings.level = Math.min(LEVELS.length - 1, settings.level + 1);
       else if (outcome === 'loss') settings.level = Math.max(0, settings.level - 1);
@@ -1109,8 +1116,35 @@
     analyseBefore();
   }
 
+  /** Rozehraná partie naostro, která by se počítala do ratingu – opuštění = prohra (jako vzdání). */
+  const forfeitable = () => game.mode === 'real' && !game.result && !game.counted && isRated(game);
+  /**
+   * Opuštěná partie naostro se počítá jako prohra – jinak by šlo prohrávanou partii beztrestně zahodit
+   * a do ratingu by se dostaly jen výhry. Bez rozboru a archivu; síla soupeře se nepřizpůsobuje
+   * (hráč si ji právě vybral v okně nové partie).
+   */
+  function forfeit() {
+    if (!forfeitable()) return;
+    engine.cancelAll();
+    busy = 'none';
+    game.result = 'Partie opuštěna – počítá se jako prohra.';
+    game.outcome = 'loss';
+    game.endedAt = Date.now();
+    game.counted = true;
+    stats.games++;
+    stats.losses++;
+    updateRating('loss', false);
+    saveStats();
+    bumpDay('games');
+    save();
+  }
+
   function confirmNew() {
     if (reviewProgress && !confirm('Trenér ještě rozebírá poslední partii. Když začneš novou, její hodnocení se nezapíše. Začít novou?')) return;
+    if (forfeitable()) {
+      if (!confirm('Partie naostro ještě běží. Když začneš novou, rozehraná se počítá jako prohra (i do ratingu). Začít novou?')) return;
+      forfeit();
+    }
     // po prohře (nebo partii s víc hrubými chybami) nejdřív krátký rozbor
     const trig = gateOn ? tiltTrigger(tiltGames(), Date.now(), gate.done) : null;
     if (trig) {
@@ -1341,9 +1375,12 @@
         confirm(
           game.result
             ? 'Poslední partie naostro ještě není rozebraná. Začít novou pozici a o její hodnocení přijít?'
-            : 'Máš rozehranou partii. Zahrát si tuto pozici a rozehranou partii zahodit?',
+            : forfeitable()
+              ? 'Máš rozehranou partii naostro. Když si zahraješ tuto pozici, rozehraná partie se počítá jako prohra (i do ratingu). Pokračovat?'
+              : 'Máš rozehranou partii. Zahrát si tuto pozici a rozehranou partii zahodit?',
         )
       ) {
+        forfeit();
         startNew(f, true);
         if (note) say('tip', note.lines, note.title ?? 'Plán', undefined, true);
         return;

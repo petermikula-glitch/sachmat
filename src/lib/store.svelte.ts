@@ -126,6 +126,8 @@ export interface Stats {
   quizBest?: Record<string, number>;
   /** počet partií započítaných do odhadu ratingu z partií */
   ratedGames?: number;
+  /** 'naostro' = rating z partií je přepočtený jen z partií naostro (0.21.1, lib/gameRatingFix) */
+  gameRatingBasis?: 'naostro';
 }
 
 export interface DayStats {
@@ -186,6 +188,8 @@ export const stats = $state<Stats>(
     chaptersRead: [],
     days: {},
     gameRating: 1000,
+    // nová data už počítají rating z partií jen naostro (starší přepočte lib/gameRatingFix)
+    gameRatingBasis: 'naostro',
     stormBest: 0,
     dailyDone: [],
     drillBest: {},

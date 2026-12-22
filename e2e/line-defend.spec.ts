@@ -177,7 +177,7 @@ test('Ubraň horší pozici: pár tahů s postupem k cíli, vzdání se uloží'
   test.slow();
   // věžovka, černý má pěšce navíc (Stockfish: −1,7, nejlepší 1. Va1); soupeř nejsilnější úrovně, ať výhodu nerozhází
   const main = await openDefend(page, position('vez', 'r5k1/p4ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1', -166, 'c1a1'), {
-    'sachmat.stats': { ratedGames: 10, gameRating: 2300, puzzleRating: 2000 },
+    'sachmat.stats': { ratedGames: 10, gameRating: 2300, puzzleRating: 2000, gameRatingBasis: 'naostro' },
   });
   await expect(main).toContainText('Vydrž 25 tahů. Teď: 0/25, hodnocení −1,7');
   await expect(main).toContainText('soupeř Úroveň 8');
