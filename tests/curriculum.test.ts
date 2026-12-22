@@ -51,7 +51,7 @@ import { PLAN_PUZZLES as ALL_PLANS } from '../src/content/plans';
 describe('testy strategických lekcí zkoušejí, co lekce učí', () => {
   it('lekce o struktuře a o plánu se testují strategickými úlohami na svá témata, a je jich dost na víc pokusů', () => {
     const planned = ALL_LESSONS.filter((l) => l.test.kind === 'plans');
-    expect(planned.map((l) => l.title)).toEqual(['Pěšcová struktura a slabá pole', 'Plán ve střední hře']);
+    expect(planned.map((l) => l.title)).toEqual(['Pěšcová struktura a slabá pole', 'Plán ve střední hře', 'Realizace výhody']);
     for (const l of planned) {
       if (l.test.kind !== 'plans') continue;
       const pool = ALL_PLANS.filter((p) => p.theme && (l.test as { themes: string[] }).themes.includes(p.theme));

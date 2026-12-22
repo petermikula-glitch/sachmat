@@ -5,6 +5,7 @@
   import CoachText from '../components/CoachText.svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import EvalQuiz from '../components/EvalQuiz.svelte';
+  import { stageOfLesson } from '../lib/path';
   import PlanQuiz from '../components/PlanQuiz.svelte';
   import { PLAN_PUZZLES, type PlanPuzzle } from '../content/plans';
   import Icon from '../components/Icon.svelte';
@@ -38,6 +39,8 @@
   let { id, sub }: { id?: string; sub?: string } = $props();
   const lesson = $derived<Lesson | undefined>(LESSONS.find((l) => l.id === id));
   const lessonIdx = $derived(lesson ? LESSONS.indexOf(lesson) : -1);
+  /** stupeň Cesty, do kterého lekce patří (kurz má části, Cesta stupně) */
+  const lessonStage = $derived(lesson ? stageOfLesson(lesson.id) : undefined);
   const st0 = $derived(lesson ? course.lessons[lesson.id] : undefined);
   const nextLesson = $derived(lessonIdx >= 0 ? LESSONS[lessonIdx + 1] : undefined);
   const cur = $derived(currentLesson(LESSONS, course));
@@ -365,7 +368,7 @@
         <!-- obálka úrovně jen doprovází nadpis (čtečka ji přeskočí) -->
         <span class="lv-art"><Illustration name={`kurz-${lv.level}`} size={72} decorative /></span>
         <span class="lv-txt">
-          <h2 class="sec">Stupeň {lv.level}: {lv.title}</h2>
+          <h2 class="sec">Část {lv.level}: {lv.title}</h2>
           <span class="muted small">{passedIn} / {inLevel.length} splněno · pro hráče se silou {lv.rating[0]}–{lv.rating[1]}</span>
         </span>
       </summary>
@@ -461,7 +464,9 @@
 {:else}
   <a class="back" href="#/kurz">← Kurz</a>
   <article class="lesson">
-    <p class="muted small">Stupeň {lesson.level} · lekce {lessonIdx + 1} / {LESSONS.length}</p>
+    <p class="muted small" data-testid="lesson-place">
+      Část {lesson.level} · lekce {lessonIdx + 1} / {LESSONS.length}{#if lessonStage}{' · '}<a href="#/cesta">Cesta: stupeň {lessonStage.n} – {lessonStage.title}</a>{/if}
+    </p>
     <h1>{lesson.title}</h1>
     <p class="goal"><strong>Cíl:</strong> {lesson.goal}</p>
 

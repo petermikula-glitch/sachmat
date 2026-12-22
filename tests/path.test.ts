@@ -92,3 +92,15 @@ describe('cesta: stupeň 0 – První kroky', () => {
     expect(FIRST_TASK_IDS).toHaveLength(17 + 38);
   });
 });
+
+describe('kurz a cesta mají jedno číslování stupňů', () => {
+  it('každá lekce kurzu patří právě do jednoho stupně Cesty a pořadí stupňů sleduje pořadí lekcí', async () => {
+    const { stageOfLesson } = await import('../src/lib/path');
+    const stages = LESSONS.map((l) => stageOfLesson(l.id)?.n);
+    expect(stages.every((n) => typeof n === 'number' && n >= 1)).toBe(true);
+    // stupně jdou za sebou neklesajícím pořadím – lekce dál v kurzu není na nižším stupni
+    expect([...stages].sort((a, b) => a! - b!)).toEqual(stages);
+    expect(stageOfLesson('neexistuje')).toBeUndefined();
+  });
+});
+

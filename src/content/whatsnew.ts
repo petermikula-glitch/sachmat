@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.59',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Po partii jedna hlavní akce',
+        text: 'Výsledková karta má jedno hlavní tlačítko – projít klíčové momenty, nebo partii s trenérem. AI trenér, sdílení a stažení partie jsou sbalené pod „Další možnosti“ a „Nová partie“ už po partii není zvýrazněná.',
+      },
+      {
+        title: 'Dovednosti přímo v Tréninku',
+        text: 'Přehled Tréninku ukazuje šest dovedností jako řádky: číslo na stupnici tvé úrovně a nálepku „slabší místo“ tam, kde to data unesou. Ťuknutím přejdeš na cvičení.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Kurz a Cesta mluví stejně',
+        text: 'Kurz má teď části 1–3 a u každé lekce ukazuje, do kterého stupně Cesty patří. Test lekce „Realizace výhody“ nově zkouší výměny a přechod do koncovky, tedy to, co lekce učí.',
+      },
+    ],
+  },
+  {
     version: '0.58',
     date: 'prosinec 2026',
     items: [

@@ -1638,11 +1638,19 @@
 
     <GameFeed review={walk ? null : viewReview} messages={feed.messages} startFen={game.startFen} moves={game.moves} onshow={selectPly} onreplay={playFromHere} />
 
-    <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
+    {#if game.result && game.moves.length >= 2}
+      <!-- po partii je jedna hlavní akce v kartě výsledku (klíčové momenty / projít partii); zbytek je sbalený -->
+      <details class="more" data-testid="game-more">
+        <summary>Další možnosti: AI trenér, sdílení a stažení partie</summary>
+        <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
+      </details>
+    {:else}
+      <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
+    {/if}
 
     <div class="actions">
-      <!-- během rozehrané partie není „Nová partie“ hlavní akce (rozehranou by zahodila) -->
-      <button class:primary={!!game.result || !game.moves.length} onclick={openNew}>Nová partie</button>
+      <!-- „Nová partie“ je hlavní akce jen před partií: rozehranou by zahodila a po partii je hlavní akcí rozbor -->
+      <button class:primary={!game.moves.length || (!!game.result && game.moves.length < 2)} onclick={openNew}>Nová partie</button>
       <a class="button" href="#/partie">Moje partie</a>
       {#if !game.result && game.moves.length}<button onclick={resign}>Vzdát</button>{/if}
     </div>
@@ -1810,5 +1818,18 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .more {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+  }
+  .more summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .more[open] summary {
+    margin-bottom: 0.6rem;
   }
 </style>

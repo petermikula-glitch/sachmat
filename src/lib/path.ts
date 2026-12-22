@@ -67,3 +67,12 @@ export function stageByStrength(strength: number | null, path: PathStage[] = PAT
   const rated = path.filter((st) => st.n > 0);
   return [...rated].reverse().find((st) => strength >= st.range[0]) ?? rated[0];
 }
+
+/**
+ * Stupeň Cesty, do kterého lekce kurzu patří (undefined = lekce na cestě není). Kurz má tři části, Cesta pět
+ * stupňů; aby hráč neviděl dvě různá číslování „stupňů“, kurz u lekce ukazuje stupeň Cesty a svým oddílům říká části.
+ */
+export function stageOfLesson(lessonId: string, path: PathStage[] = PATH): PathStage | undefined {
+  return path.find((st) => st.items.some((it) => it.kind === 'lesson' && it.id === lessonId));
+}
+

@@ -104,6 +104,11 @@ test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo j
   await expect(page.locator('main')).not.toContainText('Stupnice 0–100');
   // doporučení vychází ze slabé dovednosti
   await expect(page.getByTestId('focus')).toContainText('Propočet: o');
+  // stejné řádky jsou i v přehledu Tréninku
+  await open(page, 'trenink');
+  const rows = page.getByTestId('skill-rows');
+  await expect(rows.locator('li')).toHaveCount(6);
+  await expect(rows.locator('[data-skill="propocet"]')).toContainText('slabší místo');
 });
 
 test('profil: rating z Lichess je zdroj odhadu síly a vysvětlení ho popisuje', async ({ page }) => {

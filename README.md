@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.59** (dodělávky etapy 3 – po partii, dovednosti v Tréninku, stupně, test lekce):
+  - `Game.svelte`: po partii jsou `GameExtras` sbalené v `<details>` a „Nová partie“ není hlavní akce. **`src/components/SkillRows.svelte`** v přehledu Tréninku. `stageOfLesson` (`lib/path.ts`): kurz říká svým oddílům části a u lekce ukazuje stupeň Cesty. Lekce „Realizace výhody“ se testuje úlohami „Nejlepší plán“ (výměny, koncovka).
 - **Novinky ve verzi 0.58** (etapa 6, první část – rating z Lichess / Chess.com jako zdroj odhadu síly):
   - **`src/lib/outsideRating.ts`** (`fromLichess`, `fromChesscom`, `outsideEstimate`, tabulka převodu `OUTSIDE_SHIFT`) a nový zdroj `outside` v `estimateRating`. Rating se načítá veřejným API při zadání jména a při denní kontrole nových partií (`fetchRating` v `importCheck.svelte.ts`), ukládá se do `sachmat.import`. Vysvětlení na stránce „Jak se to počítá“.
 - **Novinky ve verzi 0.57** (etapa 5, zbytek bodu 4 – blokování, nález A6):
