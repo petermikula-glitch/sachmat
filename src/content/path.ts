@@ -1,10 +1,11 @@
-// Cesta (0.44): jedna cesta o čtyřech stupních poskládaná z toho, co aplikace už má – lekce kurzu, kapitoly
+// Cesta (0.44; stupeň 0 od 0.50, stupeň 5 od 0.61): jedna cesta o šesti stupních poskládaná z toho, co aplikace už má – lekce kurzu, kapitoly
 // knížky a trenažér koncovek. Stupně odpovídají návrhu z hloubkové kontroly (docs/hloubkova-kontrola-2026-12.md,
 // část 5.2); stupeň 0 (první kroky pro nováčky) a stupeň 5 (mistrovská třída) přijdou v dalších etapách.
 // Lekce jdou ve stejném pořadí jako v kurzu, aby se na cestě neobjevila lekce, která je v kurzu ještě zamčená.
 
 /** 'step' = okruh Prvních kroků (lib/firstSteps, lib/firstRules); id je písmeno figury nebo id okruhu pravidel */
-export type PathItemKind = 'lesson' | 'chapter' | 'endgame' | 'step';
+/** 'goal' = výkonový cíl stupně 5 (viz PATH_GOALS): id cíle, splněný po dosažení počtu */
+export type PathItemKind = 'lesson' | 'chapter' | 'endgame' | 'step' | 'goal';
 
 export interface PathItem {
   kind: PathItemKind;
@@ -13,7 +14,7 @@ export interface PathItem {
 }
 
 export interface PathStage {
-  n: 0 | 1 | 2 | 3 | 4;
+  n: 0 | 1 | 2 | 3 | 4 | 5;
   title: string;
   /** rozmezí síly na stupnici Lichess rapid, pro které je stupeň určený */
   range: [number, number];
@@ -26,6 +27,7 @@ const chapters = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'cha
 const endgames = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'endgame', id }));
 
 const steps = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'step', id }));
+const goals = (...ids: string[]): PathItem[] => ids.map((id) => ({ kind: 'goal', id }));
 
 export const PATH: PathStage[] = [
   {
@@ -79,4 +81,19 @@ export const PATH: PathStage[] = [
       ...endgames('lucena', 'philidor', 'spatny-strelec', 'vzdaleny-pesec'),
     ],
   },
+  {
+    n: 5,
+    title: 'Mistrovská třída',
+    range: [1900, 2500],
+    goal: 'Učit se od mistrů a zkoušet se v těžkém: plány z velmistrovských partií, hádání tahů, úlohy nad 2000 a měřené partie.',
+    items: [...goals('najdi-plan', 'hadej-tah', 'tezke-ulohy', 'merene-partie'), ...endgames('mat-dvema-strelci')],
+  },
 ];
+
+/** Výkonové cíle stupně 5: co splnit, kolikrát a kde. Počty dodává lib/pathState. */
+export const PATH_GOALS: Record<string, { title: string; need: number; unit: string; href: string }> = {
+  'najdi-plan': { title: 'Najdi plán: plány z mistrovských partií', need: 12, unit: 'úloh dořešeno', href: '#/trenink/najdi-plan' },
+  'hadej-tah': { title: 'Hádej tah mistra', need: 5, unit: 'partií dohráno', href: '#/trenink/hadej' },
+  'tezke-ulohy': { title: 'Těžké úlohy (rating 2000 a víc)', need: 40, unit: 'vyřešeno naslepo', href: '#/ulohy' },
+  'merene-partie': { title: 'Měřené partie', need: 20, unit: 'partií dohráno', href: '#/hra' },
+};

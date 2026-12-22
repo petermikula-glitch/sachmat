@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.61** (etapa 6 – stupeň 5 Cesty):
+  - `content/path.ts`: stupeň 5 „Mistrovská třída“ a položky `kind: 'goal'` (`PATH_GOALS`: Najdi plán 12, Hádej tah 5, těžké úlohy 40, měřené partie 20). Počty dodává `pathState.svelte.ts` (`goals`), `itemDone` je porovná s potřebným počtem.
 - **Novinky ve verzi 0.60** (dodělávka – měření strategie):
   - `choiceEstimate` v `src/lib/skills.ts`: odhad největší věrohodností s hádáním (1/3) z prvních pokusů u úloh „Nejlepší plán“, obtížnost podle úrovně úlohy (`PLAN_LEVEL_RATING`), nejistota stupnice `STRATEGY_SCALE_SD`. První pokusy ukládá `src/lib/planFirst.ts` do `sachmat.plansFirst` (synchronizace bere dřívější pokus).
 - **Novinky ve verzi 0.59** (dodělávky etapy 3 – po partii, dovednosti v Tréninku, stupně, test lekce):

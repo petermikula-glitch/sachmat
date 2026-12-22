@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.61',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Stupeň 5: Mistrovská třída',
+        text: 'Cesta má nový poslední stupeň pro sílu 1900 a víc. Nemá lekce, ale výkonové cíle: plány z mistrovských partií, hádání tahů mistrů, těžké úlohy, měřené partie a mat dvěma střelci.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Cíle se plní samy',
+        text: 'U každého cíle vidíš, kolik máš splněno a kolik chybí – třeba „Těžké úlohy 12 / 40“. Počítá se to z toho, co v aplikaci děláš, nic se nezaškrtává ručně.',
+      },
+      {
+        title: 'Těžké úlohy do ratingu 2500',
+        text: 'Do cíle se počítají úlohy s ratingem 2000 a víc vyřešené naslepo. Sbírka jich má přes tři tisíce nad 2300; výš než 2500 zatím nesahá.',
+      },
+    ],
+  },
+  {
     version: '0.60',
     date: 'prosinec 2026',
     items: [

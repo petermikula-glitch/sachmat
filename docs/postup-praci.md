@@ -26,7 +26,7 @@ Po každé sloučené verzi ho aktualizuj.
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
 | 4 | První kroky pro nováčky (stupeň 0) | verze 0.46–0.50; zbytky níže |
 | 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | verze 0.51 a 0.53–0.56; zbytky u bodů 4 a 6 níže |
-| 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | **rozpracováno**: rating z Lichess / Chess.com jako zdroj odhadu síly (0.58) |
+| 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | rating z Lichess / Chess.com jako zdroj odhadu síly (0.58), stupeň 5 Cesty z výkonových cílů (0.61). Nehotové: vlastní lekce a obsah pro stupeň 5, úlohy nad 2500 |
 
 ## Etapa 5 – navržené rozdělení na verze
 

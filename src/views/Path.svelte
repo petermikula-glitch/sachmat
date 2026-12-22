@@ -12,6 +12,7 @@
   import { estimateRating } from '../lib/level';
   import { currentStage, itemDone, pathProgress, stageByStrength, STAGE_DONE_SHARE, type PathState } from '../lib/path';
   import { pathStateNow, firstStepsProgress } from '../lib/pathState.svelte';
+  import { PATH_GOALS } from '../content/path';
   import { FIRST_UNITS } from '../lib/firstStepsState';
 
   const state = $derived<PathState>(pathStateNow());
@@ -20,11 +21,13 @@
   const est = $derived(estimateRating(levelInput()));
   const byStrength = $derived(stageByStrength(est.confidence > 0 ? est.rating : null));
 
-  const KIND = { lesson: 'lekce', chapter: 'čtení', endgame: 'koncovka', step: 'první kroky' } as const;
+  const KIND = { lesson: 'lekce', chapter: 'čtení', endgame: 'koncovka', step: 'první kroky', goal: 'cíl' } as const;
   const steps = firstStepsProgress();
   const unitOf = (id: string) => FIRST_UNITS.find((u) => u.id === id);
   const title = (it: PathItem) =>
-    (it.kind === 'step'
+    (it.kind === 'goal'
+      ? `${PATH_GOALS[it.id]?.title} (${Math.min(state.goals?.[it.id] ?? 0, PATH_GOALS[it.id]?.need ?? 0)} / ${PATH_GOALS[it.id]?.need} ${PATH_GOALS[it.id]?.unit})`
+      : it.kind === 'step'
       ? unitOf(it.id)?.title
       : it.kind === 'lesson'
         ? LESSONS.find((l) => l.id === it.id)?.title
@@ -32,6 +35,7 @@
           ? BOOK.find((c) => c.id === it.id)?.title
           : ENDGAMES.find((e) => e.id === it.id)?.title) ?? it.id;
   const href = (it: PathItem) => {
+    if (it.kind === 'goal') return PATH_GOALS[it.id]?.href ?? '#/trenink';
     if (it.kind === 'step') {
       // první nesplněná úloha okruhu, jinak jeho první úloha
       const u = unitOf(it.id);
@@ -100,7 +104,7 @@
   {/each}
 
   <p class="muted small">
-    Stupeň 5 (mistrovská třída) se připravuje. Cvičení z Tréninku na cestě nejsou – ta ti vybírá denní plán podle toho, co ti v partiích utíká.
+    Stupeň 5 nemá lekce – jsou to výkonové cíle a splní se sám, jak hraješ a trénuješ. Běžná cvičení z Tréninku na cestě nejsou – ta ti vybírá denní plán podle toho, co ti v partiích utíká.
   </p>
 </section>
 
