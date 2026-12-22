@@ -376,6 +376,32 @@
     if (prev && g.status === 'finished' && prev.status !== 'finished') sound.warn();
   }
 
+  /**
+   * Dohraná partie se po dvou minutách přestane dotazovat serveru – čtení rozboru nemá stát tolik co hraní
+   * (docs/audit-2026-12/online.md A7). Dotazování běží dál, dokud je otevřený společný rozbor nebo čeká nabídka
+   * odvety, a obnoví se, když se stránka znovu ukáže nebo hráč zapne společný rozbor.
+   */
+  const IDLE_AFTER_MS = 120_000;
+  let finishedAt = 0;
+  let pollIdle = $state(false);
+  function shouldIdle(g: OnlineGame): boolean {
+    if (g.status !== 'finished') {
+      finishedAt = 0;
+      return false;
+    }
+    finishedAt ||= Date.now();
+    return !together && !(g.rematch && g.rematch.status === 'waiting') && Date.now() - finishedAt > IDLE_AFTER_MS;
+  }
+  function wakePoll() {
+    if (!pollIdle || !alive) return;
+    pollIdle = false;
+    finishedAt = Date.now();
+    void poll();
+  }
+  $effect(() => {
+    if (together) untrack(wakePoll);
+  });
+
   async function poll() {
     while (alive) {
       if (document.visibilityState !== 'visible') {
@@ -391,6 +417,10 @@
         if (!game || force || stale || g.version !== game.version) apply(g);
         stale = false;
         error = '';
+        if (shouldIdle(g)) {
+          pollIdle = true;
+          return;
+        }
         if (g.status === 'finished' && g.rematchId === null && !together) {
           // po konci partie stačí kontrolovat zřídka (kvůli odvetě)
           await new Promise((r) => setTimeout(r, 4000));
@@ -406,6 +436,8 @@
 
   function onVisibility() {
     if (document.visibilityState === 'hidden') ctrl?.abort();
+    // návrat na stránku s dohranou partií: jedno kolo dotazů navíc (mohla mezitím přijít nabídka odvety)
+    else wakePoll();
   }
 
   async function join() {

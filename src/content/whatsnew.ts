@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.51',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Dohraná online partie šetří server',
+        text: 'Otevřená dohraná partie se dřív ptala serveru pořád dokola, i když sis jen četl rozbor. Teď s tím po dvou minutách přestane. Dokud čeká nabídka odvety nebo běží společný rozbor, ptá se dál.',
+        href: '#/online',
+      },
+      {
+        title: 'Po návratu se stav načte znovu',
+        text: 'Když se k dohrané partii vrátíš z jiné aplikace nebo zapneš společný rozbor, dotazování se samo obnoví.',
+      },
+      {
+        title: 'Přehled Online se obnovuje klidněji',
+        text: 'Přehled partií, přátel a turnajů se načítá jednou za 45 vteřin místo 15 a hned při návratu na stránku. Tahy v rozehrané partii chodí stejně rychle jako dřív.',
+      },
+    ],
+  },
+  {
     version: '0.50',
     date: 'prosinec 2026',
     items: [

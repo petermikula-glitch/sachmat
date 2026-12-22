@@ -207,13 +207,23 @@
       : [],
   );
 
+  const LOBBY_REFRESH_MS = 45_000;
+  function onVisible() {
+    if (document.visibilityState === 'visible') refresh();
+  }
+
   onMount(() => {
     refresh();
+    // přehled se obnovuje jednou za 45 s (dřív 15 s – tři dotazy pokaždé) a hned při návratu na stránku
     timer = setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
-    }, 15000);
+    }, LOBBY_REFRESH_MS);
+    document.addEventListener('visibilitychange', onVisible);
   });
-  onDestroy(() => clearInterval(timer));
+  onDestroy(() => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+  });
 
   const waitingTurn = $derived(games.filter(myTurn));
   const listed = $derived(games.filter((g) => !(g.status === 'waiting' && g.invited?.me)));

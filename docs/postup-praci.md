@@ -25,8 +25,21 @@ Po každé sloučené verzi ho aktualizuj.
 | 2 | Poctivé měření: záznam měřených výkonů, jedno číslo úrovně s rozsahem, kalibrace soupeřů, měřená partie, přizpůsobivý vstupní test | všech sedm částí ve verzích 0.24–0.31; zbývají dodělávky sepsané níže |
 | 3 | Jedna cesta (stupně 1–4) a zjednodušení ovládání | **rozpracováno**: části 1–8 a kus 9 ve verzích 0.35–0.45; zbytky u jednotlivých částí níže |
 | 4 | První kroky pro nováčky (stupeň 0) | verze 0.46–0.50; zbytky níže |
-| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | čeká |
+| 5 | Online hra: kontrola časů na serveru, hodnocená / přátelská partie, tematické partie, společný rozbor | **rozpracováno**: část 1 (jen klient) ve verzi 0.51 |
 | 6 | Mistrovská třída (stupeň 5), úlohy nad 2300, připojení účtu Lichess | čeká |
+
+## Etapa 5 – navržené rozdělení na verze
+
+Podklady: `docs/audit-2026-12/online.md` (nálezy A1–A15, B1–B10, tabulka priorit).
+
+1. ✅ (0.51) **Úspornější dotazování, jen klient** (A7, první úroveň): dohraná partie se po 2 minutách přestane ptát, přehled Online po 45 s.
+2. **Server: hodinová kontrola** v `netlify/functions/remind.mts` (A2, B2): ukončit partie s vypršenými hodinami, uzavřít turnajové partie po limitu na tah, připomenout hráči blížící se limit. Potřebuje vytáhnout z `api.mts` společnou funkci na ukončení partie (dnes je jen uvnitř obsluhy požadavku).
+3. **Server: tah se ukládá proti seznamu tahů, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
+4. **Hodnocená / přátelská partie, ztlumení a blokování** (A6, B1, B4) – nový sloupec, migrace.
+5. **Tematická partie z pozice** s výměnou barev (D1).
+6. **Společný rozbor po partii** s klíčovými momenty obou hráčů (D2, B9).
+
+Body 2–6 mění serverovou funkci a databázi, které se nasazují sloučením do `main`. Dělat je, až je půjde vyzkoušet v náhledu na dvou zařízeních; proto je tahle větev neobsahuje.
 
 ## Etapa 4 – navržené rozdělení na verze
 
@@ -126,7 +139,7 @@ Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a 
 
 ## Co z etapy 1 zůstalo otevřené
 
-- Online: server neřeší vypršené časy sám (jen při otevření partie); rating jde nahánět do denního limitu krátkými partiemi zakončenými matem; nabídky odvety a remízy nemají omezení počtu. Patří do etapy 5.
+- Online: server neřeší vypršené časy sám (jen při otevření partie); rating jde nahánět do denního limitu krátkými partiemi zakončenými matem; nabídky odvety a remízy nemají omezení počtu. Etapa 5, body 2 a 4.
 - Krok plánu „N úloh“ (`ux.md` B7): od 0.25 se úloha počítá až po tahu hráče; tah podle ukázané šipky se ale počítá dál.
 - Test lekce stále nutí úlohu po chybě dořešit (jen vstupní test jde rovnou dál).
 
