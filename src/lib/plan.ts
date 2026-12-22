@@ -212,7 +212,8 @@ export interface NeedsInput {
   /** podíl chyb zahraných do pěti vteřin */
   haste?: { pct: number; errors: number };
   /** nejslabší téma úloh */
-  weak?: { id: string; label: string; rate: number } | null;
+  /** `note` = slabina změřená na hodnocených úlohách proti průměru (lib/themePerf): „o 110 ± 70 bodů pod tvým průměrem“ */
+  weak?: { id: string; label: string; rate: number; note?: string } | null;
   /** propočet ve cvičeních: celá varianta správně (Zapiš variantu, Varianta naráz) */
   calc?: { rate: number; n: number };
 }
@@ -257,7 +258,7 @@ export function needsProfile(n: NeedsInput): NeedsProfile {
   const w = {} as Record<TrainPillar, number>;
   for (const p of TRAIN_PILLARS) w[p] = (1 - dw) * BASE_WEIGHTS[p] + (total > 0 ? dw * (data[p] / total) : 0);
   if (n.haste && n.haste.pct >= 50) w.pozornost += 0.04;
-  if (n.weak && n.weak.rate < 0.6) w.taktika += 0.04;
+  if (n.weak && (n.weak.note || n.weak.rate < 0.6)) w.taktika += 0.04;
   if (n.calc && n.calc.n >= 10 && n.calc.rate < 0.6) w.propocet += 0.05;
   const s = Object.values(w).reduce((a, b) => a + b, 0);
   for (const p of TRAIN_PILLARS) w[p] = Math.round((w[p] / s) * 1000) / 1000;
@@ -268,6 +269,7 @@ export function needsProfile(n: NeedsInput): NeedsProfile {
   else if (n.haste && n.haste.pct >= 50) reason.pozornost = `${n.haste.pct} % chyb do 5 s`;
   const tt = topOf(n.kinds, TACTIC_KINDS);
   if (tt && tt.n >= 2) reason.taktika = `${tt.n}× ${KIND_NOUN[tt.kind]} za 3 měsíce`;
+  else if (n.weak?.note) reason.taktika = `${n.weak.label.split(':')[0].toLowerCase()} – ${n.weak.note}`;
   else if (n.weak && n.weak.rate < 0.7) reason.taktika = `${n.weak.label.split(':')[0].toLowerCase()} – úspěšnost ${Math.round(n.weak.rate * 100)} %`;
   if (n.haste && n.haste.pct < 25) reason.propocet = `${100 - n.haste.pct} % chyb až po rozmyslu`;
   else if (n.calc && n.calc.n >= 10 && n.calc.rate < 0.6) reason.propocet = `celá varianta správně jen v ${Math.round(n.calc.rate * 100)} %`;
@@ -367,6 +369,8 @@ export interface PlanInput {
   date?: string;
   /** propočet ve cvičeních (Zapiš variantu, Varianta naráz) */
   calc?: { rate: number; n: number };
+  /** téma úloh prokazatelně pod průměrem hráče (lib/themePerf) a věta k němu */
+  provenWeak?: { id: string; label: string; note: string };
   /** měřené partie: dní od poslední (null = žádná v záznamu) a kolik partií hráč celkem odehrál */
   rated?: { daysSince: number | null; games: number };
 }
@@ -559,7 +563,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const count = (ex: string) => p.used?.[ex] ?? 0;
   const ago = (id: string) => (date ? daysAgo(recent, id, date) : Infinity);
   const usedDays = (id: string) => (date ? daysUsed(recent, id, date) : 0);
-  const weak = weakestTheme(p.themeStats);
+  // slabina změřená proti průměru má přednost před nejnižší úspěšností
+  const weak: NonNullable<NeedsInput['weak']> | null = p.provenWeak ? { ...p.provenWeak, rate: 0 } : weakestTheme(p.themeStats);
   const needs = needsProfile({ kinds: p.kinds, haste: p.haste, weak, calc: p.calc });
   const def = deficits(needs.weights, pillarMinutes(date ? recent : {}, date, G));
   const main = needs.order[0];
@@ -619,6 +624,9 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     if (k && KIND_FILTER[k.kind]) {
       filterId = KIND_FILTER[k.kind]!;
       why = `V partiích nejčastěji ${KIND_TEXT[k.kind]} (${k.n}× za poslední 3 měsíce).`;
+    } else if (weak?.note) {
+      filterId = weak.id;
+      why = `Tvoje změřená slabina v úlohách – ${weak.note}.`;
     } else if (weak && weak.rate < 0.7) {
       filterId = weak.id;
       why = `Tvoje nejslabší téma úloh – úspěšnost ${Math.round(weak.rate * 100)} %.`;

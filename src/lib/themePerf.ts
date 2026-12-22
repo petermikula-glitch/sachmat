@@ -76,3 +76,9 @@ export function themePerfText(p: ThemePerf): string {
   const r10 = (v: number) => Math.round(v / 10) * 10;
   return `o ${r10(Math.abs(p.diff))} ± ${r10(1.64 * p.se)} bodů ${p.diff < 0 ? 'pod' : 'nad'} tvým průměrem`;
 }
+
+/** Největší prokazatelná slabina ve tvaru pro denní plán a přehled Tréninku, nebo undefined. */
+export function provenWeak(puzzles: RatedPuzzle[], rating: number): { id: string; label: string; note: string } | undefined {
+  const w = weakestProven(themePerformance(puzzles, rating));
+  return w ? { id: w.id, label: w.label, note: themePerfText(w) } : undefined;
+}

@@ -16,6 +16,8 @@
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
   import { LESSONS } from '../content/curriculum';
   import { weakestTheme } from '../lib/plan';
+  import { provenWeak } from '../lib/themePerf';
+  import { rated } from '../lib/ratedLog.svelte';
   import { fastShare } from '../lib/tempo';
   import { own } from '../lib/ownEndgames.svelte';
   import { todaySteps } from '../lib/todayPlan.svelte';
@@ -31,7 +33,11 @@
   const curLesson = $derived(currentLesson(LESSONS, course));
   const coursePassed = $derived(courseProgress(LESSONS, course).passed);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
-  const weak = $derived(weakestTheme(themeStats));
+  // slabina změřená proti průměru (lib/themePerf) má přednost před nejnižší úspěšností
+  const weak = $derived.by(() => {
+    const pw = provenWeak(rated.log.puzzles, stats.puzzleRating);
+    return pw ? { ...pw, rate: 0 } : weakestTheme(themeStats);
+  });
   /** koncovky nalezené ve vlastních partiích, které hráč ještě nezkusil */
   const ownNew = $derived(own.items.filter((e) => e.tries === 0).length);
 

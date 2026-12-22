@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.34',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Na čem teď pracovat',
+        text: 'Profil dřív radil trénovat dovednost s nejnižším číslem – jenže ta čísla se mezi sebou nedají srovnávat. Teď radí jen z toho, co je změřené bez pomoci: nejdřív hrubé chyby v partiích naostro a online, potom téma úloh, ve kterém jsi prokazatelně pod svým průměrem. Když nic takového není, neradí nic.',
+        href: '#/profil',
+      },
+      {
+        title: 'Plán a Trénink míří na změřenou slabinu',
+        text: 'Denní plán i přehled Tréninku berou slabé téma úloh ze stejného měření jako profil a u kroku napíšou, o kolik bodů pod průměrem jsi. Dokud změřené není, platí dosavadní pravidlo podle úspěšnosti.',
+      },
+      {
+        title: 'AI trenér ví o změřené slabině',
+        text: 'Do krátkého profilu, který dostává AI trenér, jde místo „nejslabšího tématu podle úspěšnosti“ téma změřené proti tvému průměru.',
+      },
+    ],
+  },
+  {
     version: '0.33',
     date: 'prosinec 2026',
     items: [

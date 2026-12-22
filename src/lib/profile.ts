@@ -17,6 +17,8 @@ export interface ProfileInput {
   journal: JournalEntry[];
   openings: Record<string, OpeningMistake[]>;
   course?: { rating?: number; lesson?: string; passed: number; total: number };
+  /** téma úloh prokazatelně pod průměrem hráče (lib/themePerf) */
+  provenWeak?: { id: string; label: string; note: string };
 }
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -36,7 +38,8 @@ export function buildProfile(p: ProfileInput): string {
   }
   const kinds = p.kinds.filter((k) => k.n > 0).slice(0, 3);
   if (kinds.length) out.push(`Nejčastější typy chyb (3 měsíce): ${kinds.map((k) => `${KIND_INFO[k.kind].label.toLowerCase()} ${k.n}×`).join('; ')}.`);
-  const weak = weakestTheme(p.themeStats);
+  const weak = p.provenWeak ? null : weakestTheme(p.themeStats);
+  if (p.provenWeak) out.push(`Změřená slabina v úlohách: ${p.provenWeak.label} (${p.provenWeak.note}).`);
   if (weak && weak.rate < 0.7) out.push(`Nejslabší téma úloh: ${weak.label} (úspěšnost ${Math.round(weak.rate * 100)} %).`);
 
   if (p.evalTotal >= 5) {

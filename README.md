@@ -21,6 +21,9 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.34** (druhý krok přestavby dovedností):
+  - **`recommendFocus`** (`src/lib/level.ts`): rada „na čem teď pracovat“ jen z měřených výkonů bez pomoci – hrubé chyby v posledních partiích bez pomoci (aspoň 5 partií, od 1,0 na partii), potom téma úloh prokazatelně pod průměrem; jinak nic. Nahrazuje „trénuj dovednost s nejnižším skóre“.
+  - **`provenWeak`** (`src/lib/themePerf.ts`) jde do denního plánu (`PlanInput.provenWeak`), přehledu Tréninku a profilu pro AI trenéra; starší `weakestTheme` je záloha, dokud měření není.
 - **Novinky ve verzi 0.33** (první krok přestavby dovedností):
   - **`src/lib/themePerf.ts`**: výkon v tématech úloh proti průměru hráče v bodech ratingu s nejistotou. U každé hodnocené úlohy (záznam `sachmat.ratedLog`, nově s tématy `t`) se výsledek porovná s očekáváním podle Elo modelu; téma se srovnává se zbylými úlohami, okno je posledních 400 hodnocených úloh, nejmíň 12 na téma, slabina od 2 směrodatných chyb.
   - **Profil**: sekce „Témata úloh proti tvému průměru“ v kartě Dovednosti. **Úlohy**: mix bere víc úloh z prokazatelně slabého tématu (`weakestProven`), jinak dosavadní pravidlo.

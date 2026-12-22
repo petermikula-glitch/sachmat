@@ -1,5 +1,6 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { provenWeak } from './themePerf';
 import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
 import { BOOK } from '../content/book';
@@ -109,6 +110,7 @@ export function todayPlan(): DailyPlan {
     nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
+    provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,
     haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),

@@ -435,3 +435,28 @@ export function modeCompare(history: LevelGame[]) {
     coach: of(last.filter((g) => g.source === 'hra' && g.mode !== 'real')),
   };
 }
+
+/** nad kolik hrubých chyb na partii bez pomoci je pozornost to hlavní, na čem pracovat */
+export const FOCUS_BLUNDERS = 1;
+/** kolik partií bez pomoci je k tomu potřeba */
+export const FOCUS_MIN_GAMES = 5;
+
+/**
+ * Na čem teď pracovat – jen z toho, co je změřené bez pomoci. Dřív profil radil „trénuj dovednost s nejnižším
+ * skóre“, jenže skóre dovedností nejsou mezi sebou srovnatelná (algorithms.md F1.4). Pořadí: hrubé chyby
+ * v partiích bez pomoci (ty rozhodují partie nejčastěji), pak téma úloh prokazatelně pod průměrem. Jinak null –
+ * nic se netvrdí.
+ */
+export function recommendFocus(history: LevelGame[], provenWeak?: { id: string; label: string; note: string }): { text: string; href: string } | null {
+  const recent = history.filter(unassisted).slice(-10);
+  if (recent.length >= FOCUS_MIN_GAMES) {
+    const b = avg(recent.map((g) => g.blunders));
+    if (b >= FOCUS_BLUNDERS)
+      return {
+        text: `Pozornost: v posledních ${recent.length} partiích bez pomoci děláš ${cz1(b)} hrubé chyby na partii. Ty rozhodují partie víc než cokoli jiného.`,
+        href: '#/trenink/strazce',
+      };
+  }
+  if (provenWeak) return { text: `Úlohy na téma „${provenWeak.label.split(':')[0]}“: ${provenWeak.note}.`, href: `#/ulohy?filtr=${provenWeak.id}` };
+  return null;
+}

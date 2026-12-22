@@ -21,9 +21,9 @@
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
   import { skillChange } from '../lib/significance';
-  import { themePerformance, themePerfText, THEME_MIN } from '../lib/themePerf';
+  import { themePerformance, themePerfText, provenWeak, THEME_MIN } from '../lib/themePerf';
   import { rated } from '../lib/ratedLog.svelte';
-  import { estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -48,9 +48,8 @@
   /** témata úloh proti průměru hráče – jen ta, kde je rozdíl prokazatelný */
   const themes = $derived(themePerformance(rated.log.puzzles, stats.puzzleRating));
   const proven = $derived(themes.filter((t) => t.verdict !== 0));
-  const known = $derived(skills.filter((s) => s.score !== null));
-  const best = $derived(known.length >= 2 ? [...known].sort((a, b) => b.score! - a.score!)[0] : null);
-  const worst = $derived(known.length >= 2 ? [...known].sort((a, b) => a.score! - b.score!)[0] : null);
+  /** na čem pracovat: jen z měřených výkonů bez pomoci (lib/level recommendFocus) */
+  const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating)));
 
   // vývoj odhadu síly po týdnech
   const logKeys = $derived(Object.keys(profileLog).sort().slice(-16));
@@ -240,8 +239,10 @@
 
   <div class="card">
     <h2>Dovednosti</h2>
-    {#if best && worst && best.id !== worst.id && skillChange(best.score! - worst.score!) !== 0}
-      <p>Nejsilnější: <strong>{best.label.toLowerCase()}</strong>. Nejvíc ti teď pomůže trénovat: <strong>{worst.label.toLowerCase()}</strong>.</p>
+    {#if focus}
+      <p data-testid="focus"><strong>Na čem teď pracovat.</strong> {focus.text} <a href={focus.href}>Trénovat →</a></p>
+    {:else}
+      <p class="muted small" data-testid="focus">Žádná dovednost teď není prokazatelně slabší než ostatní – trénuj podle denního plánu. Čísla 0–100 níž jsou orientační a mezi sebou se nedají srovnávat.</p>
     {/if}
     {#if themes.length}
       <div class="themes" data-testid="theme-perf">
