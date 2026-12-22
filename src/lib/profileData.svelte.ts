@@ -39,6 +39,7 @@ export function levelInput(now = today()): LevelInput {
     gameRating: stats.gameRating,
     ratedGames: stats.ratedGames ?? 0,
     diagnosisRating: course.diagnosis?.rating,
+    diagnosisSe: course.diagnosis?.se,
     history,
     themeStats,
     guard,

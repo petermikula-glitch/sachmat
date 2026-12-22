@@ -24,6 +24,8 @@ export interface LevelInput {
   /** počet partií započítaných do odhadu ratingu z partií */
   ratedGames: number;
   diagnosisRating?: number;
+  /** směrodatná chyba přizpůsobivého testu (od 0.31); s ní je `diagnosisRating` na stupnici ratingu úloh */
+  diagnosisSe?: number;
   history: LevelGame[];
   themeStats: Record<string, { ok: number; fail: number }>;
   /** cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo?): součet za posledních 14 dní */
@@ -118,7 +120,7 @@ const round10 = (v: number) => Math.round(v / 10) * 10;
 const statSd = (n: number, steady: number) => Math.hypot(steady, 400 / Math.sqrt(Math.max(1, n)));
 
 /** Odhad síly na stupnici Lichess rapid z partií naostro, úloh naslepo a testu – vždy s rozsahem. */
-export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating'>): Strength {
+export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating' | 'diagnosisSe'>): Strength {
   const sources: StrengthSource[] = [];
   if (p.ratedGames >= 3) {
     const sdStat = statSd(p.ratedGames, 70);
@@ -128,16 +130,31 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
     const sdStat = statSd(p.puzzlesDone, 45);
     sources.push({ id: 'puzzles', label: 'Úlohy', n: p.puzzlesDone, mid: p.puzzleRating - PUZZLE_OFFSET, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
   }
-  if (p.diagnosisRating) sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating, sd: TEST_SD, sdStat: 120 });
+  // přizpůsobivý test měří na stupnici ratingu úloh a nese vlastní nejistotu; starší test dával hrubé skóre
+  const adaptive = !!p.diagnosisRating && p.diagnosisSe !== undefined;
+  if (p.diagnosisRating && adaptive) {
+    const sdStat = p.diagnosisSe!;
+    sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating - PUZZLE_OFFSET, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
+  } else if (p.diagnosisRating) sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating, sd: TEST_SD, sdStat: 120 });
   if (!sources.length) {
     const rating = Math.max(400, round10((p.gameRating + p.puzzleRating) / 2));
     return { rating, confidence: 0, lo: rating, hi: rating, sd: 0, sdChange: 0, sources, conflict: null };
   }
-  const w = sources.reduce((a, s) => a + 1 / s.sd ** 2, 0);
-  const mu = Math.max(400, sources.reduce((a, s) => a + s.mid / s.sd ** 2, 0) / w);
+  // Úlohy a přizpůsobivý test sdílejí stejnou nejistotu převodu (rozdíl úlohy − partie je u hráče jeden):
+  // nejdřív se spojí na stupnici úloh a převod se započte jen jednou, jinak by rozsah vyšel užší, než je.
+  const shared = sources.filter((s) => s.id === 'puzzles' || (s.id === 'test' && adaptive));
+  let parts = sources;
+  if (shared.length === 2) {
+    const ws = shared.reduce((a, s) => a + 1 / s.sdStat ** 2, 0);
+    const sdStat = 1 / Math.sqrt(ws);
+    const merged: StrengthSource = { id: 'puzzles', label: '', n: 0, mid: shared.reduce((a, s) => a + s.mid / s.sdStat ** 2, 0) / ws, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat };
+    parts = [...sources.filter((s) => !shared.includes(s)), merged];
+  }
+  const w = parts.reduce((a, s) => a + 1 / s.sd ** 2, 0);
+  const mu = Math.max(400, parts.reduce((a, s) => a + s.mid / s.sd ** 2, 0) / w);
   const sd = 1 / Math.sqrt(w);
   // nejistota změny: stejné váhy, jen statistické části
-  const sdChange = Math.sqrt(sources.reduce((a, s) => a + (s.sdStat / s.sd ** 2) ** 2, 0)) / w;
+  const sdChange = Math.sqrt(parts.reduce((a, s) => a + (s.sdStat / s.sd ** 2) ** 2, 0)) / w;
   const g = sources.find((s) => s.id === 'games');
   const z = sources.find((s) => s.id === 'puzzles');
   let conflict: string | null = null;

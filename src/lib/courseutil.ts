@@ -10,6 +10,13 @@ export interface Diagnosis {
   level: 1 | 2 | 3;
   areas: Partial<Record<Area, { ok: number; n: number }>>;
   eval: { ok: number; n: number };
+  /**
+   * Přizpůsobivý test (od 0.31): `rating` je odhad na stupnici ratingu úloh, `se` jeho směrodatná chyba
+   * a `lo`–`hi` rozsah (90 %). Starší testy tyhle údaje nemají a jejich `rating` je hrubé skóre 850–1750.
+   */
+  se?: number;
+  lo?: number;
+  hi?: number;
 }
 
 export interface LessonState {
@@ -95,17 +102,20 @@ export interface DiagChange {
 
 /** Porovnání dvou testů po oblastech (jen oblasti, které jsou v obou). */
 export function compareDiagnoses(prev: Diagnosis, cur: Diagnosis, labels: { id: Area; label: string }[]): DiagChange[] {
-  const pct = (r: { ok: number; n: number } | undefined) => (r && r.n ? Math.round((r.ok / r.n) * 100) : null);
+  type R = { ok: number; n: number } | undefined;
+  const pct = (r: R) => (r && r.n ? Math.round((r.ok / r.n) * 100) : null);
+  // jedna úloha ze tří je 33 bodů: šipku dostane jen rozdíl aspoň o dvě úlohy ze tří (nebo o polovinu u víc úloh)
+  const dir = (x: R, y: R, b: number, n: number): 1 | 0 | -1 => (Math.min(x?.n ?? 0, y?.n ?? 0) >= 3 && Math.abs(n - b) >= 50 ? (n > b ? 1 : -1) : 0);
   const out: DiagChange[] = [];
   for (const a of labels) {
     const b = pct(prev.areas[a.id]);
     const n = pct(cur.areas[a.id]);
     if (b === null || n === null) continue;
-    out.push({ id: a.id, label: a.label.split(' (')[0], before: b, now: n, dir: n > b ? 1 : n < b ? -1 : 0 });
+    out.push({ id: a.id, label: a.label.split(' (')[0], before: b, now: n, dir: dir(prev.areas[a.id], cur.areas[a.id], b, n) });
   }
   const eb = pct(prev.eval);
   const en = pct(cur.eval);
-  if (eb !== null && en !== null) out.push({ id: 'eval', label: 'Hodnocení pozice', before: eb, now: en, dir: en > eb ? 1 : en < eb ? -1 : 0 });
+  if (eb !== null && en !== null) out.push({ id: 'eval', label: 'Hodnocení pozice', before: eb, now: en, dir: dir(prev.eval, cur.eval, eb, en) });
   return out;
 }
 

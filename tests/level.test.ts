@@ -49,6 +49,21 @@ describe('odhad úrovně', () => {
     expect(many.hi - many.lo).toBeLessThan(few.hi - few.lo);
     expect(many.hi - many.lo).toBeGreaterThanOrEqual(490);
   });
+  it('přizpůsobivý test je na stupnici úloh a nejistota převodu se s úlohami započte jen jednou', () => {
+    // test 1500 ± 90 na stupnici úloh → síla kolem 1200
+    const t = estimateRating({ ...base, diagnosisRating: 1500, diagnosisSe: 90 });
+    expect(t.rating).toBe(1200);
+    expect(t.sources[0]).toMatchObject({ id: 'test', mid: 1200 });
+    // užší než starší test (± 200), ale ne užší než nejistota převodu úlohy → partie (150)
+    expect(t.sd).toBeGreaterThan(150);
+    expect(t.sd).toBeLessThan(200);
+    // s úlohami k tomu: rozsah se zúží jen o statistickou část, pod 150 se nedostane
+    const both = estimateRating({ ...base, diagnosisRating: 1500, diagnosisSe: 90, puzzlesDone: 400, puzzleRating: 1500 });
+    expect(both.rating).toBe(1200);
+    expect(both.sd).toBeGreaterThan(150);
+    expect(both.sd).toBeLessThan(t.sd);
+    expect(both.sources.map((s) => s.id)).toEqual(['puzzles', 'test']);
+  });
   it('zdroje, které se rozcházejí víc než jejich nejistota, se nezprůměrují mlčky', () => {
     const e = estimateRating({ ...base, ratedGames: 60, gameRating: 900, puzzlesDone: 800, puzzleRating: 2000 });
     expect(e.conflict).toContain('Úlohy ti jdou výrazně líp než partie');

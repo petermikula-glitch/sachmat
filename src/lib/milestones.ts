@@ -1,6 +1,6 @@
 // Milníky (medaile): co hráč už dokázal. Počítá se zpětně z dat, která aplikace už má (a synchronizuje),
 // takže medaile dostane i ten, kdo milník splnil před jejich zavedením. Čistá logika – stav je v ./milestonesState.svelte.
-import { testImproved, TEST_MIN_GAIN } from './significance';
+import { testImproved } from './significance';
 import type { IllustrationName } from '../content/illustrations';
 
 export type MilestoneId = 'serie-7' | 'serie-30' | 'serie-100' | 'ulohy-100' | 'ulohy-1000' | 'vyhra-naostro' | 'mesicni-plan' | 'test-zlepseni';
@@ -24,7 +24,7 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'ulohy-1000', title: '1000 vyřešených úloh', howTo: 'Vyřeš tisíc úloh napoprvé (sekce Úlohy).', rank: 7 },
   { id: 'vyhra-naostro', title: 'První výhra naostro', howTo: 'Vyhraj partii bez pomoci trenéra – naostro proti počítači nebo online.', rank: 3 },
   { id: 'mesicni-plan', title: 'Splněný měsíční plán', howTo: 'Projdi čtyři týdny měsíčního plánu (Profil) a zakonči je kontrolním testem.', rank: 4 },
-  { id: 'test-zlepseni', title: 'Zlepšení v kontrolním testu', howTo: `Udělej kontrolní test s výsledkem aspoň o ${TEST_MIN_GAIN} bodů lepším, než měl ten předchozí – menší rozdíl je v rámci kolísání testu.`, rank: 5 },
+  { id: 'test-zlepseni', title: 'Zlepšení v kontrolním testu', howTo: 'Udělej kontrolní test s výsledkem lepším o víc, než kolik dělá nejistota testu – dolní mez nového rozsahu musí být nad minulým odhadem.', rank: 5 },
 ];
 
 export const milestoneImage = (id: MilestoneId): IllustrationName => `milnik-${id}`;
@@ -39,7 +39,8 @@ export interface MilestoneInput {
   /** měsíční plány: minulé i běžící */
   cycles: { start: string; closed?: string; cancelled?: boolean; result?: unknown }[];
   /** výsledky vstupních a kontrolních testů */
-  tests: { date: string; rating: number }[];
+  /** `lo` = dolní mez rozsahu přizpůsobivého testu (od 0.31); starší testy ji nemají */
+  tests: { date: string; rating: number; lo?: number; se?: number }[];
   today: string;
 }
 
@@ -97,7 +98,7 @@ export function computeMilestones(input: MilestoneInput, seen: readonly string[]
   const running = input.cycles.find((c) => !c.closed);
   const tests = [...input.tests].filter((t) => t?.date && typeof t.rating === 'number').sort((a, b) => a.date.localeCompare(b.date));
   // zlepšení = výsledek lepší o víc, než kolik dělá nejistota jednoho testu (./significance); pár bodů navíc je náhoda
-  const better = tests.find((t, i) => i > 0 && testImproved(tests[i - 1].rating, t.rating));
+  const better = tests.find((t, i) => i > 0 && testImproved(tests[i - 1], t));
 
   const state = (def: MilestoneDef): Omit<Milestone, keyof MilestoneDef> => {
     switch (def.id) {

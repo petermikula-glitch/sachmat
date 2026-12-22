@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.31',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Vstupní test se ti přizpůsobuje',
+        text: 'Po vyřešené úloze přijde těžší, po chybě lehčí. Test tak najde tvou sílu, ať jsi nováček nebo silný hráč. Dřívější test měl pevnou sadu úloh a uměl vrátit jen čísla mezi 850 a 1750 – začátečníka od průměrného hráče nerozlišil.',
+        href: '#/kurz/test',
+      },
+      {
+        title: 'Výsledek testu je rozsah',
+        text: 'Místo jednoho čísla dostaneš rozsah, třeba 1320–1610. Test má 12 až 18 úloh; skončí dřív, když je odhad dost přesný. Hodnocení pozic se ukazuje zvlášť a do odhadu se nepočítá.',
+      },
+      {
+        title: 'Srovnání testů a medaile poctivě',
+        text: 'Zlepšení mezi dvěma testy se hlásí, až když nový rozsah leží celý nad minulým odhadem. Podle stejného pravidla se dává medaile. Starší testy měřily jinak, proto se s novými nesrovnávají.',
+      },
+    ],
+  },
+  {
     version: '0.30',
     date: 'prosinec 2026',
     items: [
