@@ -1,24 +1,12 @@
 <script lang="ts">
   // Lišta řízeného tréninku: vede hráče kroky dnešního plánu jeden po druhém.
   import { route } from '../lib/store.svelte';
-  import { todaySteps, session, gotoStep, endSession } from '../lib/todayPlan.svelte';
+  import { todaySteps, session, endSession, sessionView, goNextStep } from '../lib/todayPlan.svelte';
 
-  const steps = $derived(session.on ? todaySteps() : []);
-  const idx = $derived(Math.max(0, steps.findIndex((s) => s.id === session.step)));
-  const cur = $derived(steps[idx]);
-  const curDone = $derived(!!cur && cur.done >= cur.goal);
-  const next = $derived(steps.find((s, i) => i !== idx && s.done < s.goal && i > idx) ?? steps.find((s, i) => i !== idx && s.done < s.goal));
-  const allDone = $derived(steps.length > 0 && steps.every((s) => s.done >= s.goal));
-  const here = $derived(!!cur && ('#' + route.path).split('?')[0] === cur.href.split('?')[0]);
+  const view = $derived(sessionView(session.on ? todaySteps() : [], session.step, route.path));
+  const { steps, idx, cur, curDone, next, allDone, here } = $derived(view);
   const home = $derived(route.path.split('?')[0].replace(/\/$/, '') === '');
-
-  function goNext() {
-    // cíl si zapamatujeme předem: po změně kroku se `next` přepočítá a ukazoval by až o krok dál
-    const target = next;
-    if (!target) return endSession();
-    gotoStep(target.id);
-    location.hash = target.href.slice(1);
-  }
+  const goNext = () => goNextStep(view);
 </script>
 
 {#if session.on && cur && !home}
@@ -57,7 +45,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0 0 0.5rem;
-    padding: 0.3rem 0.3rem 0.3rem 0.75rem;
+    padding: 0.2rem 0.2rem 0.2rem 0.75rem;
     border-radius: 12px;
     background: var(--panel);
     border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -81,18 +69,19 @@
     color: var(--good);
     font-weight: 700;
   }
+  /* tlačítka lišty jsou plnohodnotný cíl pro prst (44 px), i když je lišta nízká */
   button,
   .button {
     flex: none;
-    padding: 0.3rem 0.7rem;
-    min-block-size: 36px;
+    padding: 0.3rem 0.8rem;
+    min-block-size: 44px;
     font-size: 0.9rem;
   }
   .x {
     background: none;
     border: 0;
     color: var(--muted);
-    min-inline-size: 36px;
+    min-inline-size: 44px;
     padding: 0;
   }
 </style>

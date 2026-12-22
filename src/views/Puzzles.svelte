@@ -9,6 +9,7 @@
   import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
+  import { session, todaySteps, sessionView, goNextStep } from '../lib/todayPlan.svelte';
 
   let { daily = false }: { daily?: boolean } = $props();
   // svelte-ignore state_referenced_locally
@@ -102,6 +103,8 @@
   let lastMove = $state<[string, string] | null>(null);
   let status = $state<'intro' | 'write' | 'play' | 'wrong' | 'solved' | 'failed'>('intro');
   let failedOnce = $state(false);
+  /** řešení této úlohy už je ukázané („Ukaž řešení“) – úloha je započítaná, i když ji hráč ještě dohrává */
+  let revealed = $state(false);
   let marked = $state<string[]>([]);
   let shapes = $state<{ orig: string; dest: string; brush: string }[]>([]);
   let ratingDelta = $state<number | null>(null);
@@ -208,6 +211,7 @@
     step = 0;
     status = 'intro';
     failedOnce = false;
+    revealed = false;
     marked = [];
     shapes = [];
     ratingDelta = null;
@@ -399,6 +403,7 @@
       failedOnce = true;
       record(false);
     }
+    revealed = true;
     const m = parseUci(puzzle.moves[step]);
     shapes = [{ orig: m.from, dest: m.to, brush: 'green' }];
   }
@@ -413,6 +418,13 @@
     load(nextPuzzle());
     if (filterId === 'vse') void loadMixInBackground();
   }
+
+  /**
+   * Řízený trénink: je-li krok plánu, který sem vede, splněný a tahle úloha už je započítaná (dořešená nebo
+   * s ukázaným řešením), hlavní tlačítko pod úlohou vede na další krok; další úloha zůstává jako vedlejší volba.
+   */
+  const sess = $derived(session.on ? sessionView(todaySteps(), session.step, route.path) : null);
+  const stepDone = $derived(!!sess && sess.here && sess.curDone);
 
   function next() {
     isDaily = false;
@@ -583,7 +595,10 @@
             {askReveal ? 'Opravdu? Počítá se jako nevyřešená' : 'Ukaž řešení'}
           </button>
         {/if}
-        <button class:primary={done} onclick={next}>Další úloha →</button>
+        {#if (done || revealed) && stepDone && sess}
+          <button class="primary" onclick={() => goNextStep(sess)}>{sess.next ? 'Další krok →' : 'Hotovo'}</button>
+        {/if}
+        <button class:primary={done && !stepDone} onclick={next}>Další úloha →</button>
       </div>
     </div>
     <label class="switch">

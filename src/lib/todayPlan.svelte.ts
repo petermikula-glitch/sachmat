@@ -12,6 +12,9 @@ import { cycle, transferNow } from './teacher.svelte';
 import { helpfulForPlan } from './coachProgress.svelte';
 import { usedToday, usage } from './usage.svelte';
 import { fullLineStats, lineCalcStats } from './linedrills.svelte';
+import type { SessionView } from './sessionView';
+
+export { sessionView, type SessionView } from './sessionView';
 
 /** Lekce k zopakování: první na řadě, nebo ta, která se dnes už opakovala. */
 function lessonReviewInput(t: string) {
@@ -160,4 +163,17 @@ export function endSession() {
   session.on = false;
   session.step = '';
   store();
+}
+
+/** Přejde na další nesplněný krok; když žádný není, trénink ukončí a vrátí se na úvodní obrazovku. */
+export function goNextStep(v: SessionView) {
+  // cíl si bereme z předaného stavu: po změně kroku by se „další“ přepočítal a ukazoval až o krok dál
+  const target = v.next;
+  if (!target) {
+    endSession();
+    location.hash = '/';
+    return;
+  }
+  gotoStep(target.id);
+  location.hash = target.href.slice(1);
 }

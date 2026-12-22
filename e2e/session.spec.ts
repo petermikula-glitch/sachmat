@@ -65,12 +65,18 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
     }
   }
 
-  // krok splněn → „Další krok“ vede na krátké cvičení propočtu
+  // krok splněn → „Další krok“ v liště (plnohodnotný cíl pro prst)…
   await expect(bar).toContainText('✓');
   const nextStep = bar.getByRole('button', { name: /Další krok/ });
   await expect(nextStep).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Přeskočit' })).toHaveCount(0);
-  await nextStep.click();
+  expect((await nextStep.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await bar.locator('.x').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // …a hlavní tlačítko pod úlohou vede taky na další krok (krátké cvičení propočtu); další úloha je vedlejší volba
+  const bottomNext = page.locator('.side .row button', { hasText: 'Další krok' });
+  await expect(bottomNext).toHaveClass(/primary/);
+  await expect(page.locator('.side .row button', { hasText: 'Další úloha' })).not.toHaveClass(/primary/);
+  await bottomNext.click();
   await expect.poll(() => hash(page)).toMatch(/^\/trenink\/propocet\//);
   await expect(bar).toContainText('3/3');
   const step3 = await hash(page);
