@@ -89,6 +89,15 @@ export const OPPONENT_STRENGTH: Record<RatedStyle, number[]> = {
   maia: [610, 830, 900, 1020, 1000, 1120, 1220, 1310],
 };
 
+/** Úroveň stylu „Počítač“, která je danému soupeři silou nejblíž (index do LEVELS) – pro poctivý popis v nabídce. */
+export function comparableEngineLevel(lvl: number, st: RatedStyle): number {
+  const s = opponentStrength(lvl, st);
+  const e = OPPONENT_STRENGTH.engine;
+  let best = 0;
+  for (let i = 1; i < e.length; i++) if (Math.abs(e[i] - s) < Math.abs(e[best] - s)) best = i;
+  return best;
+}
+
 /** Síla soupeře pro přepočet ratingu a pro návrh soupeře měřené partie. */
 export function opponentStrength(lvl: number, st: RatedStyle): number {
   return OPPONENT_STRENGTH[st]?.[lvl] ?? LEVELS[lvl]?.rating ?? 1200;

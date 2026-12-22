@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.29',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Soupeř „Jako člověk“ už neopisuje od trenéra',
+        text: 'V partii s trenérem si soupeř „Jako člověk“ mohl přečíst trenérův hlubší rozbor pozice z paměti motoru a hrát silněji než naostro. Před jeho tahem se teď paměť maže, stejně jako u soupeře „Počítač“.',
+      },
+      {
+        title: 'Stejná síla na rychlém i pomalém telefonu',
+        text: 'Soupeř „Jako člověk“ na úrovních 7 a 8 dřív na pomalejším zařízení nestihl svůj rozbor dopočítat a hrál slabší. Teď o jeho síle rozhoduje hloubka propočtu, ne rychlost telefonu – na pomalém zařízení jen chvilku déle přemýšlí.',
+      },
+      {
+        title: 'Maia popsaná poctivě',
+        text: 'Okno nové partie u Maii říká, jakému soupeři „Počítač“ na zvolené úrovni odpovídá. Maia je slabší, než říká číslo úrovně: i na úrovni 8 hraje nejvýš jako „Počítač“ na úrovni 4.',
+        href: '#/hra',
+      },
+    ],
+  },
+  {
     version: '0.28',
     date: 'prosinec 2026',
     items: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { opponentStrength, OPPONENT_STRENGTH, addGame, addPuzzle, emptyLog, gameRatingOf, gameTally, mergeLogs, parseLog, puzzleRatingOf, setRating, GAMES_CAP, PUZZLES_CAP, type RatedGame, type RatedLog, type RatedPuzzle } from '../src/lib/ratedLog';
+import { comparableEngineLevel, opponentStrength, OPPONENT_STRENGTH, addGame, addPuzzle, emptyLog, gameRatingOf, gameTally, mergeLogs, parseLog, puzzleRatingOf, setRating, GAMES_CAP, PUZZLES_CAP, type RatedGame, type RatedLog, type RatedPuzzle } from '../src/lib/ratedLog';
 import { ratingDelta } from '../src/lib/game';
 import { mergeValue } from '../src/lib/sync';
 
@@ -25,6 +25,10 @@ describe('záznam měřených výkonů', () => {
     const vs = (st: 'engine' | 'human' | 'maia') => addGame(emptyLog({ r: 1500, n: 20 }), { at: 1, lvl: 5, st, o: 'w', n: 60 }).delta;
     expect(vs('maia')).toBeLessThan(vs('human'));
     expect(vs('human')).toBeLessThan(vs('engine'));
+    // poctivý popis v nabídce: Maia na úrovni 8 hraje jako „Počítač“ na úrovni 4, na úrovni 1 jako na úrovni 1
+    expect(comparableEngineLevel(7, 'maia')).toBe(3);
+    expect(comparableEngineLevel(0, 'maia')).toBe(0);
+    expect(comparableEngineLevel(5, 'engine')).toBe(5);
     // „Počítač“ a „Jako člověk“ sílí s úrovní
     for (const st of ['engine', 'human'] as const) for (let i = 1; i < 8; i++) expect(opponentStrength(i, st)).toBeGreaterThan(opponentStrength(i - 1, st));
   });

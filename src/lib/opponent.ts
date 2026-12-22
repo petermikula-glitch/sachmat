@@ -17,6 +17,17 @@ export function preloadMaia() {
 }
 
 /**
+ * Rozbor, ze kterého soupeř „jako člověk“ vybírá tah. O síle rozhoduje strop hloubky; čas je jen pojistka pro
+ * pomalá zařízení (dřív 700 ms: úrovně 7–8 na hloubku 14 se šesti variantami nestačily a jejich síla závisela
+ * na zařízení – při měření 27–30 % useknutých rozborů, `docs/kalibrace/`). Mimo partii naostro se před
+ * rozborem maže paměť motoru, jinak by soupeř četl trenérův hlubší rozbor téže pozice.
+ */
+export function humanSearch(rating: number, mode?: SavedGame['mode']): { depth: number; movetime: number; multipv: number; clearHash?: boolean } {
+  const deep = rating >= 2000;
+  return { depth: deep ? 14 : 10, movetime: deep ? 2500 : 1500, multipv: 6, ...(mode === 'real' ? {} : { clearHash: true }) };
+}
+
+/**
  * Tah soupeře v pozici `fenNow`.
  *  - game: partie, pro kterou se tah hledá – přečte se hned při zavolání. Než doběhne čekání (kniha zahájení,
  *    síť, engine), může už hráč hrát jinou partii; tah se proto vybírá z toho, co platilo na začátku, a volající
@@ -24,7 +35,7 @@ export function preloadMaia() {
  *  - onMaiaDown: Maia tento tah hrát nemůže (stahuje se, chyba); dostane vysvětlení pro hráče
  */
 export async function opponentMove(
-  game: Pick<SavedGame, 'style' | 'level' | 'startFen' | 'moves'>,
+  game: Pick<SavedGame, 'style' | 'level' | 'startFen' | 'moves'> & Pick<Partial<SavedGame>, 'mode'>,
   fenNow: string,
   onMaiaDown: (note: string) => void,
 ): Promise<{ bestmove: string | null }> {
@@ -46,7 +57,7 @@ export async function opponentMove(
     if (m) return { bestmove: m };
   }
   // 2) výběr z kandidátů enginu jako člověk
-  const a = await engine.analyse(fenNow, { depth: rating >= 2000 ? 14 : 10, movetime: 700, multipv: 6 });
+  const a = await engine.analyse(fenNow, humanSearch(rating, game.mode));
   const last = moves.at(-1);
   const turn = fenNow.split(' ')[1] as 'w' | 'b';
   return { bestmove: chooseHumanMove(fenNow, a.lines, turn, rating, last?.slice(2, 4)) ?? a.bestmove };

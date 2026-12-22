@@ -24,7 +24,7 @@ vi.mock('../src/lib/engine', () => ({
 vi.mock('../src/lib/human', async (orig) => ({ ...(await orig<typeof import('../src/lib/human')>()), loadBook: mocks.loadBook }));
 vi.mock('../src/lib/maia', () => ({ maiaGameMove: mocks.maiaGameMove, loadMaia: vi.fn() }));
 
-import { opponentMove } from '../src/lib/opponent';
+import { opponentMove, humanSearch } from '../src/lib/opponent';
 
 /** kniha, která se „stahuje“, dokud ji test nepustí */
 function slowBook(book: Book) {
@@ -35,6 +35,15 @@ function slowBook(book: Book) {
 
 beforeEach(() => {
   for (const m of Object.values(mocks)) m.mockReset();
+});
+
+describe('rozbor soupeře „jako člověk“', () => {
+  it('o síle rozhoduje hloubka, čas je pojistka; naostro se paměť motoru nemaže, s trenérem ano', () => {
+    expect(humanSearch(1100, 'real')).toEqual({ depth: 10, movetime: 1500, multipv: 6 });
+    expect(humanSearch(2100, 'real')).toEqual({ depth: 14, movetime: 2500, multipv: 6 });
+    expect(humanSearch(1100, 'coach').clearHash).toBe(true);
+    expect(humanSearch(1100).clearHash).toBe(true);
+  });
 });
 
 describe('tah soupeře', () => {
@@ -62,7 +71,8 @@ describe('tah soupeře', () => {
     // pozice v knize není → výběr z kandidátů enginu silou původní partie (úroveň 1: hloubka 10)
     expect(await pending).toEqual({ bestmove: 'e7e5' });
     expect(mocks.loadBook).toHaveBeenCalledWith(900);
-    expect(mocks.analyse).toHaveBeenCalledWith(AFTER_E4, { depth: 10, movetime: 700, multipv: 6 });
+    // strop hloubky rozhoduje, čas je pojistka; mimo partii naostro se maže paměť motoru (trenérův rozbor)
+    expect(mocks.analyse).toHaveBeenCalledWith(AFTER_E4, { depth: 10, movetime: 1500, multipv: 6, clearHash: true });
     expect(mocks.play).not.toHaveBeenCalled();
   });
 

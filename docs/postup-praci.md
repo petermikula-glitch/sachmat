@@ -62,9 +62,9 @@ Výsledky: `docs/kalibrace/README.md`. Změřené síly jsou v `OPPONENT_STRENGT
 
 - Stupnice je soupeři mezi sebou, ne lidský rating; nejistota převodu partií v odhadu síly (`BOT_SCALE_SD = 250`) proto zůstává. Ukotví ji až účet Lichess (etapa 6).
 - Úrovně 7–8 stylů „Počítač“ a „Jako člověk“ jsou změřené málo (16–52 partií, ± 95 až ± 185). Doměřit: `PAIRS=h7-e7,h7-e6,h8-e7,h8-e8,h7-h8,h6-h7 node scripts/calibrate.mjs`, asi 30 minut.
-- **Maia skoro nesílí s úrovní**: úroveň 8 hraje zhruba jako „Počítač“ úroveň 4, úrovně 4 a 5 jsou stejné. Dostává jako Elo vnitřní číslo úrovně (`opponent.ts:36`). Rozhodnout: buď u Maii nabízet míň úrovní, nebo ji v nabídce popsat poctivě.
-- **„Jako člověk“ na úrovních 7–8** žádá hloubku 14 s šesti variantami za 700 ms; na pomalém zařízení se nestihne (27–30 % useknutých rozborů), síla tedy závisí na zařízení (`opponent.ts:49`). Úrovně 3–5 jsou blízko u sebe.
-- **„Jako člověk“ čte rozbor trenéra z paměti motoru** – `analyse` hash nemaže, jen tah stylu „Počítač“ (`engine.ts`). Stejná chyba, která se v 0.23 opravila pro „Počítač“; změřená není.
+- **Maia skoro nesílí s úrovní**: úroveň 8 hraje zhruba jako „Počítač“ úroveň 4, úrovně 4 a 5 jsou stejné. Od 0.29 to okno nové partie říká (popis podle `comparableEngineLevel`); počet nabízených úrovní zůstal 8. Jestli Maie nechat míň úrovní, je otevřené.
+- Opraveno v 0.29: „Jako člověk“ na úrovních 7–8 už nezávisí na rychlosti zařízení (strop hloubky, čas jen pojistka) a v partii s trenérem nečte rozbor trenéra z paměti motoru. Vliv mazání hashe na sílu s trenérem změřený není; naostro se nic nezměnilo, takže změřené síly platí.
+- Úrovně 3–5 stylu „Jako člověk“ jsou blízko u sebe (1270 / 1360 / 1490).
 - Výběr tahu „jako člověk“ v jasně vyhraných pozicích je skoro náhodný mimo mat jedním tahem (`human.ts:95`, z četby kódu, neměřeno).
 - Údaj z prosincové kontroly „Jako člověk poráží Počítač 19–1“ se nepotvrdil (10 výher, 1 remíza, 3 prohry na úrovni 1).
 
