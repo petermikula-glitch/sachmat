@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.30',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Šipky jen u skutečné změny',
+        text: 'Stejný hráč má jeden týden lepší výsledky a druhý horší. Šipky „lepší / horší“ v profilu, Mém pokroku a měsíční zprávě dřív svítily i tehdy, když se nic nezměnilo. Teď je dostane jen změna aspoň dvakrát větší než běžné kolísání a jen když je za ní dost partií. Jinak uvidíš „beze změny, kterou by šlo odlišit od náhody“.',
+        href: '#/profil',
+      },
+      {
+        title: 'Srovnávají se jen partie bez pomoci',
+        text: 'Trendy hrubých chyb a přesnosti a dovednost Pozornost se počítají jen z partií naostro, online a hraných jinde. V partii s trenérem Strážce chyby zastaví, takže by čísla vycházela lepší, než jaká jsou.',
+      },
+      {
+        title: 'Slabé téma a „co ti pomáhá“ přísněji',
+        text: 'Za slabé téma úloh se bere jen to, ve kterém jsi prokazatelně horší než v ostatních – ne to, které náhodou vyšlo nejhůř z pár pokusů. Cvičení dostane „vypadá to, že pomáhá“, jen když jsi ho dělal víc než dřív a chyb v partiích ubylo výrazně.',
+      },
+      {
+        title: 'Medaile za zlepšení v testu',
+        text: 'Medaili za zlepšení v kontrolním testu dostaneš za výsledek aspoň o 100 bodů lepší; pár bodů navíc je v rámci kolísání testu. Už získanou medaili ti nikdo nebere.',
+      },
+    ],
+  },
+  {
     version: '0.29',
     date: 'prosinec 2026',
     items: [

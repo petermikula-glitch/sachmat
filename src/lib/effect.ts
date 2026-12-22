@@ -6,6 +6,7 @@
 import type { MistakeKind } from './coach';
 import { EXERCISES, KIND_SHORT, type Exercise, type Measure } from './exercises';
 import { useIn, type UsageLog } from './usage';
+import { Z } from './significance';
 
 /** nejméně partií v každém z obou období */
 export const MIN_GAMES = 5;
@@ -21,8 +22,13 @@ export const HELP_REL = 0.2;
 export const STILL_THERE = 0.2;
 /** „pomáhá“: v dřívějším období aspoň tolik chyb (z jedné nebo dvou se pokles poznat nedá)… */
 export const HELP_MIN_EVENTS = 4;
-/** …a pokles aspoň 1,5× větší než běžné kolísání (směrodatná odchylka počtu chyb na partii, Poisson) */
-export const HELP_SE = 1.5;
+/** …a pokles aspoň dvakrát větší než běžné kolísání (směrodatná odchylka počtu chyb na partii, Poisson; ./significance) */
+export const HELP_SE = Z;
+/**
+ * „pomáhá“ jen s rozdílem v dávce: v novějším období aspoň o tolik dní cvičení víc než v dřívějším. Cvičení,
+ * které hráč dělal stejně v obou obdobích (nebo jen v dřívějším), pokles chyb vysvětlit nemůže.
+ */
+export const HELP_MORE_DAYS = 3;
 /** „nezabírá“: v novějším období aspoň tolik chyb a partií */
 export const NO_EFFECT_MIN_EVENTS = 3;
 export const NO_EFFECT_MIN_GAMES = 8;
@@ -84,7 +90,16 @@ export function measureIn(m: Exclude<Measure, null>, w: Window, src: Pick<Effect
 }
 
 /** Zařazení podle čísel (prahy nahoře). */
-export function classify(r: { before: number | null; now: number | null; gamesBefore: number; gamesNow: number; useDays: number }): { verdict: Verdict; reason?: 'games' | 'uses' } {
+export function classify(r: {
+  before: number | null;
+  now: number | null;
+  gamesBefore: number;
+  gamesNow: number;
+  useDays: number;
+  /** dny cvičení v novějším a dřívějším období zvlášť (bez nich se rozdíl v dávce nehlídá) */
+  useDaysNow?: number;
+  useDaysBefore?: number;
+}): { verdict: Verdict; reason?: 'games' | 'uses' } {
   if (r.gamesBefore < MIN_GAMES || r.gamesNow < MIN_GAMES || r.before === null || r.now === null) return { verdict: 'no-data', reason: 'games' };
   if (r.useDays < MIN_USE_DAYS) return { verdict: 'no-data', reason: 'uses' };
   const diff = r.now - r.before;
@@ -93,7 +108,8 @@ export function classify(r: { before: number | null; now: number | null; gamesBe
   const eventsBefore = Math.round(r.before * r.gamesBefore);
   const eventsNow = Math.round(r.now * r.gamesNow);
   const se = Math.sqrt(r.before / r.gamesBefore + r.now / r.gamesNow);
-  if (eventsBefore >= HELP_MIN_EVENTS && diff <= -HELP_ABS && r.now <= r.before * (1 - HELP_REL) && -diff >= HELP_SE * se)
+  const moreNow = r.useDaysNow === undefined || r.useDaysBefore === undefined || r.useDaysNow - r.useDaysBefore >= HELP_MORE_DAYS;
+  if (moreNow && eventsBefore >= HELP_MIN_EVENTS && diff <= -HELP_ABS && r.now <= r.before * (1 - HELP_REL) && -diff >= HELP_SE * se)
     return { verdict: 'helps' };
   if (
     eventsNow >= NO_EFFECT_MIN_EVENTS &&
@@ -118,7 +134,9 @@ export function effectRows(src: EffectSource, before: Window, now: Window, exerc
     if (!use.count) continue;
     const b = measureIn(e.measure, before, src);
     const n = measureIn(e.measure, now, src);
-    const r = { before: b.value, now: n.value, gamesBefore: b.games, gamesNow: n.games, useDays: use.days };
+    const useNow = useIn(src.usage, e.id, now.from, now.to).days;
+    const useBefore = useIn(src.usage, e.id, before.from, before.to).days;
+    const r = { before: b.value, now: n.value, gamesBefore: b.games, gamesNow: n.games, useDays: use.days, useDaysNow: useNow, useDaysBefore: useBefore };
     rows.push({ id: e.id, label: e.label, href: e.href, measureLabel: e.measureLabel, uses: use.count, ...r, ...classify(r) });
   }
   // nejdřív co pomáhá (podle poklesu), pak ostatní podle toho, kolik se cvičí

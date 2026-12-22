@@ -20,6 +20,7 @@
   import { precheckStats, tiltStats } from '../lib/attention.svelte';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
+  import { skillChange } from '../lib/significance';
   import { estimateRating, realChange, tierLabel, tierOf, tierBadge, skillScores, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
@@ -231,7 +232,7 @@
 
   <div class="card">
     <h2>Dovednosti</h2>
-    {#if best && worst && best.id !== worst.id}
+    {#if best && worst && best.id !== worst.id && skillChange(best.score! - worst.score!) !== 0}
       <p>Nejsilnější: <strong>{best.label.toLowerCase()}</strong>. Nejvíc ti teď pomůže trénovat: <strong>{worst.label.toLowerCase()}</strong>.</p>
     {/if}
     <ul class="skills">
@@ -244,7 +245,7 @@
               <span class="sv">
                 {#if s.score !== null}
                   {s.score}
-                  {#if was !== undefined && Math.abs(s.score - was) >= 3}
+                  {#if was !== undefined && skillChange(s.score - was) !== 0}
                     <span class="arrow" class:up={s.score > was} class:down={s.score < was}>{s.score > was ? '▲' : '▼'} {Math.abs(s.score - was)}</span>
                   {/if}
                 {:else}

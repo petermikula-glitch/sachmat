@@ -5,6 +5,7 @@
   import { stats, today, streak } from '../lib/store.svelte';
   import { rated } from '../lib/ratedLog.svelte';
   import { gameTally } from '../lib/ratedLog';
+  import { meanChange, rateChange, MIN_GAMES, type Direction } from '../lib/significance';
   import { history, themeStats, drill, mistakes, endgameProgress, addDays, kindLog, kindTotals } from '../lib/training.svelte';
   import { KIND_INFO, type MistakeKind } from '../lib/coach';
   import KindIcon from '../components/KindIcon.svelte';
@@ -134,12 +135,15 @@
     document.title = prev;
   }
 
-  function trend(now: number | null, before: number | null, higherIsBetter: boolean) {
-    if (now === null || before === null) return '';
-    const d = now - before;
-    if (Math.abs(d) < 0.5) return '→ beze změny';
-    return `${d > 0 ? '↑' : '↓'} ${(d > 0) === higherIsBetter ? 'zlepšení' : 'zhoršení'} proti předchozím 10`;
+  /** Popis změny proti předchozím 10 partiím; šipku dostane jen změna větší než běžné kolísání (lib/significance). */
+  function trend(dir: Direction, higherIsBetter: boolean) {
+    if (!prev10.length) return '';
+    if (dir === 0) return prev10.length < MIN_GAMES ? '→ na srovnání je zatím málo partií' : '→ beze změny (v rámci kolísání)';
+    return `${dir > 0 ? '↑' : '↓'} ${dir > 0 === higherIsBetter ? 'zlepšení' : 'zhoršení'} proti předchozím 10`;
   }
+  const sumBlunders = (hs: typeof history) => hs.reduce((a, h) => a + h.blunders, 0);
+  const accDir = $derived(meanChange(prev10.map((h) => h.accuracy), last10.map((h) => h.accuracy)));
+  const blundDir = $derived(rateChange({ events: sumBlunders(prev10), n: prev10.length }, { events: sumBlunders(last10), n: last10.length }));
 </script>
 
 <section class="narrow progress">
@@ -157,12 +161,12 @@
       <div class="card tile">
         <span class="muted small">Přesnost</span>
         <strong>{acc !== null ? `${Math.round(acc)} %` : '–'}</strong>
-        <span class="small">{trend(acc, accPrev, true)}</span>
+        <span class="small">{trend(accDir, true)}</span>
       </div>
       <div class="card tile">
         <span class="muted small">Hrubé chyby / partie</span>
         <strong>{blund !== null ? blund.toFixed(1).replace('.', ',') : '–'}</strong>
-        <span class="small">{trend(blund, blundPrev, false)}</span>
+        <span class="small">{trend(blundDir, false)}</span>
       </div>
       <div class="card tile">
         <span class="muted small">Rating z partií naostro</span>

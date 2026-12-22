@@ -21,6 +21,7 @@ const base: LevelInput = {
   course: { passed: 0, total: 24 },
 };
 const g = (date: string, accuracy: number, blunders: number, extra: Partial<LevelGame> = {}): LevelGame => ({ date, accuracy, blunders, mistakes: 1, moves: 30, source: 'hra', ...extra });
+const real = { mode: 'real' as const };
 
 describe('odhad úrovně', () => {
   it('bez dat vrací výchozí odhad s nulovou jistotou', () => {
@@ -82,8 +83,10 @@ describe('dovednosti', () => {
     expect(skillScores(base).every((s) => s.score === null)).toBe(true);
   });
   it('pozornost klesá s hrubými chybami a všechna skóre jsou v 0–100', () => {
-    const few = skillScores({ ...base, history: [g('2026-12-10', 85, 0), g('2026-12-11', 82, 0), g('2026-12-12', 80, 1)] });
-    const many = skillScores({ ...base, history: [g('2026-12-10', 60, 3), g('2026-12-11', 55, 4), g('2026-12-12', 58, 3)] });
+    const few = skillScores({ ...base, history: [g('2026-12-10', 85, 0, real), g('2026-12-11', 82, 0, real), g('2026-12-12', 80, 1, real)] });
+    const many = skillScores({ ...base, history: [g('2026-12-10', 60, 3, real), g('2026-12-11', 55, 4, real), g('2026-12-12', 58, 3, real)] });
+    // partie s trenérem (Strážce chyby zastaví) pozornost neměří
+    expect(skillScores({ ...base, history: [g('2026-12-10', 95, 0), g('2026-12-11', 95, 0), g('2026-12-12', 95, 0)] }).find((s) => s.id === 'pozornost')!.score).toBeNull();
     const a1 = few.find((s) => s.id === 'pozornost')!.score!;
     const a2 = many.find((s) => s.id === 'pozornost')!.score!;
     expect(a1).toBeGreaterThan(a2);
@@ -102,14 +105,33 @@ describe('vývoj', () => {
     expect(weekKey('2026-12-14')).toBe('2026-12-14');
     expect(weekKey('2026-12-20')).toBe('2026-12-14');
   });
-  it('porovná posledních 30 dní s předchozími a pozná zlepšení', () => {
-    const history = [g('2026-10-25', 60, 3), g('2026-11-05', 62, 3), g('2026-11-28', 75, 1), g('2026-12-10', 78, 1)];
-    const log = { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {}, pn: 25, gn: 3 } };
-    const t = trends({ ...base, history, puzzlesDone: 40, puzzleRating: 1290, ratedGames: 4, gameRating: 1005 }, log);
-    expect(t.find((x) => x.label.startsWith('Hrubé'))).toMatchObject({ before: '3,0', now: '1,0', dir: 1 });
+  it('porovná posledních 30 dní s předchozími: šipku dostane jen změna větší než běžné kolísání', () => {
+    // dvě partie proti dvěma: řádek se ukáže, ale šipka ne (na to je dat málo)
+    const few = [g('2026-10-25', 60, 3, real), g('2026-11-05', 62, 3, real), g('2026-11-28', 75, 1, real), g('2026-12-10', 78, 1, real)];
+    const log = { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {}, pn: 15, gn: 3 } };
+    const t = trends({ ...base, history: few, puzzlesDone: 40, puzzleRating: 1290, ratedGames: 4, gameRating: 1005 }, log);
+    expect(t.find((x) => x.label.startsWith('Hrubé'))).toMatchObject({ before: '3,0', now: '1,0', dir: 0 });
+    expect(t.find((x) => x.label.startsWith('Přesnost'))!.dir).toBe(0);
+    // rating úloh: +90 bodů a 25 hodnocených úloh mezi tím → skutečná změna; rating z partií +5 ne
     expect(t.find((x) => x.label === 'Rating úloh')).toMatchObject({ before: '1200', now: '1290', dir: 1 });
     expect(t.find((x) => x.label === 'Rating z partií')!.dir).toBe(0);
-    expect(verdict(t)).toMatch(/^Zlepšuješ se/);
+    expect(verdict(t)).toMatch(/^Zlepšuješ se: rating úloh/);
+    // stejných +90 bodů po deseti úlohách je kolísání
+    const noisy = trends({ ...base, history: [], puzzlesDone: 25, puzzleRating: 1290 }, log);
+    expect(noisy.find((x) => x.label === 'Rating úloh')!.dir).toBe(0);
+    expect(verdict(noisy)).toMatch(/^Beze změny, kterou by šlo odlišit od náhody/);
+
+    // osm partií proti osmi, hrubé chyby 3 → 1 a přesnost 60 → 77: zlepšení
+    const day = (m: number, d: number) => `2026-${m}-${String(d).padStart(2, '0')}`;
+    const many = [
+      ...Array.from({ length: 8 }, (_, i) => g(day(10, 22 + i), 58 + (i % 5), 3, real)),
+      ...Array.from({ length: 8 }, (_, i) => g(day(12, 1 + i), 75 + (i % 5), 1, real)),
+    ];
+    const t2 = trends({ ...base, history: many }, {});
+    expect(t2.find((x) => x.label.startsWith('Hrubé'))!.dir).toBe(1);
+    expect(t2.find((x) => x.label.startsWith('Přesnost'))!.dir).toBe(1);
+    // partie s trenérem se do srovnání neberou (se Strážcem je hrubých chyb míň z principu)
+    expect(trends({ ...base, history: many.map((x) => ({ ...x, mode: 'coach' as const })) }, {})).toEqual([]);
     expect(verdict([])).toMatch(/sbírám data/);
   });
   it('snapshotBefore bere záznam starý aspoň měsíc, jinak nejstarší starší než týden', () => {

@@ -1,6 +1,7 @@
 // Měsíční zpráva o pokroku: čísla za měsíc proti předchozímu, nejčastější chyby, nejpoužívanější cvičení
 // a co z nich vypadá, že pomáhá, nejslabší místo a 2–3 doporučení na další měsíc. Počítá se v zařízení
 // (bez AI, funguje offline). Čistá logika – data dodá obrazovka.
+import { rateChange } from './significance';
 import type { MistakeKind } from './coach';
 import { EXERCISES, exerciseById, KIND_SHORT } from './exercises';
 import { effectRows, kindCountByMonth, type EffectGame, type EffectRow } from './effect';
@@ -254,8 +255,8 @@ export function buildMonthReport(i: MonthInput): MonthReport {
       const perGameBefore = per(nBefore, before.games);
       let trend: KindChange['trend'] = null;
       if (enough && perGame !== null && perGameBefore !== null) {
-        const d = perGame - perGameBefore;
-        trend = Math.abs(d) < 0.15 ? 0 : d < 0 ? -1 : 1;
+        // „ubylo / přibylo“ jen u změny větší než běžné kolísání (./significance)
+        trend = rateChange({ events: nBefore, n: before.games }, { events: n, n: cur.games });
       }
       return { kind, n, nBefore, perGame, perGameBefore, trend };
     })

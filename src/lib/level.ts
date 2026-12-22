@@ -2,6 +2,7 @@
 // Čistá logika bez přístupu k úložišti – data dodá obrazovka Profil.
 import type { IllustrationName } from '../content/illustrations';
 import { hasPlayedDate } from './played';
+import { meanChange, rateChange, ratingChange, NO_REAL_CHANGE, MIN_RATED_GAMES, MIN_RATED_PUZZLES, type Direction } from './significance';
 
 export interface LevelGame {
   date: string;
@@ -215,7 +216,9 @@ function blend(parts: ({ v: number; w: number } | null)[]): number | null {
 }
 
 export function skillScores(p: LevelInput): Skill[] {
-  const recent = p.history.slice(-10);
+  // jen partie bez pomoci: v partii s trenérem Strážce hrubé chyby zastaví, takže by pozornost vyšla skoro
+  // každému na 100 (stejná chyba, jakou měl dřív rating z partií)
+  const recent = p.history.filter(unassisted).slice(-10);
   const blund = recent.length ? avg(recent.map((g) => g.blunders)) : null;
 
   // Pozornost: hrubé chyby v partiích + cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo? –
@@ -355,29 +358,41 @@ export interface Trend {
   dir: 1 | 0 | -1;
 }
 
-/** Posledních 30 dní proti předchozím 30 dnům (partie) a proti záznamu z doby před měsícem (ratingy). */
+/** partie bez pomoci (naostro, online, hrané jinde) – jen ty se mezi obdobími srovnávají */
+const unassisted = (g: LevelGame) => g.mode === 'real' || g.source === 'online' || g.source === 'import';
+
+/**
+ * Posledních 30 dní proti předchozím 30 dnům (partie bez pomoci) a proti záznamu z doby před měsícem (ratingy).
+ * Šipku dostane jen změna, kterou jde odlišit od běžného kolísání (./significance); řádek se ukáže, i když
+ * šipku nemá, aby bylo vidět, že se srovnávalo.
+ */
 export function trends(p: LevelInput, log: Record<string, Snapshot>): Trend[] {
   const out: Trend[] = [];
   const d30 = addDays(p.today, -30);
   const d60 = addDays(p.today, -60);
-  // jen partie se známým dnem, kdy se hrály (starší importy mají den rozboru a období by zkreslily)
-  const played = p.history.filter(hasPlayedDate);
+  // jen partie se známým dnem, kdy se hrály (starší importy mají den rozboru a období by zkreslily),
+  // a jen bez pomoci: partie s trenérem a Strážcem mají hrubých chyb míň z principu
+  const played = p.history.filter(hasPlayedDate).filter(unassisted);
   const cur = played.filter((g) => g.date > d30);
   const prev = played.filter((g) => g.date > d60 && g.date <= d30);
-  const sign = (delta: number, eps: number): 1 | 0 | -1 => (delta > eps ? 1 : delta < -eps ? -1 : 0);
+  const flip = (d: Direction): Direction => (d === 0 ? 0 : d === 1 ? -1 : 1);
   if (cur.length >= 2 && prev.length >= 2) {
+    const sum = (gs: LevelGame[]) => gs.reduce((a, g) => a + g.blunders, 0);
     const b0 = avg(prev.map((g) => g.blunders));
     const b1 = avg(cur.map((g) => g.blunders));
-    out.push({ label: 'Hrubé chyby na partii', before: cz1(b0), now: cz1(b1), dir: sign(b0 - b1, 0.15) });
+    // míň hrubých chyb = zlepšení
+    out.push({ label: 'Hrubé chyby na partii', before: cz1(b0), now: cz1(b1), dir: flip(rateChange({ events: sum(prev), n: prev.length }, { events: sum(cur), n: cur.length })) });
     const a0 = avg(prev.map((g) => g.accuracy));
     const a1 = avg(cur.map((g) => g.accuracy));
-    out.push({ label: 'Přesnost v partiích', before: `${Math.round(a0)} %`, now: `${Math.round(a1)} %`, dir: sign(a1 - a0, 1.5) });
+    out.push({ label: 'Přesnost v partiích', before: `${Math.round(a0)} %`, now: `${Math.round(a1)} %`, dir: meanChange(prev.map((g) => g.accuracy), cur.map((g) => g.accuracy)) });
   }
   const old = snapshotBefore(log, p.today);
   if (old) {
     // ratingy srovnáváme jen se záznamem, který už stál na skutečných datech (ne na výchozí hodnotě)
-    if (p.puzzlesDone >= 10 && (old.snap.pn ?? 0) >= 10) out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: sign(p.puzzleRating - old.snap.pr, 12) });
-    if (p.ratedGames > 0 && (old.snap.gn ?? 0) > 0 && typeof old.snap.gr === 'number') out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: sign(p.gameRating - old.snap.gr, 12) });
+    if (p.puzzlesDone >= 10 && (old.snap.pn ?? 0) >= 10)
+      out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: ratingChange(p.puzzleRating - old.snap.pr, p.puzzlesDone - (old.snap.pn ?? 0), MIN_RATED_PUZZLES) });
+    if (p.ratedGames > 0 && (old.snap.gn ?? 0) > 0 && typeof old.snap.gr === 'number')
+      out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: ratingChange(p.gameRating - old.snap.gr, p.ratedGames - (old.snap.gn ?? 0), MIN_RATED_GAMES) });
   }
   return out;
 }
@@ -390,7 +405,7 @@ export function verdict(ts: Trend[]): string {
   if (up.length && !down.length) return `Zlepšuješ se: ${up.map((t) => t.label.toLowerCase()).join(', ')}.`;
   if (down.length && !up.length) return `Poslední měsíc se nedařilo (${down.map((t) => t.label.toLowerCase()).join(', ')}). Zvolni tempo partií a přidej Strážce.`;
   if (up.length && down.length) return `Něco jde nahoru (${up.map((t) => t.label.toLowerCase()).join(', ')}), něco dolů (${down.map((t) => t.label.toLowerCase()).join(', ')}).`;
-  return 'Držíš stabilní výkon. Posun přinese pravidelný trénink slabší dovednosti.';
+  return `${NO_REAL_CHANGE} Čísla kolísají i u hráče, který se nemění – posun ukáže až víc partií a úloh.`;
 }
 
 /** Srovnání partií naostro (a online) s partiemi s trenérem – přenáší se trénink do hry bez pomoci? */

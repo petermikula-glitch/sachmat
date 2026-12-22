@@ -123,13 +123,14 @@ describe('vývoj za 30 dní', () => {
     technique: { ok: 0, tries: 0 },
     course: { passed: 0, total: 10 },
   };
-  const g = (date: string, accuracy: number, blunders: number, extra: Partial<LevelGame> = {}): LevelGame => ({ date, accuracy, blunders, mistakes: 1, moves: 30, source: 'hra', ...extra });
+  const g = (date: string, accuracy: number, blunders: number, extra: Partial<LevelGame> = {}): LevelGame => ({ date, accuracy, blunders, mistakes: 1, moves: 30, source: 'hra', mode: 'real', ...extra });
   const mine = [g('2026-10-25', 60, 3), g('2026-11-05', 62, 3), g('2026-11-28', 75, 1), g('2026-12-10', 78, 1)];
   const blund = (history: LevelGame[]) => trends({ ...base, history }, {}).find((t) => t.label.startsWith('Hrubé'));
 
   it('hromadný import starých partií srovnání nezmění', () => {
     const before = blund(mine);
-    expect(before).toMatchObject({ before: '3,0', now: '1,0', dir: 1 });
+    // dvě partie proti dvěma: čísla se ukážou, šipka ne (na to je dat málo)
+    expect(before).toMatchObject({ before: '3,0', now: '1,0', dir: 0 });
     // partie z jara rozebrané dnes: mají svůj den, do žádného z obou období nepatří
     const old = Array.from({ length: 15 }, (_, i) => g(`2026-04-${String(i + 1).padStart(2, '0')}`, 30, 6, { source: 'import', dated: true }));
     expect(blund([...old, ...mine])).toEqual(before);

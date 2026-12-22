@@ -96,7 +96,7 @@ const TODAY = '2026-12-21';
 const gamesOn = (date: string, n: number, extra: Partial<EffectGame> = {}): EffectGame[] => Array.from({ length: n }, () => ({ date, blunders: 1, ...extra }));
 
 describe('účinek cvičení: prahy', () => {
-  const ok = { before: 1, now: 0.5, gamesBefore: 20, gamesNow: 20, useDays: MIN_USE_DAYS };
+  const ok = { before: 1, now: 0.5, gamesBefore: 30, gamesNow: 30, useDays: MIN_USE_DAYS };
   it('pomáhá: pokles aspoň o 0,15 na partii a o pětinu', () => {
     expect(classify(ok).verdict).toBe('helps');
     expect(classify({ ...ok, now: 0.86 }).verdict).toBe('unclear'); // jen o 0,14
@@ -105,9 +105,14 @@ describe('účinek cvičení: prahy', () => {
   it('pomáhá jen, když je pokles větší než běžné kolísání a chyb bylo dost', () => {
     // 5 chyb v 5 partiích → 3 chyby v 5 partiích: náhoda (kolísání ~0,5 na partii)
     expect(classify({ ...ok, gamesBefore: MIN_GAMES, gamesNow: MIN_GAMES, now: 0.6 }).verdict).toBe('unclear');
-    // stejný pokles ve 40 + 40 partiích už je vidět (ve 20 + 20 ještě ne)
+    // stejný pokles v 50 + 50 partiích už je vidět (ve 30 + 30 ještě ne): rozdíl musí být dvakrát větší než kolísání
     expect(classify({ ...ok, now: 0.6 }).verdict).toBe('unclear');
-    expect(classify({ ...ok, now: 0.6, gamesBefore: 40, gamesNow: 40 }).verdict).toBe('helps');
+    expect(classify({ ...ok, now: 0.6, gamesBefore: 50, gamesNow: 50 }).verdict).toBe('helps');
+    // 1 → 0,5 ve 20 + 20 partiích: dřív „pomáhá“ (1,5× kolísání), teď ještě ne
+    expect(classify({ ...ok, gamesBefore: 20, gamesNow: 20 }).verdict).toBe('unclear');
+    // bez rozdílu v dávce cvičení pokles chyb vysvětlit nemůže: stejně dní cvičení v obou obdobích
+    expect(classify({ ...ok, useDaysNow: 5, useDaysBefore: 5 }).verdict).toBe('unclear');
+    expect(classify({ ...ok, useDaysNow: 5, useDaysBefore: 1 }).verdict).toBe('helps');
     // z 3 chyb na 0: málo chyb na to, aby se dalo cokoli říct
     expect(classify({ ...ok, before: 0.6, now: 0, gamesBefore: MIN_GAMES, gamesNow: 20 }).verdict).toBe('unclear');
     expect(classify({ ...ok, before: 0.8, now: 0, gamesBefore: MIN_GAMES, gamesNow: 20 }).verdict).toBe('helps');
@@ -345,7 +350,7 @@ describe('měsíční zpráva', () => {
   });
 
   it('dost dat: trendy chyb, rating, nejpoužívanější cvičení a co pomáhá', () => {
-    const games = [...Array.from({ length: 6 }, (_, i) => g(`2026-11-0${i + 1}`, 2, 70)), ...Array.from({ length: 6 }, (_, i) => g(`2026-12-0${i + 1}`, 1, 78))];
+    const games = [...Array.from({ length: 8 }, (_, i) => g(`2026-11-0${i + 1}`, 2, 70)), ...Array.from({ length: 8 }, (_, i) => g(`2026-12-0${i + 1}`, 1, 78))];
     const usage: UsageLog = {};
     for (const d of ['2026-12-02', '2026-12-04', '2026-12-08', '2026-12-12', '2026-12-20']) addUse(usage, d, 'sken', 3);
     addUse(usage, '2026-12-03', 'jetu');
@@ -353,7 +358,7 @@ describe('měsíční zpráva', () => {
       input({
         games,
         usage,
-        kindLog: { '2026-11': { visici: 9, vidlicka: 2 }, '2026-12': { visici: 3, vidlicka: 2 } },
+        kindLog: { '2026-11': { visici: 13, vidlicka: 2 }, '2026-12': { visici: 4, vidlicka: 2 } },
         days: Object.fromEntries(games.map((x) => [x.date, { puzzles: 4, games: 1 }])),
         profileLog: { '2026-11-23': { pr: 1250, gr: 1050 }, '2026-11-30': { pr: 1260, gr: 1060 }, '2026-12-28': { pr: 1290, gr: 1090 } },
       }),
@@ -362,7 +367,7 @@ describe('měsíční zpráva', () => {
     expect(r.cur.blunders).toBe(1);
     expect(r.before.blunders).toBe(2);
     const vis = r.kindChanges.find((k) => k.kind === 'visici')!;
-    expect(vis).toMatchObject({ n: 3, nBefore: 9, perGame: 0.5, perGameBefore: 1.5, trend: -1 });
+    expect(vis).toMatchObject({ n: 4, nBefore: 13, perGame: 0.5, trend: -1 });
     expect(r.kindChanges.find((k) => k.kind === 'vidlicka')!.trend).toBe(0);
     // začátek: poslední záznam z týdne, který začal nejpozději 1. 12.; konec: totéž pro 1. 1. (týden od 28. 12.)
     expect(r.ratings.puzzle).toEqual({ from: 1260, to: 1290 });

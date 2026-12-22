@@ -101,21 +101,28 @@ describe('míra pomoci', () => {
 describe('projevuje se trénink v partiích?', () => {
   const today = '2026-12-20';
   const day = (n: number) => addDaysTo(today, -n);
+  /** `n` partií rozložených v období, které končí `from` dní zpět */
+  const spread = (from: number, n: number) => Array.from({ length: n }, (_, i) => day(from + i));
   it('srovná přehlédnutí na partii za posledních 30 dní s předchozími a připíše trénink', () => {
-    const kindDays = { [day(40)]: { vidlicka: 4 }, [day(45)]: { vidlicka: 2, sach: 1 }, [day(5)]: { vidlicka: 1 }, [day(2)]: { sach: 2 } };
-    const games = [day(50), day(44), day(40), day(35), day(10), day(5), day(3), day(1)];
+    const kindDays = { [day(40)]: { vidlicka: 8 }, [day(45)]: { vidlicka: 4, sach: 1 }, [day(5)]: { vidlicka: 2 }, [day(2)]: { sach: 2 } };
+    const games = [...spread(32, 8), ...spread(1, 8)];
     const themeDays = { [day(8)]: { fork: 30 }, [day(3)]: { fork: 20, pin: 5 }, [day(40)]: { fork: 99 } };
     const rows = transferRows(kindDays, games, themeDays, today);
     const v = rows.find((r) => r.kind === 'vidlicka')!;
-    expect(v).toMatchObject({ before: 1.5, now: 0.25, gamesBefore: 4, gamesNow: 4, trained: 50, trend: -1 });
-    const s = rows.find((r) => r.kind === 'sach')!;
-    expect(s.trend).toBe(1);
+    // 12 vidliček v 8 partiích → 2 v 8: pokles větší než běžné kolísání
+    expect(v).toMatchObject({ before: 1.5, now: 0.25, gamesBefore: 8, gamesNow: 8, trained: 50, trend: -1 });
+    // 1 → 2 šachy v 8 partiích: z toho se nic poznat nedá
+    expect(rows.find((r) => r.kind === 'sach')!.trend).toBe(0);
     expect(transferReliable(v)).toBe(true);
     expect(stuckKind(rows)).toBeNull();
+    // se čtyřmi partiemi v období se nesrovnává vůbec
+    const few = transferRows(kindDays, [day(50), day(44), day(40), day(35), day(10), day(5), day(3), day(1)], themeDays, today);
+    expect(few.find((r) => r.kind === 'vidlicka')).toMatchObject({ gamesBefore: 4, gamesNow: 4, trend: 0 });
+    expect(transferReliable(few[0])).toBe(false);
   });
   it('slabina, na kterou trénink nezabírá', () => {
-    const kindDays = { [day(40)]: { vidlicka: 2 }, [day(5)]: { vidlicka: 2 } };
-    const games = [day(50), day(44), day(40), day(10), day(5), day(3)];
+    const kindDays = { [day(40)]: { vidlicka: 4 }, [day(5)]: { vidlicka: 4 } };
+    const games = [...spread(32, 8), ...spread(1, 8)];
     const rows = transferRows(kindDays, games, { [day(3)]: { fork: 45 } }, today);
     expect(stuckKind(rows)?.kind).toBe('vidlicka');
     expect(stuckKind(transferRows(kindDays, games, { [day(3)]: { fork: 10 } }, today))).toBeNull();
