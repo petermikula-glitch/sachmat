@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.43** (etapa 3 – testy strategických lekcí):
+  - **Test `kind: 'plans'`** (`src/content/curriculum.ts`, `Course.svelte`, `src/components/PlanQuiz.svelte`): lekce „Pěšcová struktura a slabá pole“ (témata sloupce, pěšci, figury) a „Plán ve střední hře“ (průlomy, křídlo, profylaxe, výměny) se testují šesti úlohami „Vyber nejlepší plán“; lekce o hodnocení pozice zůstává u pozic k ohodnocení.
 - **Novinky ve verzi 0.42**:
   - **Plán**: krok „Potvrď lekci“ (`PlanInput.lessonConfirm`, `lessonConfirmInput` v `todayPlan.svelte.ts`) pro lekci s jedním úspěšným testem z jiného dne; opakování splněné lekce má přednost.
   - **Hra**: měřená partie, ve které za Maiu zahraje náhradní soupeř, se přepne na tréninkovou (`maiaDown` v `Game.svelte`).

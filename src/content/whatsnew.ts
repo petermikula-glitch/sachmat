@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.43',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Test lekce zkouší, co lekce učí',
+        text: 'Lekce „Pěšcová struktura a slabá pole“ a „Plán ve střední hře“ se dřív testovaly náhodnými pozicemi „kdo stojí lépe“. Teď je testují strategické úlohy na jejich témata: vybíráš nejlepší ze tří plánů.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Po odpovědi hned víš proč',
+        text: 'U každého plánu se po výběru ukáže, proč funguje nebo nefunguje, a jedna věta, co si zapamatovat.',
+      },
+      {
+        title: 'Další pokus, jiné úlohy',
+        text: 'Test bere nejdřív úlohy, které jsi ještě neřešil, a při dalším pokusu je losuje jinak.',
+      },
+    ],
+  },
+  {
     version: '0.42',
     date: 'prosinec 2026',
     items: [

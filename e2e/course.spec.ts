@@ -167,6 +167,31 @@ test('kurz: lekce s jedním úspěšným testem čeká na potvrzení jindy a dal
   await expect(main).toContainText('Splněno 0 /');
 });
 
+test('test strategické lekce: šest úloh „vyber plán“ na téma lekce, výsledek se zapíše', async ({ page }) => {
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    // vstupní test zařadil hráče na stupeň 3 → jeho první lekce (pěšcová struktura) je otevřená
+    'sachmat.course': { lessons: {}, diagnosis: { date: '2026-12-01', rating: 1700, level: 3, areas: {}, eval: { ok: 0, n: 0 } } },
+  });
+  await open(page, 'kurz/pescova-struktura');
+  await page.getByRole('button', { name: /Test \(6 plánů, splnit 4\)/ }).click();
+  const caption = page.getByTestId('plan-test');
+  for (let k = 1; k <= 6; k++) {
+    await expect(caption).toContainText(`Test · ${k} / 6`);
+    const opts = page.locator('.planquiz .opt');
+    await expect(opts).toHaveCount(3);
+    await opts.first().click();
+    // po odpovědi je vidět zdůvodnění a poučení
+    await expect(page.locator('.planquiz .idea')).toBeVisible();
+    await page.locator('.planquiz button.primary').click();
+  }
+  const result = page.locator('.result');
+  await expect(result).toContainText(/Správně \d z 6 \(potřeba 4\)/);
+  const st = (await ls(page, 'sachmat.course')).lessons['pescova-struktura'];
+  expect(st.tries).toBe(1);
+  expect(st.best).toBeGreaterThanOrEqual(0);
+});
+
 test('„Co se změnilo?“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {
   test.slow();
   await seed(page);

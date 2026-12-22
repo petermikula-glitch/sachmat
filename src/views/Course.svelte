@@ -5,6 +5,8 @@
   import CoachText from '../components/CoachText.svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import EvalQuiz from '../components/EvalQuiz.svelte';
+  import PlanQuiz from '../components/PlanQuiz.svelte';
+  import { PLAN_PUZZLES, type PlanPuzzle } from '../content/plans';
   import Icon from '../components/Icon.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { LESSONS, LEVELS, type Lesson } from '../content/curriculum';
@@ -45,6 +47,8 @@
   let phase = $state<Phase>('read');
   let puzzles = $state<Puzzle[]>([]);
   let evals = $state<EvalPosition[]>([]);
+  /** test ze strategických úloh „Vyber nejlepší plán“ */
+  let plans = $state<PlanPuzzle[]>([]);
   let k = $state(0);
   let score = $state(0);
   let loading = $state(false);
@@ -69,12 +73,14 @@
     phase: 'practice' | 'test';
     ids: string[];
     evals?: EvalPosition[];
+    /** id strategických úloh testu */
+    plans?: string[];
     k: number;
     score: number;
   }
   const rkey = $derived(lesson ? `lesson:${lesson.id}` : '');
   const saved = $derived(rkey ? getResume<Saved>(rkey) : null);
-  const savedTotal = $derived(saved ? (saved.evals?.length ?? saved.ids.length) : 0);
+  const savedTotal = $derived(saved ? (saved.plans?.length ?? saved.evals?.length ?? saved.ids.length) : 0);
 
   function saveProg(nextK: number) {
     if (!lesson || (phase !== 'practice' && phase !== 'test')) return;
@@ -82,6 +88,7 @@
       phase,
       ids: puzzles.map((p) => p.id),
       evals: phase === 'test' && lesson.test.kind === 'eval' ? $state.snapshot(evals) : undefined,
+      plans: phase === 'test' && lesson.test.kind === 'plans' ? plans.map((x) => x.id) : undefined,
       k: nextK,
       score,
     });
@@ -90,7 +97,15 @@
   async function resumeSaved() {
     const sv = saved;
     if (!lesson || !sv) return;
-    if (sv.evals?.length) {
+    if (sv.plans?.length) {
+      plans = sv.plans.map((id) => PLAN_PUZZLES.find((x) => x.id === id)).filter((x): x is PlanPuzzle => !!x);
+      if (plans.length !== sv.plans.length) {
+        clearResume(rkey);
+        return;
+      }
+      puzzles = [];
+      evals = [];
+    } else if (sv.evals?.length) {
       evals = sv.evals;
       puzzles = [];
     } else {
@@ -108,7 +123,7 @@
     score = sv.score;
     passed = null;
     phase = sv.phase;
-    const total = sv.evals?.length ?? sv.ids.length;
+    const total = sv.plans?.length ?? sv.evals?.length ?? sv.ids.length;
     if (sv.k >= total) {
       // poslední úloha už byla zodpovězená – rovnou vyhodnotíme
       k = total - 1;
@@ -130,6 +145,24 @@
     saveProg(0);
   }
 
+  /**
+   * Strategické úlohy na témata lekce: nejdřív ty, které hráč ještě neřešil (cvičení „Nejlepší plán“ si výsledky
+   * pamatuje), pak ostatní; pořadí podle semínka – další pokus dostane jiné.
+   */
+  function pickPlans(themes: string[], count: number, seed: number): PlanPuzzle[] {
+    let done: Record<string, boolean> = {};
+    try {
+      done = JSON.parse(localStorage.getItem('sachmat.plans') ?? '{}');
+    } catch {
+      /* bez výsledků */
+    }
+    const rnd = seeded(seed);
+    const pool = PLAN_PUZZLES.filter((x) => x.theme && themes.includes(x.theme))
+      .map((x) => ({ x, r: rnd() }))
+      .sort((a, b) => Number(a.x.id in done) - Number(b.x.id in done) || a.r - b.r);
+    return pool.slice(0, count).map((o) => o.x);
+  }
+
   async function test() {
     if (!lesson) return;
     loading = true;
@@ -140,6 +173,8 @@
       // test o něco těžší než procvičování: horní polovina pásma
       const [lo, hi] = lesson.rating;
       puzzles = selectPuzzles(all, lesson.test.themes, [Math.round((lo + hi) / 2) - 50, hi + 50], lesson.test.count, seed);
+    } else if (lesson.test.kind === 'plans') {
+      plans = pickPlans(lesson.test.themes, lesson.test.count, seed);
     } else {
       const pos = await loadPositions();
       evals = pickFresh(pos.eval, new Set(evalStats.seen), lesson.test.count, seeded(seed)).map((x) => x.item);
@@ -261,7 +296,7 @@
   }
 
   function nextTest() {
-    const total = lesson?.test.kind === 'eval' ? evals.length : puzzles.length;
+    const total = lesson?.test.kind === 'eval' ? evals.length : lesson?.test.kind === 'plans' ? plans.length : puzzles.length;
     if (k + 1 < total) {
       k++;
       return;
@@ -411,6 +446,12 @@
   {#key evals[k].fen}
     <EvalQuiz fen={evals[k].fen} cp={evals[k].cp} best={evals[k].best} onresult={(r) => (r.ok && score++)} onnext={nextReview} nextLabel={k + 1 < evals.length ? 'Další →' : 'Vyhodnotit'} />
   {/key}
+{:else if phase === 'test' && lesson.test.kind === 'plans' && plans[k]}
+  <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
+  <p class="muted small" data-testid="plan-test">Test · {k + 1} / {plans.length} · ke splnění {lesson.test.pass} správných plánů</p>
+  {#key plans[k].id}
+    <PlanQuiz puzzle={plans[k]} onresult={(ok) => onTestEval({ ok })} onnext={nextTest} nextLabel={k + 1 < plans.length ? 'Další →' : 'Vyhodnotit test'} />
+  {/key}
 {:else if phase === 'test' && lesson.test.kind === 'eval' && evals[k]}
   <a class="back" href="#/kurz/{lesson.id}" onclick={() => (phase = 'read')}>← {lesson.title}</a>
   <p class="muted small">Test · {k + 1} / {evals.length} · ke splnění {lesson.test.pass} dobrých odhadů</p>
@@ -507,7 +548,7 @@
         <span class="muted small">{lesson.practice.note}</span>
       {/if}
       <button class="primary" disabled={loading} onclick={test}>
-        📝 {course.lessons[lesson.id]?.status === 'passed' ? 'Test znovu' : 'Test'} ({lesson.test.count} {lesson.test.kind === 'eval' ? 'pozic' : 'úloh'}, splnit {lesson.test.pass})
+        📝 {course.lessons[lesson.id]?.status === 'passed' ? 'Test znovu' : 'Test'} ({lesson.test.count} {lesson.test.kind === 'eval' ? 'pozic' : lesson.test.kind === 'plans' ? 'plánů' : 'úloh'}, splnit {lesson.test.pass})
       </button>
       {#if loading}<span class="muted small">Načítám…</span>{/if}
     </div>
