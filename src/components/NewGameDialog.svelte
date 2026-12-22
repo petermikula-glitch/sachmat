@@ -143,7 +143,7 @@
         <label><input type="radio" bind:group={style} value="maia" /> Maia (zkušební)</label>
       </div>
       <p class="muted small hint">
-        {#if style === 'maia'}{#await import('./MaiaHint.svelte') then m}<m.default />{/await}{:else}{style === 'human'
+        {#if style === 'maia'}{#await import('./MaiaHint.svelte') then m}<m.default {level} />{/await}{:else}{style === 'human'
           ? 'Zahájení hraje podle statistik partií hráčů té síly na Lichess a chybuje jako člověk – bere zpět, přehlédne tichý tah.'
           : 'Stockfish s omezenou silou – hraje přesně a pak náhle udělá „počítačovou“ chybu.'}{/if}
       </p>

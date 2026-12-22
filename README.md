@@ -21,6 +21,9 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.29** (opravy soupeřů podle kalibrace):
+  - **„Jako člověk“**: rozbor, ze kterého vybírá tah, je v `humanSearch` (`src/lib/opponent.ts`). O síle rozhoduje strop hloubky (10, od úrovně 7 hloubka 14), čas je pojistka (1,5 s / 2,5 s místo 0,7 s). Mimo partii naostro se před rozborem maže hash (`analyse(…, { clearHash: true })`), aby soupeř nečetl rozbor trenéra.
+  - **Maia**: okno nové partie říká, které úrovni „Počítače“ silou odpovídá (`comparableEngineLevel`, `MaiaHint.svelte`).
 - **Novinky ve verzi 0.28** (etapa 2, třetí část – kalibrace soupeřů):
   - **Měření**: `scripts/calibrate.mjs` (zápasy 24 soupeřů – tři styly × osm úrovní – stejným kódem jako v aplikaci, včetně Maii v Node) a `scripts/calibrate-fit.mjs` (jedna stupnice Bradley–Terry s intervaly z bootstrapu). 1134 partií, výsledky a meze v `docs/kalibrace/` (`README.md`, `ratings.json`, `games.jsonl`).
   - **Aplikace**: `OPPONENT_STRENGTH` v `src/lib/ratedLog.ts` – změřená síla podle stylu a úrovně. Používá ji přepočet ratingu z měřených partií i návrh soupeře (`proposeLevel`). Vnitřní čísla `LEVELS[].rating` zůstávají jako parametr, kterým se styly „Jako člověk“ a Maia řídí.

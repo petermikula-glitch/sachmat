@@ -5,6 +5,14 @@
   import { onMount } from 'svelte';
   import { loadMaia, maiaState, onMaiaState, MAIA_DOWNLOAD_MB } from '../lib/maia';
 
+  import { LEVELS } from '../lib/engine';
+  import { comparableEngineLevel } from '../lib/ratedLog';
+
+  /** zvolená úroveň (index do LEVELS) */
+  let { level }: { level: number } = $props();
+  /** úroveň „Počítače“, které Maia na zvolené úrovni silou odpovídá (podle zápasů soupeřů mezi sebou) */
+  const like = $derived(LEVELS[comparableEngineLevel(level, 'maia')].label);
+
   let s = $state({ ...maiaState() });
 
   onMount(() => {
@@ -17,7 +25,8 @@
 </script>
 
 Maia – hraje jako člověk. Neuronová síť naučená na partiích lidí volí tahy, jaké by zahrál hráč zvolené síly, včetně
-typických chyb. Zkušební: napoprvé se jednorázově stáhne asi {MAIA_DOWNLOAD_MB} MB, potom hraje i bez připojení.
+typických chyb. <strong data-testid="maia-like">Je slabší, než říká číslo úrovně: na úrovni {level + 1} hraje zhruba jako „Počítač“ – {like}</strong>
+(nejvýš jako Úroveň 4). Zkušební: napoprvé se jednorázově stáhne asi {MAIA_DOWNLOAD_MB} MB, potom hraje i bez připojení.
 <span class="maia-status" role="status">
   {#if s.status === 'loading'}
     {s.progress > 0 && s.progress < 1 ? `Stahuji… ${Math.round(s.progress * 100)} %` : 'Připravuji…'}

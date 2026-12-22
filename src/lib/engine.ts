@@ -267,13 +267,16 @@ class Engine {
     );
   }
 
-  /** Plná síla – pro trenéra a rozbor. */
-  analyse(fen: string, opts: { depth?: number; movetime?: number; multipv?: number } = {}) {
+  /**
+   * Plná síla – pro trenéra a rozbor. `clearHash`: před výpočtem smazat paměť motoru – pro soupeře „jako
+   * člověk“ v partii s trenérem, aby nečetl trenérův hlubší rozbor téže pozice (stejně jako playCommands).
+   */
+  analyse(fen: string, opts: { depth?: number; movetime?: number; multipv?: number; clearHash?: boolean } = {}) {
     const depth = opts.depth ?? 14;
     const movetime = opts.movetime ?? 1500;
     return this.search(
       fen,
-      ['setoption name UCI_LimitStrength value false', 'setoption name Skill Level value 20'],
+      [...(opts.clearHash ? ['setoption name Clear Hash'] : []), 'setoption name UCI_LimitStrength value false', 'setoption name Skill Level value 20'],
       `go depth ${depth} movetime ${movetime}`,
       opts.multipv ?? 1,
     );

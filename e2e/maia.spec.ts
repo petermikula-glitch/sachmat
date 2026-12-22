@@ -56,6 +56,8 @@ async function startAgainstMaia(page: Page, status: RegExp) {
   expect(await maia(page)).toBeNull();
   await page.locator('label', { hasText: 'Maia (zkušební)' }).click();
   await expect(page.locator('.dialog')).toContainText('jednorázově stáhne');
+  // poctivý popis síly: které úrovni „Počítače“ Maia na zvolené úrovni odpovídá
+  await expect(page.getByTestId('maia-like')).toContainText(/na úrovni \d hraje zhruba jako „Počítač“ – Úroveň [1-4]/);
   await expect(page.locator('.maia-status')).toContainText(status, { timeout: 60_000 });
   await page.getByRole('button', { name: 'Začít' }).click();
   await boardReady(page);
