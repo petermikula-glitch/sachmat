@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, points, eventUrl, MOVE_LIMITS, type OnlineEvent } from '../lib/online';
+  import { api, identity, register, points, eventUrl, rankLabel, MOVE_LIMITS, type OnlineEvent } from '../lib/online';
   import { go } from '../lib/store.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -218,8 +218,9 @@
             </thead>
             <tbody>
               {#each ev.status === 'open' ? ev.players.map((p) => ({ ...p, points: 0, sb: 0 })) : ev.standings as s, i (s.id)}
-                <tr class:me={s.id === me?.id} class:winner={ev.status === 'finished' && i === 0}>
-                  <td>{ev.status === 'finished' && i === 0 ? '🏆' : i + 1}</td>
+                {@const first = ev.status === 'finished' && ((s as { rank?: number }).rank ?? i + 1) === 1}
+                <tr class:me={s.id === me?.id} class:winner={first}>
+                  <td class="rank">{first ? '🏆' : ev.status === 'open' ? i + 1 : rankLabel(ev.standings, i)}</td>
                   <td class="name">{s.name}</td>
                   {#if ev.status !== 'open'}
                     {#each ev.standings as o}<td class="c">{cell(s.id, o.id)}</td>{/each}
@@ -233,6 +234,9 @@
             </tbody>
           </table>
         </div>
+        {#if ev.status === 'finished' && ev.standings.filter((r, k) => (r.rank ?? k + 1) === 1).length > 1}
+          <p class="muted small shared">Dělené 1. místo – body, pomocné hodnocení i vzájemné partie vyšly stejně.</p>
+        {/if}
       </div>
     {/if}
 
@@ -363,6 +367,12 @@
   }
   .cross td.c {
     color: var(--muted);
+  }
+  .cross .rank {
+    white-space: nowrap;
+  }
+  .shared {
+    margin: 0.5rem 0 0;
   }
   .cross .pts {
     font-weight: 800;

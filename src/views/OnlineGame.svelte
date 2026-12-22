@@ -7,6 +7,8 @@
     api,
     myTurn,
     resultText,
+    isAborted,
+    ratedNote,
     inviteUrl,
     formatLeft,
     formatClock,
@@ -128,9 +130,79 @@
   }
 
   const deadlineLeft = $derived(game?.deadline ? new Date(game.deadline).getTime() - (now + clockOffset) : null);
-  const canClaim = $derived(
-    !!game && game.status === 'active' && !!game.myColor && !myTurn(game) && deadlineLeft !== null && deadlineLeft <= 0,
-  );
+
+  // ---- partie, která ještě nezačala: zrušení a limit na první tah ----
+  /** oba hráči ještě nemají odehraný první tah */
+  const notStarted = $derived(!!game && game.status === 'active' && game.moves.length < 2);
+  /** partie na hodiny: kolik zbývá hráči na tahu na první tah (null = bez limitu) */
+  const firstLeft = $derived(game?.firstMoveDeadline ? new Date(game.firstMoveDeadline).getTime() - (now + clockOffset) : null);
+  /**
+   * Soupeř nestihl táhnout v limitu a já si můžu vzít výhru. Volná partie, která ještě nezačala, se místo toho
+   * ruší (sama, nebo tlačítkem „Zrušit partii“) – výhru si z ní vzít nejde.
+   */
+  const overdue = $derived(notStarted ? (game?.event ? (firstLeft ?? deadlineLeft) : null) : deadlineLeft);
+  const canClaim = $derived(!!game && game.status === 'active' && !!game.myColor && !myTurn(game) && overdue !== null && overdue <= 0);
+  /** věta, jestli se partie počítá do ratingu a skóre */
+  const rated = $derived(game ? ratedNote(game) : null);
+
+  function abort() {
+    if (!game) return;
+    const ask = game.event
+      ? 'Zrušit partii? Bude se hrát znovu se stejnými barvami. Každý ji může zrušit jen jednou.'
+      : 'Zrušit partii? Ještě se nezačalo, nic se nepočítá.';
+    if (confirm(ask)) act(() => api.abort(gameId));
+  }
+
+  // ---- odveta: nabídka, kterou soupeř přijme nebo odmítne ----
+  /** stav odvety (starší server posílá jen kód partie) */
+  const rematchOf = (g: OnlineGame | null) => g?.rematch ?? (g?.rematchId ? { id: g.rematchId, status: 'active' as const, mine: false } : null);
+  const rematchInfo = $derived(rematchOf(game));
+  /** soupeř moji nabídku nepřijal (jen do příští změny) */
+  let rematchDeclined = $state(false);
+
+  async function offerRematch() {
+    sending = true;
+    rematchDeclined = false;
+    try {
+      await api.rematch(gameId);
+      // zůstáváme u dohrané partie (rozbor) – nová začne, až soupeř nabídku přijme
+      apply(await api.get(gameId));
+      error = '';
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    sending = false;
+  }
+
+  async function acceptRematch() {
+    const id = rematchInfo?.id;
+    if (!id) return;
+    sending = true;
+    try {
+      await api.join(id);
+      go(`/online/${id}`);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    sending = false;
+  }
+
+  /** odmítnutí cizí nabídky nebo stažení vlastní */
+  async function dropRematch() {
+    const id = rematchInfo?.id;
+    if (!id) return;
+    sending = true;
+    try {
+      await api.cancel(id);
+      apply(await api.get(gameId));
+      // „soupeř nabídku nepřijal“ patří jen k nabídce, kterou odmítl on – ne k té, kterou jsem stáhl sám
+      rematchDeclined = false;
+      error = '';
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    sending = false;
+  }
 
   async function react(emoji: string) {
     if (!game?.myColor) return;
@@ -182,6 +254,8 @@
     else viewPly = ply + 1 >= game.moves.length ? null : ply + 1;
   }
   const opponent = $derived(game ? (game.myColor === 'w' ? game.black : game.white) : null);
+  /** partie zrušená před začátkem (bez výsledku) */
+  const aborted = $derived(!!game && isAborted(game));
   const viewReview = $derived(reviews && viewPly ? reviews[viewPly - 1] : null);
   // po skončení partie ji trenér rozebere sám (hodnocení tahů a průchod partií)
   let autoReviewed = '';
@@ -281,6 +355,13 @@
     checkReactions(prev, g);
     game = g;
     applied++;
+    // moje nabídka odvety: soupeř ji přijal → rovnou do nové partie; odmítl → krátká zpráva
+    const offered = rematchOf(prev);
+    if (prev && prev.id === g.id && offered?.mine && offered.status === 'waiting') {
+      const nowR = rematchOf(g);
+      if (nowR?.status === 'active') go(`/online/${nowR.id}`);
+      else if (!nowR) rematchDeclined = true;
+    }
     // tah, který se „neodeslal“, na serveru nakonec je (ztratila se jen odpověď) nebo partie pokročila
     if (moveError && (g.moves.length > failedAtPly || g.status !== 'active')) moveError = '';
     applyAnalysis(g);
@@ -430,15 +511,14 @@
     }
   }
 
-  async function rematch() {
-    sending = true;
+  /** vyzvaný hráč pozvánku (i nabídku odvety) odmítne */
+  async function declineInvite() {
     try {
-      const g = await api.rematch(gameId);
-      go(`/online/${g.id}`);
+      await api.cancel(gameId);
+      go('/online');
     } catch (e) {
       error = (e as Error).message;
     }
-    sending = false;
   }
 
   async function share() {
@@ -707,7 +787,10 @@
           Hráč <strong>{(game.white ?? game.black)?.name}</strong> tě zve na partii. Budeš hrát
           {game.white ? 'černými' : 'bílými'}.
         </p>
-        <button class="primary" onclick={join} disabled={sending}>Přijmout a hrát</button>
+        <div class="row">
+          <button class="primary" onclick={join} disabled={sending}>Přijmout a hrát</button>
+          {#if game.invited?.me}<button onclick={declineInvite} disabled={sending}>Odmítnout</button>{/if}
+        </div>
       </div>
     {:else if game.status === 'waiting' && game.invited && !game.invited.me}
       <div class="card invite">
@@ -756,6 +839,17 @@
             ⏱ {clockLabel(game.clock)}{#if !game.clock.running}{' · '}hodiny se spustí po prvním tahu obou hráčů{/if}
           </span>
         {/if}
+        {#if firstLeft !== null && game.myColor}
+          <span class="limit small first-move" class:urgent={firstLeft < 2 * 60_000}>
+            {#if firstLeft > 0}
+              {myTurn(game) ? 'Na první tah máš ještě' : 'Soupeř má na první tah ještě'} {formatLeft(firstLeft)}.
+            {:else if game.event}
+              {myTurn(game) ? 'Čas na první tah vypršel – zahraj hned, jinak partii prohraješ.' : 'Soupeř nezačal hrát včas.'}
+            {:else}
+              První tah nepřišel včas – partie se ruší.
+            {/if}
+          </span>
+        {/if}
         {#if game.h2h && game.h2h.games > 0 && opponent}
           <span class="limit small">
             Vzájemné skóre: <strong>Ty {half(game.h2h.me)} : {half(game.h2h.opp)} {opponent.name}</strong>
@@ -768,11 +862,12 @@
             <span class="muted">(limit {MOVE_LIMITS.find((l) => l.hours === game!.moveLimitHours)?.label ?? `${game.moveLimitHours} h`})</span>
           </span>
         {/if}
+        {#if rated}<span class="limit small muted rated-note">{rated}</span>{/if}
       </div>
 
       {#if canClaim}
         <div class="card offer">
-          <p>{opponent?.name ?? 'Soupeř'} nestihl táhnout v časovém limitu.</p>
+          <p>{opponent?.name ?? 'Soupeř'} {notStarted ? 'nezačal hrát včas' : 'nestihl táhnout v časovém limitu'}.</p>
           <div class="row">
             <button class="primary" onclick={claim} disabled={sending}>🏆 Ukončit a vzít si výhru</button>
           </div>
@@ -786,6 +881,17 @@
           <div class="row">
             <button class="primary" onclick={() => act(() => api.draw(gameId, 'accept'))}>Přijmout</button>
             <button onclick={() => act(() => api.draw(gameId, 'decline'))}>Odmítnout</button>
+          </div>
+        </div>
+      {/if}
+
+      {#if game.status === 'finished' && !game.event && game.myColor && rematchInfo?.status === 'waiting' && !rematchInfo.mine}
+        <!-- odveta je nabídka: nová partie začne, až ji přijmu (nahoře, ať ji pod rozborem nepřehlédnu) -->
+        <div class="card offer">
+          <p class="rematch"><strong>{opponent?.name ?? 'Soupeř'}</strong> nabízí {aborted ? 'novou partii' : 'odvetu (barvy se prohodí)'}.</p>
+          <div class="row">
+            <button class="primary" onclick={acceptRematch} disabled={sending}>Přijmout {aborted ? 'partii' : 'odvetu'}</button>
+            <button onclick={dropRematch} disabled={sending}>Teď ne</button>
           </div>
         </div>
       {/if}
@@ -834,11 +940,24 @@
 
       {#if game.status === 'active' && game.myColor}
         <div class="row">
-          <button onclick={() => act(() => api.draw(gameId, 'offer'))} disabled={sending || game.drawOffer === game.myColor}>
-            {game.drawOffer === game.myColor ? 'Remíza nabídnuta' : '½ Nabídnout remízu'}
-          </button>
-          <button onclick={resign} disabled={sending}>🏳 Vzdát</button>
+          {#if notStarted}
+            <!-- partie ještě nezačala: místo remízy a vzdání ji jde zrušit (v zápase jen jednou, pak zbývá vzdát) -->
+            {#if game.canAbort !== false}<button onclick={abort} disabled={sending}>✕ Zrušit partii</button>{/if}
+            {#if game.event || game.canAbort === false}<button onclick={resign} disabled={sending}>🏳 Vzdát</button>{/if}
+          {:else}
+            <button onclick={() => act(() => api.draw(gameId, 'offer'))} disabled={sending || game.drawOffer === game.myColor}>
+              {game.drawOffer === game.myColor ? 'Remíza nabídnuta' : '½ Nabídnout remízu'}
+            </button>
+            <button onclick={resign} disabled={sending}>🏳 Vzdát</button>
+          {/if}
         </div>
+        {#if notStarted && game.canAbort !== false}
+          <p class="muted small abort-hint">
+            {game.event
+              ? 'Než oba zahrajete první tah, jde partie jednou zrušit – hraje se pak znovu.'
+              : 'Než oba zahrajete první tah, jde partie zrušit – nic se nepočítá.'}
+          </p>
+        {/if}
       {/if}
 
       {#if game.status === 'finished'}
@@ -856,23 +975,35 @@
           {:else if game.myColor && game.moves.length >= 2}
             <button class="primary" onclick={runReview}>🔍 Rozebrat partii s trenérem</button>
           {/if}
+          {#if !game.event && game.myColor && rematchInfo?.status === 'waiting' && rematchInfo.mine}
+            <!-- moje nabídka: nová partie začne, až ji soupeř přijme -->
+            <p class="rematch" role="status"><span class="dotpulse"></span> {aborted ? 'Nová partie' : 'Odveta'} nabídnuta – čekám, až ji {opponent?.name ?? 'soupeř'} přijme.</p>
+          {:else if rematchDeclined}
+            <p class="rematch muted" role="status">{opponent?.name ?? 'Soupeř'} nabídku nepřijal.</p>
+          {/if}
           <div class="row">
             {#if game.event}
-              <a class="button primary" href="#/online/z/{game.event.id}">{eventInfo?.kind === 'match'
+              {#if aborted && rematchInfo}<button class="primary" onclick={() => go(`/online/${rematchInfo!.id}`)}>Hraje se znovu →</button>{/if}
+              <a class="button" class:primary={!(aborted && rematchInfo)} href="#/online/z/{game.event.id}">{eventInfo?.kind === 'match'
                   ? eventInfo.status === 'finished'
                     ? 'Výsledek zápasu →'
-                    : 'Další partie zápasu →'
+                    : aborted
+                      ? 'Přehled zápasu →'
+                      : 'Další partie zápasu →'
                   : eventInfo?.kind === 'tournament'
                     ? 'Tabulka turnaje →'
                     : 'Zpět na zápas / turnaj →'}</a>
-            {:else if game.rematchId}
-              <button class="primary" onclick={() => go(`/online/${game!.rematchId}`)}>Odveta je připravená →</button>
+            {:else if rematchInfo?.status === 'waiting' && game.myColor}
+              <!-- cizí nabídka má vlastní kartu nahoře (přijmout / teď ne) -->
+              {#if rematchInfo.mine}<button onclick={dropRematch} disabled={sending}>Stáhnout nabídku</button>{/if}
+            {:else if rematchInfo}
+              <button class="primary" onclick={() => go(`/online/${rematchInfo!.id}`)}>{rematchInfo.status === 'active' ? 'Odveta se hraje →' : 'Odveta →'}</button>
             {:else if game.myColor}
-              <button onclick={rematch} disabled={sending}>🔁 Odveta (barvy se prohodí)</button>
+              <button onclick={offerRematch} disabled={sending}>🔁 {aborted ? 'Nabídnout novou partii' : 'Nabídnout odvetu (barvy se prohodí)'}</button>
             {/if}
           </div>
         </div>
-        {#if game.myColor}
+        {#if game.myColor && !aborted}
           <div class="card together" class:on={together}>
             <h2>👥 Společný rozbor</h2>
             {#if !together}
@@ -897,6 +1028,7 @@
             {/if}
           </div>
         {/if}
+        {#if !aborted}
         <ShareGame
           game={() => ({
             startFen: game!.startFen,
@@ -907,6 +1039,7 @@
             event: 'Online partie (Šachmat)',
           })}
         />
+        {/if}
         {#if summary && reviews && game.myColor}
           <AiCoach
             kind="game"
@@ -1090,6 +1223,12 @@
   .limit {
     display: block;
     margin-top: 0.3rem;
+  }
+  .rematch {
+    margin: 0 0 0.6rem;
+  }
+  .abort-hint {
+    margin: 0.4rem 0 0;
   }
   .limit.urgent {
     color: var(--bad);

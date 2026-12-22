@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
+  import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, isAborted, savedMoveLimit, rankLabel, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { go, settings } from '../lib/store.svelte';
@@ -27,7 +27,8 @@
   let offline = $state(false);
   let code = $state('');
   let newColor = $state<'w' | 'b' | 'random'>('random');
-  let newLimit = $state<number | null>(Number(localStorage.getItem('sachmat.moveLimit')) || null);
+  // výchozí čas na tah jsou 3 dny (partie bez limitu jde opustit a nikdy neskončí)
+  let newLimit = $state<number | null>(savedMoveLimit(localStorage.getItem('sachmat.moveLimit')));
   const savedClock = localStorage.getItem('sachmat.clock');
   let newMode = $state<'corr' | 'clock'>(savedClock ? 'clock' : 'corr');
   let newClock = $state(TIME_CONTROLS.some((t) => t.id === savedClock) ? savedClock! : '10+5');
@@ -93,7 +94,7 @@
     busy = true;
     error = '';
     try {
-      localStorage.setItem('sachmat.moveLimit', String(newLimit ?? ''));
+      localStorage.setItem('sachmat.moveLimit', String(newLimit ?? 'none'));
       if (newMode === 'clock') localStorage.setItem('sachmat.clock', newClock);
       else localStorage.removeItem('sachmat.clock');
       if (newKind !== 'game') {
@@ -156,7 +157,7 @@
       return `${x.name} ${points(x.points)} : ${points(y.points)} ${y.name}`;
     }
     const pos = e.standings.findIndex((r) => r.id === me?.id);
-    return `${e.players.length} hráčů${e.status !== 'open' && pos >= 0 ? ` · jsi ${pos + 1}. s ${points(e.standings[pos].points)} b.` : ''}`;
+    return `${e.players.length} hráčů${e.status !== 'open' && pos >= 0 ? ` · jsi ${rankLabel(e.standings, pos)} s ${points(e.standings[pos].points)} b.` : ''}`;
   }
 
   function opponent(g: OnlineGame) {
@@ -269,7 +270,7 @@
       <div class="card challenge-in">
         <h2><Icon name="bolt" size={20} /> {(g.myColor === 'w' ? g.black : g.white)?.name ?? 'Kamarád'} tě vyzývá</h2>
         <p class="muted small">
-          {g.clock ? `Na hodiny ${clockLabel(g.clock)}` : 'Bez spěchu'} · budeš hrát {g.white ? 'černými' : g.black ? 'bílými' : 'náhodnou barvou'}
+          {g.clock ? `Na hodiny ${clockLabel(g.clock)}` : `Bez spěchu${g.moveLimitHours ? ` (${MOVE_LIMITS.find((l) => l.hours === g.moveLimitHours)?.label ?? `${g.moveLimitHours} h`} na tah)` : ''}`} · budeš hrát {g.white ? 'černými' : g.black ? 'bílými' : 'náhodnou barvou'}
         </p>
         <div class="row">
           <button class="primary" disabled={busy} onclick={() => accept(g)}>Přijmout</button>
@@ -312,7 +313,10 @@
             </li>
           {/each}
         </ol>
-        <p class="muted small">Rating se počítá z dokončených online partií (Elo). Otazník = zatím málo partií.</p>
+        <p class="muted small">
+          Rating (Elo) i skóre se počítají z partií, které mají aspoň 10 tahů, nebo skončí matem, patem či na čas. Se stejným
+          soupeřem se hodnotí nejvýš 5 partií denně. Otazník = zatím málo partií.
+        </p>
       </div>
     {:else if !offline && !loading}
       <!-- prázdný stav: přátelé = hráči, se kterými už byla odehraná online partie -->
@@ -389,7 +393,8 @@
           </div>
           <p class="muted small hint">
             Např. 5 + 3 = každý má 5 minut na celou partii a za každý tah dostane 3 s navíc. Komu dojde čas, prohrává.
-            Hraje se naživo, takže mějte oba aplikaci otevřenou. Hodiny se spustí po prvním tahu obou hráčů.
+            Hraje se naživo, takže mějte oba aplikaci otevřenou. Hodiny se spustí po prvním tahu obou hráčů; na první tah
+            má každý 10 minut.
           </p>
         </fieldset>
       {:else}
@@ -504,7 +509,7 @@
                   {#if g.status === 'waiting'}
                     <span class="chip">čeká na soupeře</span>
                   {:else if g.status === 'finished'}
-                    <span class="chip">{resultText(g)}</span>
+                    <span class="chip">{isAborted(g) ? 'Zrušena' : resultText(g)}</span>
                   {:else if myTurn(g)}
                     <span class="chip turn">Jsi na tahu</span>
                   {:else}
@@ -520,7 +525,7 @@
 
     <p class="muted small">
       V online partii trenér nenapovídá – je to férová hra. Po skončení si ale partii můžeš nechat od trenéra rozebrat.
-      Partie nemají časový limit, takže můžete hrát i „korespondenčně“ během dne.
+      Hrát můžete naživo na hodiny, nebo bez spěchu s časem na tah – třeba „korespondenčně“ během dne.
     </p>
   </section>
 {/if}

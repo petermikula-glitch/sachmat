@@ -83,6 +83,25 @@ export interface OnlineGame {
   event?: { id: string; round: number | null } | null;
   /** společný rozbor po partii */
   analysis?: SharedAnalysis | null;
+  /**
+   * Nabídka odvety u dohrané partie: čeká na přijetí (`waiting`), nebo se už hraje. `mine` = nabídl jsem ji já.
+   * U partie zápasu zrušené před začátkem ukazuje na partii, která se hraje místo ní.
+   */
+  rematch?: { id: string; status: 'waiting' | 'active' | 'finished'; mine: boolean } | null;
+  /** partie na hodiny před prvním tahem obou hráčů: do kdy musí hráč na tahu začít */
+  firstMoveDeadline?: string | null;
+  /** partie ještě nezačala a smím ji zrušit (bez výsledku) */
+  canAbort?: boolean;
+  /** kdo partii zrušil před začátkem (zrušená partie je dohraná bez výsledku) */
+  abortedBy?: 'w' | 'b' | null;
+  /** dohraná partie: počítá se do vzájemného skóre / do ratingu? (null = starší partie, server to neuvádí) */
+  counted?: boolean | null;
+  rated?: boolean | null;
+  /** kolik hodnocených partií už dnes tahle dvojice dohrála, a denní limit */
+  ratedToday?: number | null;
+  ratedCap?: number;
+  /** od kolika půltahů se partie počítá bez ohledu na způsob konce */
+  countPlies?: number;
 }
 
 export interface SharedAnalysis {
@@ -102,6 +121,15 @@ export interface Standing {
   draws: number;
   losses: number;
   sb: number;
+  /** pořadí; hráči shodní ve všech kritériích mají stejné (dělené místo). Starší server ho neposílá. */
+  rank?: number;
+}
+
+/** Pořadí v tabulce jako text: „2.“, při děleném místě „1.–3.“. */
+export function rankLabel(table: Standing[], i: number): string {
+  const rank = table[i]?.rank ?? i + 1;
+  const shared = table.filter((r, k) => (r.rank ?? k + 1) === rank).length;
+  return shared > 1 ? `${rank}.–${rank + shared - 1}.` : `${rank}.`;
 }
 
 export interface OnlineEvent {
@@ -180,6 +208,20 @@ export function formatClock(ms: number): string {
   const m = Math.floor(s / 60);
   if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** výchozí čas na tah u nové partie „bez spěchu“ (dřív „Bez limitu“ – opuštěná partie pak nikdy neskončila) */
+export const DEFAULT_MOVE_LIMIT = 72;
+
+/**
+ * Čas na tah pro novou partii: naposledy zvolený (uložený v zařízení), jinak 3 dny.
+ * „Bez limitu“ se pamatuje jako 'none'. Prázdná hodnota je ze starší verze, kde byl „Bez limitu“ výchozí
+ * a ukládal se při každé nové partii – nebere se proto jako hráčova volba.
+ */
+export function savedMoveLimit(raw: string | null): number | null {
+  if (raw === 'none') return null;
+  const n = Number(raw);
+  return raw && MOVE_LIMITS.some((l) => l.hours === n) ? n : DEFAULT_MOVE_LIMIT;
 }
 
 export const MOVE_LIMITS: { hours: number | null; label: string }[] = [
@@ -284,6 +326,9 @@ export const api = {
   draw: (id: string, action: 'offer' | 'accept' | 'decline') =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/draw`, { method: 'POST', body: JSON.stringify({ action }) }),
   cancel: (id: string) => call<{ deleted: boolean }>(`games/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  /** zruší partii, která ještě nezačala (oba hráči nemají odehraný první tah) – bez výsledku */
+  abort: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/abort`, { method: 'POST' }),
+  /** nabídne odvetu: vrátí partii, která čeká, až ji soupeř přijme (join) nebo odmítne (cancel) */
   rematch: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/rematch`, { method: 'POST' }),
   analysis: (id: string, ply: number, shapes: SharedAnalysis['shapes']) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/analysis`, { method: 'POST', body: JSON.stringify({ ply, shapes }) }),
@@ -327,13 +372,47 @@ export const REASON: Record<string, string> = {
   flag: 'došel čas',
 };
 
+/** Partie zrušená před začátkem: dohraná, ale bez výsledku – nepočítá se nikam. */
+export function isAborted(g: OnlineGame): boolean {
+  return g.status === 'finished' && !g.result;
+}
+
 export function resultText(g: OnlineGame): string {
-  if (g.status !== 'finished' || !g.result) return '';
+  if (g.status !== 'finished') return '';
+  if (!g.result) {
+    const byMe = !!g.myColor && g.abortedBy === g.myColor;
+    if (g.reason === 'nostart') return `Partie zrušena – ${!g.myColor || byMe ? 'první tah nepřišel včas' : 'soupeř nezačal hrát'}`;
+    return g.myColor && g.abortedBy && !byMe ? 'Partie zrušena – soupeř ji zrušil před začátkem' : 'Partie zrušena před začátkem';
+  }
   const why = g.reason ? ` (${REASON[g.reason] ?? g.reason})` : '';
   if (g.result === '1/2-1/2') return `Remíza${why}`;
   const winner = g.result === '1-0' ? 'w' : 'b';
   if (g.myColor) return (winner === g.myColor ? 'Vyhrál jsi' : 'Prohrál jsi') + why;
   return (winner === 'w' ? 'Vyhrál bílý' : 'Vyhrál černý') + why;
+}
+
+/**
+ * Krátká věta, jestli se partie počítá do ratingu a vzájemného skóre – a když ne, proč.
+ * Pravidlo určuje server (`gameCounts` v api.mts): aspoň 20 půltahů, nebo mat / pat / prohra na čas poté,
+ * co oba táhli; nejvýš `ratedCap` hodnocených partií stejné dvojice za den. null = není co říct
+ * (divák, pozvánka, starší partie bez údaje).
+ */
+export function ratedNote(g: OnlineGame): string | null {
+  if (!g.myColor || g.status === 'waiting') return null;
+  const cap = g.ratedCap ?? 5;
+  const moves = Math.ceil((g.countPlies ?? 20) / 2);
+  if (g.status === 'active') {
+    if (g.ratedToday == null) return null;
+    if (g.ratedToday >= cap) return `Nehodnocená partie – dnes už spolu máte ${cap} hodnocených. Rating se nezmění.`;
+    if (g.moves.length >= moves * 2) return 'Hodnocená partie – počítá se do ratingu i vzájemného skóre.';
+    return `Do ratingu a skóre se počítá po ${moves} tazích, nebo když skončí matem, patem či na čas.`;
+  }
+  if (!g.result) return 'Zrušená partie se nikam nepočítá.';
+  if (g.counted == null) return null;
+  const table = g.event ? ' Do tabulky ano.' : '';
+  if (!g.counted) return `Krátká partie (méně než ${moves} tahů) – do ratingu ani vzájemného skóre se nepočítá.${table}`;
+  if (g.rated === false) return `Do ratingu se nepočítá – dnes už spolu máte ${cap} hodnocených partií. Do vzájemného skóre ano.`;
+  return 'Započítáno do ratingu i vzájemného skóre.';
 }
 
 /** Odkaz pro pozvání kamaráda. */
