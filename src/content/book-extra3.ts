@@ -93,7 +93,7 @@ export const PREHLED_ZAHAJENI: Chapter = {
     { t: 'h', text: 'Polootevřené hry: 1.e4 a jiná odpověď' },
     {
       t: 'p',
-      text: '**Sicilská obrana** (1.e4 c5) je na všech úrovních nejčastější odpovědí na 1.e4. Černý nebojuje o střed souměrně, ale z boku: pěšec c5 hlídá pole d4. Po 2.Jf3 d6 3.d4 cxd4 4.Jxd4 Jf6 5.Jc3 vzniká **otevřená sicilská**. Struktura je nesouměrná: bílý má víc prostoru a rychlejší vývin, černý polootevřený sloupec c a o jednoho středového pěšce víc (d6 a e7 proti jedinému e4).',
+      text: '**Sicilská obrana** (1.e4 c5) je nejčastější odpovědí na 1.e4 mezi mistry. V klubových partiích potkáš častěji 1…e5, ale čím silnější soupeř, tím častěji sicilská. Černý nebojuje o střed souměrně, ale z boku: pěšec c5 hlídá pole d4. Po 2.Jf3 d6 3.d4 cxd4 4.Jxd4 Jf6 5.Jc3 vzniká **otevřená sicilská**. Struktura je nesouměrná: bílý má víc prostoru a rychlejší vývin, černý polootevřený sloupec c a o jednoho středového pěšce víc (d6 a e7 proti jedinému e4).',
     },
     {
       t: 'board',
@@ -441,7 +441,7 @@ export const PREHLED_TERMS: Term[] = [
     id: 'sicilska-obrana',
     term: 'sicilská obrana',
     aliases: ['sicilská', 'sicilské obrany', 'sicilskou obranu', 'sicilské obraně', 'sicilské', 'sicilskou'],
-    def: 'Obrana 1.e4 c5. Černý bojuje o střed z boku a po výměně na d4 dostane polootevřený sloupec c a nesouměrnou strukturu. Nejčastější a nejostřejší odpověď na 1.e4.',
+    def: 'Obrana 1.e4 c5. Černý bojuje o střed z boku a po výměně na d4 dostane polootevřený sloupec c a nesouměrnou strukturu. Nejostřejší odpověď na 1.e4 a mezi mistry i nejčastější.',
     chapter: 'prehled-zahajeni',
   },
   {

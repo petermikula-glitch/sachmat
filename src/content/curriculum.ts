@@ -93,7 +93,7 @@ export const LESSONS: Lesson[] = [
       'Nenech vlastní figuru bez krytí, pokud to není nutné.',
     ],
     example: {
-      fen: 'rnbqkb1r/p1p2ppp/4pn2/1p6/2pP4/2N3P1/PP2PPBP/R1BQK1NR w KQkq b6 0 6',
+      fen: 'rnbqkb1r/p1p2ppp/4pn2/1p6/2pP4/2N3P1/PP2PPBP/R1BQK1NR w KQkq - 0 6',
       moves: ['Bxa8'],
       caption:
         'Černý zahrál b5, aby udržel pěšce c4, a přehlédl dlouhou diagonálu. Střelec z g2 vidí přes celou šachovnici až na věž a8, kterou nic nekryje. Sxa8 vyhrává celou věž.',
@@ -109,7 +109,7 @@ export const LESSONS: Lesson[] = [
     title: 'Mat jedním tahem',
     goal: 'Po lekci budeš umět rychle poznat, kdy má soupeřův král málo volných polí a dá se zamatovat.',
     text:
-      'Mat jedním tahem se hledá podle krále, ne podle vlastních figur. Podívej se, **která pole kolem soupeřova krále jsou volná** a které tvé figury na ně útočí. Král schovaný za vlastními pěšci (bez „okénka“) je zranitelný na základní řadě i z úhlopříčky. Častý vzor je dáma krytá jinou figurou těsně u krále – král ji nemůže sebrat a nemá kam utéct. U každého šachu zkontroluj tři únikové cesty: utéct, sebrat útočníka, nebo se zakrýt. Typická chyba: najdeš šach, který vypadá silně, ale přehlédneš, že ho soupeř může zakrýt nebo útočníka sebrat.',
+      'Mat jedním tahem se hledá podle krále, ne podle vlastních figur. Podívej se, **která pole kolem soupeřova krále jsou volná** a které tvé figury na ně útočí. Král schovaný za vlastními pěšci (bez „okénka“) je zranitelný na základní řadě i z diagonály. Častý vzor je dáma krytá jinou figurou těsně u krále – král ji nemůže sebrat a nemá kam utéct. U každého šachu zkontroluj tři únikové cesty: utéct, sebrat útočníka, nebo se zakrýt. Typická chyba: najdeš šach, který vypadá silně, ale přehlédneš, že ho soupeř může zakrýt nebo útočníka sebrat.',
     steps: [
       'Spočítej volná pole kolem soupeřova krále.',
       'Najdi všechny šachy, i ty „nesmyslné“.',
@@ -155,13 +155,13 @@ export const LESSONS: Lesson[] = [
     id: 'vazba',
     level: 1,
     title: 'Vazba',
-    goal: 'Po lekci budeš umět poznat vázanou figuru a využít toho, že se nemůže hnout.',
+    goal: 'Po lekci budeš umět poznat svázanou figuru a využít toho, že se nemůže hnout.',
     text:
-      'Vazba vzniká, když figura stojí na přímce mezi útočníkem a cennější figurou za sebou. Pokud je za ní král, je to **absolutní vazba** – vázaná figura se nesmí pohnout vůbec. Pokud je za ní třeba dáma, figura se hnout smí, ale soupeř tím ztratí to, co je za ní. Vázaná figura je bezbranná: **napadni ji znovu**, třeba pěšcem, a soupeř ji neodvede. Pozor také na to, že vázaná figura přestává krýt pole, která zdánlivě hlídá. Vazby dávají střelci, věže a dámy, proto po každém tahu zkontroluj, jestli tvůj král nebo dáma nestojí na stejné přímce se soupeřovou dlouhou figurou.',
+      'Vazba vzniká, když figura stojí na přímce mezi útočníkem a cennější figurou za sebou. Pokud je za ní král, je to **absolutní vazba** – svázaná figura se nesmí pohnout vůbec. Pokud je za ní třeba dáma, figura se hnout smí, ale soupeř tím ztratí to, co je za ní. Svázaná figura je bezbranná: **napadni ji znovu**, třeba pěšcem, a soupeř ji neodvede. Pozor také na to, že svázaná figura přestává krýt pole, která zdánlivě hlídá. Vazby dávají střelci, věže a dámy, proto po každém tahu zkontroluj, jestli tvůj král nebo dáma nestojí na stejné přímce se soupeřovou dalekonosnou figurou.',
     steps: [
       'Stojí soupeřův král nebo dáma na přímce s jinou jeho figurou?',
       'Můžeš tu přímku obsadit střelcem, věží či dámou?',
-      'Vázanou figuru napadni znovu, nejlépe pěšcem.',
+      'Svázanou figuru napadni znovu, nejlépe pěšcem.',
       'Kontroluj, jestli tvůj král a dáma nestojí na jedné přímce.',
     ],
     example: {
@@ -261,9 +261,9 @@ export const LESSONS: Lesson[] = [
     title: 'Odtažený útok a dvojšach',
     goal: 'Po lekci budeš umět využít figuru, která uhne a otevře útok figury za sebou.',
     text:
-      'Při odtaženém útoku táhne přední figura a tím odkryje útok dlouhé figury za sebou. Soupeř tak dostane **dvě hrozby najednou**: od figury, která táhla, a od té, kterou odkryla. Nejsilnější je **odtažený šach** – přední figura si může dělat, co chce (brát, napadat dámu), protože soupeř musí řešit šach. Když dává šach i táhnoucí figura, vzniká **dvojšach**: ten nejde zakrýt ani sebrat, král musí utéct. Hledej proto své figury, které stojí na přímce mezi vlastní věží, střelcem či dámou a soupeřovým králem nebo dámou. Typická chyba: přehlédnout, že soupeř má takovou „nabitou baterii“ proti tvému králi.',
+      'Při odtaženém útoku táhne přední figura a tím odkryje útok dalekonosné figury za sebou. Soupeř tak dostane **dvě hrozby najednou**: od figury, která táhla, a od té, kterou odkryla. Nejsilnější je **odtažený šach** – přední figura si může dělat, co chce (brát, napadat dámu), protože soupeř musí řešit šach. Když dává šach i táhnoucí figura, vzniká **dvojšach**: ten nejde zakrýt ani sebrat, král musí utéct. Hledej proto své figury, které stojí na přímce mezi vlastní věží, střelcem či dámou a soupeřovým králem nebo dámou. Typická chyba: přehlédnout, že soupeř má takovou „nabitou baterii“ proti tvému králi.',
     steps: [
-      'Hledej svou figuru mezi vlastní dlouhou figurou a soupeřovým králem či dámou.',
+      'Hledej svou figuru mezi vlastní dalekonosnou figurou a soupeřovým králem či dámou.',
       'Kam může přední figura táhnout s největším účinkem?',
       'Odtažený šach = přední figura smí sebrat cokoli.',
       'Hlídej i soupeřovy baterie proti svému králi.',
@@ -285,7 +285,7 @@ export const LESSONS: Lesson[] = [
     title: 'Obrácená vazba a rentgen',
     goal: 'Po lekci budeš umět napadnout dvě figury na jedné přímce tak, aby ta přední musela uhnout.',
     text:
-      'Obrácená vazba (anglicky skewer) je vazba naruby: vpředu stojí **cennější figura** – často král – a za ní levnější. Když napadneš přední figuru, musí uhnout a ty sebereš tu za ní. Typicky šach králi, za kterým stojí dáma nebo věž. Rentgen je příbuzný motiv: tvá dlouhá figura působí „skrz“ jinou figuru na pole za ní, a jakmile se přímka uvolní, útok platí. Hledej proto **dvě soupeřovy figury na stejné řadě, sloupci nebo úhlopříčce**. V koncovkách je obrácená vazba obzvlášť častá, protože králové a těžké figury stojí v otevřeném prostoru.',
+      'Obrácená vazba (anglicky skewer) je vazba naruby: vpředu stojí **cennější figura** – často král – a za ní levnější. Když napadneš přední figuru, musí uhnout a ty sebereš tu za ní. Typicky šach králi, za kterým stojí dáma nebo věž. Rentgen je příbuzný motiv: tvá dalekonosná figura působí „skrz“ jinou figuru na pole za ní, a jakmile se přímka uvolní, útok platí. Hledej proto **dvě soupeřovy figury na stejné řadě, sloupci nebo diagonále**. V koncovkách je obrácená vazba obzvlášť častá, protože králové a těžké figury stojí v otevřeném prostoru.',
     steps: [
       'Najdi dvě soupeřovy figury na jedné přímce.',
       'Můžeš napadnout tu přední (ideálně šachem)?',
@@ -296,7 +296,7 @@ export const LESSONS: Lesson[] = [
       fen: '8/5q2/4k3/8/8/8/5PPP/5BK1 w - - 0 1',
       moves: ['Bc4+', 'Kd6', 'Bxf7'],
       caption:
-        'Král e6 a dáma f7 stojí na stejné úhlopříčce. Sc4+ napadne krále, ten musí z úhlopříčky odejít a střelec sebere dámu, která stála za ním.',
+        'Král e6 a dáma f7 stojí na stejné diagonále. Sc4+ napadne krále, ten musí z diagonály odejít a střelec sebere dámu, která stála za ním.',
     },
     read: { chapter: 'taktika', label: 'Kapitola: Taktické motivy' },
     practice: { kind: 'puzzles', themes: ['skewer', 'xRayAttack'], count: 8 },
@@ -341,10 +341,11 @@ export const LESSONS: Lesson[] = [
       'Zkontroluj všechna soupeřova vzetí zpět.',
     ],
     example: {
-      fen: 'r2q1rk1/pp2bppp/2pp1n2/6B1/7Q/3B4/PPP2PPP/R4RK1 w - - 0 1',
-      moves: ['Bxf6', 'Bxf6', 'Qxh7#'],
+      fen: 'rnbqk1nr/ppp2pbp/6p1/3Q4/5B2/2N1P3/PP3PPP/R3KBNR b KQkq - 0 6',
+      moves: ['Bxc3+', 'bxc3', 'Qxd5'],
       caption:
-        'Pole h7 napadá dáma i střelec d3, brání ho jen jezdec f6. Sxf6 obránce odstraní a po Sxf6 přijde Dxh7 mat. Když černý nebere a hraje g6, Sxe7 vyhraje figuru.',
+        'Bílou dámu d5 kryje jen jezdec c3. Hned Dxd5 by po Jxd5 dámy jen vyměnilo a jezdec by ještě hrozil vidličkou na c7. Černý proto nejdřív obránce odstraní: Sxc3+ je šach, takže bílý musí brát zpět. Po bxc3 už dámu nic nekryje a Dxd5 ji vyhraje.',
+      orientation: 'black',
     },
     read: { chapter: 'kombinace', label: 'Kapitola: Kombinace' },
     practice: { kind: 'puzzles', themes: ['capturingDefender'], count: 8 },
@@ -364,11 +365,10 @@ export const LESSONS: Lesson[] = [
       'Při počítání výměn hledej i soupeřovy mezitahy.',
     ],
     example: {
-      fen: 'rnbqk1nr/ppp2pbp/6p1/3Q4/5B2/2N1P3/PP3PPP/R3KBNR b KQkq - 0 6',
-      moves: ['Bxc3+', 'bxc3', 'Qxd5'],
+      fen: '4r1k1/ppp2pp1/7p/8/3q4/5N1P/PPP2PP1/4R1K1 w - - 0 1',
+      moves: ['Rxe8+', 'Kh7', 'Nxd4'],
       caption:
-        'Výměna dam Dxd5 Jxd5 by byla jen rovná. Černý nejdřív vloží Sxc3+ – odstraní jezdce, který dámu kryl, a to šachem. Po bxc3 dáma d5 visí.',
-      orientation: 'black',
+        'Černý právě vzal dámu na d4 a čeká Jxd4. Jeho dáma tím ale přestala krýt věž e8. Bílý proto nebere hned: nejdřív mezitah Vxe8+ (šach) a teprve po Kh7 vezme dámu Jxd4. Má navíc věž i jezdce. Po automatickém Jxd4 by černý sám vzal Vxe1+.',
     },
     read: { chapter: 'taktika', label: 'Kapitola: Taktické motivy' },
     practice: { kind: 'puzzles', themes: ['intermezzo'], count: 8 },
@@ -464,7 +464,7 @@ export const LESSONS: Lesson[] = [
     title: 'Pěšcová struktura a slabá pole',
     goal: 'Po lekci budeš umět najít slabé pole v soupeřově pěšcové struktuře a obsadit ho figurou.',
     text:
-      'Pěšci se nemůžou vracet, proto každý tah pěšcem zanechá **trvalé změny**: pole, která už žádný pěšec nikdy nebude hlídat. Takovému poli se říká slabé pole nebo díra, a když na něj postavíš jezdce, kterého nejde vyhnat pěšcem, stojí tam často lépe než věž. Typický příklad: černý zahraje e5 a pole d5 už nemůže krýt pěšcem. Plán je pak jednoduchý: **vyměň soupeřovy figury, které díru hlídají**, a obsaď ji. Sleduj také slabé pěšce – izolované, zdvojené a opožděné – a postav figury tak, aby na ně tlačily. Z druhé strany: než táhneš pěšcem, zeptej se, jaká pole tím navždy oslabíš.',
+      'Pěšci se nemůžou vracet, proto každý tah pěšcem zanechá **trvalé změny**: pole, která už žádný pěšec nikdy nebude hlídat. Takovému poli se říká slabé pole nebo díra, a když na něj hluboko v soupeřově táboře postavíš jezdce, kterého nejde vyhnat pěšcem, má někdy cenu věže. Typický příklad: černý zahraje e5 a pole d5 už nemůže krýt pěšcem. Plán je pak jednoduchý: **vyměň soupeřovy figury, které díru hlídají**, a obsaď ji. Sleduj také slabé pěšce – izolované, zdvojené a opožděné – a postav figury tak, aby na ně tlačily. Z druhé strany: než táhneš pěšcem, zeptej se, jaká pole tím navždy oslabíš.',
     steps: [
       'Najdi pole, která soupeř už nemůže krýt pěšcem.',
       'Které jeho figury taková pole hlídají? Vyměň je.',
@@ -575,7 +575,7 @@ export const LESSONS: Lesson[] = [
     title: 'Obrana horší pozice',
     goal: 'Po lekci budeš umět v horší pozici hledat záchranné zdroje: věčný šach, pevnost a protiútok.',
     text:
-      'Každý hráč se někdy dostane do horší pozice a umění bránit se rozhoduje mnoho partií. První pravidlo: **nevzdávej se v duchu** – soupeř je taky člověk a pod tlakem chybuje. Hledej **záchranné zdroje**: věčný šach, pat, pevnost (pozici, kterou soupeř nedokáže prolomit), výměnu do remízové koncovky, například s nestejnobarevnými střelci. Bráníš se nejlépe **aktivně** – pasivní obránce bývá pomalu udušen, aktivní figura i za cenu pěšce dává protišance. Vyměňuj útočící figury soupeře a s každým tahem se ptej, co soupeř chce. Typická chyba: v horší pozici hrát rychle a rezignovaně, místo abys přemýšlel nejdéle.',
+      'Každý hráč se někdy dostane do horší pozice a umění bránit se rozhoduje mnoho partií. První pravidlo: **nevzdávej se v duchu** – soupeř je taky člověk a pod tlakem chybuje. Hledej **záchranné zdroje**: věčný šach, pat, pevnost (pozici, kterou soupeř nedokáže prolomit), výměnu do remízové koncovky, například s nestejnopolnými střelci. Bráníš se nejlépe **aktivně** – pasivní obránce bývá pomalu udušen, aktivní figura i za cenu pěšce dává protišance. Vyměňuj útočící figury soupeře a s každým tahem se ptej, co soupeř chce. Typická chyba: v horší pozici hrát rychle a rezignovaně, místo abys přemýšlel nejdéle.',
     steps: [
       'Nevzdávej se v duchu, hledej záchranné zdroje.',
       'Věčný šach, pat, pevnost, remízová koncovka?',

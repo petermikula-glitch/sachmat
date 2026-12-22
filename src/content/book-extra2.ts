@@ -524,7 +524,7 @@ export const VEZOVE_KONCOVKY: Chapter = {
     { t: 'h', text: 'Odříznutý král' },
     {
       t: 'p',
-      text: 'Věž výborně **odřízne krále** po sloupci nebo po řadě. Když je bránící král odříznutý od pěšce o dva sloupce, útočník obvykle vyhraje. O jeden sloupec to často nestačí.',
+      text: 'Věž výborně **odřízne krále** po sloupci nebo po řadě. Když je bránící král odříznutý od pěšce o dva sloupce, útočník obvykle vyhraje. O jeden sloupec to často nestačí. Čím dál je pěšec, tím méně stačí: s pěšcem na 5. řadě už jeden sloupec.',
     },
     {
       t: 'board',
@@ -643,7 +643,7 @@ export const PLANY: Chapter = {
     { t: 'h', text: 'Opěrný bod' },
     {
       t: 'p',
-      text: 'Silné pole v soupeřově polovině, odkud tvou figuru nevyžene pěšec, je **opěrný bod**. Jezdec na opěrném bodě bývá silnější než věž. Hledej díry v soupeřově pěšcové struktuře – vznikají hlavně tam, kde soupeř posunul pěšce vedle sebe (třeba …e5 a …d6 nechají slabé pole d5).',
+      text: 'Silné pole v soupeřově polovině, odkud tvou figuru nevyžene pěšec, je **opěrný bod**. Jezdec na opěrném bodě hluboko v soupeřově táboře má někdy cenu věže. Hledej díry v soupeřově pěšcové struktuře – vznikají hlavně tam, kde soupeř posunul pěšce vedle sebe (třeba …e5 a …d6 nechají slabé pole d5).',
     },
     {
       t: 'board',
