@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { opponentRating, recomputeGameRating, type ArchiveLike } from '../src/lib/gameRating';
+import { opponentRating, recomputeGameRating, rebaseSnapshots, type ArchiveLike, type OldSnapshot } from '../src/lib/gameRating';
 import { START, ratingDelta } from '../src/lib/game';
 
 const moves = Array.from({ length: 20 }, () => 'e2e4');
@@ -68,5 +68,19 @@ describe('synchronizace ratingu z partií', async () => {
     const a = { games: 40, ratedGames: 5, gameRating: 1100, gameRatingBasis: 'naostro' };
     const b = { games: 10, ratedGames: 7, gameRating: 1180, gameRatingBasis: 'naostro' };
     expect(merge(a, b).gameRating).toBe(1180);
+  });
+});
+
+describe('týdenní záznamy profilu po přepočtu', () => {
+  it('starý záznam se přepočte na odhad bez partií, nový zůstane', () => {
+    const log: Record<string, OldSnapshot> = {
+      '2026-11-30': { r: 1400, pr: 1320, gr: 1600, pn: 80, gn: 25 },
+      '2026-12-21': { r: 1250, pr: 1330, gr: 1100, pn: 90, gn: 3, b: 1 },
+    };
+    expect(rebaseSnapshots(log, undefined)).toBe(true);
+    // jen úlohy: 1320 − 120
+    expect(log['2026-11-30']).toEqual({ r: 1200, pr: 1320, pn: 80, gn: 0, b: 1 });
+    expect(log['2026-12-21']).toEqual({ r: 1250, pr: 1330, gr: 1100, pn: 90, gn: 3, b: 1 });
+    expect(rebaseSnapshots(log, undefined)).toBe(false);
   });
 });

@@ -4,6 +4,7 @@
 // a projdou se po sobě stejným Elo výpočtem jako po partii.
 import { LEVELS } from './engine';
 import { ratingDelta, START } from './game';
+import { estimateRating } from './level';
 
 export interface ArchiveLike {
   at: number;
@@ -35,4 +36,31 @@ export function recomputeGameRating(games: ArchiveLike[], start: number): { rati
     rating = Math.max(400, rating + ratingDelta(rating, opp, g.outcome, rated));
   }
   return { rating, rated };
+}
+
+export interface OldSnapshot {
+  r: number;
+  pr: number;
+  gr?: number;
+  pn?: number;
+  gn?: number;
+  b?: 1;
+}
+
+/**
+ * Záznamy profilu bez značky `b` přepočte na odhad bez partií (úlohy + vstupní test) a vypustí z nich
+ * rating z partií. Vrací, jestli se něco změnilo. Mění předaný objekt.
+ */
+export function rebaseSnapshots(log: Record<string, OldSnapshot>, diagnosisRating: number | undefined): boolean {
+  let changed = false;
+  for (const snap of Object.values(log)) {
+    if (!snap || typeof snap !== 'object' || snap.b === 1) continue;
+    const est = estimateRating({ puzzleRating: snap.pr, puzzlesDone: snap.pn ?? 0, gameRating: snap.gr ?? snap.pr, ratedGames: 0, diagnosisRating });
+    if (est.confidence > 0) snap.r = est.rating;
+    delete snap.gr;
+    snap.gn = 0;
+    snap.b = 1;
+    changed = true;
+  }
+  return changed;
 }

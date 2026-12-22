@@ -37,7 +37,7 @@ export function levelInput(now = today()): LevelInput {
     puzzleRating: stats.puzzleRating,
     puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
     gameRating: stats.gameRating,
-    ratedGames: stats.ratedGames ?? stats.games,
+    ratedGames: stats.ratedGames ?? 0,
     diagnosisRating: course.diagnosis?.rating,
     history,
     themeStats,
@@ -66,7 +66,7 @@ export function snapshotProfile(now = today()) {
   if (est.confidence === 0) return;
   const sk: Partial<Record<SkillId, number>> = {};
   for (const s of skillScores(input)) if (s.score !== null) sk[s.id] = s.score;
-  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk, pn: input.puzzlesDone, gn: input.ratedGames };
+  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk, pn: input.puzzlesDone, gn: input.ratedGames, b: 1 };
   const keys = Object.keys(profileLog).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 104))) delete profileLog[k];
   persist('sachmat.profileLog', profileLog);

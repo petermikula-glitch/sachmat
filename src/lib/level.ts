@@ -223,8 +223,11 @@ export function skillScores(p: LevelInput): Skill[] {
 export interface Snapshot {
   r: number;
   pr: number;
-  gr: number;
+  /** rating z partií; u záznamů z doby, kdy se do něj počítaly i partie s trenérem, chybí (lib/gameRatingFix) */
+  gr?: number;
   sk: Partial<Record<SkillId, number>>;
+  /** 1 = záznam už počítá rating z partií jen naostro */
+  b?: 1;
   /** kolik úloh a započítaných partií za ratingy tehdy stálo (bez nich jsou to jen výchozí hodnoty) */
   pn?: number;
   gn?: number;
@@ -281,7 +284,7 @@ export function trends(p: LevelInput, log: Record<string, Snapshot>): Trend[] {
   if (old) {
     // ratingy srovnáváme jen se záznamem, který už stál na skutečných datech (ne na výchozí hodnotě)
     if (p.puzzlesDone >= 10 && (old.snap.pn ?? 0) >= 10) out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: sign(p.puzzleRating - old.snap.pr, 12) });
-    if (p.ratedGames > 0 && (old.snap.gn ?? 0) > 0) out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: sign(p.gameRating - old.snap.gr, 12) });
+    if (p.ratedGames > 0 && (old.snap.gn ?? 0) > 0 && typeof old.snap.gr === 'number') out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: sign(p.gameRating - old.snap.gr, 12) });
   }
   return out;
 }

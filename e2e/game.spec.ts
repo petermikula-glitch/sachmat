@@ -97,12 +97,15 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   await page.getByRole('button', { name: 'Další tah ▶' }).click();
   await expect(page.locator('.walk').first()).toContainText('tah 1 / 12');
 
-  // profil: úroveň, řádek partií naostro, týdenní snímek; jméno se propíše na úvodní obrazovku
+  // profil: úroveň, řádek partií naostro; jméno se propíše na úvodní obrazovku
   await open(page, 'profil');
   const main = page.locator('main');
   await expect(main).toContainText('Aktuální úroveň');
   await expect(main.locator('tr', { hasText: 'Naostro a online' }).locator('td').first()).toHaveText('1');
-  expect(Object.keys((await ls(page, 'sachmat.profileLog')) ?? {})).toHaveLength(1);
+  // partie měla jen 6 tahů každého – do ratingu se nepočítá, takže úroveň zatím nemá z čeho vzniknout
+  // a týdenní snímek se nezapíše (výchozí hodnoty by se jinak staly základem pro srovnání)
+  expect(Object.keys((await ls(page, 'sachmat.profileLog')) ?? {})).toHaveLength(0);
+  expect((await state.stats(page)).ratedGames ?? 0).toBe(0);
   await page.locator('button.link', { hasText: /jméno/ }).click();
   await page.fill('input[aria-label="Tvoje jméno"]', 'Tester');
   await page.getByRole('button', { name: 'Uložit' }).click();

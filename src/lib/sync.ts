@@ -457,7 +457,7 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       // odhad ratingu z partií taky ne. Přepočtený jen z partií naostro (0.21.1) má přednost před starým;
       // jinak platí ze zařízení, kde se do něj započítalo víc partií
       const naostro = (x: Obj) => x.gameRatingBasis === 'naostro';
-      const rated = (x: Obj) => num(x.ratedGames ?? x.games);
+      const rated = (x: Obj) => num(x.ratedGames);
       const src2 = naostro(a) !== naostro(b) ? (naostro(a) ? a : b) : rated(a) >= rated(b) ? a : b;
       if (typeof src2.gameRating === 'number') merged.gameRating = src2.gameRating;
       if (naostro(src2)) {

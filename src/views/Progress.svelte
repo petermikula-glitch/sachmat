@@ -160,8 +160,8 @@
       </div>
       <div class="card tile">
         <span class="muted small">Rating z partií naostro</span>
-        <strong>{stats.gameRating}</strong>
-        <span class="small muted">{stats.wins} výher · {stats.draws} remíz · {stats.losses} proher</span>
+        <strong>{stats.ratedGames ? stats.gameRating : '–'}</strong>
+        <span class="small muted">{stats.ratedGames ? `započítáno partií: ${stats.ratedGames}` : 'zatím žádná partie naostro'}</span>
       </div>
     </div>
   {:else}
