@@ -121,7 +121,7 @@ Uživatel 22. 12. 2026: pokračovat postupně podle plánu, na větvi, do `main`
 - ✅ (0.32) Statistika témat jen z prvních pokusů, spěch proti podílu všech rychlých tahů, týdenní cíl jen z partií bez pomoci.
 - ✅ (0.33) První krok přestavby dovedností: témata úloh proti průměru hráče na stupnici ratingu (`src/lib/themePerf.ts`).
 - ✅ (0.34) Rada „na čem teď pracovat“ jen z měřených výkonů (`recommendFocus`); denní plán, Trénink a profil pro AI trenéra berou slabé téma z `provenWeak`.
-- Zbývá z F1.4: šest skóre 0–100 (`skillScores`) se dál počítá postaru a ukazuje jako orientační. Nahradit je odhady na společné stupnici z klouzavého okna (Propočet přes `themePerf` na vícetahových tématech, Koncovky a Zahájení z prvních pokusů bez nápovědy) – nejlíp spolu s přestavbou profilu v etapě 3.
+- ✅ (0.52) F1.4: šest skóre 0–100 nahradily odhady na společné stupnici (`src/lib/skills.ts`). Zbývá: Strategie se neměří (strategické úlohy nemají rating); Zahájení měří jen taktiku v prvních tazích a potřebuje ~300 hodnocených úloh, než se ukáže; Pozornost je četnost, ne body ratingu; trenažér koncovek a repertoár se do odhadu nepočítají (nejsou to hodnocené první pokusy). Řádky dovedností v Tréninku pořád chybí.
 
 ### Co zbylo z části 7
 

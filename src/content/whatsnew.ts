@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.52',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Dovednosti na stejné stupnici jako úroveň',
+        text: 'Šest čísel 0–100, každé z jiného vzorce, je pryč. Taktika, propočet, koncovky a zahájení teď mají odhad na stupnici Lichess rapid s rozsahem, takže je jde srovnat mezi sebou i s tvou úrovní.',
+        href: '#/profil',
+      },
+      {
+        title: '„Slabší místo“ jen tam, kde to data unesou',
+        text: 'Nálepku dostane dovednost až při rozdílu větším než běžné kolísání. Počítá se z posledních 400 hodnocených úloh a 10 partií bez pomoci, ne z celoživotních průměrů – čísla se hýbou s tím, jak hraješ teď.',
+      },
+      {
+        title: 'Co se nedá změřit, to se nepředstírá',
+        text: 'Strategie o sobě říká, že se na společné stupnici neměří, a ukazuje jen, co máš odcvičeno. Pozornost je počet hrubých chyb na partii bez pomoci. Prokazatelně slabá dovednost se objeví v „Na čem teď pracovat“.',
+      },
+    ],
+  },
+  {
     version: '0.51',
     date: 'prosinec 2026',
     items: [

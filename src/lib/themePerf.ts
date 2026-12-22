@@ -66,6 +66,20 @@ export function themePerformance(puzzles: RatedPuzzle[], rating: number): ThemeP
   return out.sort((a, b) => a.diff - b.diff);
 }
 
+/**
+ * Skupina témat proti ostatním úlohám hráče (pro dovednosti, lib/skills): rozdíl v bodech ratingu, jeho
+ * směrodatná chyba a počet úloh. null = méně než `min` úloh ve skupině nebo žádné úlohy na srovnání.
+ */
+export function groupVsRest(puzzles: RatedPuzzle[], rating: number, groupThemes: string[], min = THEME_MIN): { n: number; diff: number; se: number } | null {
+  const recent = puzzles.filter((p) => Array.isArray(p.t) && p.t.length).slice(-THEME_WINDOW);
+  const mine = recent.filter((p) => p.t!.some((t) => groupThemes.includes(t)));
+  if (mine.length < min) return null;
+  const g = perf(mine, rating);
+  const rest = perf(recent.filter((p) => !mine.includes(p)), rating);
+  if (!g || !rest) return null;
+  return { n: mine.length, diff: g.diff - rest.diff, se: Math.hypot(g.se, rest.se) };
+}
+
 /** Největší prokazatelná slabina, nebo null. */
 export function weakestProven(perfs: ThemePerf[]): ThemePerf | null {
   return perfs.find((p) => p.verdict === -1) ?? null;

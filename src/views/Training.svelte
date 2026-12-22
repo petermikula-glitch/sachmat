@@ -20,6 +20,7 @@
   import { recommendFocus } from '../lib/level';
   import ReviewQueueCard from '../components/ReviewQueueCard.svelte';
   import { currentStage, pathProgress } from '../lib/path';
+  import { weakSkillNow } from '../lib/profileData.svelte';
   import { pathStateNow } from '../lib/pathState.svelte';
   import { rated } from '../lib/ratedLog.svelte';
   import { fastShare } from '../lib/tempo';
@@ -192,7 +193,7 @@
     const base = (h: string) => h.split('?')[0];
     const byPlan = nextStep ? GROUPS.find((g) => g.tiles().some((t) => base(nextStep.href) === base(t.href) || base(nextStep.href).startsWith(base(t.href) + '/'))) : undefined;
     if (byPlan) return byPlan.id;
-    const focus = recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating));
+    const focus = recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakSkillNow());
     return focus?.href.startsWith('#/ulohy') ? 'propocet' : 'pozornost';
   });
 

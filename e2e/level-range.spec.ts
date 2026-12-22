@@ -75,3 +75,33 @@ test('pokročilému hráči se jednou ubere pomoc trenéra, s možností vrátit
   await expect(page.locator('.help-notice')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sachmat.settings')!).threatPrompt)).toBe(true);
 });
+
+test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo jen prokazatelné', async ({ page }) => {
+  // 240 hodnocených úloh: vícetahové skoro všechny zkažené, ostatní napůl
+  const puzzles = Array.from({ length: 240 }, (_, i) => {
+    const long = i % 2 === 0;
+    return { at: 1000 + i, id: `p${i}`, r: 1450 + (i % 5) * 25, w: long ? (i % 20 === 0 ? 1 : 0) : Math.floor(i / 2) % 2, t: [long ? 'long' : 'fork'] };
+  });
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.stats': { puzzleRating: 1500, puzzlesSolved: 120, puzzlesFailed: 120, gameRatingBasis: 'naostro' },
+    'sachmat.ratedLog': { v: 1, gb: { r: 1000, n: 0, at: -1 }, pb: { r: 1500, n: 0, at: 0 }, games: [], puzzles },
+  });
+  await open(page, 'profil');
+  const list = page.getByTestId('skills');
+  await expect(list.locator('li')).toHaveCount(6);
+  const calc = list.locator('[data-skill="propocet"]');
+  await expect(calc).toContainText('slabší místo');
+  await expect(calc).toContainText('Vícetahové úlohy (120 hodnocených)');
+  await expect(calc.locator('.rng')).toHaveText(/^\d+–\d+$/);
+  // taktika je základ: číslo s rozsahem, bez nálepky
+  const tac = list.locator('[data-skill="taktika"]');
+  await expect(tac.locator('.rng')).toHaveText(/^\d+–\d+$/);
+  await expect(tac).not.toContainText('místo');
+  // co se neměří, to o sobě řekne
+  await expect(list.locator('[data-skill="strategie"]')).toContainText('neměří se');
+  await expect(list.locator('[data-skill="pozornost"]')).toContainText('zatím málo dat');
+  await expect(page.locator('main')).not.toContainText('Stupnice 0–100');
+  // doporučení vychází ze slabé dovednosti
+  await expect(page.getByTestId('focus')).toContainText('Propočet: o');
+});

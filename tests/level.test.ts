@@ -1,6 +1,6 @@
 // Profil hráče: odhad úrovně, dovednosti a vývoj.
 import { describe, it, expect } from 'vitest';
-import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, skillScores, trends, verdict, weekKey, snapshotBefore, modeCompare, TIERS, type LevelInput, type LevelGame } from '../src/lib/level';
+import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, trends, verdict, weekKey, snapshotBefore, modeCompare, TIERS, type LevelInput, type LevelGame } from '../src/lib/level';
 
 const base: LevelInput = {
   today: '2026-12-19',
@@ -90,27 +90,6 @@ describe('odhad úrovně', () => {
     expect(t.toNext).toBe(150);
     expect(t.progress).toBe(50);
     expect(tierOf(2400).next).toBeUndefined();
-  });
-});
-
-describe('dovednosti', () => {
-  it('bez dat jsou všechny „málo dat“', () => {
-    expect(skillScores(base).every((s) => s.score === null)).toBe(true);
-  });
-  it('pozornost klesá s hrubými chybami a všechna skóre jsou v 0–100', () => {
-    const few = skillScores({ ...base, history: [g('2026-12-10', 85, 0, real), g('2026-12-11', 82, 0, real), g('2026-12-12', 80, 1, real)] });
-    const many = skillScores({ ...base, history: [g('2026-12-10', 60, 3, real), g('2026-12-11', 55, 4, real), g('2026-12-12', 58, 3, real)] });
-    // partie s trenérem (Strážce chyby zastaví) pozornost neměří
-    expect(skillScores({ ...base, history: [g('2026-12-10', 95, 0), g('2026-12-11', 95, 0), g('2026-12-12', 95, 0)] }).find((s) => s.id === 'pozornost')!.score).toBeNull();
-    const a1 = few.find((s) => s.id === 'pozornost')!.score!;
-    const a2 = many.find((s) => s.id === 'pozornost')!.score!;
-    expect(a1).toBeGreaterThan(a2);
-    for (const s of [...few, ...many]) if (s.score !== null) expect(s.score).toBeGreaterThanOrEqual(0), expect(s.score).toBeLessThanOrEqual(100);
-    expect(few.find((s) => s.id === 'pozornost')!.detail).toContain('0,3 hrubé chyby');
-  });
-  it('taktika vychází z ratingu úloh', () => {
-    const s = skillScores({ ...base, puzzlesDone: 50, puzzleRating: 1300 }).find((x) => x.id === 'taktika')!;
-    expect(s.score).toBe(50);
   });
 });
 
