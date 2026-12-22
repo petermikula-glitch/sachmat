@@ -413,7 +413,7 @@ const CERNY_E5: Repertoire = {
     },
     {
       id: 'e5-proti-londynu',
-      opening: 'Proti Londýnskému systému',
+      opening: 'Proti londýnskému systému',
       side: 'b',
       moves: m('d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O'),
       comments: {

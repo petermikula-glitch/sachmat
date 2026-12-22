@@ -83,7 +83,7 @@ export const ENDGAMES: Endgame[] = [
     intro: 'Černý pěšec běží k proměně. Stihneš ho chytit?',
     idea: [
       'Nakresli si v duchu čtverec od pěšce k poli proměny. Když do něj král vstoupí, pěšce dohoní.',
-      'Král jde po úhlopříčce – tak se nejrychleji dostane i dopředu, i do strany.',
+      'Král jde po diagonále – tak se nejrychleji dostane i dopředu, i do strany.',
     ],
   },
   {

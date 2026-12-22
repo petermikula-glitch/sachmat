@@ -193,8 +193,8 @@
       if (msg === 'zrušeno') return;
       error =
         msg === ENGINE_UNAVAILABLE || engine.unavailable
-          ? 'Šachový engine se nepodařilo spustit. Zkus obrazovku otevřít znovu.'
-          : 'Engine neodpověděl. Zkus tah zahrát znovu.';
+          ? 'Šachový motor se nepodařilo spustit. Zkus obrazovku otevřít znovu.'
+          : 'Šachový motor neodpověděl. Zkus tah zahrát znovu.';
       // tah, na který engine neodpověděl, vrátíme
       ({ fens, sans, lastMoves, steps, cp, best } = snap);
       phase = 'play';
@@ -271,7 +271,7 @@
       <strong>Jak se bránit</strong>
       <ul>
         <li><strong>Aktivita:</strong> pasivní obrana se většinou prolomí. Hledej figurám aktivní pole, věž patří za volného pěšce (svého i soupeřova) nebo na otevřený sloupec.</li>
-        <li><strong>Výměny vedoucí k remíze:</strong> vyměňuj pěšce (každý vyměněný pěšec je krok k remíze), hledej nestejnobarevné střelce a remízové koncovky.</li>
+        <li><strong>Výměny vedoucí k remíze:</strong> vyměňuj pěšce (každý vyměněný pěšec je krok k remíze), hledej nestejnopolné střelce a remízové koncovky.</li>
         <li><strong>Pevnost:</strong> kryj slabá pole a krále, nenechávej figury bez ochrany a nespěchej.</li>
         <li><strong>Pevná pěšcová struktura:</strong> zbytečně netáhni pěšci – každý tah pěšcem může vytvořit nové slabiny.</li>
         <li><strong>Hledání protihry:</strong> volný pěšec, útok na krále nebo slabého pěšce – soupeř se pak nemůže soustředit jen na svůj plán.</li>

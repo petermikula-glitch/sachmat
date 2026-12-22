@@ -292,7 +292,7 @@ export function scoreEval(fen: string, cp: number, guess: Verdict, chosen: Facto
     ? key.map((k) => k.text).join(' ')
     : v === 0
       ? 'Žádný faktor výrazně nepřevažuje.'
-      : 'Výhodu tu nedávají dlouhodobé faktory, ale konkrétní tahy – podívej se na nejlepší tah enginu.';
-  const text = `${dist === 0 ? 'Přesně.' : dist === 1 ? 'Skoro.' : 'Vedle.'} Engine: ${label.toLowerCase()} (${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}). ${why}`;
+      : 'Výhodu tu nedávají dlouhodobé faktory, ale konkrétní tahy – podívej se na nejlepší tah motoru.';
+  const text = `${dist === 0 ? 'Přesně.' : dist === 1 ? 'Skoro.' : 'Vedle.'} Motor: ${label.toLowerCase()} (${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}). ${why}`;
   return { verdictPoints, factorHit, ok: dist <= 1 && factorHit, key, text };
 }

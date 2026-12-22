@@ -89,10 +89,10 @@
         </div>
       {:else}
         <p class={result.ok ? 'good-text' : 'bad-text'}>
-          <strong>{result.ok ? '✓ Dobrý odhad.' : result.verdictPoints > 0 ? '½ Verdikt sedí, ale hlavní důvod ne.' : '✗ Tady se odhad rozešel s enginem.'}</strong>
+          <strong>{result.ok ? '✓ Dobrý odhad.' : result.verdictPoints > 0 ? '½ Verdikt sedí, ale hlavní důvod ne.' : '✗ Tady se odhad rozešel s motorem.'}</strong>
         </p>
         <p>{result.text}</p>
-        {#if best}<p class="muted small">Zelená šipka ukazuje nejlepší tah enginu.</p>{/if}
+        {#if best}<p class="muted small">Zelená šipka ukazuje nejlepší tah motoru.</p>{/if}
         {#if onnext}
           <div class="row"><button class="primary" onclick={onnext}>{nextLabel}</button></div>
         {/if}

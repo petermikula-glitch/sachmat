@@ -22,7 +22,7 @@ export const PLAN_THEMES: { id: PlanTheme; label: string; hint: string }[] = [
   { id: 'profylaxe', label: 'Profylaxe', hint: 'co chce soupeř a jak mu to překazit' },
   { id: 'kridlo', label: 'Hra na křídle', hint: 'kde útočit a čím' },
   { id: 'sloupce', label: 'Otevřené sloupce a opěrné body', hint: 'věže na sloupce, jezdci na silná pole' },
-  { id: 'pesci', label: 'Slabí pěšci', hint: 'izolovaný, zaostalý a zdvojený pěšec' },
+  { id: 'pesci', label: 'Slabí pěšci', hint: 'izolovaný, opožděný a zdvojený pěšec' },
   { id: 'kral', label: 'Bezpečnost krále', hint: 'kdy útočit, kdy nejdřív zajistit krále' },
   { id: 'koncovka', label: 'Zjednodušení a koncovka', hint: 'kdy měnit a co dělat po výměnách' },
 ];
@@ -87,7 +87,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
       {
         text: 'Sd3 – nabídnout výměnu střelců a dámu vyvinout na d3.',
         correct: true,
-        why: 'Černý střelec f5 je jeho nejlepší figura – stojí mimo řetězec pěšců. Po výměně zůstanou černému méně aktivní figury a bílá dáma se vyvine bez ztráty času.',
+        why: 'Černý střelec f5 je jeho nejlepší figura – stojí mimo pěšcový řetěz. Po výměně zůstanou černému méně aktivní figury a bílá dáma se vyvine bez ztráty času.',
       },
       {
         text: 'Jh4 a honit střelce f5 jezdcem.',
@@ -110,7 +110,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
     fen: 'rnbq1rk1/ppp2ppp/3bpn2/3p4/3P4/3BPNB1/PPP2PPP/RN1QK2R b KQ - 5 6',
     side: 'b',
     title: 'Proti pyramidě potřebuješ úder',
-    question: 'Bílý hraje Londýnský systém s pevnou pyramidou pěšců. Jaký plán zvolí černý?',
+    question: 'Bílý hraje londýnský systém s pevnou pyramidou pěšců. Jaký plán zvolí černý?',
     options: [
       {
         text: '…c5, potom …Jc6 a …Db6 – úder na d4 a tlak na b2.',
@@ -890,7 +890,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
     fen: 'r1bq1rk1/pp3ppp/2nbpn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 1 8',
     side: 'w',
     title: 'Londýn: plán na královském křídle',
-    question: 'Typická pozice Londýnského systému. Jaký plán zvolí bílý?',
+    question: 'Typická pozice londýnského systému. Jaký plán zvolí bílý?',
     options: [
       {
         text: 'Je5, potom Df3 nebo Dh5 a útok na královském křídle.',
@@ -908,7 +908,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         why: 'Pěšec e3 kryje střelce f4. Po e4? vezme černý …Sxf4 a bílý ztratí figuru. Než táhneš pěšcem, podívej se, co všechno kryje.',
       },
     ],
-    idea: 'V Londýnském systému bílý hraje na královském křídle: jezdec na e5, střelec d3 na h7, dáma do útoku. Dámské křídlo drží pyramida c3–d4–e3.',
+    idea: 'V londýnském systému bílý hraje na královském křídle: jezdec na e5, střelec d3 na h7, dáma do útoku. Dámské křídlo drží pyramida c3–d4–e3.',
     arrows: [
       ['f3', 'e5'],
       ['d3', 'h7'],
@@ -991,7 +991,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
     fen: 'r1bq1rk1/pp4pp/2nbpn2/3p4/3P4/3B1N2/PP2NPPP/R1BQ1RK1 w - - 4 12',
     side: 'w',
     title: 'Kterého střelce vyměnit?',
-    question: 'Francouzská obrana po výměně na f6. Černý má zaostalého pěšce e6 a pole e5 před ním už nehlídá žádný pěšec – jen střelec d6. Jaký plán zvolí bílý?',
+    question: 'Francouzská obrana po výměně na f6. Černý má opožděného pěšce e6 a pole e5 před ním už nehlídá žádný pěšec – jen střelec d6. Jaký plán zvolí bílý?',
     options: [
       {
         text: 'Sf4 – vyměnit černopolné střelce a potom obsadit pole e5.',
@@ -1304,7 +1304,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         text: 'f4 a g4 – postup pěšci na královském křídle.',
         correct: false,
         first: 'f4',
-        why: 'Pěšec f4 přestane krýt pěšce e3: po …Vfe8 z něj bude zaostalý pěšec na otevřeném sloupci a černý jezdec dostane pole e4. Bílý by si sám vyrobil slabiny a výhodu otevřeného sloupce nechal ležet.',
+        why: 'Pěšec f4 přestane krýt pěšce e3: po …Vfe8 z něj bude opožděný pěšec na otevřeném sloupci a černý jezdec dostane pole e4. Bílý by si sám vyrobil slabiny a výhodu otevřeného sloupce nechal ležet.',
       },
       {
         text: 'b4–b5 – postup pěšci na dámském křídle.',
@@ -1369,7 +1369,7 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         text: '…e5 – zahnat střelce a získat prostor.',
         correct: false,
         first: 'e5',
-        why: 'Černý by si sám vyrobil zaostalého pěšce d6 a díru na d5, kam se postaví bílý jezdec. Střelec g7 navíc zůstane zavřený za pěšcem e5.',
+        why: 'Černý by si sám vyrobil opožděného pěšce d6 a díru na d5, kam se postaví bílý jezdec. Střelec g7 navíc zůstane zavřený za pěšcem e5.',
       },
       {
         text: '…e6 a připravit …d5.',
@@ -1426,8 +1426,8 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
     theme: 'pesci',
     fen: '2r2rk1/p2bqppp/2p2n2/3p4/3P4/2N1PN2/P1Q2PPP/1RR3K1 w - - 0 20',
     side: 'w',
-    title: 'Zaostalý pěšec: nejdřív zablokovat',
-    question: 'Po minoritním útoku zůstal černému zaostalý pěšec c6 na polootevřeném sloupci. Jak ho má bílý využít?',
+    title: 'Opožděný pěšec: nejdřív zablokovat',
+    question: 'Po minoritním útoku zůstal černému opožděný pěšec c6 na polootevřeném sloupci. Jak ho má bílý využít?',
     options: [
       {
         text: 'Ja4–c5 – zablokovat pěšce jezdcem, potom věž na b7.',
@@ -1445,10 +1445,10 @@ export const PLAN_PUZZLES: PlanPuzzle[] = [
         text: 'h4–h5 – útok pěšci na královském křídle.',
         correct: false,
         first: 'h4',
-        why: 'Bílý tím dá černému čas na …c5!: zaostalý pěšec se vymění a s ním zmizí celá výhoda. Když má soupeř slabinu, nenech ho, aby se jí zbavil.',
+        why: 'Bílý tím dá černému čas na …c5!: opožděný pěšec se vymění a s ním zmizí celá výhoda. Když má soupeř slabinu, nenech ho, aby se jí zbavil.',
       },
     ],
-    idea: 'Zaostalý pěšec je slabý, jen když **nemůže postoupit**. Postav na pole před ním figuru (nejlépe jezdce) a teprve pak na něj útoč.',
+    idea: 'Opožděný pěšec je slabý, jen když **nemůže postoupit**. Postav na pole před ním figuru (nejlépe jezdce) a teprve pak na něj útoč.',
     arrows: [
       ['c3', 'a4'],
       ['a4', 'c5'],

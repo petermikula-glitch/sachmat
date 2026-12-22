@@ -150,14 +150,14 @@ export interface VerdictText {
 export function verdictText(fen: string, solution: string[], entered: string[], v: LineVerdict): VerdictText {
   const moveNo = (ply: number) => Math.floor(ply / 2) + 1;
   const fair = v.fairReply
-    ? `${capital(inMove(moveNo(v.fairReply.at)))} jsi počítal s obranou ${san(fen, entered, v.fairReply.at, v.fairReply.played, true)}, řešení pokračuje ${san(fen, solution, v.fairReply.at, v.fairReply.expected, true)}. Podle enginu je tvoje obrana pro soupeře stejně dobrá, takže to chyba není.`
+    ? `${capital(inMove(moveNo(v.fairReply.at)))} jsi počítal s obranou ${san(fen, entered, v.fairReply.at, v.fairReply.played, true)}, řešení pokračuje ${san(fen, solution, v.fairReply.at, v.fairReply.expected, true)}. Podle motoru je tvoje obrana pro soupeře stejně dobrá, takže to chyba není.`
     : '';
   if (v.ok) {
     const parts = ['Celou variantu jsi spočítal správně.'];
     if (v.altFirst) parts.push('Tvůj první tah úlohu taky řeší.');
     if (v.otherMate) parts.push('Matuješ jinak než řešení – mat je mat, platí to.');
     if (fair) parts.push(fair);
-    if (v.fairReply && v.unverified) parts.push('Tvůj další tah v té větvi už engine ověřit nestihl.');
+    if (v.fairReply && v.unverified) parts.push('Tvůj další tah v té větvi už motor ověřit nestihl.');
     return { title: '✓ Výpočet sedí', text: parts.join(' ') };
   }
   const at = v.at ?? 0;
@@ -183,7 +183,7 @@ export function verdictText(fen: string, solution: string[], entered: string[], 
   }
   if (v.kind === 'reply') {
     const extra = v.unverified
-      ? ' (Bez enginu jsem nemohl ověřit, jestli je tvoje odpověď stejně dobrá.)'
+      ? ' (Bez motoru jsem nemohl ověřit, jestli je tvoje odpověď stejně dobrá.)'
       : ` Tahle obrana je pro soupeře ${v.replyLoss && v.replyLoss < 500 ? `lepší asi o ${pawns(v.replyLoss)}` : 'výrazně lepší'} – vždycky hledej jeho nejsilnější odpověď, ne tu, která se hodí tobě.`;
     return {
       title: 'Soupeř se brání jinak',
