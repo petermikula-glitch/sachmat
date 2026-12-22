@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.62** (zbytek etapy 5 – oddělený rating a časy na tah (nálezy B4, B9)):
+  - Migrace `20270102090000_clock_rating`: `players.rating_clock`, `rated_clock` (naplněné dosavadním ratingem), `games.move_ms`. `updateRatings` volí sloupce podle toho, jestli má partie hodiny; v partii se u hráčů ukazuje rating jejího druhu; `friends` vrací oba. Čas na půltah zapisuje obsluha tahu, klient ho shrnuje v `timeSummary` (`lib/sharedReview.ts`) a ukazuje v `SharedReviewCard`.
 - **Novinky ve verzi 0.61** (etapa 6 – stupeň 5 Cesty):
   - `content/path.ts`: stupeň 5 „Mistrovská třída“ a položky `kind: 'goal'` (`PATH_GOALS`: Najdi plán 12, Hádej tah 5, těžké úlohy 40, měřené partie 20). Počty dodává `pathState.svelte.ts` (`goals`), `itemDone` je porovná s potřebným počtem.
 - **Novinky ve verzi 0.60** (dodělávka – měření strategie):

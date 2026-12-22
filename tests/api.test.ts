@@ -699,3 +699,32 @@ describe('blokování a přejmenování', () => {
     expect((await call('player', a.token, { name: 'Jméno třetí' }))[0]).toBe(200);
   });
 });
+
+describe('oddělený rating pro partie na hodiny', () => {
+  it('partie na hodiny mění jen rating na hodiny, partie bez spěchu jen ten druhý', async () => {
+    const a = await player('Hodiny A');
+    const b = await player('Hodiny B');
+    const row = async (id: string) => (await pg.query<Json>('SELECT rating, rated_games, rating_clock, rated_clock FROM players WHERE id = $1', [id])).rows[0];
+    const mate = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+    // partie na hodiny: vyhraje černý (B)
+    const [, g] = await call('games', a.token, { color: 'w', clock: '5+0' });
+    await call(`games/${g.id}/join`, b.token, {});
+    const done = await playMoves(g.id, a.token, b.token, mate);
+    expect(done).toMatchObject({ status: 'finished', result: '0-1' });
+    expect(await row(a.id)).toMatchObject({ rating: 1200, rated_games: 0, rating_clock: 1180, rated_clock: 1 });
+    // server si ke každému půltahu uložil čas (partie na hodiny má začátek tahu od připojení soupeře)
+    expect(done.moveTimes).toHaveLength(4);
+    expect((done.moveTimes as number[]).every((ms) => ms >= 0 && ms < 60_000)).toBe(true);
+    expect(await row(b.id)).toMatchObject({ rating: 1200, rated_games: 0, rating_clock: 1220, rated_clock: 1 });
+    // v partii na hodiny se u hráčů ukazuje rating na hodiny
+    expect(done.white.rating).toBe(1180);
+    // partie bez spěchu: vyhraje zase černý, teď je to A
+    const [, g2] = await call('games', b.token, { color: 'w' });
+    await call(`games/${g2.id}/join`, a.token, {});
+    await playMoves(g2.id, b.token, a.token, mate);
+    expect(await row(a.id)).toMatchObject({ rating: 1220, rated_games: 1, rating_clock: 1180, rated_clock: 1 });
+    const [, f] = await call('friends', a.token);
+    expect(f.me).toMatchObject({ rating: 1220, ratedGames: 1, ratingClock: 1180, ratedClockGames: 1 });
+    expect((f.friends as Json[]).find((x) => x.id === b.id)).toMatchObject({ rating: 1180, ratingClock: 1220 });
+  });
+});

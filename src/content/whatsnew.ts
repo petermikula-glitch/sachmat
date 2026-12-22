@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.62',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Zvlášť rating na hodiny a bez spěchu',
+        text: 'Partie na tři minuty a partie s týdnem na tah měří něco jiného, proto má teď každý druh svůj rating. Žebříček přepneš mezi „Bez spěchu“ a „Na hodiny“. Na hodinách začínáš se svým dosavadním ratingem.',
+        href: '#/online',
+      },
+      {
+        title: 'Čas na tah ve společném shrnutí',
+        text: 'Server si ke každému tahu online partie ukládá, jak dlouho trval. Po partii oba vidíte, kolik jste nad tahem obvykle seděli, kde kdo přemýšlel nejdéle a kolik tahů na hodiny padlo do tří vteřin.',
+      },
+      {
+        title: 'Platí pro nové partie',
+        text: 'Časy se ukládají od této verze; partie dohrané dřív je nemají a shrnutí času se u nich neukáže.',
+      },
+    ],
+  },
+  {
     version: '0.61',
     date: 'prosinec 2026',
     items: [

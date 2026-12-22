@@ -76,6 +76,8 @@ interface GameRow {
   /** shrnutí rozboru každého hráče (JSON) – společné shrnutí po partii */
   review_w?: string | null;
   review_b?: string | null;
+  /** čas na každý půltah v ms (mezerou oddělené; -1 = neznámý) */
+  move_ms?: string | null;
   /** půltah poslední nabídky remízy každého hráče */
   draw_ply_w?: number | null;
   draw_ply_b?: number | null;
@@ -170,7 +172,9 @@ async function adoptLegacyToken(hash: string, ua: string | null): Promise<boolea
 
 async function loadGame(id: string): Promise<GameRow> {
   const rows = await db.sql<GameRow>`
-    SELECT g.*, w.name AS white_name, b.name AS black_name, w.rating AS white_rating, b.rating AS black_rating,
+    SELECT g.*, w.name AS white_name, b.name AS black_name,
+      CASE WHEN g.clock_initial_ms IS NULL THEN w.rating ELSE w.rating_clock END AS white_rating,
+      CASE WHEN g.clock_initial_ms IS NULL THEN b.rating ELSE b.rating_clock END AS black_rating,
       i.name AS invited_name, r.status AS rematch_status, r.creator_id AS rematch_creator
     FROM games g
     LEFT JOIN players w ON w.id = g.white_id
@@ -222,6 +226,8 @@ function view(g: GameRow, me: Player) {
     reactions: { w: g.reaction_w, b: g.reaction_b },
     event: g.event_id ? { id: g.event_id, round: g.event_round ?? null } : null,
     analysis: parseAnalysis(g.analysis),
+    // čas na každý půltah (ms; -1 = neznámý) – pro shrnutí „kde kdo přemýšlel a kde spěchal“
+    moveTimes: g.move_ms ? g.move_ms.split(' ').map(Number) : [],
     // shrnutí rozboru obou hráčů (každý posílá své) – jen u dohrané partie
     shared: g.status === 'finished' ? { w: parseShared(g.review_w), b: parseShared(g.review_b) } : null,
     clock:
@@ -553,8 +559,13 @@ async function rateGame(g: GameRow) {
  */
 async function updateRatings(g: GameRow) {
   if (!g.white_id || !g.black_id || g.white_id === g.black_id) return;
-  const ps = await db.sql<{ id: string; rating: number; rated_games: number }>`
-    SELECT id, rating, rated_games FROM players WHERE id IN (${g.white_id}, ${g.black_id})`;
+  // partie na hodiny a partie bez spěchu mají každá svůj rating
+  const clock = g.clock_initial_ms != null;
+  const ps = clock
+    ? await db.sql<{ id: string; rating: number; rated_games: number }>`
+        SELECT id, rating_clock AS rating, rated_clock AS rated_games FROM players WHERE id IN (${g.white_id}, ${g.black_id})`
+    : await db.sql<{ id: string; rating: number; rated_games: number }>`
+        SELECT id, rating, rated_games FROM players WHERE id IN (${g.white_id}, ${g.black_id})`;
   const w = ps.find((p) => p.id === g.white_id);
   const b = ps.find((p) => p.id === g.black_id);
   if (!w || !b) return;
@@ -563,8 +574,13 @@ async function updateRatings(g: GameRow) {
   const k = (n: number) => (n < 10 ? 40 : 24);
   const dw = Math.round(k(w.rated_games) * (sw - ew));
   const db_ = Math.round(k(b.rated_games) * (1 - sw - (1 - ew)));
-  await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${dw}), rated_games = rated_games + 1 WHERE id = ${w.id}`;
-  await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${db_}), rated_games = rated_games + 1 WHERE id = ${b.id}`;
+  if (clock) {
+    await db.sql`UPDATE players SET rating_clock = GREATEST(100, rating_clock + ${dw}), rated_clock = rated_clock + 1 WHERE id = ${w.id}`;
+    await db.sql`UPDATE players SET rating_clock = GREATEST(100, rating_clock + ${db_}), rated_clock = rated_clock + 1 WHERE id = ${b.id}`;
+  } else {
+    await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${dw}), rated_games = rated_games + 1 WHERE id = ${w.id}`;
+    await db.sql`UPDATE players SET rating = GREATEST(100, rating + ${db_}), rated_games = rated_games + 1 WHERE id = ${b.id}`;
+  }
 }
 
 /** Přátelé = hráči, se kterými jsem hrál(a) (nebo mě vyzvali). Skóre jen z partií, které se počítají (gameCounts). */
@@ -574,6 +590,8 @@ async function friends(me: Player) {
     name: string;
     rating: number;
     rated_games: number;
+    rating_clock: number;
+    rated_clock: number;
     last_seen: string | Date;
     games: number;
     my_score: number;
@@ -584,7 +602,7 @@ async function friends(me: Player) {
       FROM games g
       WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id}) AND g.white_id IS NOT NULL AND g.black_id IS NOT NULL
     )
-    SELECT p.id, p.name, p.rating, p.rated_games, p.last_seen,
+    SELECT p.id, p.name, p.rating, p.rated_games, p.rating_clock, p.rated_clock, p.last_seen,
       COUNT(*) FILTER (WHERE m.status = 'finished' AND m.result IS NOT NULL AND COALESCE(m.counted, m.moves LIKE '% %'))::int AS games,
       COALESCE(SUM(CASE WHEN m.status <> 'finished' OR m.result IS NULL OR NOT COALESCE(m.counted, m.moves LIKE '% %') THEN 0
         WHEN m.result = '1/2-1/2' THEN 0.5
@@ -596,16 +614,19 @@ async function friends(me: Player) {
     GROUP BY p.id
     ORDER BY MAX(m.updated_at) DESC
     LIMIT 50`;
-  const [self] = await db.sql<{ rating: number; rated_games: number }>`SELECT rating, rated_games FROM players WHERE id = ${me.id}`;
+  const [self] = await db.sql<{ rating: number; rated_games: number; rating_clock: number; rated_clock: number }>`
+    SELECT rating, rated_games, rating_clock, rated_clock FROM players WHERE id = ${me.id}`;
   const blocked = new Set((await db.sql<{ blocked_id: string }>`SELECT blocked_id FROM blocks WHERE player_id = ${me.id}`).map((r) => r.blocked_id));
   const now = Date.now();
   return {
-    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0 },
+    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0, ratingClock: self?.rating_clock ?? 1200, ratedClockGames: self?.rated_clock ?? 0 },
     friends: rows.map((r) => ({
       id: r.id,
       name: r.name,
       rating: r.rating,
       ratedGames: r.rated_games,
+      ratingClock: r.rating_clock,
+      ratedClockGames: r.rated_clock,
       online: now - new Date(r.last_seen).getTime() < 3 * 60_000,
       games: r.games,
       myScore: r.my_score,
@@ -2540,7 +2561,9 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // „Moje partie“ patří jen ty, ve kterých hraje. Partie zrušená před začátkem zmizí ze seznamu po dvou dnech.
   if (parts[0] === 'games' && parts.length === 1 && method === 'GET') {
     const rows = await db.sql<GameRow>`
-      SELECT g.*, w.name AS white_name, b.name AS black_name, w.rating AS white_rating, b.rating AS black_rating,
+      SELECT g.*, w.name AS white_name, b.name AS black_name,
+      CASE WHEN g.clock_initial_ms IS NULL THEN w.rating ELSE w.rating_clock END AS white_rating,
+      CASE WHEN g.clock_initial_ms IS NULL THEN b.rating ELSE b.rating_clock END AS black_rating,
         i.name AS invited_name, r.status AS rematch_status, r.creator_id AS rematch_creator
       FROM games g
       LEFT JOIN players w ON w.id = g.white_id
@@ -2703,6 +2726,11 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         // tahem se nabídka remízy soupeře ruší
         draw_offer: null,
       }, { resetClock: true, now });
+      // čas na tah: od začátku tahu po přijetí na serveru (první tahy bez začátku tahu a starší partie = -1)
+      const spent = g.turn_started_at ? Math.max(0, Math.round(now - new Date(g.turn_started_at).getTime())) : -1;
+      const before = g.move_ms ? g.move_ms.split(' ') : [];
+      while (before.length < plies) before.push('-1');
+      await db.sql`UPDATE games SET move_ms = ${[...before.slice(0, plies), String(spent)].join(' ')} WHERE id = ${g.id}`;
       notifyOpponent(context, await loadGame(id), me, 'move');
       break;
     }

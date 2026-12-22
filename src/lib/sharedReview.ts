@@ -69,3 +69,40 @@ export function moveLabel(ply: number, san: string, whiteStarts = true, firstMov
   const idx = ply - 1 + (whiteStarts ? 0 : 1);
   return `${firstMoveNo + Math.floor(idx / 2)}${idx % 2 === 0 ? '.' : '…'} ${san}`;
 }
+
+// ---------- čas na tah (ze serveru) ----------
+
+export interface TimeSummary {
+  /** počet tahů hráče se známým časem */
+  n: number;
+  /** medián času na tah (ms) – průměr by u partie bez spěchu přebil jeden tah přes noc */
+  median: number;
+  /** nejdelší přemýšlení: pozice po tom tahu a čas */
+  longest: { ply: number; ms: number } | null;
+  /** tahy zahrané do 3 vteřin (jen partie na hodiny dává smysl hodnotit jako spěch) */
+  fast: number;
+}
+
+/** Shrnutí času jednoho hráče. `times[i]` = čas půltahu i (0 = první tah partie), -1 = neznámý. */
+export function timeSummary(times: number[], color: 'w' | 'b', whiteStarts = true): TimeSummary | null {
+  const mine = times
+    .map((ms, i) => ({ ms, ply: i + 1, mover: ((i % 2 === 0) === whiteStarts ? 'w' : 'b') as 'w' | 'b' }))
+    .filter((t) => t.mover === color && t.ms >= 0);
+  if (mine.length < 3) return null;
+  const sorted = mine.map((t) => t.ms).sort((a, b) => a - b);
+  const longest = mine.reduce((a, t) => (t.ms > a.ms ? t : a));
+  return { n: mine.length, median: sorted[Math.floor(sorted.length / 2)], longest: { ply: longest.ply, ms: longest.ms }, fast: mine.filter((t) => t.ms < 3000).length };
+}
+
+/** „8 s“, „2 min 5 s“, „3 h 20 min“, „2 dny“ */
+export function spanText(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+  const d = Math.round(h / 24);
+  return `${d} ${d < 5 ? 'dny' : 'dní'}`;
+}
+

@@ -42,7 +42,9 @@
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
   let friends = $state<Friend[]>(cached?.friends ?? []);
-  let meRating = $state<{ rating: number; ratedGames: number } | null>(cached?.me ?? null);
+  let meRating = $state<{ rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number } | null>(cached?.me ?? null);
+  /** žebříček: partie bez spěchu, nebo na hodiny (každé má svůj rating) */
+  let boardKind = $state<'slow' | 'clock'>('slow');
   /** komu posíláme výzvu (id hráče) */
   let challengeTo = $state<string | null>(null);
   /** formát: jedna partie, zápas na více partií, turnaj */
@@ -84,7 +86,7 @@
         .friends()
         .then((f) => {
           friends = f.friends;
-          meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames };
+          meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames, ratingClock: f.me.ratingClock, ratedClockGames: f.me.ratedClockGames };
           saveCache();
         })
         .catch(() => {});
@@ -218,11 +220,14 @@
 
   const challengeName = $derived(friends.find((f) => f.id === challengeTo)?.name ?? null);
   const incoming = $derived(games.filter((g) => g.status === 'waiting' && g.invited?.me));
+  /** rating a počet partií podle zvoleného žebříčku */
+  const pick = (p: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number }) =>
+    boardKind === 'clock' ? { rating: p.ratingClock ?? 1200, games: p.ratedClockGames ?? 0 } : { rating: p.rating, games: p.ratedGames };
   const board = $derived(
     meRating && me
       ? [
-          { id: me.id, name: me.name, rating: meRating.rating, games: meRating.ratedGames, me: true },
-          ...friends.map((f) => ({ id: f.id, name: f.name, rating: f.rating, games: f.ratedGames, me: false })),
+          { id: me.id, name: me.name, ...pick(meRating), me: true },
+          ...friends.map((f) => ({ id: f.id, name: f.name, ...pick(f), me: false })),
         ].sort((a, b) => b.rating - a.rating)
       : [],
   );
@@ -279,7 +284,7 @@
     <p class="muted">
       Hraješ jako <strong>{me.name}</strong>
       <button class="link" onclick={() => (editName = true)}>změnit</button>
-      {#if meRating}· rating <strong>{meRating.rating}</strong>{#if meRating.ratedGames < 10}<span class="small">?</span>{/if}{/if}
+      {#if meRating}· rating <strong>{meRating.rating}</strong>{#if meRating.ratedGames < 10}<span class="small">?</span>{/if}{#if meRating.ratedClockGames}{' '}· na hodiny <strong>{meRating.ratingClock}</strong>{#if meRating.ratedClockGames < 10}<span class="small">?</span>{/if}{/if}{/if}
     </p>
     {#if offline}
       <div class="card offline-card" role="status">
@@ -339,6 +344,10 @@
 
       <div class="card">
         <h2><Icon name="trophy" size={20} /> Žebříček</h2>
+        <div class="seg" role="group" aria-label="Který rating">
+          <label><input type="radio" bind:group={boardKind} value="slow" /> Bez spěchu</label>
+          <label><input type="radio" bind:group={boardKind} value="clock" /> Na hodiny</label>
+        </div>
         <ol class="board">
           {#each board as r, i (r.id)}
             <li class:me={r.me}>
@@ -350,7 +359,7 @@
           {/each}
         </ol>
         <p class="muted small">
-          Rating (Elo) i skóre se počítají z partií, které mají aspoň 10 tahů, nebo skončí matem, patem či na čas. Se stejným
+          Partie na hodiny a partie bez spěchu mají každá svůj rating. Rating (Elo) i skóre se počítají z partií, které mají aspoň 10 tahů, nebo skončí matem, patem či na čas. Se stejným
           soupeřem se hodnotí nejvýš 5 partií denně. Otazník = zatím málo partií.
         </p>
       </div>

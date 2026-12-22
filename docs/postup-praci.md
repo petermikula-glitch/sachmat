@@ -35,9 +35,9 @@ Podklady: `docs/audit-2026-12/online.md` (nálezy A1–A15, B1–B10, tabulka pr
 1. ✅ (0.51) **Úspornější dotazování, jen klient** (A7, první úroveň): dohraná partie se po 2 minutách přestane ptát, přehled Online po 45 s.
 2. ✅ (0.53) **Server: hodinová kontrola** v `netlify/functions/remind.mts` (A2, B2): ukončit partie s vypršenými hodinami, uzavřít turnajové partie po limitu na tah, připomenout hráči blížící se limit. Potřebuje vytáhnout z `api.mts` společnou funkci na ukončení partie (dnes je jen uvnitř obsluhy požadavku).
 3. ✅ (0.53) **Server: tah se ukládá proti stavu partie, ne proti verzi** (A3) – reakce nebo společný rozbor už neshodí soupeřův tah.
-4. ✅ částečně (0.55) **Hodnocená / přátelská partie, ztlumení, limity nabídek** (A6, B1). Blokování a jedno přejmenování denně ve verzi 0.57. Nehotové: oddělené ratingy pro partie na hodiny a bez spěchu (B4), ztlumení je jen na zařízení (nesynchronizuje se), blokovaný se dál připojí kódem do otevřené pozvánky a do turnaje.
+4. ✅ částečně (0.55) **Hodnocená / přátelská partie, ztlumení, limity nabídek** (A6, B1). Blokování a jedno přejmenování denně ve verzi 0.57. Oddělený rating na hodiny ve verzi 0.62. Nehotové: nový hráč nezačíná podle odhadu síly z aplikace (B4, druhá půlka), ztlumení je jen na zařízení (nesynchronizuje se), blokovaný se dál připojí kódem do otevřené pozvánky a do turnaje.
 5. ✅ (0.54) **Tematická partie z pozice** s výměnou barev (D1): `src/content/thematic.ts`, jen pro jednu partii (ne zápas ani turnaj).
-6. ✅ částečně (0.56) **Společné shrnutí po partii**: přesnost a klíčové momenty obou hráčů (D2, B9). Nehotové: časy na tah uložené na serveru a graf času, varianty mimo partii ve společném rozboru, rozbor pro diváky.
+6. ✅ částečně (0.56) **Společné shrnutí po partii**: přesnost a klíčové momenty obou hráčů (D2, B9). Časy na tah na serveru od 0.62 (textové shrnutí, ne graf). Nehotové: varianty mimo partii ve společném rozboru, rozbor pro diváky.
 
 Body 2–6 mění serverovou funkci a databázi, které se nasazují sloučením do `main`. Dělat je, až je půjde vyzkoušet v náhledu na dvou zařízeních; proto je tahle větev neobsahuje.
 
