@@ -32,8 +32,20 @@ export interface CourseState {
   diagnosis?: Diagnosis;
   /** všechny dokončené testy (nejstarší první, nejvýš 12) – ať je vidět vývoj */
   diagHistory?: Diagnosis[];
+  /** kolik testů hráč dokončil (historie drží jen 12 posledních a jeden na den) – podle toho se losuje další sada */
+  diagCount?: number;
+  /** úlohy a pozice, které už hráč v testech viděl – další test je nepoužije */
+  diagUsed?: DiagUsed;
 }
 
+/** Co už bylo v testech: id úloh a indexy pozic k ohodnocení (nejstarší první). */
+export interface DiagUsed {
+  puzzles: string[];
+  evals: number[];
+}
+
+/** kolik minut vstupní / kontrolní test zabere (18 úloh na jeden pokus + 6 pozic) – stejné číslo v plánu i v textech */
+export const DIAG_MINUTES = 15;
 /** po kolika dnech má smysl test zopakovat */
 export const RETEST_DAYS = 28;
 const MAX_DIAG = 12;
@@ -46,8 +58,14 @@ export function diagHistoryOf(c: Pick<CourseState, 'diagnosis' | 'diagHistory'>)
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Počet dokončených testů (starší data bez počítadla: délka historie). */
+export function diagCountOf(c: Pick<CourseState, 'diagnosis' | 'diagHistory' | 'diagCount'>): number {
+  return Math.max(c.diagCount ?? 0, diagHistoryOf(c).length);
+}
+
 /** Přidá výsledek testu do historie (jeden test na den, nejvýš 12 posledních). */
 export function addDiagnosis(c: CourseState, d: Diagnosis): void {
+  c.diagCount = diagCountOf(c) + 1;
   const list = diagHistoryOf(c).filter((x) => x.date !== d.date);
   list.push(d);
   c.diagHistory = list.sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX_DIAG);
@@ -150,7 +168,7 @@ export function selectPuzzles(all: Puzzle[], themes: string[], band: [number, nu
 // ---------- vstupní diagnostika ----------
 export const AREAS: { id: Area; label: string; themes: string[] }[] = [
   { id: 'pozornost', label: 'Pozornost (visící figury, mat 1 tahem)', themes: ['hangingPiece', 'mateIn1'] },
-  { id: 'dvojity', label: 'Dvojitý útok, vazba, průvlek', themes: ['fork', 'pin', 'skewer', 'discoveredAttack'] },
+  { id: 'dvojity', label: 'Dvojí úder, vazba, obrácená vazba', themes: ['fork', 'pin', 'skewer', 'discoveredAttack'] },
   { id: 'mat', label: 'Matové útoky', themes: ['mateIn2', 'backRankMate', 'mateIn3'] },
   { id: 'kombinace', label: 'Kombinace a oběti', themes: ['sacrifice', 'deflection', 'attraction', 'capturingDefender'] },
   { id: 'propocet', label: 'Propočet (mezitah, tichý tah)', themes: ['intermezzo', 'quietMove', 'xRayAttack', 'defensiveMove'] },
@@ -158,9 +176,9 @@ export const AREAS: { id: Area; label: string; themes: string[] }[] = [
 ];
 export const DIAG_RATINGS = [900, 1300, 1700];
 
-/** Pevná sada diagnostiky: 6 oblastí × 3 obtížnosti (seřazeno od lehčích). */
-export function diagnosticPuzzles(all: Puzzle[], seed = 2026): { area: Area; puzzle: Puzzle }[] {
-  const used = new Set<string>();
+/** Sada úloh diagnostiky: 6 oblastí × 3 obtížnosti (seřazeno od lehčích), bez úloh z `exclude`. */
+export function diagnosticPuzzles(all: Puzzle[], seed = DIAG_SEED, exclude: Iterable<string> = []): { area: Area; puzzle: Puzzle }[] {
+  const used = new Set<string>(exclude);
   const out: { area: Area; puzzle: Puzzle; r: number }[] = [];
   for (const a of AREAS) {
     DIAG_RATINGS.forEach((r, i) => {
@@ -172,6 +190,66 @@ export function diagnosticPuzzles(all: Puzzle[], seed = 2026): { area: Area; puz
     });
   }
   return out.sort((x, y) => x.r - y.r).map(({ area, puzzle }) => ({ area, puzzle }));
+}
+
+// ---------- každý test jiný ----------
+/** semínka prvního testu (první test je stejný jako před zavedením střídání) */
+const DIAG_SEED = 2026;
+const DIAG_EVAL_SEED = 7;
+/** kolik pozic k ohodnocení je v jednom testu */
+export const DIAG_EVALS = 6;
+/** kolik použitých úloh a pozic si kurz pamatuje (přes 20 testů; pak se smí vrátit ty nejstarší) */
+const MAX_USED_PUZZLES = 400;
+const MAX_USED_EVALS = 240;
+
+/** Vylosuje `n` indexů z `total` mimo `exclude` (když jich tolik nových není, bere ze všech). */
+export function pickIndexes(total: number, exclude: Set<number>, n: number, rnd: () => number): number[] {
+  const all = Array.from({ length: total }, (_, i) => i);
+  const fresh = all.filter((i) => !exclude.has(i));
+  const pool = fresh.length >= n ? fresh : all;
+  const out: number[] = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  return out;
+}
+
+/**
+ * Co hráč v dosavadních testech viděl. Starší data to neukládala: všechny tehdejší testy byly
+ * stejná sada (semínko prvního testu), takže se dá dopočítat.
+ */
+export function diagUsedOf(c: Pick<CourseState, 'diagnosis' | 'diagHistory' | 'diagCount' | 'diagUsed'>, all: Puzzle[], evalTotal: number): DiagUsed {
+  if (c.diagUsed) return { puzzles: [...(c.diagUsed.puzzles ?? [])], evals: [...(c.diagUsed.evals ?? [])] };
+  if (!diagCountOf(c)) return { puzzles: [], evals: [] };
+  return {
+    puzzles: diagnosticPuzzles(all, DIAG_SEED).map((x) => x.puzzle.id),
+    evals: pickIndexes(evalTotal, new Set(), DIAG_EVALS, seeded(DIAG_EVAL_SEED)),
+  };
+}
+
+/**
+ * Sada pro další test: losuje se podle počtu dokončených testů a vynechá všechno, co už v testech bylo
+ * (a úlohy z `seen`, které hráč zná z tréninku). Stejný stav kurzu = stejná sada.
+ */
+export function drawDiagnostic(
+  c: Pick<CourseState, 'diagnosis' | 'diagHistory' | 'diagCount' | 'diagUsed'>,
+  all: Puzzle[],
+  evalTotal: number,
+  seen: Iterable<string> = [],
+): { puzzles: { area: Area; puzzle: Puzzle }[]; evals: number[] } {
+  const n = diagCountOf(c);
+  const used = diagUsedOf(c, all, evalTotal);
+  return {
+    puzzles: diagnosticPuzzles(all, DIAG_SEED + n * 101, [...used.puzzles, ...seen]),
+    evals: pickIndexes(evalTotal, new Set(used.evals), DIAG_EVALS, seeded(DIAG_EVAL_SEED + n * 13)),
+  };
+}
+
+/** Zapíše úlohy a pozice, které hráč v testu viděl (bez duplicit, nejstarší se časem zapomenou). */
+export function markDiagnosticUsed(c: CourseState, puzzles: string[], evals: number[]): void {
+  const prev = c.diagUsed ?? { puzzles: [], evals: [] };
+  c.diagUsed = {
+    puzzles: [...new Set([...(prev.puzzles ?? []), ...puzzles])].slice(-MAX_USED_PUZZLES),
+    evals: [...new Set([...(prev.evals ?? []), ...evals])].slice(-MAX_USED_EVALS),
+  };
 }
 
 /** Odhad síly a zařazení z výsledků diagnostiky. */

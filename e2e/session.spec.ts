@@ -16,6 +16,8 @@ test('úvodní průvodce nastaví úroveň a zmizí', async ({ page }) => {
   const settings = await ls(page, 'sachmat.settings');
   expect(settings.onboarded).toBe(true);
   expect(settings.level).toBe(2);
+  // úroveň nastaví i obtížnost úloh (nový hráč nemá žádnou vyřešenou)
+  expect((await ls(page, 'sachmat.stats')).puzzleRating).toBe(1000);
   // po obnovení stránky se průvodce znovu neukáže
   await page.reload();
   await expect(page.locator('main h1').first()).toBeVisible();
@@ -33,21 +35,23 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
   await expect.poll(() => hash(page)).toMatch(/^\/kurz\/test/);
   await expect(bar).toContainText('1/');
   await expect(bar).toContainText('Vstupní test kurzu');
+  // test zabere čtvrt hodiny, takže se k němu do dvacetiminutového plánu vejde jen pět úloh a jedno krátké cvičení
+  await expect(bar).toContainText('1/3');
 
   // přeskočit → hned následující krok (úlohy), ne o krok dál
   await bar.getByRole('button', { name: 'Přeskočit' }).click();
   await expect.poll(() => hash(page)).toMatch(/^\/ulohy\?filtr=/);
   await expect(bar).toContainText('2/');
-  await expect(bar).toContainText('8 úloh');
-  await expect(bar).toContainText('0/8');
+  await expect(bar).toContainText('5 úloh');
+  await expect(bar).toContainText('0/5');
 
-  // 8 úloh přes „Ukaž řešení“ (počítá se i nevyřešená)
+  // 5 úloh přes „Ukaž řešení“ (počítá se i nevyřešená)
   const reveal = page.locator('.side button', { hasText: /Ukaž řešení|Opravdu/ });
   const solved = async () => {
     const s = await ls(page, 'sachmat.stats');
     return (s?.puzzlesSolved ?? 0) + (s?.puzzlesFailed ?? 0);
   };
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     await boardReady(page);
     await expect(reveal).toBeEnabled();
     // první ťuknutí se jen zeptá „Opravdu?“, další řešení ukáže (dotaz po 5 s sám zmizí – proto opakovaně)
@@ -55,25 +59,25 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
       await reveal.click();
       expect(await solved(), `úloha ${i + 1} se má započítat`).toBe(i + 1);
     }).toPass({ timeout: 15_000, intervals: [100, 200, 400] });
-    if (i < 7) {
-      await expect(bar).toContainText(`${i + 1}/8`);
+    if (i < 4) {
+      await expect(bar).toContainText(`${i + 1}/5`);
       await page.locator('.side button', { hasText: 'Další úloha' }).click();
     }
   }
 
-  // krok splněn → „Další krok“ vede na Strážce
+  // krok splněn → „Další krok“ vede na krátké cvičení propočtu
   await expect(bar).toContainText('✓');
   const nextStep = bar.getByRole('button', { name: /Další krok/ });
   await expect(nextStep).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Přeskočit' })).toHaveCount(0);
   await nextStep.click();
-  await expect.poll(() => hash(page)).toBe('/trenink/strazce');
-  await expect(bar).toContainText('3/');
-  await expect(bar).toContainText('Strážce');
+  await expect.poll(() => hash(page)).toMatch(/^\/trenink\/propocet\//);
+  await expect(bar).toContainText('3/3');
+  const step3 = await hash(page);
 
   // mimo krok lišta nabízí návrat
   await page.evaluate(() => (location.hash = '#/knizka'));
-  await expect(bar.getByRole('link', { name: 'Zpět ke kroku' })).toHaveAttribute('href', '#/trenink/strazce');
+  await expect(bar.getByRole('link', { name: 'Zpět ke kroku' })).toHaveAttribute('href', `#${step3}`);
 
   // křížek trénink ukončí
   await bar.locator('.x').click();

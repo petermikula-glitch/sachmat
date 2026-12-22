@@ -23,8 +23,10 @@
     header?: Snippet;
     /** témata, která se mají v popisu upřednostnit (např. téma lekce) */
     focus?: string[];
+    /** jeden pokus (vstupní test): po chybě nebo „Nevím“ jde hráč rovnou dál, úlohu dořešit nemusí */
+    oneTry?: boolean;
   }
-  let { puzzle, hints = true, explain = true, onresult, onnext, nextLabel = 'Další úloha →', header, focus = [] }: Props = $props();
+  let { puzzle, hints = true, explain = true, onresult, onnext, nextLabel = 'Další úloha →', header, focus = [], oneTry = false }: Props = $props();
 
   let step = $state(0);
   let fen = $state('');
@@ -32,6 +34,8 @@
   let lastMove = $state<[string, string] | null>(null);
   let status = $state<'intro' | 'play' | 'wrong' | 'solved' | 'failed'>('intro');
   let failed = $state(false);
+  /** jeden pokus: hráč úlohu vzdal tlačítkem „Nevím“ (ne špatným tahem) */
+  let gaveUp = $state(false);
   let shapes = $state<{ orig: string; dest?: string; brush: string }[]>([]);
   /** nápověda: zvýrazněná figura, kterou se táhne */
   let marked = $state<string[]>([]);
@@ -45,6 +49,8 @@
   const solver = $derived((startFen || puzzle.fen).split(' ')[1] as 'w' | 'b');
   const orientation = $derived<'white' | 'black'>(solver === 'w' ? 'white' : 'black');
   const done = $derived(status === 'solved' || status === 'failed');
+  /** jeden pokus je vyčerpaný: šachovnice se zamkne a nabídne se pokračování */
+  const spent = $derived(oneTry && failed && !done);
 
   function report(ok: boolean) {
     if (reported) return;
@@ -58,6 +64,7 @@
     revealing = false;
     status = 'intro';
     failed = false;
+    gaveUp = false;
     shapes = [];
     marked = [];
     reported = false;
@@ -93,7 +100,7 @@
   }
 
   function onMove(from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') {
-    if (status !== 'play' && status !== 'wrong') return;
+    if ((status !== 'play' && status !== 'wrong') || spent) return;
     const uci = from + to + (promotion ?? '');
     const r = tryMove(fen, uci);
     if (!r) return;
@@ -176,6 +183,13 @@
     finish();
   }
 
+  /** Jeden pokus: „Nevím“ – úloha je nevyřešená a hráč může hned dál. */
+  function giveUp() {
+    gaveUp = true;
+    fail();
+    status = 'wrong';
+  }
+
   function startHint() {
     fail();
     marked = [parseUci(puzzle.moves[step]).from];
@@ -209,7 +223,7 @@
     <Board
       {fen}
       {orientation}
-      movable={done || revealing || status === 'intro' ? 'none' : orientation}
+      movable={done || revealing || spent || status === 'intro' ? 'none' : orientation}
       {lastMove}
       {marked}
       {shapes}
@@ -222,6 +236,9 @@
       {#if status === 'intro' || status === 'play'}
         <h2>Najdi nejlepší tah za {solver === 'w' ? 'bílého' : 'černého'}</h2>
         {#if preSan && status === 'play'}<p>Soupeř zahrál <strong>{preSan}</strong>.</p>{/if}
+      {:else if status === 'wrong' && oneTry}
+        <h2 class:bad-text={!gaveUp}>{gaveUp ? 'Přeskočeno' : 'To není ono'}</h2>
+        <p>Úloha se počítá jako nevyřešená. Můžeš jít rovnou dál.</p>
       {:else if status === 'wrong'}
         <h2 class="bad-text">To není ono</h2>
         <p>Úloha se počítá jako nevyřešená, ale dořeš ji – najdi správný tah.</p>
@@ -239,6 +256,11 @@
       <div class="row">
         {#if done}
           {#if onnext}<button class="primary" onclick={onnext}>{nextLabel}</button>{/if}
+        {:else if spent}
+          {#if onnext}<button class="primary" onclick={onnext}>Pokračovat →</button>{/if}
+          <button class="link" onclick={showSolution} disabled={revealing}>{revealing ? 'Přehrávám řešení…' : 'Ukázat řešení'}</button>
+        {:else if oneTry}
+          <button class="link" onclick={giveUp} disabled={status === 'intro'}>Nevím – přeskočit</button>
         {:else}
           {#if hints && !marked.length}<button onclick={startHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
           <button class="link" onclick={showSolution} disabled={status === 'intro' || revealing}>{revealing ? 'Přehrávám řešení…' : hints ? 'Ukaž řešení' : 'Nevím – ukaž řešení a pokračuj'}</button>

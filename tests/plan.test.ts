@@ -1,5 +1,6 @@
 // Typy přehlédnutí (Proč jsem to přehlédl?) a osobní denní plán.
 import { describe, it, expect } from "vitest";
+import { DIAG_MINUTES } from "../src/lib/courseutil";
 import { mistakeKind } from "../src/lib/coach";
 import type { Analysis, Score } from "../src/lib/engine";
 import {
@@ -297,7 +298,9 @@ describe("plán do rozpočtu", () => {
       ]) {
         const d = dailyPlan({ ...p, budget: b });
         expect(d.total).toBe(d.steps.reduce((a, s) => a + s.minutes, 0));
-        expect(d.total).toBeLessThanOrEqual(b + OVER);
+        // vstupní test se zkrátit nedá: při kratším rozpočtu je v plánu sám
+        const floor = p === NEW ? Math.max(b, DIAG_MINUTES) : b;
+        expect(d.total).toBeLessThanOrEqual(floor + OVER);
         // rozpočet se využije aspoň zhruba
         expect(d.total).toBeGreaterThanOrEqual(Math.min(b, 20) - 8);
         expect(new Set(d.steps.map((s) => s.id)).size).toBe(d.steps.length);
@@ -314,19 +317,28 @@ describe("plán do rozpočtu", () => {
     expect([10, 20, 30].map((b) => goal(b, "chyby"))).toEqual([3, 5, 7]);
     expect([10, 20, 45].map((b) => goal(b, "ulohy"))).toEqual([5, 8, 12]);
   });
-  it("nový hráč: vstupní test, úlohy na pozornost, Strážce, propočet", () => {
+  it("nový hráč: vstupní test (čtvrt hodiny), pak už jen to, co se vejde", () => {
     const d = dailyPlan(NEW);
-    expect(d.steps.map((s) => s.id)).toEqual([
-      "lekce",
-      "ulohy",
-      "strazce",
-      "propocet",
-    ]);
+    // test zabere čtvrt hodiny (stejné číslo jako na obrazovce testu), zbytek se musí vejít do rozpočtu
+    expect(d.steps[0].minutes).toBe(DIAG_MINUTES);
+    expect(d.steps[0].why).toContain(`asi ${DIAG_MINUTES} minut`);
+    expect(d.steps.map((s) => s.id)).toEqual(["lekce", "ulohy", "propocet"]);
     expect(d.steps[1].href).toBe("#/ulohy?filtr=pozornost");
-    expect(d.steps[1].goal).toBe(8);
+    expect(d.steps[1].goal).toBe(5);
+    expect(d.total).toBeLessThanOrEqual(20 + OVER);
     expect(d.summary).toMatch(
       /^Dnes ≈ \d+ min · nejdřív vstupní test, pak pozornost$/,
     );
+    // krátký rozpočet: jen test, bez dalších kroků (dřív plán sliboval „≈ 8 min“ na test, který trvá dvakrát déle)
+    const short = dailyPlan({ ...NEW, budget: 10 });
+    expect(short.steps.map((s) => s.id)).toEqual(["lekce"]);
+    expect(short.summary).toBe(`Dnes ≈ ${DIAG_MINUTES} min · vstupní test kurzu`);
+    // lehký den po pauze: čtvrthodinový test se odloží, plán je bez něj a vejde se do rozpočtu
+    const back = dailyPlan({ ...NEW, budget: 15, comeback: true });
+    expect(back.steps.some((s) => s.href === "#/kurz/test")).toBe(false);
+    expect(back.steps.length).toBeGreaterThan(0);
+    expect(back.total).toBeLessThanOrEqual(15);
+    expect(back.summary).toMatch(/^Návrat po pauze/);
   });
   it("pořadí: rozcvička → hlavní pilíř → druhý pilíř → partie → teorie", () => {
     const d = dailyPlan({ ...HASTY, budget: 45 });

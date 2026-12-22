@@ -1,18 +1,19 @@
 <script lang="ts">
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
+  import { plural, count } from '../lib/plural';
   import EvalQuiz from '../components/EvalQuiz.svelte';
-  import { loadPuzzles, type Puzzle } from '../content/puzzles';
-  import { loadPositions, pickFresh, type EvalPosition } from '../content/positions';
+  import { loadBasePuzzles, type Puzzle } from '../content/puzzles';
+  import { loadPositions, type EvalPosition } from '../content/positions';
   import { LEVELS } from '../content/curriculum';
-  import { AREAS, course, saveCourse, diagnosticPuzzles, diagnose, weakestAreas, type Area, type Diagnosis } from '../lib/course.svelte';
+  import { AREAS, course, saveCourse, diagnose, weakestAreas, type Area, type Diagnosis } from '../lib/course.svelte';
   import { cycle, proposeCycle, beginProposedCycle, closeCycleWithTest } from '../lib/teacher.svelte';
-  import { addDiagnosis, diagHistoryOf, compareDiagnoses, daysSinceDiagnosis, RETEST_DAYS } from '../lib/courseutil';
+  import { addDiagnosis, diagHistoryOf, compareDiagnoses, daysSinceDiagnosis, RETEST_DAYS, drawDiagnostic, diagUsedOf, markDiagnosticUsed, DIAG_EVALS, DIAG_MINUTES } from '../lib/courseutil';
   import MiniChart from '../components/MiniChart.svelte';
-  import { seeded } from '../lib/drills.svelte';
   import { stats, saveStats, today } from '../lib/store.svelte';
   import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
-  type Item = { kind: 'puzzle'; area: Area; puzzle: Puzzle } | { kind: 'eval'; pos: EvalPosition };
+  /** `index` = pořadí pozice v sadě (podle něj se pozná, že už v testu byla) */
+  type Item = { kind: 'puzzle'; area: Area; puzzle: Puzzle } | { kind: 'eval'; pos: EvalPosition; index?: number };
 
   let items = $state<Item[]>([]);
   let i = $state(0);
@@ -26,7 +27,7 @@
   let cycleDone = $state<string | null>(null);
   let cycleStarted = $state(false);
 
-  // rozdělaný test se ukládá po každé otázce (trvá 15–20 minut)
+  // rozdělaný test se ukládá po každé otázce (trvá asi čtvrt hodiny)
   interface Saved {
     items: Item[];
     i: number;
@@ -39,6 +40,23 @@
   function saveProg(nextI: number) {
     if (!items.length) return;
     setResume(RKEY, { items: $state.snapshot(items), i: nextI, results, evalOk, evalN });
+    // co hráč v testu už viděl (zodpovězené a právě zobrazená položka), další test nepoužije
+    const shown = items.slice(0, nextI + 1);
+    markDiagnosticUsed(
+      course,
+      shown.flatMap((it) => (it.kind === 'puzzle' ? [it.puzzle.id] : [])),
+      shown.flatMap((it) => (it.kind === 'eval' && typeof it.index === 'number' ? [it.index] : [])),
+    );
+    saveCourse();
+  }
+
+  /** úlohy, které hráč zná z tréninku (obrazovka Úlohy) – do testu nepatří */
+  function trainedIds(): string[] {
+    try {
+      return Object.keys(JSON.parse(localStorage.getItem('sachmat.puzzles') ?? '{}'));
+    } catch {
+      return [];
+    }
   }
   function resumeSaved() {
     const sv = saved;
@@ -60,15 +78,23 @@
   async function start() {
     loading = true;
     error = '';
-    const [all, pos] = await Promise.all([loadPuzzles(), loadPositions()]);
+    // jen základní výběr úloh (je i offline): sada pak nezávisí na tom, co je zrovna dotažené navíc
+    const [all, pos] = await Promise.all([loadBasePuzzles(), loadPositions()]);
     loading = false;
-    const ps = diagnosticPuzzles(all);
+    // každý test je jiný: losuje se podle počtu dokončených testů a bez položek z dřívějších testů.
+    // Starší data si použité položky neukládala – doplní se (všechny tehdejší testy byly stejná sada).
+    const used = diagUsedOf(course, all, pos.eval.length);
+    const draw = drawDiagnostic({ ...$state.snapshot(course), diagUsed: used }, all, pos.eval.length, trainedIds());
+    const ps = draw.puzzles;
     if (ps.length < 12) {
       error = 'Úlohy se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.';
       return;
     }
-    const evals = pos.eval.length ? pickFresh(pos.eval, new Set(), 6, seeded(7)).map((x) => x.item) : [];
-    items = [...ps.map((p) => ({ kind: 'puzzle' as const, area: p.area, puzzle: p.puzzle })), ...evals.map((e) => ({ kind: 'eval' as const, pos: e }))];
+    course.diagUsed ??= used;
+    items = [
+      ...ps.map((p) => ({ kind: 'puzzle' as const, area: p.area, puzzle: p.puzzle })),
+      ...draw.evals.map((index) => ({ kind: 'eval' as const, pos: pos.eval[index], index })),
+    ];
     i = 0;
     results = [];
     evalOk = evalN = 0;
@@ -123,7 +149,7 @@
   <a class="back" href="#/kurz" onclick={() => (items = [])}>← Kurz</a>
   {#if cur.kind === 'puzzle'}
     {#key cur.puzzle.id}
-      <PuzzleRunner puzzle={cur.puzzle} hints={false} explain={false} onresult={onPuzzle} onnext={next} nextLabel="Další →">
+      <PuzzleRunner puzzle={cur.puzzle} hints={false} explain={false} oneTry onresult={onPuzzle} onnext={next} nextLabel="Další →">
         {#snippet header()}
           <p class="muted small">Vstupní test · {i + 1} / {items.length} · bez nápověd, jeden pokus. Klidně přemýšlej.</p>
         {/snippet}
@@ -144,7 +170,7 @@
         <h2>Odhad tvé síly: {result.rating}</h2>
         <p>
           Doporučuji začít na úrovni <strong>{result.level}{levelInfo ? ` – ${levelInfo.title}` : ''}</strong>. Lekce
-          před ní jsou otevřené, kdyby sis chtěl něco zopakovat.
+          před ní jsou otevřené pro případ, že si chceš něco zopakovat.
         </p>
         <ul class="areas">
           {#each AREAS as a}
@@ -217,17 +243,20 @@
       </div>
     {:else}
       <p>
-        Krátký test (asi 15–20 minut) ukáže, kde jsi silný a kde ti to ještě uniká: {AREAS.length} oblastí taktiky po třech
-        úlohách od lehké po těžší a k tomu 6 pozic k ohodnocení. Podle výsledku tě zařadím do kurzu a nastavím obtížnost úloh.
+        Test na asi {DIAG_MINUTES} minut ukáže, kde jsi silný a kde ti to ještě uniká: {AREAS.length} oblastí taktiky po třech
+        úlohách od lehké po těžší a k tomu {DIAG_EVALS} pozic k ohodnocení. Podle výsledku tě zařadím do kurzu a nastavím obtížnost úloh.
       </p>
-      <p class="muted small">Nápovědy jsou vypnuté a každá úloha má jen jeden pokus – jde o poctivý obrázek, ne o body.</p>
+      <p class="muted small">
+        Nápovědy jsou vypnuté a každá úloha má jen jeden pokus – jde o poctivý obrázek, ne o body. Po chybě jdeš rovnou dál.
+        {#if course.diagnosis}Úlohy i pozice jsou pokaždé jiné než minule.{/if}
+      </p>
       {#if course.diagnosis}
         <p class="small">
           Poslední test {new Date(course.diagnosis.date).toLocaleDateString('cs-CZ')}: odhad {course.diagnosis.rating}, úroveň {course.diagnosis.level}.
           {#if since !== null && since >= RETEST_DAYS}
-            <strong>{Math.floor(since / 7) < 5 ? `Uplynuly ${Math.floor(since / 7)} týdny` : `Uplynulo ${Math.floor(since / 7)} týdnů`} – je čas na kontrolní test,</strong> ať vidíš, co se za tu dobu změnilo.
+            <strong>{plural(Math.floor(since / 7), 'Uplynul', 'Uplynuly', 'Uplynulo')} {count(Math.floor(since / 7), 'týden', 'týdny', 'týdnů')} – je čas na kontrolní test,</strong> ať vidíš, co se za tu dobu změnilo.
           {:else if since !== null}
-            Kontrolní test má smysl po čtyřech týdnech (za {RETEST_DAYS - since} {RETEST_DAYS - since === 1 ? 'den' : RETEST_DAYS - since < 5 ? 'dny' : 'dní'}).
+            Kontrolní test má smysl po čtyřech týdnech (za {count(RETEST_DAYS - since, 'den', 'dny', 'dní')}).
           {/if}
         </p>
         {#if hist.length >= 2}
