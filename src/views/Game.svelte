@@ -201,7 +201,7 @@
     reflect.result = res;
     recordThinking('reflect', res.verdict === 'exact' || res.verdict === 'near' || (res.verdict === 'none' && reflect.guess === null));
     if (reflect.note.trim()) addJournal(reflect.note, 'partie');
-    say('coach', res.lines, 'Tvůj rozbor vs. engine', undefined, false);
+    say('coach', res.lines, 'Tvůj rozbor vs. motor', undefined, false);
   }
 
   const myMoveIdx = $derived(

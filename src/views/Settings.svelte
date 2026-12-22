@@ -255,7 +255,7 @@
     <span class="muted small">Trenér hodnotí i tvůj myšlenkový postup, nejen tah. Nejvýš čtyřikrát za partii.</span>
     <label class="switch">
       <input type="checkbox" bind:checked={settings.reflect} onchange={saveSettings} />
-      Po partii nejdřív vlastní rozbor, pak engine
+      Po partii nejdřív vlastní rozbor, pak motor
     </label>
     <span class="muted small">Kde byl podle tebe zlom? Co tě překvapilo? Trenér pak tvůj odhad porovná s rozborem.</span>
     <div class="aicode">

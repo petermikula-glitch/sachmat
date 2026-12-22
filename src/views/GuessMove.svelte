@@ -183,7 +183,7 @@
     <h1>Hádej tah</h1>
     <p>
       Hraj za jednoho z mistrů a u každého jeho tahu tipni, co zahrál. Za přesnou shodu jsou 3 body, za stejně dobrý tah
-      podle enginu 2 body, za hratelný 1 bod. Nejlepší cvičení na „myšlení jako silný hráč“.
+      podle motoru 2 body, za hratelný 1 bod. Nejlepší cvičení na „myšlení jako silný hráč“.
     </p>
     <ul class="list">
       {#each FAMOUS_GAMES as g}

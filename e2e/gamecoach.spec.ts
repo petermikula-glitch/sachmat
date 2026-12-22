@@ -698,7 +698,7 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2.');
   expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
   expect((await state.settings(page)).level).toBe(1);
-  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });
+  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak motor' });
   await expect(dialog).toBeVisible({ timeout: 120_000 });
   const g = await game(page);
   expect(g).toMatchObject({ reviewed: true, recorded: true, counted: true, outcome: 'loss' });
@@ -730,7 +730,7 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   expect(await ls(page, 'sachmat.thinking')).toMatchObject({ reflections: 1 });
   await dialog.getByRole('button', { name: 'Zavřít' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Tvůj rozbor vs. engine');
+  await expect(feed(page).locator('.msg').first().locator('h3')).toHaveText('Tvůj rozbor vs. motor');
   // v okně nové partie je už snížená síla soupeře
   await page.getByRole('button', { name: 'Nová partie' }).click();
   await expect(page.getByRole('dialog', { name: 'Nová partie' }).locator('input[type=range]')).toHaveValue('1');
@@ -748,7 +748,7 @@ test('sebereflexi jde přeskočit', async ({ page }) => {
   await seed(page, { 'sachmat.settings': { ...QUIET, reflect: true }, 'sachmat.game': saved(LONG_MOVES, { mode: 'real', result: 'Vzdal ses.', outcome: 'loss', counted: true }) });
   await open(page, 'hra');
   // dohraná, ale nerozebraná partie naostro: rozbor se po otevření dokončí sám
-  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });
+  const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak motor' });
   await expect(dialog).toBeVisible({ timeout: 120_000 });
   await dialog.getByRole('button', { name: 'Přeskočit' }).click();
   await expect(dialog).toHaveCount(0);

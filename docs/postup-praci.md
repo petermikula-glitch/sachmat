@@ -45,7 +45,6 @@ Každá verze má být samostatně nasaditelná.
 - Online: server neřeší vypršené časy sám (jen při otevření partie); rating jde nahánět do denního limitu krátkými partiemi zakončenými matem; nabídky odvety a remízy nemají omezení počtu. Patří do etapy 5.
 - Krok plánu „N úloh“ se splní i samým „Ukaž řešení“ (`ux.md` B7). Vyřeší verze 2 etapy 2.
 - Test lekce stále nutí úlohu po chybě dořešit (jen vstupní test jde rovnou dál).
-- V textech zůstalo „engine“ v několika místech obrazovky partie.
 
 ## Způsob práce
 

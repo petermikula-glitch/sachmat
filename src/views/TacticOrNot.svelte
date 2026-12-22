@@ -447,7 +447,7 @@
     </div>
     <p class="muted small">
       Úloha ti vždycky prozradí, že v pozici něco je. Partie ne. Tady je zhruba polovina pozic z úloh Lichess (CC0) –
-      s kombinací – a polovina klidných, ověřených enginem. Trénuješ poznat, kdy se vyplatí počítat a kdy stačí klidný tah.
+      s kombinací – a polovina klidných, ověřených motorem. Trénuješ poznat, kdy se vyplatí počítat a kdy stačí klidný tah.
     </p>
   </div>
 </section>

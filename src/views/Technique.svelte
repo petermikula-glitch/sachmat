@@ -193,7 +193,7 @@
     <h1>Technika</h1>
     <p>
       Vyhraná pozice ještě není vyhraná partie. Tady dotahuješ výhodu proti Stockfishi v plné síle – nebo naopak držíš
-      horší pozici. Pozice jsou koncovky ze skutečných partií s hodnocením enginu.
+      horší pozici. Pozice jsou koncovky ze skutečných partií s hodnocením motoru.
     </p>
     <div class="modes">
       <button class="card mode" disabled={loading} onclick={() => start('win')}>
