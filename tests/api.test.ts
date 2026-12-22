@@ -622,3 +622,34 @@ describe('přátelská partie a omezení nabídek', () => {
     expect((await call('games', a.token, { color: 'w' }))[0]).toBe(429);
   });
 });
+
+describe('společné shrnutí rozboru', () => {
+  it('každý pošle své shrnutí až po partii, jen se svými tahy; oba vidí obě', async () => {
+    const a = await player('Shrnutí A');
+    const b = await player('Shrnutí B');
+    const [, g] = await call('games', a.token, { color: 'w' });
+    await call(`games/${g.id}/join`, b.token, {});
+    const mine = { acc: 62, blunders: 1, mistakes: 0, inaccuracies: 2, moments: [{ ply: 3, cls: 'blunder', san: 'g4', best: 'd4' }] };
+    await playMoves(g.id, a.token, b.token, ['f2f3', 'e7e5']);
+    // během partie ne
+    expect((await call(`games/${g.id}/review`, a.token, mine))[0]).toBe(409);
+    const cur = (await call(`games/${g.id}`, a.token))[1];
+    expect(cur.shared).toBeNull();
+    await call(`games/${g.id}/move`, a.token, { uci: 'g2g4', version: cur.version, ply: 2 });
+    const [, mid] = await call(`games/${g.id}`, b.token);
+    await call(`games/${g.id}/move`, b.token, { uci: 'd8h4', version: mid.version, ply: 3 });
+    // moment na soupeřově tahu, nesmyslná čísla a cizí hráč neprojdou
+    expect((await call(`games/${g.id}/review`, a.token, { ...mine, moments: [{ ply: 4, cls: 'blunder', san: 'Qh4#' }] }))[0]).toBe(400);
+    expect((await call(`games/${g.id}/review`, a.token, { ...mine, acc: 180 }))[0]).toBe(400);
+    expect((await call(`games/${g.id}/review`, a.token, { ...mine, moments: [{ ply: 3, cls: 'blunder', san: '<script>' }] }))[0]).toBe(400);
+    const c = await player('Shrnutí C');
+    expect((await call(`games/${g.id}/review`, c.token, mine))[0]).toBe(403);
+    const [s, after] = await call(`games/${g.id}/review`, a.token, mine);
+    expect(s).toBe(200);
+    expect(after.shared).toEqual({ w: mine, b: null });
+    await call(`games/${g.id}/review`, b.token, { acc: 97, blunders: 0, mistakes: 0, inaccuracies: 0, moments: [] });
+    const [, both] = await call(`games/${g.id}`, a.token);
+    expect(both.shared.b).toMatchObject({ acc: 97, moments: [] });
+    expect(both.shared.w.moments[0]).toEqual({ ply: 3, cls: 'blunder', san: 'g4', best: 'd4' });
+  });
+});

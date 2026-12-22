@@ -26,6 +26,8 @@
   import { cz, parseUci, tryMove } from '../lib/chessutil';
   import { CLASS_ICON, CLASS_LABEL, type MoveReview } from '../lib/coach';
   import { reviewGameFull } from '../lib/review';
+  import { shareOf } from '../lib/sharedReview';
+  import SharedReviewCard from '../components/SharedReviewCard.svelte';
   import GameReport from '../components/GameReport.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
   import { go, settings, bumpDay, persist } from '../lib/store.svelte';
@@ -590,6 +592,7 @@
       evals = full.evals;
       const opp = (game.myColor === 'w' ? game.black : game.white)?.name ?? 'soupeř';
       savedMistakes = addMistakes(reviews, 'online', `online proti ${opp}`);
+      void sendShared();
       const res = game.result;
       const outcome = res === '1/2-1/2' ? 'draw' : (res === '1-0') === (game.myColor === 'w') ? 'win' : 'loss';
       const times = onlineTimes(game.id);
@@ -613,6 +616,21 @@
       if ((e as Error).message !== 'zrušeno') error = (e as Error).message;
     }
     reviewProgress = null;
+  }
+
+  /** Pošle shrnutí vlastního rozboru soupeři (jednou; chyba sítě nevadí – zkusí se při příštím otevření partie). */
+  let sharedSent = '';
+  async function sendShared() {
+    const g = game;
+    if (!g?.myColor || !g.result || !reviews || sharedSent === g.id) return;
+    const mine = shareOf(reviews);
+    if (!mine || g.shared?.[g.myColor]) return;
+    sharedSent = g.id;
+    try {
+      apply(await api.shareReview(g.id, mine));
+    } catch {
+      sharedSent = '';
+    }
   }
 
   const summary = $derived.by(() => {
@@ -1082,6 +1100,15 @@
             event: 'Online partie (Šachmat)',
           })}
         />
+        {/if}
+        {#if game.shared && game.myColor && game.result && (game.shared.w || game.shared.b)}
+          <SharedReviewCard
+            shared={game.shared}
+            myColor={game.myColor}
+            names={{ w: game.white?.name ?? 'Bílý', b: game.black?.name ?? 'Černý' }}
+            whiteStarts={game.startFen.split(' ')[1] === 'w'}
+            onpick={showMove}
+          />
         {/if}
         {#if summary && reviews && game.myColor}
           <AiCoach

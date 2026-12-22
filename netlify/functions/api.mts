@@ -73,6 +73,9 @@ interface GameRow {
   nudge?: number | null;
   /** přátelská partie: do vzájemného skóre ano, rating nemění */
   friendly?: boolean | null;
+  /** shrnutí rozboru každého hráče (JSON) – společné shrnutí po partii */
+  review_w?: string | null;
+  review_b?: string | null;
   /** půltah poslední nabídky remízy každého hráče */
   draw_ply_w?: number | null;
   draw_ply_b?: number | null;
@@ -219,6 +222,8 @@ function view(g: GameRow, me: Player) {
     reactions: { w: g.reaction_w, b: g.reaction_b },
     event: g.event_id ? { id: g.event_id, round: g.event_round ?? null } : null,
     analysis: parseAnalysis(g.analysis),
+    // shrnutí rozboru obou hráčů (každý posílá své) – jen u dohrané partie
+    shared: g.status === 'finished' ? { w: parseShared(g.review_w), b: parseShared(g.review_b) } : null,
     clock:
       g.clock_initial_ms != null
         ? {
@@ -627,6 +632,41 @@ interface EventRow {
 
 const MAX_TOURNAMENT_PLAYERS = 8;
 const MATCH_LENGTHS = [2, 3, 4, 5, 6];
+
+/** Uložené shrnutí rozboru hráče, nebo null. */
+function parseShared(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** Ověří shrnutí rozboru od klienta: čísla v mezích, momenty jen na hráčových tazích. Vrací text k uložení. */
+function cleanShared(body: Record<string, unknown>, g: GameRow, color: 'w' | 'b'): string {
+  const int = (v: unknown, max: number) => {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < 0 || n > max) throw new HttpError(400, 'Neplatné shrnutí rozboru.');
+    return n;
+  };
+  const plies = pliesOf(g);
+  const whiteStarts = g.start_fen.split(' ')[1] === 'w';
+  // tah, po kterém vznikla pozice `ply`, zahrál bílý, když je (ply − 1) sudé a začínal bílý (a naopak)
+  const moverOf = (ply: number) => (((ply - 1) % 2 === 0) === whiteStarts ? 'w' : 'b');
+  const SAN = /^[A-Za-z0-9+#=\-]{2,8}$/;
+  const moments = (Array.isArray(body.moments) ? body.moments : []).slice(0, 5).map((m: unknown) => {
+    const o = (m ?? {}) as Record<string, unknown>;
+    const ply = int(o.ply, plies);
+    const cls = String(o.cls);
+    const san = String(o.san ?? '');
+    const best = o.best == null ? null : String(o.best);
+    if (ply < 1 || moverOf(ply) !== color || !['blunder', 'mistake', 'inaccuracy'].includes(cls) || !SAN.test(san) || (best !== null && !SAN.test(best)))
+      throw new HttpError(400, 'Neplatné shrnutí rozboru.');
+    return { ply, cls, san, best };
+  });
+  return JSON.stringify({ acc: int(body.acc, 100), blunders: int(body.blunders, 200), mistakes: int(body.mistakes, 200), inaccuracies: int(body.inaccuracies, 200), moments });
+}
 
 function parseAnalysis(raw: string | null | undefined) {
   if (!raw) return null;
@@ -2766,6 +2806,15 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         draw_offer: null,
       });
       notifyOpponent(context, await loadGame(id), me, 'timeout');
+      break;
+    }
+    case 'review': {
+      // shrnutí vlastního rozboru (přesnost, počty chyb, klíčové momenty) – soupeř ho uvidí vedle svého
+      if (!myColor) throw new HttpError(403, 'V této partii nehraješ.');
+      if (g.status !== 'finished' || !g.result) throw new HttpError(409, 'Shrnutí jde poslat až po dohrané partii.');
+      const value = cleanShared(body, g, myColor);
+      if (myColor === 'w') await db.sql`UPDATE games SET review_w = ${value}, version = version + 1 WHERE id = ${g.id}`;
+      else await db.sql`UPDATE games SET review_b = ${value}, version = version + 1 WHERE id = ${g.id}`;
       break;
     }
     case 'analysis': {

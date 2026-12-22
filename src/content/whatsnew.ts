@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.56',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Shrnutí online partie pro oba hráče',
+        text: 'Po dohrané online partii uvidíš vedle své přesnosti i soupeřovu: přesnost, hrubé chyby, chyby a nepřesnosti obou stran v jedné tabulce.',
+        href: '#/online',
+      },
+      {
+        title: 'Klíčové momenty obou stran',
+        text: 'Pod tabulkou je až pět největších chyb každého hráče v pořadí partie, s lepším tahem. Ťuknutím skočíš na pozici – hodí se do společného rozboru.',
+      },
+      {
+        title: 'Jak to funguje',
+        text: 'Každému rozebere jeho tahy trenér na jeho zařízení a shrnutí pošle soupeři. Soupeřův řádek se proto doplní, až partii po skončení otevře.',
+      },
+    ],
+  },
+  {
     version: '0.55',
     date: 'prosinec 2026',
     items: [
