@@ -368,8 +368,13 @@ const COUNT_ENDINGS = ['mate', 'stalemate', 'flag', 'timeout'];
 /** nejvýš tolik hodnocených partií stejné dvojice za den (UTC); další se hrají, ale rating nemění */
 const RATED_PER_DAY = 5;
 
-export function gameCounts(g: Pick<GameRow, 'white_id' | 'black_id' | 'moves' | 'result' | 'reason'>): boolean {
+/** Tematická partie: začala z jiné pozice než z výchozího postavení (rozmístění figur a strana na tahu). */
+const thematic = (g: { start_fen?: string | null }) => !!g.start_fen && g.start_fen.split(' ').slice(0, 2).join(' ') !== START.split(' ').slice(0, 2).join(' ');
+
+export function gameCounts(g: Pick<GameRow, 'white_id' | 'black_id' | 'moves' | 'result' | 'reason'> & { start_fen?: string | null }): boolean {
   if (!g.result || !g.white_id || !g.black_id || g.white_id === g.black_id) return false;
+  // tematická partie je cvičení z dohodnuté pozice – do ratingu ani do vzájemného skóre nepatří
+  if (thematic(g)) return false;
   const plies = pliesOf(g);
   return plies >= COUNT_PLIES || (plies >= 2 && COUNT_ENDINGS.includes(g.reason ?? ''));
 }
@@ -2460,7 +2465,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     return Response.json({ games: rows.map((g) => view(g, me)) });
   }
 
-  // POST /api/games – založit partii {color: 'w'|'b'|'random'}
+  // POST /api/games – založit partii {color: 'w'|'b'|'random', startFen?}
   if (parts[0] === 'games' && parts.length === 1 && method === 'POST') {
     const color = body.color === 'b' ? 'b' : body.color === 'w' ? 'w' : Math.random() < 0.5 ? 'w' : 'b';
     const tc = typeof body.clock === 'string' ? TIME_CONTROLS[body.clock] : undefined;
@@ -2480,11 +2485,24 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
       invited = opp;
     }
+    // tematická partie: začíná z dané pozice (zahájení nebo koncovka, kterou chtějí hráči procvičit)
+    let start = START;
+    if (body.startFen != null) {
+      const raw = String(body.startFen);
+      if (raw.length > 100) throw new HttpError(400, 'Neplatná výchozí pozice.');
+      try {
+        const c = new Chess(raw);
+        if (c.isGameOver()) throw new Error('konec');
+        start = c.fen();
+      } catch {
+        throw new HttpError(400, 'Neplatná výchozí pozice.');
+      }
+    }
     const id = await newGameId();
     await db.sql`
       INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
         clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms)
-      VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${START}, ${START}, ${limit},
+      VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${start}, ${start}, ${limit},
         ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited}, ${clockMs != null ? FIRST_MOVE_MS : null})`;
     if (invited) {
       const tcLabel = tc ? ` na hodiny ${tc[0]} + ${tc[1]}` : '';
@@ -2655,12 +2673,13 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
       if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
       const newId = await newGameId();
-      // barvy se prohodí (po partii zrušené před začátkem zůstávají – nic se neodehrálo)
+      // barvy se prohodí (po partii zrušené před začátkem zůstávají – nic se neodehrálo); tematická partie
+      // se hraje znovu ze stejné pozice, takže si oba vyzkouší obě strany
       const mine = g.result ? (myColor === 'w' ? 'b' : 'w') : myColor;
       await db.sql`
         INSERT INTO games (id, creator_id, white_id, black_id, start_fen, fen, move_limit_hours,
           clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms)
-        VALUES (${newId}, ${me.id}, ${mine === 'w' ? me.id : null}, ${mine === 'b' ? me.id : null}, ${START}, ${START}, ${g.move_limit_hours},
+        VALUES (${newId}, ${me.id}, ${mine === 'w' ? me.id : null}, ${mine === 'b' ? me.id : null}, ${g.start_fen}, ${g.start_fen}, ${g.move_limit_hours},
           ${g.clock_initial_ms}, ${g.clock_increment_ms}, ${g.clock_initial_ms}, ${g.clock_initial_ms}, ${opp},
           ${g.clock_initial_ms != null ? FIRST_MOVE_MS : null})`;
       try {

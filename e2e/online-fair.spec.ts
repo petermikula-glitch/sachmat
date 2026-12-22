@@ -202,3 +202,20 @@ test('pořadatel turnaje má v „Moje partie“ jen partie, ve kterých sám hr
   await expect(list).toHaveCount(3);
   for (const name of ['Bára', 'Cyril', 'Dana']) await expect(list.filter({ hasText: name })).toHaveCount(1);
 });
+
+test('tematická partie: začne z vybrané pozice a oba vidí, že se nepočítá', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  await anna.getByTestId('theme-select').selectOption('italska');
+  await expect(anna.getByTestId('theme-note')).toContainText('nepočítá se do ratingu');
+  const id = await createGame(anna, 'Bílé');
+  await joinByCode(bara, id);
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  for (const page of [anna, bara]) await expect(page.locator('.rated-note')).toHaveText('Tematická partie: Italská hra – cvičení, do ratingu ani vzájemného skóre se nepočítá.');
+  // na šachovnici stojí pozice po 3. tahu italské hry: střelci na c4 a c5
+  await boardInView(anna);
+  const [row] = await serverSql<{ start_fen: string }>(anna, 'SELECT start_fen FROM games WHERE id = $1', [id]);
+  expect(row.start_fen.startsWith('r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w')).toBe(true);
+  // tah z té pozice projde: rošáda bílého
+  await clickMove(anna, 'e1', 'g1');
+  await expect(status(bara)).toContainText('Jsi na tahu');
+});

@@ -529,3 +529,29 @@ describe('hodinová kontrola partií', () => {
     expect(after.status === 'finished' || (after.games as Json[]).length > 1).toBe(true);
   });
 });
+
+describe('tematická partie', () => {
+  it('začíná z dané pozice, nepočítá se do ratingu ani skóre a odveta je ze stejné pozice s prohozenými barvami', async () => {
+    const a = await player('Téma A');
+    const b = await player('Téma B');
+    const fen = '7k/8/6K1/8/8/8/8/R7 w - - 0 1';
+    expect((await call('games', a.token, { color: 'w', startFen: 'nesmysl' }))[0]).toBe(400);
+    // pozice, kde už je mat, začít nejde
+    expect((await call('games', a.token, { color: 'w', startFen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1' }))[0]).toBe(400);
+    const [s, g] = await call('games', a.token, { color: 'w', startFen: fen });
+    expect(s).toBe(201);
+    expect(g.startFen).toBe(fen);
+    await call(`games/${g.id}/join`, b.token, {});
+    const done = await playMoves(g.id, a.token, b.token, ['a1a7', 'h8g8', 'a7a8']);
+    expect(done).toMatchObject({ status: 'finished', result: '1-0', reason: 'mate', counted: false });
+    const ratings = (await pg.query<Json>('SELECT rating, rated_games FROM players WHERE id = ANY($1)', [[a.id, b.id]])).rows;
+    expect(ratings.every((r) => r.rating === 1200 && r.rated_games === 0)).toBe(true);
+    // odveta: stejná pozice, barvy prohozené
+    const [rs, offered] = await call(`games/${g.id}/rematch`, b.token, {});
+    expect(rs, JSON.stringify(offered)).toBeLessThan(300);
+    const rid = (await pg.query<Json>('SELECT rematch_id FROM games WHERE id = $1', [g.id])).rows[0].rematch_id;
+    const re = (await pg.query<Json>('SELECT start_fen, white_id, black_id FROM games WHERE id = $1', [rid])).rows[0];
+    expect(re.start_fen).toBe(fen);
+    expect(re.white_id).toBe(b.id);
+  });
+});

@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.54',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Tematická partie s kamarádem',
+        text: 'Při zakládání online partie si můžeš vybrat, z jaké pozice se začne: osm zahájení (italská, španělská, sicilská…) nebo čtyři typické koncovky. Hodí se, když chcete oba procvičit totéž.',
+        href: '#/online',
+      },
+      {
+        title: 'Cvičení, ne zápas',
+        text: 'Tematická partie se nepočítá do ratingu ani do vzájemného skóre a partie to říká oběma hráčům hned od začátku.',
+      },
+      {
+        title: 'Odveta ze stejné pozice',
+        text: 'Odveta po tematické partii začne ze stejné pozice s prohozenými barvami, takže si oba vyzkoušíte obě strany.',
+      },
+    ],
+  },
+  {
     version: '0.53',
     date: 'prosinec 2026',
     items: [

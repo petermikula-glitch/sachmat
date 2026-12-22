@@ -1,4 +1,5 @@
 // Klient pro online partie (volá Netlify Function /api/*).
+import { isThematic, thematicOf } from '../content/thematic';
 import { setBadgePart } from './badge';
 import { noteResponse } from './signedOut';
 
@@ -311,8 +312,8 @@ export async function register(name: string): Promise<Identity> {
 
 export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
-  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string) =>
-    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent }) }),
+  create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string) =>
+    call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen }) }),
   friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number }; friends: Friend[] }>('friends'),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
@@ -401,6 +402,11 @@ export function ratedNote(g: OnlineGame): string | null {
   if (!g.myColor || g.status === 'waiting') return null;
   const cap = g.ratedCap ?? 5;
   const moves = Math.ceil((g.countPlies ?? 20) / 2);
+  // tematická partie (z dohodnuté pozice) je cvičení – nepočítá se nikdy
+  if (isThematic(g.startFen)) {
+    const t = thematicOf(g.startFen);
+    return `Tematická partie${t ? `: ${t.name}` : ' z vybrané pozice'} – cvičení, do ratingu ani vzájemného skóre se nepočítá.`;
+  }
   if (g.status === 'active') {
     if (g.ratedToday == null) return null;
     if (g.ratedToday >= cap) return `Nehodnocená partie – dnes už spolu máte ${cap} hodnocených. Rating se nezmění.`;
