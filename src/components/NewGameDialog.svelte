@@ -90,8 +90,9 @@
       </div>
     </fieldset>
     <label class="field">
-      Síla soupeře: <strong>{LEVELS[level].label}</strong> <span class="muted">({LEVELS[level].elo})</span>
+      <span>Síla soupeře: <strong>{LEVELS[level].label}</strong></span>
       <input type="range" min="0" max={LEVELS.length - 1} bind:value={level} />
+      <span class="muted small">Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.</span>
     </label>
     <fieldset>
       <legend>Styl soupeře</legend>

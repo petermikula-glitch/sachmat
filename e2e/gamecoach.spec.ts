@@ -70,6 +70,10 @@ test('nová partie s trenérem: úvodní rada, hodnocení tahu, tvar uložené p
   await expect(dialog.locator('label.mode.sel')).toContainText('S trenérem');
   await expect(dialog.locator('select')).toHaveValue('off');
   await expect(dialog).not.toContainText('Hodiny');
+  // síla soupeře je jen „Úroveň N“ – na rating zatím přepočtená není, tak se číslo neukazuje
+  await expect(dialog).toContainText('Síla soupeře: Úroveň 3');
+  await expect(dialog).toContainText('Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.');
+  await expect(dialog).not.toContainText('≈');
   await dialog.locator('label', { hasText: 'Počítač' }).click();
   await expect(dialog).toContainText('Stockfish s omezenou silou');
   await dialog.getByRole('button', { name: 'Začít' }).click();
@@ -81,7 +85,7 @@ test('nová partie s trenérem: úvodní rada, hodnocení tahu, tvar uložené p
   expect(g).toMatchObject({ startFen: START_FEN, moves: [], myColor: 'w', level: 2, style: 'engine', mode: 'coach', reviews: [], result: null, tips: [], counted: false });
   expect(await state.settings(page)).toMatchObject({ color: 'w', level: 2, opponentStyle: 'engine', gameMode: 'coach', realClock: '15+10' });
   await expect(feed(page).locator('.msg.coach h3')).toHaveText('Partie s trenérem');
-  await expect(feed(page)).toContainText('Hraješ bílými proti soupeři:');
+  await expect(feed(page)).toContainText('Hraješ bílými proti soupeři: Úroveň 3.');
   await expect(feed(page)).toContainText('Strážce pozornosti je vypnutý');
   await expect(status(page)).toContainText('Jsi na tahu (bílý).');
   await expect(page.locator('.toolbar button')).toHaveCount(6);
@@ -623,7 +627,7 @@ test('rozehraná partie naostro se při nové partii počítá jako prohra (i do
   await dialog.getByRole('button', { name: 'Začít' }).click();
   await expect.poll(() => asked).toContain('rozehraná se počítá jako prohra');
   await expect(dialog).toHaveCount(0);
-  // prohra s úrovní 3 (≈ 1100) při odhadu 1000: −22; síla soupeře zůstane, jak si ji hráč vybral
+  // prohra s úrovní 3 (vnitřní síla 1100) při odhadu 1000: −22; síla soupeře zůstane, jak si ji hráč vybral
   expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
   expect((await state.settings(page)).level).toBe(2);
   expect(await game(page)).toMatchObject({ moves: [], result: null });
@@ -670,7 +674,7 @@ test('partie s trenérem se do ratingu nepočítá, přizpůsobení soupeře ale
   await page.getByRole('button', { name: 'Vzdát' }).click();
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   await expect(feed(page).locator('.msg').first()).toContainText(
-    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro. Příští soupeř: Úroveň 2 (≈ 900).',
+    'Partie s trenérem se do ratingu nepočítá – rating se mění jen v partiích naostro. Příští soupeř: Úroveň 2.',
   );
   const st = await state.stats(page);
   expect(st).toMatchObject({ games: 1, losses: 1, gameRating: 1000 });
@@ -690,8 +694,8 @@ test('sebereflexe po partii naostro: odhad zlomu, poznámka do deníku a porovn�
   await page.getByRole('button', { name: 'Vzdát' }).click();
   expect(await waitForResult(page, 5000)).toBe('Vzdal ses.');
   await expect(feed(page).locator('.msg').first()).toContainText('Teď partii rozeberu tah po tahu');
-  // prohra s úrovní 3 (≈ 1100) při odhadu 1000: −22; přizpůsobení síly sníží příštího soupeře o úroveň
-  await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2 (≈ 900).');
+  // prohra s úrovní 3 (vnitřní síla 1100) při odhadu 1000: −22; přizpůsobení síly sníží příštího soupeře o úroveň
+  await expect(feed(page).locator('.msg').first()).toContainText('Odhad tvého ratingu: 978 (-22). Příští soupeř: Úroveň 2.');
   expect(await state.stats(page)).toMatchObject({ games: 1, losses: 1, gameRating: 978, ratedGames: 1 });
   expect((await state.settings(page)).level).toBe(1);
   const dialog = page.getByRole('dialog', { name: 'Nejdřív ty, pak engine' });

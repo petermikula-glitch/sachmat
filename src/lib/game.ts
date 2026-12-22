@@ -235,7 +235,7 @@ export function pgnOpponent(g: Pick<SavedGame, 'style' | 'level'>): string {
 
 /** Úvodní slovo trenéra k nové partii. `guardOn` = Strážce pozornosti je zapnutý (jen s trenérem). */
 export function introMessage(g: Pick<SavedGame, 'myColor' | 'level' | 'style'>, mode: GameMode, guardOn: boolean): { title: string; lines: string[] } {
-  const vs = `Hraješ ${g.myColor === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[g.level].label} (${LEVELS[g.level].elo})${g.style === 'human' ? ', hraje jako člověk' : g.style === 'maia' ? ', hraje Maia (zkušební)' : ''}.`;
+  const vs = `Hraješ ${g.myColor === 'w' ? 'bílými' : 'černými'} proti soupeři: ${LEVELS[g.level].label}${g.style === 'human' ? ', hraje jako člověk' : g.style === 'maia' ? ', hraje Maia (zkušební)' : ''}.`;
   return mode === 'real'
     ? {
         title: 'Partie naostro',

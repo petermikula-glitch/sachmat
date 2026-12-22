@@ -216,8 +216,7 @@
       <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Jednu partii jde zahrát i jinak – výchozí volba se tím nezmění.</span>
     </div>
     <label class="field">
-      Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong>
-      <span class="muted">({LEVELS[settings.level].elo})</span>
+      <span>Výchozí síla soupeře: <strong>{LEVELS[settings.level].label}</strong></span>
       <input type="range" min="0" max={LEVELS.length - 1} bind:value={settings.level} onchange={saveSettings} />
     </label>
     <label class="switch">

@@ -263,7 +263,7 @@
         <li>vyrovnej pozici (hodnocení aspoň −0,5), nebo</li>
         <li>dosáhni remízy – pat, opakování, nedostatek materiálu, 50 tahů.</li>
       </ul>
-      <span class="muted small">Soupeř: {LEVELS[level].label} ({LEVELS[level].elo}).</span>
+      <span class="muted small">Soupeř: {LEVELS[level].label}.</span>
     </div>
     <button class="primary wide" disabled={phase === 'loading'} onclick={start}>{phase === 'loading' ? 'Načítám pozici…' : 'Začít'}</button>
     {#if error}<p class="bad-text">{error}</p>{/if}
@@ -302,8 +302,7 @@
       <div class="card">
         <h2>Ubraň horší pozici</h2>
         <p>
-          Hraješ za {me === 'w' ? 'bílého' : 'černého'} · {pos.phase === 'koncovka' ? 'koncovka' : 'střední hra'} · soupeř {LEVELS[level].label}
-          ({LEVELS[level].elo}).
+          Hraješ za {me === 'w' ? 'bílého' : 'černého'} · {pos.phase === 'koncovka' ? 'koncovka' : 'střední hra'} · soupeř {LEVELS[level].label}.
         </p>
         <p class="progress-text" aria-live="polite"><strong>{progressText(myMoves, cp)}</strong></p>
         <progress max={DEFEND_GOAL} value={Math.min(myMoves, DEFEND_GOAL)}></progress>

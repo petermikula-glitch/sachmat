@@ -1036,7 +1036,7 @@
       if (settings.level !== before) {
         newLevel = settings.level;
         saveSettings();
-        note += ` Příští soupeř: ${LEVELS[settings.level].label} (${LEVELS[settings.level].elo}).`;
+        note += ` Příští soupeř: ${LEVELS[settings.level].label}.`;
       }
     }
     return note;
