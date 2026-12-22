@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { plural, count, partie } from '../lib/plural';
-  import { importState, rememberAccount, saveImportState } from '../lib/importCheck.svelte';
+  import { importState, rememberAccount, saveImportState, fetchRating } from '../lib/importCheck.svelte';
   import { today } from '../lib/store.svelte';
   import { Chess } from 'chess.js';
   import Board from '../components/Board.svelte';
@@ -176,6 +176,8 @@
     const name = user.trim();
     if (!name) return;
     rememberAccount(platform, name);
+    // rating z platformy jde do odhadu síly (lib/outsideRating); chyba sítě nevadí, zkusí se při denní kontrole
+    void fetchRating(importState).then((r) => r && saveImportState({ rating: r }));
     loading = true;
     error = '';
     games = [];

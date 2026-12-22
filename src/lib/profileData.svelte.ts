@@ -11,6 +11,7 @@ import { readStore } from './repcustom';
 import { estimateRating, weekKey, type LevelInput, type Snapshot } from './level';
 import { skillEstimates, weakestSkill, type SkillEst } from './skills';
 import { rated } from './ratedLog.svelte';
+import { importState } from './importCheck.svelte';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -42,6 +43,7 @@ export function levelInput(now = today()): LevelInput {
     ratedGames: stats.ratedGames ?? 0,
     diagnosisRating: course.diagnosis?.rating,
     diagnosisSe: course.diagnosis?.se,
+    outside: importState.rating ?? null,
     history,
     themeStats,
     guard,

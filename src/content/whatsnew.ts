@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.58',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Úroveň podle tvého ratingu z Lichess',
+        text: 'Když v Rozboru partií odjinud zadáš své jméno na Lichess nebo Chess.com, aplikace si jednou denně načte tvůj rating a použije ho jako hlavní zdroj odhadu síly. Stačí veřejné jméno, žádné heslo.',
+        href: '#/trenink/import',
+      },
+      {
+        title: 'Skutečné partie váží nejvíc',
+        text: 'Rating z partií proti lidem je přesnější kotva než partie proti soupeřům v aplikaci. Rozsah tvé úrovně se s ním zúží a profil ho ukazuje mezi zdroji.',
+      },
+      {
+        title: 'Převod je poctivě hrubý',
+        text: 'Rapid z Lichess se bere přímo. Blesk, klasické tempo a Chess.com se převádějí jen přibližně, proto mají širší rozsah. Je potřeba aspoň 10 partií v daném tempu.',
+      },
+    ],
+  },
+  {
     version: '0.57',
     date: 'prosinec 2026',
     items: [

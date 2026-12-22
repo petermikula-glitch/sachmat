@@ -105,3 +105,21 @@ test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo j
   // doporučení vychází ze slabé dovednosti
   await expect(page.getByTestId('focus')).toContainText('Propočet: o');
 });
+
+test('profil: rating z Lichess je zdroj odhadu síly a vysvětlení ho popisuje', async ({ page }) => {
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.stats': { puzzleRating: 1500, puzzlesSolved: 70, puzzlesFailed: 30, gameRatingBasis: 'naostro' },
+    'sachmat.import': { platform: 'lichess', user: 'nekdo', lastCheck: '2099-01-01', rating: { platform: 'lichess', perf: 'rapid', rating: 1640, rd: 60, games: 120, at: Date.now() } },
+  });
+  await open(page, 'profil');
+  const card = page.locator('.card.level');
+  await expect(card).toContainText('Lichess rapid: 120');
+  // rozsah je užší než jen z úloh (±250) a leží kolem skutečného ratingu
+  const [lo, hi] = (await card.getByTestId('strength-range').innerText()).split('–').map(Number);
+  expect(hi - lo).toBeLessThan(250);
+  expect(lo).toBeLessThan(1640);
+  expect(hi).toBeGreaterThan(1500);
+  await open(page, 'profil/vypocet');
+  await expect(page.getByTestId('how-outside')).toContainText('Lichess rapid: 120 partií');
+});
