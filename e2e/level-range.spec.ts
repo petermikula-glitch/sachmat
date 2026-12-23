@@ -8,8 +8,9 @@ test('profil: rozsah místo jednoho čísla, zdroje a vysvětlení výpočtu', a
   });
   await open(page, 'profil');
   const card = page.locator('.card.level');
-  await expect(card.getByTestId('strength-range')).toHaveText('990–1450');
-  await expect(card).toContainText('nejspíš kolem 1220');
+  // úlohy 1500 → 1277 (změřený rozdíl úlohy − partie), partie 1300; rozptyl převodu ± 210 dává široký rozsah
+  await expect(card.getByTestId('strength-range')).toHaveText('1000–1570');
+  await expect(card).toContainText('nejspíš kolem 1290');
   await expect(card).toContainText('stupnici Lichess (rapid)');
   await expect(card).toContainText('Měřené partie: 12');
   await expect(card).toContainText('Úlohy: 100');
@@ -18,8 +19,8 @@ test('profil: rozsah místo jednoho čísla, zdroje a vysvětlení výpočtu', a
   await card.getByRole('link', { name: /Jak se to počítá/ }).click();
   const main = page.locator('main');
   await expect(main.locator('h1')).toHaveText('Jak se počítá odhad síly');
-  await expect(main).toContainText('990–1450');
-  await expect(main).toContainText('Odečítám proto 300 bodů');
+  await expect(main).toContainText('1000–1570');
+  await expect(main).toContainText('Odečítám proto 223 bodů');
   // úvodní obrazovka říká totéž co profil
   await open(page);
   await expect(page.locator('a.lvl')).toContainText('Hráč pro radost až Pokročilý');
@@ -58,7 +59,7 @@ test('bez dat: žádné číslo ani název úrovně, jen výzva k testu', async 
 });
 
 test('pokročilému hráči se jednou ubere pomoc trenéra, s možností vrátit', async ({ page }) => {
-  // rating úloh 2000 z 300 úloh → odhad síly kolem 1700
+  // rating úloh 2000 z 300 úloh → odhad síly kolem 1710 (rozdíl úlohy − partie je u 2000 asi 290 bodů)
   await seed(page, {
     'sachmat.settings': { onboarded: true, guard: 'blunder', threatPrompt: true, evalBar: false },
     'sachmat.stats': { puzzleRating: 2000, puzzlesSolved: 200, puzzlesFailed: 100, gameRatingBasis: 'naostro' },
@@ -66,7 +67,7 @@ test('pokročilému hráči se jednou ubere pomoc trenéra, s možností vrátit
   await open(page);
   const notice = page.locator('.help-notice');
   await expect(notice).toContainText('Ubral jsem ti pomoc: menší pomoc');
-  await expect(notice).toContainText('Podle odhadu síly (kolem 1700)');
+  await expect(notice).toContainText('Podle odhadu síly (kolem 1710)');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sachmat.settings')!).threatPrompt)).toBe(false);
   // vrácení platí – podruhé už aplikace pomoc podle síly nemění
   await notice.getByRole('button', { name: 'Vrátit zpět' }).click();

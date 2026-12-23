@@ -26,8 +26,8 @@ test('hotový stupeň 1 posune hráče na stupeň 2; cesta řekne, když odhad s
   const passed = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { status: 'passed', practice: 3, tries: 2, passedAt: '2026-12-01' }]));
   await seed(page, {
     'sachmat.settings': { onboarded: true },
-    'sachmat.course': { lessons: passed(['myslenkovy-postup', 'visici-figury', 'mat-jednim-tahem', 'vidlicka']), diagnosis: { date: '2026-11-20', rating: 1000, level: 1, areas: {}, eval: { ok: 0, n: 0 } } },
-    // rating úloh 2000 z 300 úloh (síla kolem 1700) a starší vstupní test 1000 → odhad kolem 1430, tedy stupeň 3
+    'sachmat.course': { lessons: passed(['myslenkovy-postup', 'visici-figury', 'mat-jednim-tahem', 'vidlicka']), diagnosis: { date: '2026-11-20', rating: 1200, level: 1, areas: {}, eval: { ok: 0, n: 0 } } },
+    // rating úloh 2000 z 300 úloh (síla kolem 1710) a starší vstupní test 1200 → odhad mezi nimi, tedy stupeň 3
     'sachmat.stats': { puzzleRating: 2000, puzzlesSolved: 200, puzzlesFailed: 100, chaptersRead: ['pozornost', 'zahajeni'], gameRatingBasis: 'naostro' },
     'sachmat.endgames': { 'mat-damou': { solved: 1, tries: 1 }, 'mat-dvema-vezemi': { solved: 2, tries: 2 } },
   });
