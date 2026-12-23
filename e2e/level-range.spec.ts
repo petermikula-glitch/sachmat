@@ -165,5 +165,7 @@ test('pozornost: se stavem hodin karta rozliší časovou tíseň od spěchu', a
   await expect(line).toContainText('Dostáváš se do tísně');
   await expect(line).toContainText('v 10 z 10 partií');
   await expect(line).toContainText('Hospodař s časem dřív');
+  // k tísni patří obrázek přesýpacích hodin
+  await expect(line.locator('img')).toHaveAttribute('src', /pozornost-tisen/);
 });
 

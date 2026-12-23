@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Illustration from './Illustration.svelte';
   // Pozornost v kostce (0.68): kolik hrubých chyb, jestli jich ubývá, co přesně hráč přehlíží a jak to souvisí
   // s časem na tah. Všechno z partií bez pomoci, přednostně proti lidem. Čísla počítá lib/attention a lib/tempo.
   import { history, mistakes } from '../lib/training.svelte';
@@ -13,6 +14,8 @@
   const haste = $derived(hasteRisk(history.filter((h) => h.source !== 'hra' && typeof h.timedMoves === 'number').slice(-30)));
   /** časová tíseň: partie, kde je znám stav hodin před tahem (z Lichess / Chess.com, rozebrané od verze 0.70) */
   const trouble = $derived(troubleRisk(history.filter((h) => h.source !== 'hra').slice(-40)));
+  /** obrázek k převažujícímu typu přehlédnutí */
+  const TYPE_ART = { figura: 'pozornost-figura', hrozba: 'pozornost-hrozba', sance: 'pozornost-sance', pozice: 'pozornost-plan' } as const;
 </script>
 
 {#if trend}
@@ -23,7 +26,10 @@
     </h2>
     <p data-testid="attention-trend">{trendText(trend)}</p>
     {#if type}
-      <p data-testid="attention-type">{type.text} <a href={type.drill.href}>Trénovat: {type.drill.label} →</a></p>
+      <p class="withicon" data-testid="attention-type">
+        {#if profile.dominant}<Illustration name={TYPE_ART[profile.dominant]} size={52} decorative />{/if}
+        <span>{type.text} <a href={type.drill.href}>Trénovat: {type.drill.label} →</a></span>
+      </p>
     {:else if profile.n > 0}
       <p class="muted small" data-testid="attention-type">
         Žádný typ chyb u tebe prokazatelně nepřevažuje ({profile.groups
@@ -34,9 +40,15 @@
     {/if}
     {#if trouble}
       <!-- se stavem hodin jde rozlišit spěch bez důvodu od časové tísně -->
-      <p class="muted small" data-testid="attention-trouble">{troubleText(trouble)}</p>
+      <p class="muted small withicon" data-testid="attention-trouble">
+        {#if trouble.troubleVerdict}<Illustration name="pozornost-tisen" size={52} decorative />{:else if trouble.hasteVerdict}<Illustration name="pozornost-spech" size={52} decorative />{/if}
+        <span>{troubleText(trouble)}</span>
+      </p>
     {:else if haste}
-      <p class="muted small" data-testid="attention-haste">{hasteRiskText(haste)}</p>
+      <p class="muted small withicon" data-testid="attention-haste">
+        {#if haste.verdict === 1}<Illustration name="pozornost-spech" size={52} decorative />{/if}
+        <span>{hasteRiskText(haste)}</span>
+      </p>
     {:else}
       <p class="muted small">Souvislost s časem na tah ukážu, až budu mít dost partií se změřeným časem (z Lichess, Chess.com nebo online).</p>
     {/if}
@@ -44,6 +56,11 @@
 {/if}
 
 <style>
+  .withicon {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
   h2 {
     margin: 0 0 0.4rem;
     display: flex;

@@ -2,6 +2,8 @@
 //   - ilu-<jméno>.png → velké ilustrace, WebP <jméno>-240/480 (na šířku 320/640),
 //   - kurz-*, kniha-*, prazdne-*.png → velké ilustrace pod celým jménem (obálky úrovní Kurzu, oddílů Knížky, prázdné stavy),
 //   - chyba-*, uroven-*, milnik-*.png → malé ikony (typy chyb, odznaky úrovní, medaile), WebP <celé jméno>-64/128/192,
+//   - pozornost-*.png → malé ikony karty Pozornost; cesta-*, kroky-*.png → velké obrázky stupňů Cesty a Prvních kroků
+//     (docs/zadani-ilustraci-4.md),
 //   - souper-*, avatar-*.png → portréty v kruhu (tváře soupeřů, avatary hráčů; docs/zadani-ilustraci-3.md), stejné šířky,
 // do public/ilustrace/<jméno>-<šířka>.webp + seznam rozměrů src/content/illustrations.ts.
 // Co dělá s každým obrázkem:
@@ -19,7 +21,7 @@ const MANIFEST = 'src/content/illustrations.ts';
 const WIDTHS = { square: [240, 480], wide: [320, 640] };
 /** malé ikony (24–72 px na obrazovce): 1×, 2× a 3× hustota pro velikost kolem 64 px */
 const ICON_WIDTHS = [64, 128, 192];
-const ICON_PREFIXES = ['chyba', 'uroven', 'milnik', 'souper', 'avatar'];
+const ICON_PREFIXES = ['chyba', 'uroven', 'milnik', 'souper', 'avatar', 'pozornost'];
 /** portréty v kruhu (tváře soupeřů, avatary): kruh sahá až k okraji, žádné volné místo kolem */
 const ROUND_PREFIXES = ['souper', 'avatar'];
 const PAD = 0.06;
@@ -29,7 +31,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 const files = readdirSync(SRC)
-  .filter((f) => /^(ilu|kurz|kniha|prazdne|chyba|uroven|milnik|souper|avatar)-[a-z0-9-]+\.png$/.test(f))
+  .filter((f) => /^(ilu|kurz|kniha|prazdne|chyba|uroven|milnik|souper|avatar|pozornost|cesta|kroky)-[a-z0-9-]+\.png$/.test(f))
   .sort();
 const manifest = {};
 let total = 0;

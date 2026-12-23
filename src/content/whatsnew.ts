@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.73',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Cesta má krajinu',
+        text: 'Každý stupeň Cesty má svůj obrázek: od branky na louce přes strážní věž, můstek a les až na vrchol nad mraky. Zlatý jezdec s lampou jde s tebou.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Obrázky u Pozornosti a Prvních kroků',
+        text: 'Karta Pozornost ukáže obrázek k tvému nejčastějšímu typu přehlédnutí a ke spěchu nebo časové tísni. První kroky mají obrázek u každého okruhu a diplom za splněnou zkoušku.',
+      },
+      {
+        title: 'Nový náhled odkazu a start na iPhonu',
+        text: 'Když někomu pošleš odkaz na aplikaci, ukáže se nový obrázek. Aplikace přidaná na plochu iPhonu se spouští s jezdcem a lampou místo bílé obrazovky.',
+      },
+    ],
+  },
+  {
     version: '0.72',
     date: 'prosinec 2026',
     items: [
