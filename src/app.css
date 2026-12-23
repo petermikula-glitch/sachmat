@@ -532,3 +532,17 @@ button.sq {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
+
+/* Formulářové prvky nesmí roztáhnout stránku do strany: výběr s dlouhou položkou (tematická pozice v online hře)
+   byl na telefonu širší než displej. Platí i uvnitř rámečku <fieldset>, který má jinak šířku podle obsahu. */
+select,
+input,
+textarea {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+}
+fieldset {
+  min-inline-size: 0;
+}
+

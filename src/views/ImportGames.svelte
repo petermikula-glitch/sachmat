@@ -347,10 +347,13 @@
   }
   form {
     display: grid;
+    /* sloupec se smí zúžit pod šířku obsahu – jinak dlouhý výběr nebo pole roztáhne stránku do strany */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .seg {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
   }
   .seg label {

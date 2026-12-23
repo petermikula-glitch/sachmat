@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.75** (oprava přetékání na telefonu):
+  - `app.css`: `select, input, textarea { max-inline-size: 100%; min-inline-size: 0 }`, `fieldset { min-inline-size: 0 }` (výběr tematické pozice roztahoval `Online` do strany). Jednosloupcové mřížky s `minmax(0, 1fr)`: `MasterPlans` (`.mplans`, `.side`), `ImportGames` (`form`), `Settings` (`.field`, `.aicode`); `Path` – popisek položky se smí zalomit. Test `tabs.spec.ts` hlídá 12 obrazovek na 402 × 874 při písmu 100 % a 135 %.
 - **Novinky ve verzi 0.74** (karta dovedností na telefonu):
   - `SkillRows.svelte`: štítek slabšího / silnějšího místa je u názvu (ne u hodnoty), nezalamuje se; hodnota se na úzkém displeji zalomí místo překrytí názvu; řádek má nejmíň 44 bodů.
 - **Novinky ve verzi 0.73** (obrázky Cesty, Pozornosti, Prvních kroků, sdílení a start):

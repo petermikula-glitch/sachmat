@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.75',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Online hra už neujíždí do strany',
+        text: 'Výběr „Začít z pozice“ byl na telefonu širší než displej a celá obrazovka se dala posouvat do strany. Teď se vejde.',
+        href: '#/online',
+      },
+      {
+        title: 'Oprava čtyř obrazovek při větším písmu',
+        text: 'Rozbor partií odjinud, Plány mistrů, Cesta a Nastavení při zvětšeném písmu v telefonu přetékaly přes pravý okraj. Opraveno.',
+      },
+      {
+        title: 'Kontrola všech obrazovek',
+        text: 'Všech 40 obrazovek jsem strojově prošel na rozměru iPhonu 17 při běžném i zvětšeném písmu. Hlídá se přetékání, zalomené štítky, oříznutý text a překryvy.',
+      },
+    ],
+  },
+  {
     version: '0.74',
     date: 'prosinec 2026',
     items: [

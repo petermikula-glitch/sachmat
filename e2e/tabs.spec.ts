@@ -87,3 +87,29 @@ test('dovednosti v Tréninku: štítek „slabší místo“ se nezalomí a nic 
   }
 });
 
+test('telefon (402 × 874): žádná obrazovka se neroztáhne do strany, ani se zvětšeným písmem', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 402, height: 874 });
+  await seed(page, { 'sachmat.settings': { onboarded: true } });
+  // obrazovky, které dřív přetékaly (dlouhý výběr, pole v mřížce), a hlavní záložky
+  const routes = ['', 'hra', 'trenink', 'trenink/import', 'trenink/najdi-plan', 'cesta', 'online', 'nastaveni', 'profil', 'pokrok', 'knizka', 'prvni-kroky'];
+  for (const scale of [100, 135]) {
+    for (const route of routes) {
+      await open(page, route);
+      await page.keyboard.press('Escape');
+      const zoom = await page.addStyleTag({ content: `html{font-size:${scale}% !important}` });
+      const wide = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const off = [...document.querySelectorAll('main select, main input, main button, main fieldset, nav.bottom a')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.right > vw + 1;
+        });
+        return { page: document.documentElement.scrollWidth - vw, off: off.map((el) => (el.textContent ?? '').trim().slice(0, 30)) };
+      });
+      expect(wide.page, `/${route} při ${scale} %`).toBeLessThanOrEqual(1);
+      expect(wide.off, `/${route} při ${scale} %`).toEqual([]);
+      await zoom.evaluate((el) => el.remove());
+    }
+  }
+});
+
