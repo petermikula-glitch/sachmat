@@ -16,8 +16,8 @@ describe('šachový motor v mezipaměti', () => {
     expect(engineWasmUrl()).toBe('/engine/stockfish-19-lite-single.wasm');
   });
 
-  it('soubory existují, service worker je neukládá předem a čte je ze stejné mezipaměti', () => {
-    for (const f of ['stockfish-19-lite.wasm', 'stockfish-19-lite-single.wasm']) expect(readFileSync(`public/engine/${f}`).length).toBeGreaterThan(1_000_000);
+  // (samotné soubory motoru vznikají až při sestavení – jejich přítomnost hlídá e2e/offline.spec.ts)
+  it('service worker motor neukládá předem a čte ho ze stejné mezipaměti', () => {
     const cfg = readFileSync('vite.config.ts', 'utf8');
     expect(cfg).toContain("'engine/*.wasm'");
     expect(cfg).toContain(`cacheName: '${ENGINE_CACHE}'`);
