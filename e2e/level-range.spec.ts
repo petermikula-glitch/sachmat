@@ -155,3 +155,15 @@ test('pozornost: trend hrubých chyb, převažující typ přehlédnutí a cvič
   await expect(page.getByTestId('week-attention')).toContainText('prokazatelně méně');
 });
 
+test('pozornost: se stavem hodin karta rozliší časovou tíseň od spěchu', async ({ page }) => {
+  const iso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  // deset partií z Lichess: v každé šest tahů v tísni a dvě chyby v nich, mimo tíseň skoro bez chyb
+  const history = Array.from({ length: 10 }, (_, i) => ({ date: iso(12 - i), accuracy: 70, blunders: 1, mistakes: 1, inaccuracies: 1, moves: 30, source: 'import', dated: true, key: `import-lichess-t${i}`, outcome: 'loss', timedMoves: 30, fastMoves: 4, timedErr: 3, fastErr: 1, tKnown: 30, tLow: 6, tLowErr: 2, tCalmFast: 4, tCalmFastErr: 0, tErr: 3 }));
+  await seed(page, { 'sachmat.settings': { onboarded: true }, 'sachmat.history': history });
+  await open(page, 'profil');
+  const line = page.getByTestId('attention-trouble');
+  await expect(line).toContainText('Dostáváš se do tísně');
+  await expect(line).toContainText('v 10 z 10 partií');
+  await expect(line).toContainText('Hospodař s časem dřív');
+});
+

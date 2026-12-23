@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.70',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Spěch, nebo časová tíseň?',
+        text: 'Karta Pozornost teď rozliší dvě různé věci: jestli chybuješ v rychlých tazích, i když máš na hodinách času dost, nebo jestli se dostáváš do tísně a chybuješ až v ní. Na každé je jiný lék.',
+        href: '#/profil',
+      },
+      {
+        title: 'Z hodin tvých partií',
+        text: 'U partií z Lichess a Chess.com se ukládá, kolik času jsi měl na hodinách před každým tahem. Za tíseň se počítá méně než desetina základního času, nejmíň 20 vteřin.',
+      },
+      {
+        title: 'Platí pro nově rozebrané partie',
+        text: 'Stav hodin se ukládá od této verze. Partie rozebrané dřív ho nemají, takže se věta objeví, až se rozebere aspoň pět nových.',
+      },
+    ],
+  },
+  {
     version: '0.69',
     date: 'prosinec 2026',
     items: [

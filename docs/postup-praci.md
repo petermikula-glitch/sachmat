@@ -3,7 +3,7 @@
 Předávka mezi rozhovory: co je hotové, kde to v kódu je, co zbývá a jak se tu pracuje.
 Po každé sloučené verzi uprav jen dotčené řádky – nepřipisuj dodatky na konec.
 
-Stav: **verze 0.69**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
+Stav: **verze 0.70**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
 
 ## Podklady
 
@@ -32,7 +32,7 @@ Stav: **verze 0.69**, 23. 12. 2026. Schválený plán šesti etap z prosincové 
 | 5 | Online hra: hodinová kontrola na serveru, přátelská a tematická partie, blokování, společné shrnutí, oddělený rating na hodiny | 0.51, 0.53–0.57, 0.62, 0.64 |
 | 6 | Rating z Lichess / Chess.com jako zdroj úrovně, stupeň 5 Cesty | 0.58, 0.61 |
 | – | Po plánu: automatický rozbor partií z Lichess, změřený převod ratingů, test lekce Obrana, měření obtížnosti strategických úloh | 0.65–0.66 |
-| – | Úpravy rozhraní po průchodu se snímky, karta Pozornost, stupnice písma | 0.67–0.69 |
+| – | Úpravy rozhraní po průchodu se snímky, karta Pozornost (typ přehlédnutí, trend, spěch × časová tíseň), stupnice písma | 0.67–0.70 |
 
 ## Kde co je
 
@@ -82,7 +82,7 @@ Jen věci, které opravdu hotové nejsou. Seřazeno zhruba podle přínosu.
 - Síly soupeřů jsou změřené mezi sebou, ne proti lidem (`BOT_SCALE_SD = 250`).
 - Obtížnost strategických úloh je odhad podle úrovně úlohy; změřená data se teprve sbírají (`plan_stats`, jen od hráčů s online účtem).
 - Zahájení jako dovednost měří jen taktiku v prvních tazích a potřebuje asi 300 hodnocených úloh. Trenažér koncovek a repertoár se do dovedností nepočítají.
-- Časová tíseň (zbývající čas na hodinách) se u chyb nesleduje, jen rychlost tahu. Práh rychlého tahu 5 s je stejný pro všechna tempa.
+- Časová tíseň se od 0.70 pozná jen u partií z Lichess a Chess.com rozebraných od té verze (starší záznamy stav hodin nemají; partie hrané v aplikaci ho neukládají). Práh rychlého tahu 5 s je stejný pro všechna tempa.
 - Vstupní test: nemá blok pro úplné nováčky ani znalostní otázky, neměří čas na úlohu; na oblast připadají 2–3 úlohy, takže „nejvíc ti chybí“ je hrubé.
 - Úloha viděná jinde (Bouřka, Datel, kurz, test) se v Úlohách bere jako nová (`algorithms.md` F6.1).
 - Medaile „100 úloh napoprvé“ počítá i opakované úlohy.

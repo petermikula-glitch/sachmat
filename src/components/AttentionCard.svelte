@@ -4,13 +4,15 @@
   import { history, mistakes } from '../lib/training.svelte';
   import { today } from '../lib/store.svelte';
   import { attentionTrend, oversightProfile, oversightText, trendText, OVERSIGHT } from '../lib/attention';
-  import { hasteRisk, hasteRiskText } from '../lib/tempo';
+  import { hasteRisk, hasteRiskText, troubleRisk, troubleText } from '../lib/tempo';
 
   const trend = $derived(attentionTrend(history));
   const profile = $derived(oversightProfile(mistakes, today()));
   const type = $derived(oversightText(profile));
   /** spěch: jen partie proti lidem se změřeným časem (hodiny z Lichess / Chess.com, online v aplikaci) */
   const haste = $derived(hasteRisk(history.filter((h) => h.source !== 'hra' && typeof h.timedMoves === 'number').slice(-30)));
+  /** časová tíseň: partie, kde je znám stav hodin před tahem (z Lichess / Chess.com, rozebrané od verze 0.70) */
+  const trouble = $derived(troubleRisk(history.filter((h) => h.source !== 'hra').slice(-40)));
 </script>
 
 {#if trend}
@@ -30,7 +32,10 @@
           .join(', ')}).
       </p>
     {/if}
-    {#if haste}
+    {#if trouble}
+      <!-- se stavem hodin jde rozlišit spěch bez důvodu od časové tísně -->
+      <p class="muted small" data-testid="attention-trouble">{troubleText(trouble)}</p>
+    {:else if haste}
       <p class="muted small" data-testid="attention-haste">{hasteRiskText(haste)}</p>
     {:else}
       <p class="muted small">Souvislost s časem na tah ukážu, až budu mít dost partií se změřeným časem (z Lichess, Chess.com nebo online).</p>

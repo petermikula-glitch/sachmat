@@ -2,7 +2,7 @@
 // Dřív to bylo uvnitř obrazovky Rozbor partií odjinud; od 0.65 to sdílí i automatický rozbor nových partií
 // (lib/autoImport.svelte.ts).
 import { Chess } from 'chess.js';
-import { lichessTimes, chesscomTimes } from './clocktimes';
+import { lichessTimes, chesscomTimes, lichessClockBefore, chesscomClockBefore } from './clocktimes';
 import { localDay } from './played';
 import { openingOf } from './openings';
 import { replay, START_FEN } from './owngame';
@@ -29,6 +29,8 @@ export interface Imported {
   /** čas nad vlastními tahy (ms podle půltahu) z hodin partie; korespondenční partie a partie bez hodin ho nemají */
   times?: (number | null)[];
   oppRating?: number;
+  /** stav hodin před vlastními tahy a základní čas – pro rozpoznání časové tísně */
+  clock?: { before: (number | null)[]; initialMs: number };
 }
 
 function toMoves(c: Chess): string[] {
@@ -84,6 +86,7 @@ export async function loadLichess(name: string): Promise<Imported[]> {
       speed: g.speed ?? '',
       end: g.lastMoveAt ?? g.createdAt ?? undefined,
       times: lichessTimes(g, p.moves.length, myColor, turnOf(p.startFen)),
+      clock: lichessClockBefore(g, p.moves.length, myColor, turnOf(p.startFen)),
       oppRating: typeof oppRating === 'number' ? oppRating : undefined,
       ...p,
     });
@@ -123,6 +126,7 @@ export async function loadChessCom(name: string): Promise<Imported[]> {
         speed: g.time_class ?? '',
         end: g.end_time ? g.end_time * 1000 : undefined,
         times: chesscomTimes(g, p.moves.length, me, turnOf(p.startFen)),
+        clock: chesscomClockBefore(g, p.moves.length, me, turnOf(p.startFen)),
         oppRating: typeof oppRating === 'number' ? oppRating : undefined,
         ...p,
       });
@@ -151,6 +155,7 @@ export async function reviewImported(g: Imported, onProgress: (done: number, tot
       date: localDay(g.ts || Date.now()),
       playedAt: g.end ?? (g.ts || undefined),
       times: g.times,
+      clock: g.clock,
       archive: { id: archiveId(g), source: 'import', site, url: g.url, opponent: opp, oppRating: g.oppRating, opening: op?.name },
     },
     onProgress,
