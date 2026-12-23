@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.71',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Přepínač nahoře už se neláme',
+        text: 'Popisky „S počítačem“, „S kamarádem“ a „Moje partie“ se na iPhonu se zvětšeným písmem lámaly na dva řádky. Teď se vždy vejdou na jeden.',
+        href: '#/online',
+      },
+      {
+        title: 'Písmo se přizpůsobí šířce',
+        text: 'Když je v telefonu nastavené větší písmo, popisky v přepínači se zmenší jen o tolik, aby se vešly. Při běžné velikosti se nic nemění.',
+      },
+      {
+        title: 'Platí i v záložce Já',
+        text: 'Stejně se chová přepínač Přehled / Podrobnosti / Nastavení.',
+      },
+    ],
+  },
+  {
     version: '0.70',
     date: 'prosinec 2026',
     items: [
