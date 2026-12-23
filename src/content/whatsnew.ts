@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.67',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Kratší profil',
+        text: 'Přehled má teď jen to hlavní: úroveň, dovednosti, zprávu trenéra a milníky. Vývoj v čase, srovnání a čísla jsou v Podrobnostech. Na telefonu je profil zhruba poloviční a název úrovně se už neláme uprostřed slova.',
+        href: '#/profil',
+      },
+      {
+        title: 'Srozumitelnější názvy a méně vyskakování',
+        text: 'Cvičení se jmenují podle toho, co trénují: „Celá varianta zpaměti“, „Taktika, nebo klid?“, „Vyber plán“, „Plány mistrů“. Na konci partie vyskočí jedno okno místo dvou a na menší pomoci už trenér nevyskakuje s pochvalami ani se zásadami zahájení.',
+      },
+      {
+        title: 'Graf času na tah a další drobnosti',
+        text: 'Společné shrnutí online partie má graf, kde kdo přemýšlel a kde spěchal. Dovednosti místo „málo dat“ říkají, kolik ještě chybí. Návod k instalaci je sbalený, aby byl dnešní plán hned nahoře, a rozbor nových partií běží dál i po odchodu z úvodní obrazovky.',
+      },
+    ],
+  },
+  {
     version: '0.66',
     date: 'prosinec 2026',
     items: [

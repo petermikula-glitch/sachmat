@@ -12,8 +12,9 @@
 </script>
 
 {#if !hidden}
-  <aside class="card install" aria-labelledby="install-title">
-    <h2 id="install-title">📲 Nainstaluj si Šachmat na plochu</h2>
+  <!-- sbalené do jednoho řádku: celý návod dřív odsunul dnešní plán pod okraj obrazovky -->
+  <details class="card install" data-testid="install-card">
+    <summary><strong id="install-title">📲 Nainstaluj si Šachmat na plochu</strong> <span class="muted small">– jak na to</span></summary>
     <p class="muted small">
       Z plochy se aplikace otevře přes celou obrazovku, funguje offline, umí upozornění na tah a Safari její data nemaže.
     </p>
@@ -33,16 +34,18 @@
       <a href="#/nastaveni">propojení zařízení</a>.
     </p>
     <button class="link" onclick={later}>Teď ne</button>
-  </aside>
+  </details>
 {/if}
 
 <style>
   .install {
     border: 1px solid var(--accent);
   }
-  h2 {
-    margin: 0 0 0.4rem;
-    font-size: 1.1rem;
+  summary {
+    cursor: pointer;
+  }
+  .install[open] summary {
+    margin-bottom: 0.5rem;
   }
   ol {
     margin: 0.4rem 0;

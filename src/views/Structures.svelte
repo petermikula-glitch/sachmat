@@ -50,7 +50,7 @@
         <li><a href="#/trenink/import/vlastni">Vlastní partie</a> – zápis partie z turnaje nebo klubu.</li>
         <li><a href="#/hra">Zahrát partii</a> s trenérem nebo naostro.</li>
       </ul>
-      <p class="muted small">Mezitím si plány v typických strukturách můžeš procvičit v úlohách <a href="#/trenink/najdi-plan">Najdi plán</a>.</p>
+      <p class="muted small">Mezitím si plány v typických strukturách můžeš procvičit v úlohách <a href="#/trenink/najdi-plan">Plány mistrů</a>.</p>
     </div>
   {:else}
     <p class="lead">

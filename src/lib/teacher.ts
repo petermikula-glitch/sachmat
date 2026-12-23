@@ -156,7 +156,7 @@ export interface HelpLevel {
 export const HELP_LEVELS: HelpLevel[] = [
   { level: 0, name: 'Plná pomoc', text: 'Strážce zastaví i obyčejnou chybu, ukazatel hodnocení je vidět a trenér se ptá „Co hrozí?“.', settings: { guard: 'mistake', evalBar: true, threatPrompt: true } },
   { level: 1, name: 'Běžná pomoc', text: 'Strážce zastaví hrubou chybu a trenér se ptá „Co hrozí?“.', settings: { guard: 'blunder', evalBar: false, threatPrompt: true } },
-  { level: 2, name: 'Menší pomoc', text: 'Strážce hlídá jen hrubé chyby; na hrozby se díváš sám.', settings: { guard: 'blunder', evalBar: false, threatPrompt: false } },
+  { level: 2, name: 'Menší pomoc', text: 'Strážce hlídá jen hrubé chyby; na hrozby se díváš sám. Trenér nevyskakuje s pochvalami ani se zásadami zahájení.', settings: { guard: 'blunder', evalBar: false, threatPrompt: false } },
   { level: 3, name: 'Bez Strážce', text: 'Trenér komentuje až zahrané tahy – nic tě nezastaví. Další krok jsou partie naostro.', settings: { guard: 'off', evalBar: false, threatPrompt: false } },
 ];
 export const MAX_HELP = HELP_LEVELS.length - 1;

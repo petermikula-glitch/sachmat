@@ -76,7 +76,7 @@
     {#if stuck}
       <p class="small">
         <strong>{KIND_INFO[stuck.kind].label}:</strong> úloh na tohle máš dost, v partiích se to ale nemění. Úlohy to samy nevyřeší – zkus
-        v partiích s trenérem vědomě hlídat právě tohle a cvičení <a href="#/trenink/jetu">Je tu vůbec něco?</a>
+        v partiích s trenérem vědomě hlídat právě tohle a cvičení <a href="#/trenink/jetu">Taktika, nebo klid?</a>
       </p>
     {:else if win}
       <p class="small"><strong>{KIND_INFO[win.kind].label}:</strong> v partiích ubývá{win.trained ? ' – trénink se přenáší' : ''}.</p>

@@ -164,7 +164,7 @@
   }
 
   /**
-   * Strategické úlohy na témata lekce: nejdřív ty, které hráč ještě neřešil (cvičení „Nejlepší plán“ si výsledky
+   * Strategické úlohy na témata lekce: nejdřív ty, které hráč ještě neřešil (cvičení „Vyber plán“ si výsledky
    * pamatuje), pak ostatní; pořadí podle semínka – další pokus dostane jiné.
    */
   function pickPlans(themes: string[], count: number, seed: number): PlanPuzzle[] {

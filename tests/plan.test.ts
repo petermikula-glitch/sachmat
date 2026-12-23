@@ -594,7 +594,7 @@ describe("dosavadní chování", () => {
     // rozcvička pak není stejné cvičení
     expect(steps.filter((x) => x.href === "#/trenink/sken")).toHaveLength(1);
   });
-  it("většina chyb ze spěchu → „Je tu vůbec něco?“, typ přehlédnutí má přednost", () => {
+  it("většina chyb ze spěchu → „Taktika, nebo klid?“, typ přehlédnutí má přednost", () => {
     const big = {
       ...HASTY,
       kinds: [{ kind: "visici" as const, n: 6 }],

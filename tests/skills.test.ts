@@ -28,7 +28,11 @@ describe('dovednosti na společné stupnici', () => {
     const s = skillEstimates(input());
     expect(s.map((x) => x.id)).toEqual(['pozornost', 'taktika', 'propocet', 'strategie', 'zahajeni', 'koncovky']);
     expect(s.every((x) => x.kind === 'none' && x.verdict === null)).toBe(true);
-    expect(by(s, 'strategie').value).toBe('zatím málo dat');
+    // místo „málo dat“ říká, kolik výkonů ještě chybí
+    expect(by(s, 'strategie').value).toBe('ještě 12 úloh');
+    expect(by(s, 'pozornost').value).toBe('ještě 8 partií');
+    expect(by(s, 'taktika').value).toBe('ještě 10 úloh');
+    expect(by(skillEstimates(input({ puzzlesDone: 9 })), 'taktika').value).toBe('ještě 1 úloha');
     expect(weakestSkill(s)).toBeUndefined();
   });
 

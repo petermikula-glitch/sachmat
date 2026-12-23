@@ -62,7 +62,7 @@ test('zapsaná varianta: celé správně, přeneseno do statistiky a profilu', a
   // úloha sama se počítá jako obvykle
   expect((await ls(page, 'sachmat.stats'))?.puzzlesSolved).toBe(1);
 
-  await open(page, 'profil');
+  await open(page, 'pokrok');
   await expect(page.locator('main')).toContainText('Propočet celé varianty. Celá varianta správně: 1 z 1 (100 %)');
 });
 

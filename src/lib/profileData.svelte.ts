@@ -81,6 +81,7 @@ export function skillsNow(input: LevelInput = levelInput()): SkillEst[] {
     endgames: input.endgames,
     repertoire: input.repertoire,
     planFirst: planFirstItems(),
+    puzzlesDone: input.puzzlesDone,
   });
 }
 /** dovednost s největším prokazatelným propadem – pro „Na čem teď pracovat“ */

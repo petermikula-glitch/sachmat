@@ -24,7 +24,7 @@ const BOOK_PLANS = { href: '#/knizka/plany-stredni-hry', label: 'Knížka: Plán
 const BOOK_PAWNS = { href: '#/knizka/struktura', label: 'Knížka: Pěšci a slabá pole' };
 const BOOK_STRATEGY = { href: '#/knizka/strategie', label: 'Knížka: Strategie' };
 const TYPICAL = { href: '#/trenink/typicke', label: 'Typické pozice k dohrání' };
-const plan = (id: StructureId) => ({ href: `#/trenink/najdi-plan/${id}`, label: 'Najdi plán – úlohy z mistrovských partií' });
+const plan = (id: StructureId) => ({ href: `#/trenink/najdi-plan/${id}`, label: 'Plány mistrů – úlohy z mistrovských partií' });
 const game = (id: string, label: string) => ({ href: `#/knizka/partie/${id}`, label: `Vzorová partie: ${label}` });
 
 export const STRUCTURES: Record<StructureId, StructureInfo> = {
@@ -98,7 +98,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Později …f6 proti hlavě řetězu (pěšci e5).',
       'Najdi práci pro střelce c8 – vyměň ho, nebo ho dostaň před pěšce.',
     ],
-    links: [plan('french'), { href: '#/trenink/plany/prulomy', label: 'Nejlepší plán: pěšcové údery a průlomy' }, TYPICAL, BOOK_PLANS],
+    links: [plan('french'), { href: '#/trenink/plany/prulomy', label: 'Vyber plán: pěšcové údery a průlomy' }, TYPICAL, BOOK_PLANS],
   },
   kid: {
     id: 'kid',
@@ -134,7 +134,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Opěrné body d4 a c5 jsou dobrá pole pro jezdce.',
       'Úder …b5, …d5 nebo …f5 hraj až po přípravě.',
     ],
-    links: [plan('maroczy'), { href: '#/trenink/plany/sloupce', label: 'Nejlepší plán: otevřené sloupce a opěrné body' }, BOOK_PAWNS],
+    links: [plan('maroczy'), { href: '#/trenink/plany/sloupce', label: 'Vyber plán: otevřené sloupce a opěrné body' }, BOOK_PAWNS],
   },
   'sicilian-e5': {
     id: 'sicilian-e5',
@@ -172,7 +172,7 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
     ],
     links: [
       plan('small-center'),
-      { href: '#/trenink/plany/profylaxe', label: 'Nejlepší plán: profylaxe' },
+      { href: '#/trenink/plany/profylaxe', label: 'Vyber plán: profylaxe' },
       { href: '#/knizka/utok-na-krale', label: 'Knížka: Útok na krále' },
     ],
   },
@@ -225,6 +225,6 @@ export const STRUCTURES: Record<StructureId, StructureInfo> = {
       'Obsaď otevřený sloupec dřív než soupeř a hledej slabé pole pro jezdce.',
       'Když chceš hrát na výhru, nevyměňuj zbytečně – symetrie po výměnách vede k remíze.',
     ],
-    links: [plan('symmetric'), { href: '#/trenink/plany/sloupce', label: 'Nejlepší plán: otevřené sloupce a opěrné body' }, BOOK_STRATEGY],
+    links: [plan('symmetric'), { href: '#/trenink/plany/sloupce', label: 'Vyber plán: otevřené sloupce a opěrné body' }, BOOK_STRATEGY],
   },
 };

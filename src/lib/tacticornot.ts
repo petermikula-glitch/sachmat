@@ -1,4 +1,4 @@
-// Cvičení „Je tu vůbec něco?“ (pozornost): čistá logika bez stavu – testovatelná bez prohlížeče.
+// Cvičení „Taktika, nebo klid?“ (pozornost): čistá logika bez stavu – testovatelná bez prohlížeče.
 // Úloha vždycky prozradí, že kombinace existuje. V partii to nevíš: hráč proto dostane pozici
 // a nejdřív rozhodne, jestli v ní kombinace je, nebo je klidná. Teprve pak hraje tah.
 import { Chess } from 'chess.js';

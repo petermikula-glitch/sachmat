@@ -1,4 +1,4 @@
-// Výsledky úloh „Najdi plán“ (`sachmat.masterPlans`): čištění, zápis pokusu a sloučení mezi zařízeními.
+// Výsledky úloh „Plány mistrů“ (`sachmat.masterPlans`): čištění, zápis pokusu a sloučení mezi zařízeními.
 // Samostatně bez dalších importů, aby je synchronizace mohla použít bez načtení obsahu úloh.
 
 export interface PlanResult {

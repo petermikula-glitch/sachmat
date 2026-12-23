@@ -100,7 +100,8 @@ test('partie z Lichess s hodinami: čas na tah, Moje partie, týden podle dne pa
   await expect(page.locator('.list .item').nth(1)).toContainText('Davny (1490)');
 
   // týdenní čísla: počítá se jen partie hraná tento týden (jako partie bez pomoci), stará ne
-  await open(page, 'profil');
+  // týdenní čísla jsou na úvodní obrazovce (na profilu už ne – duplikovala se)
+  await open(page);
   const week = page.locator('section[aria-label="Tento týden"]');
   await expect(week.locator('.nums')).toContainText('1 partie');
   await expect(week.locator('.goals li').nth(1)).toContainText('1 z 1');

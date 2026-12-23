@@ -196,7 +196,7 @@ export const BASE_WEIGHTS: Record<TrainPillar, number> = { pozornost: 0.34, takt
 
 /**
  * Tři šablony plánu podle síly hráče (odhad na stupnici Lichess rapid). Dřív měl plán jedny váhy pro všechny
- * a začátečník dostával „Variantu naráz“ nebo „Najdi plán“ stejně jako hráč s 1800 (algorithms.md F7.2).
+ * a začátečník dostával „Variantu naráz“ nebo „Plány mistrů“ stejně jako hráč s 1800 (algorithms.md F7.2).
  *  - základ (pod 1000): hlavně pozornost a jednoduchá taktika; bez cvičení na dlouhý propočet a strategii,
  *  - střed (1000–1500, i když síla není známá): dosavadní váhy,
  *  - pokročilý (od 1500): víc propočtu a strategie.
@@ -239,7 +239,7 @@ export interface NeedsInput {
   /** nejslabší téma úloh */
   /** `note` = slabina změřená na hodnocených úlohách proti průměru (lib/themePerf): „o 110 ± 70 bodů pod tvým průměrem“ */
   weak?: { id: string; label: string; rate: number; note?: string } | null;
-  /** propočet ve cvičeních: celá varianta správně (Zapiš variantu, Varianta naráz) */
+  /** propočet ve cvičeních: celá varianta správně (Zapiš variantu, Celá varianta zpaměti) */
   calc?: { rate: number; n: number };
   /** šablona plánu podle síly hráče (výchozí střední) */
   template?: PlanTemplate;
@@ -397,7 +397,7 @@ export interface PlanInput {
   recent?: RecentLog;
   /** dnešní datum YYYY-MM-DD (k `recent`) */
   date?: string;
-  /** propočet ve cvičeních (Zapiš variantu, Varianta naráz) */
+  /** propočet ve cvičeních (Zapiš variantu, Celá varianta zpaměti) */
   calc?: { rate: number; n: number };
   /** téma úloh prokazatelně pod průměrem hráče (lib/themePerf) a věta k němu */
   provenWeak?: { id: string; label: string; note: string };
@@ -536,7 +536,7 @@ const DRILLS: Record<string, Drill> = {
   strazce: { ex: 'strazce', label: `Strážce: ${GUARD_GOAL} rozhodnutí`, href: '#/trenink/strazce', minutes: 3, goal: GUARD_GOAL, why: 'Je tah bezpečný? Co hrozí? Krátký dril proti nepozornosti.' },
   jetu: {
     ex: 'jetu',
-    label: 'Je tu vůbec něco? – jedno kolo',
+    label: 'Taktika, nebo klid? – jedno kolo',
     href: '#/trenink/jetu',
     minutes: 4,
     goal: 1,
@@ -554,7 +554,7 @@ const DRILLS: Record<string, Drill> = {
   bilance: { ex: 'propocet', label: 'Spočítej a ohodnoť', href: '#/trenink/propocet/bilance', minutes: 4, goal: 1, why: 'Dopočítej výměny až do konce a řekni, kdo je na tom lépe.' },
   varianta: {
     ex: 'varianta',
-    label: 'Varianta naráz – jedno kolo',
+    label: 'Celá varianta zpaměti – jedno kolo',
     href: '#/trenink/propocet/varianta',
     minutes: 5,
     goal: 1,
@@ -572,13 +572,13 @@ const DRILLS: Record<string, Drill> = {
   obrana: { ex: 'obrana', label: 'Ubraň horší pozici', href: '#/trenink/obrana', minutes: 4, goal: 1, why: 'Bránit se je hlavně počítat: najdi soupeřovy hrozby a nejhouževnatější obranu.' },
   'najdi-plan': {
     ex: 'najdi-plan',
-    label: 'Najdi plán: 3 pozice',
+    label: 'Plány mistrů: 3 pozice',
     href: '#/trenink/najdi-plan',
     minutes: 6,
     goal: 3,
     why: 'Z pěšcové struktury odvoď plán – jak hrají mistři.',
   },
-  plany: { ex: 'plany', label: 'Nejlepší plán: 3 úlohy', href: '#/trenink/plany', minutes: 5, goal: 3, why: 'Vyber ze tří plánů ten nejlepší a zjisti proč.' },
+  plany: { ex: 'plany', label: 'Vyber plán: 3 úlohy', href: '#/trenink/plany', minutes: 5, goal: 3, why: 'Vyber ze tří plánů ten nejlepší a zjisti proč.' },
   hodnoceni: {
     ex: 'hodnoceni',
     label: 'Hodnocení pozice: 5 pozic',

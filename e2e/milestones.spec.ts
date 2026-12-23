@@ -98,7 +98,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(card.locator('.medal', { hasText: '7 dní v řadě' })).toContainText('24. 11. 2026');
     await card.locator('.medal', { hasText: 'Splněný měsíční plán' }).click();
     await expect(card.locator('.detail')).toContainText('kontrolním testem');
-    // typy chyb s obrázky: „Projevuje se trénink v partiích?“ a uspěchané chyby
+    // typy chyb s obrázky: „Projevuje se trénink v partiích?“ a uspěchané chyby – v Podrobnostech
+    await open(page, 'pokrok');
     await expect(page.locator('table img[src*="chyba-visici"]')).toHaveCount(1);
     await expect(page.locator('.haste img[src*="chyba-spech"]')).toHaveCount(1);
     await shot(page, `milestones-profile-${theme}`);

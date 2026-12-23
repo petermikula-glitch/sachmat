@@ -1,4 +1,4 @@
-// Cvičení „Varianta naráz“ – výběr úloh, zadávání varianty, porovnání s řešením a součty.
+// Cvičení „Celá varianta zpaměti“ – výběr úloh, zadávání varianty, porovnání s řešením a součty.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';

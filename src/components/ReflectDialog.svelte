@@ -39,6 +39,21 @@
     /** ukázat na šachovnici pozici po daném půltahu */
     onshow: (ply: number) => void;
   } = $props();
+
+  /** od kolika vlastních tahů se nabídka dělí na části partie */
+  const PHASE_FROM = 13;
+  const PHASES = [
+    { id: 'z', label: 'Zahájení' },
+    { id: 's', label: 'Střední hra' },
+    { id: 'k', label: 'Koncovka' },
+  ] as const;
+  type Phase = (typeof PHASES)[number]['id'];
+  /** část partie podle pořadí půltahu: do 10. tahu zahájení, do 30. střední hra, pak koncovka */
+  const phaseOf = (i: number): Phase => (i < 20 ? 'z' : i < 60 ? 's' : 'k');
+  const phased = $derived(moves.length >= PHASE_FROM);
+  // svelte-ignore state_referenced_locally
+  let phase = $state<Phase | null>(typeof form.guess === 'number' ? phaseOf(form.guess) : null);
+  const shown = $derived(!phased ? moves : phase ? moves.filter((i) => phaseOf(i) === phase) : []);
 </script>
 
 <div class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="refl-h" use:modal>
@@ -47,8 +62,18 @@
     {#if !form.result}
       <p class="muted">Než se podíváš na rozbor: jak jsi partii viděl ty? Tak pracují silní hráči – nejdřív vlastní rozbor.</p>
       <h3>1. Kde byl podle tebe zlom partie?</h3>
+      {#if phased}
+        <!-- dlouhá partie: nejdřív část partie, pak jen její tahy (dřív 50 a víc tlačítek v malém okně) -->
+        <div class="pick" role="group" aria-label="Část partie" data-testid="reflect-phases">
+          {#each PHASES as ph}
+            {#if moves.some((i) => phaseOf(i) === ph.id)}
+              <button class:sel={phase === ph.id} aria-pressed={phase === ph.id} onclick={() => (phase = ph.id)}>{ph.label}</button>
+            {/if}
+          {/each}
+        </div>
+      {/if}
       <div class="pick moves-pick">
-        {#each moves as i}
+        {#each shown as i}
           <button class:sel={form.guess === i} aria-pressed={form.guess === i} onclick={() => (form.guess = i)}>{label(i)}</button>
         {/each}
         <button class:sel={form.guess === null} aria-pressed={form.guess === null} onclick={() => (form.guess = null)}>Žádný zlom</button>

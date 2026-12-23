@@ -65,7 +65,7 @@ test.describe('Kontrola před tahem', () => {
     expect(await ls(page, 'sachmat.precheck')).toEqual({ checks: 1, found: 1, threats: 1, threatsFound: 1, changed: 1 });
     expect((await state.stats(page)).blundersSaved).toBe(1);
 
-    await open(page, 'profil');
+    await open(page, 'pokrok');
     await expect(page.locator('main')).toContainText(
       'Kontrola před tahem. Správně jsi odhadl soupeřovu odpověď v 1 z 1 případu. Když tah něco kazil (1×), hrozbu jsi odhalil 1×. Po kontrole jsi tah změnil 1×.',
     );
@@ -252,7 +252,7 @@ test.describe('Po prohře nejdřív krátký rozbor', () => {
     await expect(d2).toHaveCount(0);
     await expect(gateEl(page)).toHaveCount(0);
 
-    await open(page, 'profil');
+    await open(page, 'pokrok');
     await expect(page.locator('main')).toContainText('Krátký rozbor po prohře. Po špatné partii (1×) 1× sis nejdřív prošel chyby.');
   });
 

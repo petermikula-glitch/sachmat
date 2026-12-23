@@ -547,7 +547,7 @@
     <a class="card link-card" href="#/trenink/propocet/varianta">
       <span class="ic"><Icon name="check" size={28} /></span>
       <span>
-        <strong>Varianta naráz</strong>
+        <strong>Celá varianta zpaměti</strong>
         <span class="muted small">Zadej celou variantu – své tahy i odpovědi soupeře – a teprve pak ji nech zkontrolovat. Bez potvrzování po každém tahu, jako v partii.</span>
         {#if fullLineStats.best}<span class="chip">rekord {fullLineStats.best} / {FULLLINE_ROUNDS}</span>{/if}
       </span>

@@ -1,4 +1,4 @@
-// První pokusy u strategických úloh „Nejlepší plán“ (0.60). Záznam `sachmat.plans` si pamatuje jen „vyřešeno“,
+// První pokusy u strategických úloh „Vyber plán“ (0.60). Záznam `sachmat.plans` si pamatuje jen „vyřešeno“,
 // a to i když se to povedlo až napodruhé; pro měření strategie je potřeba vědět, jak dopadl první pokus.
 import { kv } from './kv';
 import { persist } from './store.svelte';

@@ -92,7 +92,7 @@ export const PATH: PathStage[] = [
 
 /** Výkonové cíle stupně 5: co splnit, kolikrát a kde. Počty dodává lib/pathState. */
 export const PATH_GOALS: Record<string, { title: string; need: number; unit: string; href: string }> = {
-  'najdi-plan': { title: 'Najdi plán: plány z mistrovských partií', need: 12, unit: 'úloh dořešeno', href: '#/trenink/najdi-plan' },
+  'najdi-plan': { title: 'Plány mistrů: najdi plán z velmistrovské partie', need: 12, unit: 'úloh dořešeno', href: '#/trenink/najdi-plan' },
   'hadej-tah': { title: 'Hádej tah mistra', need: 5, unit: 'partií dohráno', href: '#/trenink/hadej' },
   'tezke-ulohy': { title: 'Těžké úlohy (rating 2000 a víc)', need: 40, unit: 'vyřešeno naslepo', href: '#/ulohy' },
   'merene-partie': { title: 'Měřené partie', need: 20, unit: 'partií dohráno', href: '#/hra' },

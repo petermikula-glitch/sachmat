@@ -1,4 +1,4 @@
-// Cvičení „Je tu vůbec něco?“ – výběr pozic, test klidné pozice, vyhodnocení odpovědi a součty.
+// Cvičení „Taktika, nebo klid?“ – výběr pozic, test klidné pozice, vyhodnocení odpovědi a součty.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';

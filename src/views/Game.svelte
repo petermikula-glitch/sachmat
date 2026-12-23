@@ -373,6 +373,9 @@
   /** rozbor pozice po zvažovaném tahu – počítá se, zatímco hráč hledá soupeřovu odpověď */
   let pcAfter: Promise<Analysis> | null = null;
   const precheckOn = $derived(precheckEnabled(settings.precheck, currentHelpLevel(), MAX_HELP));
+  /** tišší trenér: od úrovně „Menší pomoc“ (výchozí pro sílu 1500+) bez vyskakovacích pochval a zásad zahájení */
+  const QUIET_FROM = 2;
+  const quietCoach = $derived(currentHelpLevel() >= QUIET_FROM);
 
   const boardFen = $derived(pc ? (pc.step === 'eval' && pc.guessFen ? pc.guessFen : pc.fenAfter) : (candidate?.fen ?? fen));
   const boardLast = $derived(
@@ -666,7 +669,8 @@
         review.lines,
         `${review.san} – ${review.title}`,
         game.moves.length,
-        kind === 'warn' || (kind === 'good' && review.lines.length > 1),
+        // tišší trenér (menší pomoc a výš): pochvala za dobrý tah nevyskakuje, jen se zapíše do zpráv
+        kind === 'warn' || (kind === 'good' && review.lines.length > 1 && !quietCoach),
       );
     if (review.cls === 'best' && review.lines.length > 1) sound.good();
     // „Zpomal“: slabší tah zahraný téměř bez rozmyslu – trenér to řekne, dokud je to čerstvé (nejvýš párkrát za partii)
@@ -677,7 +681,8 @@
       say('tip', [hasty], 'Zpomal', undefined, true);
     }
     const shown = new Set(game.tips);
-    const tip = openingTip(review.fenBefore, review.uci, myMoveNo, shown);
+    // zásady zahájení pokročilému hráči nepřipomínáme
+    const tip = quietCoach ? null : openingTip(review.fenBefore, review.uci, myMoveNo, shown);
     if (tip) {
       game.tips = [...shown];
       say('tip', [tip], 'Tip trenéra', undefined, true);
@@ -920,7 +925,8 @@
     save();
     tasks.close();
     if (game.mode === 'real' && !game.reviewed) {
-      say('info', [result, ...(ratingNote ? [ratingNote] : []), 'Teď partii rozeberu tah po tahu – hodnocení najdeš pod šachovnicí.'], 'Konec partie', undefined, true);
+      // když po rozboru přijde okno sebereflexe, tahle zpráva nevyskakuje (jen se zapíše) – jedno okno na konci partie stačí
+      say('info', [result, ...(ratingNote ? [ratingNote] : []), 'Teď partii rozeberu tah po tahu – hodnocení najdeš pod šachovnicí.'], 'Konec partie', undefined, !willReflect());
       void runFullReview();
       return;
     }
@@ -932,9 +938,13 @@
       [result, ...(ratingNote ? [ratingNote] : []), ...(reviewed ? ['Hodnocení partie najdeš pod šachovnicí – můžeš si ji projít s trenérem.'] : [])],
       'Konec partie',
       undefined,
-      true,
+      // okno sebereflexe se právě otevřelo → výsledek se jen zapíše do zpráv, druhé okno nevyskočí
+      !reflect,
     );
   }
+
+  /** otevře se po rozboru okno sebereflexe? */
+  const willReflect = () => !!settings.reflect && myMoveIdx.length >= 8;
 
   /** Po rozboru: přesnost, historie partií, (naostro) chyby do opakování, sebereflexe. */
   function afterReview(outcome: Outcome) {

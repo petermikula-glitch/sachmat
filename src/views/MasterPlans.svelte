@@ -1,6 +1,6 @@
 <script lang="ts">
   import { recordUse } from '../lib/usage.svelte';
-  // „Najdi plán“: pozice z mistrovské partie, výběr ze tří plánů a přehrání skutečného pokračování.
+  // „Plány mistrů“: pozice z mistrovské partie, výběr ze tří plánů a přehrání skutečného pokračování.
   import { untrack } from 'svelte';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -138,7 +138,7 @@
   </div>
   <div class="side">
     <a class="back" href="#/trenink">← Trénink</a>
-    <h1>Najdi plán</h1>
+    <h1>Plány mistrů</h1>
     <p class="muted small">
       Pozice z mistrovské partie. Vyber plán, který mistr opravdu zahrál, a pak se podívej, jak partie pokračovala.
     </p>
