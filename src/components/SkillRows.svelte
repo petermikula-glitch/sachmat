@@ -18,11 +18,12 @@
       {#each skills as s (s.id)}
         <li>
           <a href={s.href} data-skill={s.id}>
-            <span class="name">{s.label}</span>
-            <span class="val" class:muted={s.kind === 'none'}>
-              {s.kind === 'rate' ? s.value.replace(' na partii', '') : s.value}
+            <span class="name">
+              {s.label}
+              <!-- štítek pod názvem: vedle čísla se na úzkém telefonu lámal na dva řádky -->
               {#if s.verdict === -1}<span class="tag weak">slabší místo</span>{:else if s.verdict === 1}<span class="tag strong">silnější místo</span>{/if}
             </span>
+            <span class="val" class:muted={s.kind === 'none'}>{s.kind === 'rate' ? s.value.replace(' na partii', '') : s.value}</span>
           </a>
         </li>
       {/each}
@@ -36,6 +37,11 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.75rem;
+  }
+  .head a {
+    white-space: nowrap;
   }
   h2 {
     margin: 0;
@@ -52,12 +58,24 @@
   a[data-skill] {
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.45rem 0;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    min-block-size: 44px;
     text-decoration: none;
     color: inherit;
   }
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.5rem;
+    flex: 0 0 auto;
+    max-inline-size: 60%;
+  }
   .val {
+    /* číslo se nezalamuje, dokud má místo; na úzkém telefonu se zalomí samo a nepřekryje název */
+    flex: 0 1 auto;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     text-align: right;
@@ -69,10 +87,10 @@
   .tag {
     font-weight: 600;
     font-size: var(--fs-xs);
-    margin-left: 0.35rem;
-    padding: 0.05rem 0.4rem;
+    padding: 0.05rem 0.45rem;
     border-radius: 99px;
     border: 1px solid currentColor;
+    white-space: nowrap;
   }
   .tag.weak {
     color: var(--bad);

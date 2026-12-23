@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.74** (karta dovedností na telefonu):
+  - `SkillRows.svelte`: štítek slabšího / silnějšího místa je u názvu (ne u hodnoty), nezalamuje se; hodnota se na úzkém displeji zalomí místo překrytí názvu; řádek má nejmíň 44 bodů.
 - **Novinky ve verzi 0.73** (obrázky Cesty, Pozornosti, Prvních kroků, sdílení a start):
   - 17 obrázků `cesta-*`, `kroky-*`, `pozornost-*` (zadání `docs/zadani-ilustraci-4.md`) v `Path.svelte`, `FirstSteps.svelte`, `AttentionCard.svelte`. `public/og.jpg` nově ze `sdileni-tmave.png` (`scripts/build-og.mjs`, text vlevo). Spouštěcí obrazovky iPhonu: `scripts/build-splash.mjs` → `public/splash/*.jpg` (10 velikostí, světlý a tmavý) a značky `apple-touch-startup-image` v `index.html`; JPEG, aby je service worker nestahoval předem. Nezapojené: `sdileni-vyhra`, `-milnik`, `-pozvanka`, `-turnaj` (čekají na sdílení s obrázkem), dávka H (tematické pozice) zatím nedodána.
 - **Novinky ve verzi 0.72** (tváře soupeřů a avatary):
