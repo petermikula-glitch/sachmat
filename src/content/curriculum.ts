@@ -26,7 +26,9 @@ export interface Lesson {
     | { kind: 'puzzles'; themes: string[]; count: number; pass: number }
     | { kind: 'eval'; count: number; pass: number }
     /** strategické úlohy „Vyber nejlepší plán“ na témata lekce (content/plans) */
-    | { kind: 'plans'; themes: PlanTheme[]; count: number; pass: number };
+    | { kind: 'plans'; themes: PlanTheme[]; count: number; pass: number }
+    /** horší pozice, ve kterých má hráč najít tah, který je drží (content/defendTest) */
+    | { kind: 'defend'; count: number; pass: number };
   rating: [number, number];
 }
 
@@ -601,7 +603,8 @@ export const LESSONS: Lesson[] = [
       label: 'Technika',
       note: 'Udrž remízu v horší pozici proti počítači.',
     },
-    test: { kind: 'puzzles', themes: ['defensiveMove'], count: 8, pass: 6 },
+    // test (0.66): horší pozice, kde se hledá tah, který je drží – to, co lekce učí. Dřív taktické úlohy na obranu.
+    test: { kind: 'defend', count: 6, pass: 4 },
     rating: [1500, 2000],
   },
   {

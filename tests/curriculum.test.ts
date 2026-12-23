@@ -62,3 +62,27 @@ describe('testy strategických lekcí zkoušejí, co lekce učí', () => {
     expect(ALL_LESSONS.filter((l) => l.test.kind === 'eval')).toHaveLength(1);
   });
 });
+
+describe('test lekce Obrana horší pozice', () => {
+  it('úlohy na obranu jsou platné: tahy povolené, nejlepší obrana mezi správnými, past ne', async () => {
+    const { DEFEND_TASKS } = await import('../src/content/defendTest');
+    const { Chess } = await import('chess.js');
+    const lesson = ALL_LESSONS.find((l) => l.id === 'obrana-horsi-pozice')!;
+    expect(lesson.test).toMatchObject({ kind: 'defend' });
+    // dost pozic na víc pokusů bez opakování
+    expect(DEFEND_TASKS.length).toBeGreaterThanOrEqual(lesson.test.count * 2);
+    expect(new Set(DEFEND_TASKS.map((t) => t.id)).size).toBe(DEFEND_TASKS.length);
+    for (const t of DEFEND_TASKS) {
+      const legal = new Chess(t.fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
+      for (const u of [...t.ok, t.trap]) expect(legal, `${t.id} ${u}`).toContain(u);
+      expect(t.ok, t.id).toContain(t.best);
+      expect(t.ok.length, t.id).toBeLessThanOrEqual(3);
+      expect(t.ok, t.id).not.toContain(t.trap);
+      // hráč stojí hůř, ale ne beznadějně; past pozici znatelně zhorší
+      expect(t.cp, t.id).toBeLessThan(0);
+      expect(t.cp, t.id).toBeGreaterThan(-350);
+      expect(t.cp - t.trapCp, t.id).toBeGreaterThanOrEqual(120);
+    }
+  });
+});
+

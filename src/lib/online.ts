@@ -328,6 +328,8 @@ export const api = {
   create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
     call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
   friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number }; friends: Friend[] }>('friends'),
+  planResult: (id: string, ok: boolean, strength: number) => call<{ ok: boolean }>('plan-result', { method: 'POST', body: JSON.stringify({ id, ok, strength }) }),
+  planStats: () => call<{ stats: { id: string; band: number; ok: number; total: number }[] }>('plan-stats'),
   block: (id: string, blocked: boolean) =>
     call<{ friends: Friend[] }>(`friends/${encodeURIComponent(id)}/block`, { method: 'POST', body: JSON.stringify({ blocked }) }),
   get: (id: string, since = -1, signal?: AbortSignal) =>

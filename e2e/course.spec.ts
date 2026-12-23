@@ -1,5 +1,6 @@
 // Kurz: test lekce, vstupní test s návratem k rozdělané práci a cvičení „Co se změnilo?“.
 import { Chess } from 'chess.js';
+import { DEFEND_TASKS } from '../src/content/defendTest';
 import type { Page } from '@playwright/test';
 import { test, expect, seed, open, ls, text, boardReady, revealAndWait, clickMove } from './helpers';
 
@@ -190,6 +191,33 @@ test('test strategické lekce: šest úloh „vyber plán“ na téma lekce, vý
   const st = (await ls(page, 'sachmat.course')).lessons['pescova-struktura'];
   expect(st.tries).toBe(1);
   expect(st.best).toBeGreaterThanOrEqual(0);
+});
+
+test('test lekce Obrana horší pozice: hledá se tah, který pozici drží; past se pozná', async ({ page }) => {
+  const before = ['pescova-struktura', 'utok-na-krale', 'plan-ve-stredni-hre', 'realizace-vyhody'];
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.course': {
+      lessons: Object.fromEntries(before.map((id) => [id, { status: 'passed', best: 6, tries: 2, firstOk: '2026-12-01' }])),
+      diagnosis: { date: '2026-12-01', rating: 1700, level: 3, areas: {}, eval: { ok: 0, n: 0 } },
+    },
+  });
+  await open(page, 'kurz/obrana-horsi-pozice');
+  await page.getByRole('button', { name: /Test \(6 pozic, splnit 4\)/ }).click();
+  const caption = page.getByTestId('defend-test');
+  for (let k = 1; k <= 6; k++) {
+    await expect(caption).toContainText(`Test · ${k} / 6`);
+    const id = await page.locator('.defquiz').getAttribute('data-task');
+    const t = DEFEND_TASKS.find((x) => x.id === id)!;
+    await page.locator('.defquiz cg-board').waitFor();
+    // první pozici pokazíme pastí, ostatní udržíme nejlepší obranou
+    const uci = k === 1 ? t.trap : t.best;
+    await clickMove(page, uci.slice(0, 2), uci.slice(2, 4));
+    await expect(page.getByTestId(k === 1 ? 'defend-bad' : 'defend-ok')).toBeVisible();
+    await page.locator('.defquiz button.primary').click();
+  }
+  await expect(page.locator('.result')).toContainText('Správně 5 z 6 (potřeba 4)');
+  expect((await ls(page, 'sachmat.course')).lessons['obrana-horsi-pozice'].best).toBe(5);
 });
 
 test('„Co se změnilo?“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {

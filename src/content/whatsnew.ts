@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.66',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Převod ratingů změřený na skutečných hráčích',
+        text: 'Převod blesku, klasického tempa a Chess.com na stupnici tvé úrovně už není odhad. Vychází z ratingů dvou tisíc hráčů Lichess a ukázal, že starý převod byl vedle: blesk bývá o 100–150 bodů pod rapidem, klasické tempo nad ním a Chess.com je u začátečníků níž i o několik set bodů.',
+        href: '#/profil/vypocet',
+      },
+      {
+        title: 'Lekce Obrana má vlastní test',
+        text: 'Test lekce „Obrana horší pozice“ teď dává šest pozic, kde stojíš hůř a máš najít tah, který je drží. Dřív zkoušel taktické úlohy na obranu, což je něco jiného.',
+      },
+      {
+        title: 'Obtížnost strategických úloh se začíná měřit',
+        text: 'První pokus u úlohy „Nejlepší plán“ se (jen hráčům s online účtem) pošle jako součet: úloha, správně nebo špatně a pásmo síly. Z těchto součtů se obtížnost úloh postupně zpřesní; dokud je dat málo, platí odhad podle úrovně úlohy.',
+      },
+    ],
+  },
+  {
     version: '0.65',
     date: 'prosinec 2026',
     items: [

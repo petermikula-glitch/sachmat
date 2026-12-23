@@ -43,8 +43,8 @@
         {#if outside}{outside.label}: {outside.n} partií, to odpovídá síle kolem {r10(outside.mid)} ± {r10(1.64 * outside.sd)}.{:else}Zatím nemám. Zadej
           své jméno v <a href="#/trenink/import">Rozboru partií odjinud</a> – stačí veřejné jméno, žádné heslo.{/if}
         Je to jediný zdroj ze skutečných partií proti lidem, proto má největší váhu. Beru rapid, jinak klasické tempo nebo blesk, a aspoň
-        {OUTSIDE_MIN_GAMES} partií. Rapid z Lichess je přímo stupnice odhadu; ostatní tempa a Chess.com převádím jen přibližně (Chess.com mívá ratingy
-        asi o 250 bodů nižší), proto mají širší rozsah. Údaj se obnovuje jednou denně.
+        {OUTSIDE_MIN_GAMES} partií. Rapid z Lichess je přímo stupnice odhadu; ostatní tempa a Chess.com převádím podle změřených rozdílů mezi hráči – blesk bývá
+        níž, klasické tempo výš, Chess.com níž (u nízkých ratingů i o několik set bodů). Rozdíl se hráč od hráče liší, proto mají širší rozsah. Údaj se obnovuje jednou denně.
       </dd>
       <dt>Měřené partie</dt>
       <dd>

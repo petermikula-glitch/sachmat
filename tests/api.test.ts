@@ -746,3 +746,25 @@ describe('výchozí online rating podle odhadu síly', () => {
     expect(await mk('Odhad nesmysl', 'abc')).toMatchObject({ rating: 1200 });
   });
 });
+
+describe('statistika obtížnosti strategických úloh', () => {
+  it('každý hráč přispěje k úloze jednou; součty jsou po pásmech síly', async () => {
+    const a = await player('Plány A');
+    const b = await player('Plány B');
+    const id = 'testovaci-uloha-planu';
+    expect((await call('plan-result', undefined, { id, ok: true, strength: 1500 }))[0]).toBe(401);
+    expect((await call('plan-result', a.token, { id: 'Špatné ID!', ok: true, strength: 1500 }))[0]).toBe(400);
+    expect((await call('plan-result', a.token, { id, ok: true, strength: 1490 }))[1]).toMatchObject({ counted: true });
+    // druhý pokus téhož hráče se nepočítá
+    expect((await call('plan-result', a.token, { id, ok: false, strength: 1490 }))[1]).toMatchObject({ counted: false });
+    await call('plan-result', b.token, { id, ok: false, strength: 1520 });
+    await call('plan-result', b.token, { id: 'jina-uloha-planu', ok: true, strength: 9999 });
+    const [s, out] = await call('plan-stats', a.token);
+    expect(s).toBe(200);
+    const mine = (out.stats as Json[]).filter((r) => r.id === id);
+    expect(mine).toEqual([{ id, band: 1400, ok: 1, total: 1 }, { id, band: 1600, ok: 0, total: 1 }].filter((r) => mine.some((m) => m.band === r.band)));
+    expect(mine.reduce((n, r) => n + r.total, 0)).toBe(2);
+    // síla mimo rozsah spadne do krajního pásma
+    expect((out.stats as Json[]).find((r) => r.id === 'jina-uloha-planu')).toMatchObject({ band: 2400, ok: 1, total: 1 });
+  });
+});
