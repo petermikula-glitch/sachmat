@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.81** (deník přehlédnutí):
+  - `lib/whyLog.ts` (`WHY_CAUSES`, `nextWhy`, `whySummary`, `whyText`), úložiště `sachmat.whyLog` (`whyLog.svelte.ts`, id chyby → příčina a den; synchronizace slučuje po klíčích). `WhyAsk.svelte` na úvodní obrazovce: pozice před tahem se šipkami a pět odpovědí. Souhrn v `AttentionCard` (`attention-why`).
 - **Novinky ve verzi 0.80** (graf úrovně za celou dobu):
   - `levelSeries()` v `lib/level.ts` (týdenní záznamy `b: 2` + dnešní odhad, pásmo z `u`, značka `changed` při změně `src`), `LevelChart.svelte` v kartě úrovně na profilu (nahrazuje `MiniChart` posledních 16 týdnů v Podrobnostech). Týdenní záznam nově ukládá `u` (celková nejistota odhadu); starší záznamy mají čáru bez pásma.
 - **Novinky ve verzi 0.79** (změřený rozdíl úlohy − partie, mřížky, nízké nálezy):

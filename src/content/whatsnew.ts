@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.81',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Deník přehlédnutí',
+        text: 'Po partii se tě aplikace na úvodní obrazovce zeptá u nejhorší chyby: co se tu stalo? Jedním ťuknutím vybereš z pěti příčin – neviděl jsem hrozbu, špatně jsem to spočítal, hleděl jsem jen na svůj plán, spěchal jsem, nevěděl jsem co hrát.',
+        href: '#/',
+      },
+      {
+        title: 'Souhrn v kartě Pozornost',
+        text: 'Odpovědi se sčítají. Od šesti odpovědí ti karta Pozornost řekne, která příčina se opakuje nejčastěji, a nabídne k ní cvičení.',
+      },
+      {
+        title: 'Jedna otázka, jde přeskočit',
+        text: 'Ptám se jen na chyby z partií za poslední týden, vždy na jednu. Když nevíš, přeskoč – přeskočená se už nevrátí.',
+      },
+    ],
+  },
+  {
     version: '0.80',
     date: 'prosinec 2026',
     items: [

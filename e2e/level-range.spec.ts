@@ -210,3 +210,29 @@ test('profil: graf úrovně za celou dobu s pásmem nejistoty a značkou změny 
   expect(c.x).toBeGreaterThanOrEqual(card.x);
   expect(c.x + c.width).toBeLessThanOrEqual(card.x + card.width + 1);
 });
+
+test('deník přehlédnutí: otázka k chybě na úvodní obrazovce, odpověď se zapíše a souhrn je v kartě Pozornost', async ({ page }) => {
+  const iso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const mistake = (i: number, days: number) => ({ id: `w${i}`, fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', played: 'g8f6', playedSan: 'Jf6', best: 'g7g6', bestSan: 'g6', bestLine: [], cls: 'blunder', title: 't', lines: [], source: 'import', from: 'Lichess proti Karlovi', added: iso(days), box: 0, due: iso(-3), ok: 0, fail: 0, kind: 'sach' });
+  const history = Array.from({ length: 20 }, (_, i) => ({ date: iso(25 - i), accuracy: 70, blunders: 1, mistakes: 1, inaccuracies: 1, moves: 30, source: 'import', dated: true, key: `import-lichess-w${i}`, outcome: 'loss' }));
+  await seed(page, { 'sachmat.settings': { onboarded: true }, 'sachmat.history': history, 'sachmat.mistakes': [mistake(1, 1), mistake(2, 2)] });
+  await open(page);
+  const ask = page.getByTestId('why-ask');
+  await expect(ask).toContainText('Co se tu stalo?');
+  await expect(ask).toContainText('Zahrál jsi Jf6, lepší bylo g6');
+  await expect(ask.locator('.opts button[data-cause]')).toHaveCount(5);
+  // pozice se šipkami: zahraný tah a lepší tah
+  await expect(ask.locator('svg.cg-shapes g line')).toHaveCount(2);
+  await ask.locator('button[data-cause="hrozba"]').click();
+  // další nezodpovězená chyba; tu přeskočíme
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: /přeskočit/ }).click();
+  await expect(ask).toHaveCount(0);
+  const log = await page.evaluate(() => JSON.parse(localStorage.getItem('sachmat.whyLog')!));
+  expect(log.w1.c).toBe('hrozba');
+  expect(log.w2.c).toBe('skip');
+  // souhrn na profilu
+  await open(page, 'profil');
+  await expect(page.getByTestId('attention-why')).toContainText('u 1 chyby');
+  await expect(page.getByTestId('attention-why')).toContainText('1× neviděná hrozba');
+});

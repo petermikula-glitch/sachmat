@@ -494,6 +494,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.ownGameDraft':
       // rozpracovaná vlastní partie: platí později upravený koncept (hotový je prázdný)
       return isObj(a) && isObj(b) ? (num(b.at) > num(a.at) ? b : a) : undefined;
+    case 'sachmat.whyLog':
+      // deník přehlédnutí: id chyby → {c, at}; platí později zapsaná odpověď
+      return mergeByKey(a, b, (x, y) => (isObj(x) && isObj(y) ? (str(y.at) > str(x.at) ? y : x) : (x ?? y)));
     case 'sachmat.plans':
       // id → správně napoprvé; jednou vyřešená úloha zůstává vyřešená
       return mergeByKey(a, b, (x, y) => x === true || y === true);
