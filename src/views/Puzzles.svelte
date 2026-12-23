@@ -706,7 +706,7 @@
   .wide {
     width: 100%;
     min-height: 48px;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .skip {
     display: block;
@@ -826,11 +826,11 @@
   }
   h2 {
     margin: 0.6rem 0 0.3rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0.4rem 0;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .ok {
     color: var(--good);
@@ -845,7 +845,7 @@
     margin: 0.5rem 0;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   @media (orientation: landscape) and (max-height: 560px) {
     .puzzles {

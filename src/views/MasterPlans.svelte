@@ -245,14 +245,14 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: var(--fs-lg);
   }
   h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   p {
     margin: 0;
@@ -274,7 +274,7 @@
     min-width: 0;
     max-width: 100%;
     padding: 0.25rem 0.5rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .meta {
     margin-bottom: 0.3rem;
@@ -303,7 +303,7 @@
     outline: 2px solid var(--bad);
   }
   .why {
-    font-size: 0.88rem;
+    font-size: var(--fs-sm);
     color: var(--muted);
   }
   .good {
@@ -348,13 +348,13 @@
   }
   .no {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .mv {
     padding: 0.15rem 0.4rem;
     /* kompaktní zápis, na dotykovém displeji ale aspoň 38 px na výšku */
     min-height: max(1.6rem, calc(var(--target-size) - 6px));
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .mv.on {
     outline: 2px solid var(--c-blue);
@@ -363,7 +363,7 @@
     border-left: 3px solid var(--accent);
     padding: 0.2rem 0 0.2rem 0.6rem;
     margin-top: 0.5rem;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .row {
     display: flex;

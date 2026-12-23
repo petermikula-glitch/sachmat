@@ -240,7 +240,7 @@
     color: inherit;
   }
   .num {
-    font-size: 1.6rem;
+    font-size: var(--fs-xl);
     font-weight: 700;
     color: var(--accent);
     min-width: 2rem;
@@ -250,7 +250,7 @@
     gap: 0.2rem;
   }
   .meta {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     color: var(--muted);
     display: flex;
     gap: 0.6rem;
@@ -268,7 +268,7 @@
     text-wrap: pretty;
   }
   .lead {
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
     color: var(--muted);
   }
   .back {
@@ -288,7 +288,7 @@
     flex-wrap: wrap;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .part-head {
     display: flex;
@@ -299,7 +299,7 @@
     border-bottom: 1px solid var(--line);
   }
   .part {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     color: var(--muted);
     margin: 0 0 0.4rem;
   }

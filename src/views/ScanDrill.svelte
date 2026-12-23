@@ -273,11 +273,11 @@
 
 <style>
   h1 {
-    font-size: 1.4rem;
+    font-size: var(--fs-lg);
     margin: 0.2rem 0 0.5rem;
   }
   h2 {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     margin: 0.2rem 0 0.5rem;
   }
   .intro {
@@ -306,7 +306,7 @@
   }
   .times button {
     min-height: 48px;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   button.on {
     border-color: var(--accent);
@@ -316,7 +316,7 @@
   .wide {
     width: 100%;
     min-height: 48px;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .choices {
     display: grid;

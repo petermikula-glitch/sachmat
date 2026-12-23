@@ -378,7 +378,7 @@
 
 <style>
   .lvl {
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     color: var(--text);
     text-decoration: none;
     min-block-size: 32px;
@@ -469,7 +469,7 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0 0 0.6rem;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .planhead {
     display: flex;
@@ -486,7 +486,7 @@
     flex: none;
     inline-size: auto;
     padding: 0.15rem 0.4rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .extra {
     display: flex;
@@ -557,7 +557,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     font-weight: 800;
   }
   .done .check {
@@ -605,7 +605,7 @@
     background: color-mix(in srgb, var(--c-orange) 16%, transparent);
     color: var(--c-orange);
     font-weight: 700;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .streak.off {
     background: var(--panel-2);
@@ -613,7 +613,7 @@
     font-weight: 500;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .daily {
     display: flex;
@@ -658,7 +658,7 @@
   .small-btn {
     min-height: 36px;
     padding: 0.2rem 0.8rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .resume:hover,
   .resume:focus-visible,
@@ -675,7 +675,7 @@
   .go {
     color: var(--accent);
     font-weight: 700;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   .ok {
     color: var(--good);
@@ -703,18 +703,18 @@
     min-width: 0;
   }
   .summary dt {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     color: var(--muted);
     white-space: nowrap;
   }
   .summary dd {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
   .more {
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--accent);
     white-space: nowrap;

@@ -461,7 +461,7 @@
   }
   h2 {
     margin: 0.3rem 0 0.5rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   p {
     margin: 0 0 0.6rem;
@@ -473,7 +473,7 @@
   }
   .choices button,
   .wide {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     min-height: 48px;
     padding: 0.7rem;
   }
@@ -485,7 +485,7 @@
     padding-left: 1.2rem;
   }
   .moves {
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     letter-spacing: 0.02em;
   }
@@ -516,7 +516,7 @@
   .replay button:first-child,
   .replay button:nth-child(3) {
     min-width: 2.9rem;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
     line-height: 1;
   }
 </style>

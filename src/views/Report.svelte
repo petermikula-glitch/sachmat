@@ -90,7 +90,7 @@
   .detail {
     max-height: 16rem;
     overflow: auto;
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     padding: 0.6rem;
     border-radius: 0.6rem;
     background: var(--bg);

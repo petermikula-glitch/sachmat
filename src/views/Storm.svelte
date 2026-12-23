@@ -219,7 +219,7 @@
     gap: 1rem;
   }
   .time {
-    font-size: 2.2rem;
+    font-size: var(--fs-2xl);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
   }
@@ -227,18 +227,18 @@
     color: var(--bad);
   }
   .score {
-    font-size: 2.2rem;
+    font-size: var(--fs-2xl);
     font-weight: 700;
     color: var(--accent);
   }
   .result {
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
   }
   .big {
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
     padding: 0.7rem 1.4rem;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

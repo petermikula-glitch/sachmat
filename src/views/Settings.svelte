@@ -486,7 +486,7 @@
   }
   h2 {
     margin: 0 0 0.6rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .field {
     display: grid;
@@ -505,7 +505,7 @@
     accent-color: var(--accent);
   }
   .small {
-    font-size: 0.88rem;
+    font-size: var(--fs-sm);
   }
   details > summary {
     cursor: pointer;
@@ -562,7 +562,7 @@
     gap: 0.35rem;
   }
   .chips button {
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     padding: 0.3rem 0.6rem;
     display: inline-flex;
     align-items: center;

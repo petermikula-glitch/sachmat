@@ -43,7 +43,7 @@
   }
   label {
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .pw {
     display: flex;
@@ -55,7 +55,7 @@
   }
   .toggle {
     flex: none;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     padding-inline: 0.7rem;
   }
 </style>

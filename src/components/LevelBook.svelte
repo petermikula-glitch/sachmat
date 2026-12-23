@@ -283,14 +283,14 @@
     align-items: center;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   h2.traps {
     margin: 0.8rem 0 0;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0.6rem 0 0;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
 </style>

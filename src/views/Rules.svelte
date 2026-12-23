@@ -86,7 +86,7 @@
 
 <style>
   h2 {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     margin: 0 0 0.5rem;
   }
   .active {
@@ -119,7 +119,7 @@
   .tag {
     display: inline-block;
     margin-left: 0.3rem;
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     font-weight: 500;
     padding: 0 0.4rem;
     border-radius: 999px;

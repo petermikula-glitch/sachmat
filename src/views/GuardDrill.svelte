@@ -332,7 +332,7 @@
   }
   h2 {
     margin: 0.3rem 0 0.5rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   .choices {
     display: grid;
@@ -340,7 +340,7 @@
     gap: 0.5rem;
   }
   .choices button {
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
     padding: 0.8rem;
   }
   .danger {

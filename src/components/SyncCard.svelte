@@ -216,7 +216,7 @@
     margin: 0.3rem 0;
   }
   .code {
-    font-size: 2rem;
+    font-size: var(--fs-xl);
     font-weight: 700;
     letter-spacing: 0.25em;
     font-variant-numeric: tabular-nums;

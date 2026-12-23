@@ -99,7 +99,7 @@
 <style>
   h2 {
     margin: 0 0 0.5rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   p {
     margin: 0 0 0.6rem;
@@ -120,7 +120,7 @@
     color: var(--accent);
   }
   .small {
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     margin: 0.6rem 0 0;
   }
 </style>

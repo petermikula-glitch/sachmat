@@ -110,7 +110,7 @@
   }
   .head h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .lead {
     margin: 0.3rem 0 0;
@@ -122,9 +122,9 @@
   .skip {
     margin: 0.2rem 0 0;
     text-align: center;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

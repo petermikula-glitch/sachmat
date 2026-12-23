@@ -1165,7 +1165,7 @@
   }
   .taken {
     font-weight: 400;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     letter-spacing: -0.18em;
     color: var(--muted);
     white-space: nowrap;
@@ -1175,14 +1175,14 @@
   .lead {
     letter-spacing: 0;
     margin-left: 0.35rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--text);
   }
   .clock {
     margin-left: auto;
     font-variant-numeric: tabular-nums;
-    font-size: 1.25rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     padding: 0.1rem 0.55rem;
     border-radius: 8px;
@@ -1204,12 +1204,12 @@
     color: #fff;
   }
   .bubble {
-    font-size: 1.6rem;
+    font-size: var(--fs-xl);
     line-height: 1;
     animation: pop 0.35s ease-out;
   }
   .bubble.text {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     line-height: 1.2;
     background: var(--panel-2);
     border: 1px solid var(--accent);
@@ -1222,7 +1222,7 @@
   }
   .rating {
     font-weight: 400;
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     opacity: 0.7;
     margin-left: 0.35rem;
   }
@@ -1248,7 +1248,7 @@
   }
   .react-btn {
     padding: 0.15rem 0.5rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .react-pick {
     position: absolute;
@@ -1274,7 +1274,7 @@
     gap: 0.15rem;
   }
   .react-pick button {
-    font-size: 1.35rem;
+    font-size: var(--fs-lg);
     padding: 0.2rem 0.3rem;
     background: none;
     border: 0;
@@ -1282,7 +1282,7 @@
     min-height: 2.4rem;
   }
   .react-pick button.msg {
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     text-align: left;
     padding: 0.35rem 0.6rem;
     border-radius: 8px;
@@ -1326,14 +1326,14 @@
   }
   h2 {
     margin: 0 0 0.5rem;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0 0 0.3rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .code {
-    font-size: 2.2rem;
+    font-size: var(--fs-2xl);
     font-weight: 800;
     letter-spacing: 0.25em;
     text-align: center;
@@ -1382,7 +1382,7 @@
   }
   .no {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     min-width: 1.6rem;
   }
   .mv {
@@ -1450,7 +1450,7 @@
     font-weight: 650;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .back {
     justify-self: start;

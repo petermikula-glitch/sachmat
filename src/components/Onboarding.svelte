@@ -183,7 +183,7 @@
     background: var(--accent);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .account-link {
     border-top: 1px solid var(--line);

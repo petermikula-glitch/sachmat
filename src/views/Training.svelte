@@ -303,7 +303,7 @@
   }
   .go {
     color: var(--accent);
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   .tiles {
     display: grid;
@@ -327,7 +327,7 @@
     display: grid;
     gap: 0.05rem;
     margin-top: 0.3rem;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.25;
     white-space: normal;
     max-width: 100%;
@@ -344,18 +344,18 @@
     margin: 0 0 0.5rem;
   }
   .tile strong {
-    font-size: 0.98rem;
+    font-size: var(--fs-base);
     line-height: 1.2;
   }
   .sub {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     line-height: 1.25;
   }
   .ico {
     color: var(--accent);
   }
   .sec {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     color: var(--text);
     margin: 1.2rem 0 0.5rem;
   }
@@ -379,7 +379,7 @@
   }
   .hint {
     font-weight: 400;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     margin-left: 0.3rem;
   }
   .rest {

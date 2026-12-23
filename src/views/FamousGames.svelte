@@ -192,7 +192,7 @@
     text-decoration: none;
   }
   .meta {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     color: var(--accent);
   }
   .done {
@@ -201,7 +201,7 @@
   }
   .group {
     margin: 0.8rem 0 0;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .theme {
     justify-self: start;
@@ -210,11 +210,11 @@
     border: 1px solid var(--accent);
     border-radius: 999px;
     color: var(--accent);
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     font-weight: 600;
   }
   .small {
-    font-size: 0.88rem;
+    font-size: var(--fs-sm);
   }
   .player {
     display: grid;
@@ -250,12 +250,12 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: var(--fs-lg);
   }
   h2,
   h3 {
     margin: 0 0 0.3rem;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .ask {
     border-left: 4px solid var(--accent);
@@ -272,7 +272,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.15rem 0.3rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     max-height: 30vh;
     overflow-y: auto;
   }

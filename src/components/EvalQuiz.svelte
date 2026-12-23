@@ -105,7 +105,7 @@
 <style>
   h3 {
     margin: 0.8rem 0 0.4rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .verdicts {
     display: grid;
@@ -115,7 +115,7 @@
   }
   .verdicts button {
     white-space: normal;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .factors {
     display: flex;

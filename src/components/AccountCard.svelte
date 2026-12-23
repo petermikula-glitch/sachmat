@@ -372,7 +372,7 @@
   }
   h3 {
     margin: 1rem 0 0;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .acc-form {
     display: grid;
@@ -398,7 +398,7 @@
   }
   .field label {
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .warn-box {
     border-left: 3px solid var(--bad, #c0392b);
@@ -409,7 +409,7 @@
     gap: 0.5rem;
     align-items: center;
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .danger-btn {
     border-color: var(--bad, #c0392b);

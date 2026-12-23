@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.69** (sjednocení písma):
+  - Stupnice písma v `src/app.css` (`--fs-xs` až `--fs-2xl`, 0.75–2.2rem); 272 deklarací `font-size` v komponentách převedeno na tyto proměnné. Relativní velikosti (`em`, `clamp`, `px` u šachovnice) zůstaly.
 - **Novinky ve verzi 0.68** (pozornost podrobněji):
   - **`src/lib/attention.ts`**: `oversightProfile` (typ přehlédnutí z Mých chyb za 60 dní, přednostně z partií proti lidem; vyčnívá jen skupina 2 směrodatné chyby nad čtvrtinou), `attentionTrend` (posledních 10 partií proti 10 předchozím přes `rateChange`), `oversightText`, `trendText`. **`AttentionCard.svelte`** na profilu, věta v `WeekCard`, `recommendFocus` bere cvičení podle typu.
 - **Novinky ve verzi 0.67** (úpravy rozhraní po průchodu se snímky):

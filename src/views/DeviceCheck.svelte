@@ -255,7 +255,7 @@
     display: grid;
     place-items: center;
     font-weight: 700;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     color: #1c1a17;
     background: var(--muted);
   }

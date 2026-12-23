@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.69',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Jednotné písmo',
+        text: 'Aplikace používala čtyřicet různých velikostí písma. Teď jich má sedm, takže nadpisy, texty a poznámky vypadají na všech obrazovkách stejně.',
+        href: '#/',
+      },
+      {
+        title: 'Klidnější vzhled',
+        text: 'Drobné rozdíly ve velikosti (třeba 14,4 a 14,7 bodu vedle sebe) zmizely. Nejmenší písmo je 12 bodů, běžný text 16.',
+      },
+      {
+        title: 'Beze změny ovládání',
+        text: 'Rozložení obrazovek ani ovládání se nemění, jen velikosti písma se zaokrouhlily na nejbližší stupeň.',
+      },
+    ],
+  },
+  {
     version: '0.68',
     date: 'prosinec 2026',
     items: [

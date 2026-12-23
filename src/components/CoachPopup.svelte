@@ -146,12 +146,12 @@
   }
   h3 {
     margin: 0 0 0.3rem;
-    font-size: 1.02rem;
+    font-size: var(--fs-base);
     flex: 1;
   }
   .count {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
   }
   .body {

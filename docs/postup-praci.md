@@ -171,5 +171,7 @@ Průchod se snímky na telefonu a počítači (23. 12. 2026) a automatická kont
 - ✅ Graf času na tah ve společném shrnutí; osa u dovedností; „ještě N úloh“ místo „málo dat“.
 - ✅ Automatický rozbor běží i mimo úvodní obrazovku, zastaví ho partie nebo cvičení.
 
-Nehotové: kontrola přístupnosti je jen automatická (čtečka obrazovky a ovládání klávesnicí ručně zkoušené nejsou); společné shrnutí a test obrany jsem na telefonu neviděl se skutečnými daty; typografie má pořád mnoho velikostí písma (`ux.md` 4.4).
+Od 0.68 karta Pozornost (typ přehlédnutí, trend, souvislost s časem – `src/lib/attention.ts`); od 0.69 stupnice písma o sedmi velikostech (`--fs-*` v `app.css`).
+
+Nehotové: kontrola přístupnosti je jen automatická (čtečka obrazovky a ovládání klávesnicí ručně zkoušené nejsou); společné shrnutí a test obrany jsem na telefonu neviděl se skutečnými daty; časová tíseň (zbývající čas na hodinách) se u chyb nesleduje, jen rychlost tahu.
 

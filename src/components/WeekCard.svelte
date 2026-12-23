@@ -66,7 +66,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -77,7 +77,7 @@
   }
   .chip.ok {
     background: color-mix(in srgb, var(--good) 20%, var(--panel));
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
   }
   .nums {
     display: flex;
@@ -86,7 +86,7 @@
     font-variant-numeric: tabular-nums;
   }
   .nums strong {
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .goals {
     list-style: none;
@@ -108,7 +108,7 @@
     border: 2px solid var(--muted);
     display: grid;
     place-items: center;
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     font-weight: 800;
   }
   li.done .check {

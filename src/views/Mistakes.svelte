@@ -262,7 +262,7 @@
   }
   h2 {
     margin: 0 0 0.5rem;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   /* prázdný stav: obrázek vlevo, text vedle něj */
   .empty {

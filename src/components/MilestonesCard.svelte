@@ -92,14 +92,14 @@
     background: var(--panel-2);
   }
   .t {
-    font-size: 0.78rem;
+    font-size: var(--fs-xs);
     font-weight: 650;
     line-height: 1.2;
     overflow-wrap: anywhere;
     hyphens: auto;
   }
   .s {
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     color: var(--muted);
     line-height: 1.2;
     font-variant-numeric: tabular-nums;

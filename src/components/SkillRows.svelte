@@ -39,7 +39,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   ul {
     list-style: none;
@@ -64,11 +64,11 @@
   }
   .val.muted {
     font-weight: 400;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .tag {
     font-weight: 600;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     margin-left: 0.35rem;
     padding: 0.05rem 0.4rem;
     border-radius: 99px;

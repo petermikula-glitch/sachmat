@@ -263,11 +263,11 @@
   }
   h2 {
     margin: 0 0 0.4rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0 0 0.3rem;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .kicker {
     margin: 0 0 0.3rem;

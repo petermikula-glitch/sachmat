@@ -140,7 +140,7 @@
   }
   .reflect h3 {
     margin: 0.3rem 0 0;
-    font-size: 0.98rem;
+    font-size: var(--fs-base);
   }
   .pick {
     display: flex;
@@ -154,7 +154,7 @@
   .pick button {
     min-block-size: 2.2rem;
     padding: 0.25rem 0.6rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .pick button.sel {
     background: var(--accent-2);

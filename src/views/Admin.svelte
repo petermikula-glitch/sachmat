@@ -284,12 +284,12 @@
     box-shadow: var(--shadow-sm);
   }
   .stat strong {
-    font-size: 1.35rem;
+    font-size: var(--fs-lg);
     font-family: var(--font-display);
   }
   .stat span {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     line-height: 1.25;
   }
   .search {
@@ -334,7 +334,7 @@
     overflow-wrap: anywhere;
   }
   .chip.warn {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     padding: 0.05rem 0.5rem;
     color: var(--warn);
     border: 1px solid var(--warn);
@@ -347,7 +347,7 @@
   .small-btn {
     min-height: 36px;
     padding: 0.2rem 0.7rem;
-    font-size: 0.88rem;
+    font-size: var(--fs-sm);
   }
   .danger-btn {
     border-color: var(--bad);
@@ -385,13 +385,13 @@
   }
   .reset dt {
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .reset dd {
     margin: 0 0 0.4rem;
   }
   .secret {
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
     letter-spacing: 0.04em;
     padding: 0.2rem 0.5rem;
     border-radius: 6px;

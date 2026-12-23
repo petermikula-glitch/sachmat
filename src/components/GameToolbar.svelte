@@ -73,18 +73,18 @@
       gap: 0;
       padding: 0.2rem 0.1rem;
       min-block-size: 48px;
-      font-size: 0.72rem;
+      font-size: var(--fs-xs);
       line-height: 1.15;
     }
     .toolbar.real {
       grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 0.7fr));
     }
     .toolbar .ti {
-      font-size: 1.15rem;
+      font-size: var(--fs-md);
       line-height: 1.2;
     }
     .toolbar .nav {
-      font-size: 1rem;
+      font-size: var(--fs-base);
     }
   }
 </style>

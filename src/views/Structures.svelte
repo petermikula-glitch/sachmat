@@ -139,20 +139,20 @@
   }
   h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0.8rem 0 0.3rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   p {
     margin: 0 0 0.4rem;
   }
   .small {
-    font-size: 0.86rem;
+    font-size: var(--fs-sm);
   }
   .lead {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .rank {
     color: var(--accent);
@@ -170,7 +170,7 @@
     margin-bottom: 0.6rem;
   }
   .plans h3 {
-    font-size: 0.95rem;
+    font-size: var(--fs-base);
   }
   .games {
     list-style: none;
@@ -193,7 +193,7 @@
   }
   .res {
     white-space: nowrap;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .res.win {
     color: var(--good);

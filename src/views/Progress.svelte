@@ -335,7 +335,7 @@
   }
   h2 {
     margin: 0 0 0.5rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .tiles {
     display: grid;
@@ -358,7 +358,7 @@
     gap: 0.15rem;
   }
   .tile strong {
-    font-size: 1.5rem;
+    font-size: var(--fs-lg);
     font-variant-numeric: tabular-nums;
   }
   .advice {
@@ -438,7 +438,7 @@
     width: 100%;
     border-collapse: collapse;
     margin-top: 0.5rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   th,
   td {

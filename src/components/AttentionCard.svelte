@@ -51,7 +51,7 @@
   .tag {
     font-family: var(--font-body, inherit);
     font-weight: 600;
-    font-size: 0.72rem;
+    font-size: var(--fs-xs);
     padding: 0.05rem 0.45rem;
     border-radius: 99px;
     border: 1px solid currentColor;

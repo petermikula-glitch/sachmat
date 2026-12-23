@@ -315,7 +315,7 @@
   }
   .score {
     font-family: var(--font-display);
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
     font-weight: 600;
   }
   .dots {

@@ -342,7 +342,7 @@
   .wide {
     width: 100%;
     min-height: 48px;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     margin: 0.5rem 0;
   }
   .goal ul,
@@ -359,11 +359,11 @@
   }
   h2 {
     margin: 0 0 0.4rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0 0 0.3rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   p {
     margin: 0 0 0.5rem;

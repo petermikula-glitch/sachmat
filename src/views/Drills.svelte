@@ -756,10 +756,10 @@
   }
   .nums button {
     min-width: 3rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .moves {
-    font-size: 1.25rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     letter-spacing: 0.02em;
     word-spacing: 0.4em;
@@ -798,7 +798,7 @@
     line-height: 1.2;
   }
   .opt strong {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .opt.right,
   .opt.wrong {
@@ -823,11 +823,11 @@
   .replay button:first-child,
   .replay button:nth-child(3) {
     min-width: 2.9rem;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
     line-height: 1;
   }
   .count {
-    font-size: 2.2rem;
+    font-size: var(--fs-2xl);
     font-weight: 800;
     margin: 0.2rem 0;
     color: var(--accent);
@@ -855,7 +855,7 @@
   .counter strong {
     min-width: 2ch;
     text-align: center;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
   }
   .ok {
     color: var(--good);
@@ -864,6 +864,6 @@
     color: var(--bad);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

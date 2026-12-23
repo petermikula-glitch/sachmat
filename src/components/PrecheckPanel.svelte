@@ -86,7 +86,7 @@
   }
   h2 {
     margin: 0 0 0.3rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .san {
     white-space: nowrap;
@@ -104,6 +104,6 @@
     margin-top: 0.4rem;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

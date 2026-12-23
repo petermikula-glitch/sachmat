@@ -183,11 +183,11 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: var(--fs-lg);
   }
   h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .opts {
     display: grid;
@@ -210,7 +210,7 @@
     outline: 2px solid var(--bad);
   }
   .why {
-    font-size: 0.88rem;
+    font-size: var(--fs-sm);
     color: var(--muted);
   }
   .good {
@@ -234,7 +234,7 @@
     margin-top: 0.6rem;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .topic {
     display: flex;

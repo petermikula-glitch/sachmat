@@ -83,7 +83,7 @@
     margin: 0 0 0.6rem;
   }
   .moves {
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     letter-spacing: 0.02em;
   }
@@ -94,7 +94,7 @@
     min-height: 1.8rem;
   }
   .empty {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     font-weight: 400;
   }
   .ply {

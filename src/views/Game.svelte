@@ -1779,7 +1779,7 @@
     border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
     background: color-mix(in srgb, var(--warn) 10%, var(--panel));
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     justify-self: start;
     width: fit-content;
   }
@@ -1793,7 +1793,7 @@
     border-radius: 12px;
     border: 1px solid var(--bad);
     background: color-mix(in srgb, var(--bad) 10%, var(--panel));
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   @media (max-width: 899px) {
     .game,
@@ -1840,7 +1840,7 @@
     }
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .more {
     border: 1px solid var(--line);
@@ -1850,7 +1850,7 @@
   .more summary {
     cursor: pointer;
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .more[open] summary {
     margin-bottom: 0.6rem;

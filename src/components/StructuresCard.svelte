@@ -46,6 +46,6 @@
     padding-left: 1.1rem;
   }
   .small {
-    font-size: 0.88rem;
+    font-size: var(--fs-sm);
   }
 </style>
