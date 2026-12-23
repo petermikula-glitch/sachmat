@@ -87,7 +87,7 @@
   const synced = syncEnabled();
 </script>
 
-<section class="profile" class:detail={part === 'detail'}>
+<section class="profile cols" class:detail={part === 'detail'}>
   {#if part === 'main'}
   <header class="card head">
     <span class="avatar" aria-hidden="true">{(name.trim()[0] ?? '♞').toUpperCase()}</span>
@@ -376,6 +376,17 @@
     gap: 1rem;
     max-width: 44rem;
     margin: 0 auto;
+  }
+  /* počítač a tablet na šířku: karty ve sloupcích (app.css .cols) */
+  @media (min-width: 1000px) {
+    .profile {
+      max-width: 78rem;
+    }
+  }
+  @media (min-width: 1500px) {
+    .profile {
+      max-width: 104rem;
+    }
   }
   h1,
   h2,

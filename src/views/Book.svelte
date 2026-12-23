@@ -210,6 +210,16 @@
 {/if}
 
 <style>
+  /* telefon: úvod kapitoly jen na jeden řádek, ať je obsah knížky kratší (celý úvod je v kapitole) */
+  @media (max-width: 699px) {
+    .chapter .body > .muted {
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
   .continue {
     display: flex;
     justify-content: space-between;

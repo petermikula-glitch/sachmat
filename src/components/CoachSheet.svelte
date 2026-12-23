@@ -2,12 +2,21 @@
   // Panel s úkolem od trenéra (otázka, navádění). Na rozdíl od dialogu neblokuje šachovnici:
   // drží se pod ní (nebo vedle ní na šířku), aby šlo ťukat na pole.
   import { onMount, type Snippet } from 'svelte';
+  import { dock } from '../lib/dock';
 
   let { title, anchor, children }: { title: string; anchor: string; children: Snippet } = $props();
   let style = $state('');
 
+  let node: HTMLElement | undefined = $state();
+  let docked = $state(false);
+
   function place() {
     const el = document.querySelector(anchor);
+    docked = dock(node, el);
+    if (docked) {
+      style = '';
+      return;
+    }
     const vw = window.innerWidth;
     const vh = window.visualViewport?.height ?? window.innerHeight;
     const nav = document.querySelector('nav.bottom') as HTMLElement | null;
@@ -42,7 +51,7 @@
   });
 </script>
 
-<div class="coach-sheet" role="region" aria-label={title} {style}>
+<div class="coach-sheet" class:docked bind:this={node} role="region" aria-label={title} {style}>
   <h3>🎓 {title}</h3>
   <div class="body">{@render children()}</div>
 </div>
@@ -61,6 +70,13 @@
     padding: 0.65rem 0.85rem 0.75rem;
     animation: rise 0.18s ease-out;
     overscroll-behavior: contain;
+  }
+  /* na širokém displeji je rada součástí sloupce vedle šachovnice (lib/dock) – nic nepřekrývá */
+  .docked {
+    position: static;
+    box-shadow: var(--shadow-sm);
+    animation: none;
+    max-height: none;
   }
   @keyframes rise {
     from {

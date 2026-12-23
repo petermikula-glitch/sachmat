@@ -16,6 +16,52 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.77',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Na telefonu méně posouvání',
+        text: 'Nastavení má oddíly sbalené – rozbalíš jen ten, který potřebuješ. Místo tří obrazovek se vejde na jednu.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Dovednosti na jeden řádek',
+        text: 'Karta dovedností v Tréninku je na telefonu sbalená a ukazuje jen tvé slabší místo. Ťuknutím ji rozbalíš.',
+      },
+      {
+        title: 'Kratší Online a Knížka',
+        text: 'Formulář nové online partie je sbalený, jakmile máš přátele nebo rozehrané partie. V obsahu Knížky má každá kapitola jen jeden řádek úvodu.',
+      },
+    ],
+  },
+  {
+    version: '0.76',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Na počítači a tabletu je vidět víc',
+        text: 'Trénink, Cesta, Kurz, Pokrok, Profil, Moje partie a Nastavení už nejsou jeden úzký sloupec uprostřed – karty stojí ve dvou sloupcích, na velkém monitoru ve třech.',
+        href: '#/trenink',
+      },
+      {
+        title: '„Zastav se!“ už nezakrývá šachovnici',
+        text: 'Strážce se ukáže vedle šachovnice (na telefonu pod ní). Když si necháš ukázat proč, nakreslí na šachovnici šipky: červeně co hrozí, zeleně lepší tah.',
+      },
+      {
+        title: 'Partie se vejde na obrazovku',
+        text: 'Na počítači je šachovnice velká tak, aby pod ní byla vidět i tlačítka bez posouvání. Rady trenéra a „Naveď mě“ jsou ve sloupci vedle šachovnice a nic nepřekrývají.',
+      },
+      {
+        title: 'Sdílení s obrázkem',
+        text: 'Pozvánka do partie, turnaj, výhra i nový milník se dají poslat s obrázkem. Tematické pozice mají obálky a soupeři z aplikace mají tvář i v Mých partiích.',
+      },
+      {
+        title: 'Opravy zobrazení na telefonu',
+        text: 'Při zvětšeném písmu už nepřetéká archiv partií ani řádek přítele v online hře.',
+      },
+    ],
+  },
+  {
     version: '0.75',
     date: 'prosinec 2026',
     items: [

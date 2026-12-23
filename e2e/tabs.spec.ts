@@ -75,6 +75,9 @@ test('dovednosti v Tréninku: štítek „slabší místo“ se nezalomí a nic 
     await open(page, 'trenink');
     const zoom = await page.addStyleTag({ content: `html{font-size:${scale}% !important}` });
     const card = page.getByTestId('skill-rows');
+    // na telefonu je karta sbalená na jeden řádek se shrnutím; rozbalí se ťuknutím
+    await expect(page.getByTestId('skill-brief')).toContainText('slabší místo: Pozornost');
+    if (!(await card.evaluate((el: HTMLDetailsElement) => el.open))) await card.locator('summary').click();
     await expect(card.locator('.tag')).toHaveText('slabší místo');
     const m = await card.evaluate((n) => ({
       fits: n.scrollWidth <= n.clientWidth + 1,

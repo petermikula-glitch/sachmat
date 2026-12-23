@@ -3,11 +3,12 @@
 Předávka mezi rozhovory: co je hotové, kde to v kódu je, co zbývá a jak se tu pracuje.
 Po každé sloučené verzi uprav jen dotčené řádky – nepřipisuj dodatky na konec.
 
-Stav: **verze 0.75**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
+Stav: **verze 0.77**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
 
 ## Podklady
 
 - Shrnutí kontroly, plán a rozhodnutí: `docs/hloubkova-kontrola-2026-12.md`
+- **Druhá kontrola po verzích 0.24–0.77 (nálezy a návrhy, doporučené pořadí oprav): `docs/hloubkova-kontrola-2026-12b.md`**
 - Podrobné nálezy se soubory a řádky: `docs/audit-2026-12/` (`algorithms.md`, `content.md`, `online.md`, `ux.md`, `benchmark.md`)
 - Kalibrace soupeřů: `docs/kalibrace/README.md` (starší `docs/kalibrace-souperu.md`)
 - Převod ratingů z Lichess a Chess.com: `docs/kalibrace/prevod-ratingu.md`
@@ -33,7 +34,7 @@ Stav: **verze 0.75**, 23. 12. 2026. Schválený plán šesti etap z prosincové 
 | 6 | Rating z Lichess / Chess.com jako zdroj úrovně, stupeň 5 Cesty | 0.58, 0.61 |
 | – | Po plánu: automatický rozbor partií z Lichess, změřený převod ratingů, test lekce Obrana, měření obtížnosti strategických úloh | 0.65–0.66 |
 | – | Úpravy rozhraní po průchodu se snímky, karta Pozornost (typ přehlédnutí, trend, spěch × časová tíseň), stupnice písma | 0.67–0.70 |
-| – | Tváře soupeřů a avatary hráčů (`src/lib/faces.ts`); obrázky Cesty, Pozornosti, Prvních kroků, náhled odkazu a spouštěcí obrazovky iPhonu. Čeká: dávka H (tematické pozice) a čtyři obrázky pro sdílení výsledku (`docs/zadani-ilustraci-4.md`) | 0.72–0.73 |
+| – | Tváře soupeřů a avatary hráčů (`src/lib/faces.ts`); obrázky Cesty, Pozornosti, Prvních kroků, náhled odkazu a spouštěcí obrazovky iPhonu. Tematické obálky a sdílení s obrázkem (`src/lib/shareImage.ts`) od 0.76 | 0.72–0.76 |
 
 ## Kde co je
 

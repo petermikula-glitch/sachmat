@@ -247,7 +247,19 @@ test('Strážce pozornosti: zastaví hrubou chybu, tah jde vrátit, nebo zahrát
   await expect.poll(() => pieceAt(page, 'e5')).toContain('white queen');
   expect((await game(page)).moves).toHaveLength(BLUNDER_MOVES.length);
   expect(await state.mistakes(page)).toHaveLength(1);
+  // panel šachovnici nepřekrývá a dokud hráč hledá sám, na šachovnici žádná šipka není
+  const overlap = async () => {
+    const [b, d] = await Promise.all([page.locator('.board-box').boundingBox(), dialog.boundingBox()]);
+    return !!b && !!d && b.x < d.x + d.width && d.x < b.x + b.width && b.y < d.y + d.height && d.y < b.y + b.height;
+  };
+  expect(await overlap()).toBe(false);
+  const arrows = page.locator('.board-box svg.cg-shapes g line');
+  await expect(arrows).toHaveCount(0);
   await dialog.getByRole('button', { name: /Nevidím to/ }).click();
+  // po „ukaž proč“: vysvětlení v panelu a šipky na šachovnici (soupeřova odpověď, lepší tah)
+  await expect(arrows).not.toHaveCount(0);
+  await expect(page.getByTestId('guard-legend')).toContainText('co teď hrozí');
+  expect(await overlap()).toBe(false);
   await expect(dialog).not.toContainText('Podívej se na pozici očima soupeře');
   await expect(dialog.locator('p')).not.toHaveCount(1);
   // klávesové zkratky jsou během okna Strážce vypnuté

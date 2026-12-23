@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dock } from '../lib/dock';
   import { onMount } from 'svelte';
   import CoachText from './CoachText.svelte';
 
@@ -39,8 +40,16 @@
   let style = $state('');
   let btn: HTMLButtonElement | undefined = $state();
 
+  let node: HTMLElement | undefined = $state();
+  let docked = $state(false);
+
   function place() {
     const el = document.querySelector(anchor);
+    docked = dock(node, el);
+    if (docked) {
+      style = '';
+      return;
+    }
     const vw = window.innerWidth;
     const vh = window.visualViewport?.height ?? window.innerHeight;
     const nav = document.querySelector('nav.bottom') as HTMLElement | null;
@@ -82,7 +91,7 @@
   const ICON: Record<string, string> = { warn: '⚠️', tip: '💡', good: '✅', coach: '🎓', info: 'ℹ️' };
 </script>
 
-<div class="coach-pop {kind}" role="dialog" aria-modal="false" aria-labelledby="coach-pop-title" {style}>
+<div class="coach-pop {kind}" class:docked bind:this={node} role="dialog" aria-modal="false" aria-labelledby="coach-pop-title" {style}>
   <div class="head">
     <h3 id="coach-pop-title"><span aria-hidden="true">{ICON[kind]}</span> {title ?? 'Trenér'}</h3>
     {#if total > 1}<span class="count">{index}/{total}</span>{/if}
@@ -115,6 +124,13 @@
     padding: 0.7rem 0.9rem 0.75rem;
     animation: rise 0.18s ease-out;
     overscroll-behavior: contain;
+  }
+  /* na širokém displeji je rada součástí sloupce vedle šachovnice (lib/dock) – nic nepřekrývá */
+  .docked {
+    position: static;
+    box-shadow: var(--shadow-sm);
+    animation: none;
+    max-height: none;
   }
   @keyframes rise {
     from {

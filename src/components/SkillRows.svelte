@@ -6,14 +6,24 @@
   const skills = $derived(skillsNow());
   /** ukazujeme, jen když je aspoň něco změřeno – jinak by to byl sloupec „málo dat“ */
   const measured = $derived(skills.some((s) => s.kind !== 'none'));
+
+  /** telefon: méně posouvání – delší karty jsou sbalené, na širším displeji rozbalené */
+  const roomy = typeof matchMedia === 'function' ? matchMedia('(min-width: 700px)').matches : true;
+  /** shrnutí do sbaleného řádku: slabší místo, jinak první změřená dovednost */
+  const brief = $derived.by(() => {
+    const weak = skills.find((s) => s.verdict === -1);
+    if (weak) return `slabší místo: ${weak.label}`;
+    const m = skills.find((s) => s.kind !== 'none');
+    return m ? `${m.label}: ${m.kind === 'rate' ? m.value.replace(' na partii', '') : m.value}` : '';
+  });
 </script>
 
 {#if measured}
-  <div class="card skill-rows" data-testid="skill-rows">
-    <div class="head">
+  <details class="card skill-rows" data-testid="skill-rows" open={roomy}>
+    <summary>
       <h2>Tvoje dovednosti</h2>
-      <a class="small" href="#/profil">Podrobnosti →</a>
-    </div>
+      <span class="muted small brief" data-testid="skill-brief">{brief}</span>
+    </summary>
     <ul>
       {#each skills as s (s.id)}
         <li>
@@ -28,20 +38,34 @@
         </li>
       {/each}
     </ul>
-    <p class="muted small">Stejná stupnice jako tvoje úroveň. Ťuknutím přejdeš na cvičení.</p>
-  </div>
+    <p class="muted small">Stejná stupnice jako tvoje úroveň. Ťuknutím přejdeš na cvičení. <a href="#/profil">Podrobnosti →</a></p>
+  </details>
 {/if}
 
 <style>
-  .head {
+  summary {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 0.1rem 0.75rem;
+    cursor: pointer;
+    list-style: none;
+    min-block-size: 32px;
   }
-  .head a {
-    white-space: nowrap;
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: '▾';
+    color: var(--muted);
+  }
+  details[open] > summary::after {
+    content: '▴';
+  }
+  .brief {
+    flex: 1;
+    text-align: right;
   }
   h2 {
     margin: 0;

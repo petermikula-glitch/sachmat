@@ -51,7 +51,7 @@
   const scene = (n: number) => `cesta-${Math.min(5, Math.max(0, n))}` as IllustrationName;
 </script>
 
-<section class="narrow path">
+<section class="narrow cols path">
   <a class="back" href="#/trenink">← Trénink</a>
   <h1>Moje cesta</h1>
   <p class="muted">

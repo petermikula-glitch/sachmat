@@ -7,6 +7,8 @@
 </script>
 
 <script lang="ts">
+  import Face from '../components/Face.svelte';
+  import { faceFromOpponent } from '../lib/faces';
   // Moje partie: archiv posledních dohraných partií. Seznam (filtr, hledání, po stránkách) + prohlížení partie s rozborem.
   import Board from '../components/Board.svelte';
   import EvalGraph from '../components/EvalGraph.svelte';
@@ -133,7 +135,7 @@
 
 {#if !game || !h}
   <a class="back" href="#/hra">← Hra</a>
-  <section class="narrow">
+  <section class="narrow cols">
     <h1>Moje partie</h1>
     {#if id}<p class="muted">Tahle partie už v archivu není.</p>{/if}
     <p class="muted">
@@ -202,6 +204,7 @@
           <li>
             <a class="card item" href="#/partie/{g.id}">
               <span class="res {g.outcome}" aria-hidden="true">{g.outcome === 'win' ? '1' : g.outcome === 'loss' ? '0' : '½'}</span>
+              {#if faceFromOpponent(g.opponent)}<Face name={faceFromOpponent(g.opponent)!} size={36} />{/if}
               <span class="txt">
                 <strong>{outcomeLabel[g.outcome]} · {opp(g)}</strong>
                 <span class="muted small">
@@ -364,6 +367,8 @@
     padding: 0;
     margin: 0;
     display: grid;
+    /* sloupec se smí zúžit pod šířku obsahu (dlouhé jméno soupeře, větší písmo) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .item {
@@ -393,6 +398,8 @@
     flex: 1;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
     gap: 0.1rem;
   }
   .bl {

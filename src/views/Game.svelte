@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shareWithImage, APP_URL } from '../lib/shareImage';
   import Face from '../components/Face.svelte';
   import { opponentFace, opponentFaceAlt } from '../lib/faces';
   import { onMount, onDestroy } from 'svelte';
@@ -261,6 +262,8 @@
   const viewReview = $derived(viewPly !== null && viewPly > 0 ? game.reviews[viewPly - 1] : null);
 
   const shapes = $derived.by(() => {
+    // Strážce: dokud hráč hledá sám, nic nenapovídat; po „ukaž proč“ šipky rozboru (červeně hrozba, zeleně lepší tah)
+    if (guard) return guard.step >= 1 ? guard.review.arrows.map((x) => ({ orig: x.orig, dest: x.dest, brush: x.brush })) : [];
     let a: Arrow[] = viewReview ? viewReview.arrows : extraArrows;
     // při procházení: u slušných, ale ne nejlepších tahů ukázat i nejpřesnější tah
     if (viewReview && (viewReview.cls === 'good' || viewReview.cls === 'ok') && viewReview.bestUci && !a.some((x) => x.brush === 'green')) {
@@ -1533,6 +1536,14 @@
     else return;
     e.preventDefault();
   }
+
+  // výhra jde poslat dál s obrázkem (systémové sdílení; kde není, zkopíruje se text)
+  const iWon = $derived((game.result === '1-0' && game.myColor === 'w') || (game.result === '0-1' && game.myColor === 'b'));
+  let winNote = $state('');
+  async function shareWin() {
+    const r = await shareWithImage('vyhra', { title: 'Šachmat – vyhraná partie', text: `Vyhrál jsem partii v šachovém tréninku (soupeř: ${archiveOpponent(game)}).`, url: APP_URL });
+    winNote = r === 'copied' ? 'Zkopírováno do schránky.' : '';
+  }
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -1639,6 +1650,11 @@
   </div>
 
   <div class="side">
+    {#if guard}
+      <GuardDialog review={guard.review} bind:step={guard.step} ontakeback={guardTakeBack} onplay={guardPlayAnyway} />
+    {/if}
+    <!-- sem se na širokém displeji přesouvají rady trenéra a úkoly („Naveď mě“), aby nic nepřekrývaly (lib/dock) -->
+    <div class="coach-slot" data-coach-slot></div>
     {#if firstGame && !game.result && game.startFen === START && myMoveIdx.length < FIRST_GAME_MOVES}
       <OpeningChecklist startFen={game.startFen} moves={game.moves} color={game.myColor} />
     {/if}
@@ -1671,6 +1687,9 @@
       <!-- po partii je jedna hlavní akce v kartě výsledku (klíčové momenty / projít partii); zbytek je sbalený -->
       <details class="more" data-testid="game-more">
         <summary>Další možnosti: AI trenér, sdílení a stažení partie</summary>
+        {#if iWon}
+          <p><button data-testid="share-win" onclick={shareWin}>🏆 Pochlubit se výhrou</button>{#if winNote}{' '}<span class="muted small">{winNote}</span>{/if}</p>
+        {/if}
         <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
       </details>
     {:else}
@@ -1722,9 +1741,7 @@
   />
 {/if}
 
-{#if guard}
-  <GuardDialog review={guard.review} bind:step={guard.step} ontakeback={guardTakeBack} onplay={guardPlayAnyway} />
-{/if}
+<!-- Strážce je panel ve sloupci vedle šachovnice (viz výše), ne okno přes ni -->
 
 {#if showNew}
   <NewGameDialog
@@ -1743,6 +1760,14 @@
 {/if}
 
 <style>
+  .coach-slot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+  .coach-slot:empty {
+    display: none;
+  }
   .oppchip {
     display: flex;
     align-items: center;
@@ -1760,8 +1785,14 @@
   }
   @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {
     .game {
-      grid-template-columns: minmax(0, min(78vh, 62%)) minmax(280px, 1fr);
+      /* šachovnice jen tak velká, aby se pod ni na výšku vešel stavový řádek i tlačítka (bez posouvání stránky) */
+      grid-template-columns: minmax(0, min(calc(100dvh - 17rem), 62%)) minmax(280px, 1fr);
       align-items: start;
+    }
+    /* při čtení dlouhého sloupce vpravo zůstává šachovnice na očích */
+    .board-col {
+      position: sticky;
+      top: 0.5rem;
     }
   }
   .board-row {

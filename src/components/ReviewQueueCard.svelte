@@ -40,11 +40,17 @@
         <li><a href={it.href}><span>{it.label}</span><span class="go" aria-hidden="true">→</span></a></li>
       {/each}
     </ul>
-    <p class="muted small">Co ses naučil, se vrací v delších a delších odstupech – tady je všechno, co je na řadě dnes.</p>
+    <p class="muted small explain">Co ses naučil, se vrací v delších a delších odstupech – tady je všechno, co je na řadě dnes.</p>
   </div>
 {/if}
 
 <style>
+  /* telefon: vysvětlení vynecháno, ať je karta krátká */
+  @media (max-width: 699px) {
+    .explain {
+      display: none;
+    }
+  }
   .queue h2 {
     margin: 0 0 0.3rem;
     font-size: var(--fs-md);

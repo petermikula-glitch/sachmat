@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shareWithImage, APP_URL } from '../lib/shareImage';
   import Face from '../components/Face.svelte';
   import { avatarImage } from '../lib/faces';
   import { onMount, onDestroy, untrack } from 'svelte';
@@ -570,15 +571,8 @@
   async function share() {
     const url = inviteUrl(gameId);
     const text = `Zahraj si se mnou šachy v aplikaci Šachmat! Kód partie: ${gameId}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'Šachová partie', text, url });
-        return;
-      } catch {
-        /* zrušeno */
-      }
-    }
-    await navigator.clipboard?.writeText(`${text}\n${url}`);
+    // s obrázkem pozvánky; kde to prohlížeč neumí, jen text s odkazem nebo schránka
+    if ((await shareWithImage('pozvanka', { title: 'Šachová partie', text, url })) !== 'copied') return;
     copied = true;
     setTimeout(() => (copied = false), 2500);
   }
@@ -775,6 +769,14 @@
       showReactions = false;
     } else return;
     e.preventDefault();
+  }
+
+  const wonOnline = $derived(!!game && game.status === 'finished' && !!game.myColor && game.result === (game.myColor === 'w' ? '1-0' : '0-1'));
+  let winNote = $state('');
+  async function shareWin() {
+    const opp = (game?.myColor === 'w' ? game?.black : game?.white)?.name ?? 'soupeř';
+    const r = await shareWithImage('vyhra', { title: 'Šachmat – vyhraná partie', text: `Vyhrál jsem online partii proti hráči ${opp}.`, url: APP_URL });
+    winNote = r === 'copied' ? 'Zkopírováno do schránky.' : '';
   }
 </script>
 
@@ -1026,6 +1028,9 @@
 
       {#if game.status === 'finished'}
         <div class="card">
+          {#if wonOnline}
+            <p><button data-testid="share-win" onclick={shareWin}>🏆 Pochlubit se výhrou</button>{#if winNote}{' '}<span class="muted small">{winNote}</span>{/if}</p>
+          {/if}
           {#if summary && reviews}
             {#if !walk}<GameReport rulesActive={history.find((h) => h.key === `online-${game?.id}`)?.rules} {reviews} times={onlineTimes(game.id)} outcome={game.result === '1/2-1/2' ? 'draw' : (game.result === '1-0') === (game.myColor === 'w') ? 'win' : 'loss'} onTime={game.reason === 'flag' || game.reason === 'timeout'} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
             {#if savedMistakes}

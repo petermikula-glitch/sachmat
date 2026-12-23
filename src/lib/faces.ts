@@ -42,3 +42,21 @@ export const isAvatar = (v: unknown): v is AvatarId => typeof v === 'string' && 
 export function avatarImage(id: unknown): IllustrationName | null {
   return isAvatar(id) ? (`avatar-${id}` as IllustrationName) : null;
 }
+
+/**
+ * Tvář soupeře z popisku v archivu („Počítač · Úroveň 3“, „Maia · Úroveň 5“, „Lidský soupeř · Úroveň 2“).
+ * null = partie s člověkem, z Lichess apod. – tam tvář není.
+ */
+export function faceFromOpponent(opponent: string | undefined | null): IllustrationName | null {
+  const m = /^(Počítač|Maia|Lidský soupeř) · Úroveň (\d)$/.exec(opponent ?? '');
+  if (!m) return null;
+  const style: OpponentStyle = m[1] === 'Počítač' ? 'engine' : m[1] === 'Maia' ? 'maia' : 'human';
+  return opponentFace(style, Number(m[2]) - 1);
+}
+
+/** Obálka tematické pozice (content/thematic id); null pro neznámou. */
+const THEMES = ['italska', 'spanelska', 'sicilska', 'francouzska', 'caro-kann', 'damsky-gambit', 'kralovska-indicka', 'londyn', 'vez-pesec', 'pescovka', 'dama-vez', 'jezdec-strelec'];
+export function themeImage(id: string | undefined | null): IllustrationName | null {
+  return id && THEMES.includes(id) ? (`tema-${id}` as IllustrationName) : null;
+}
+

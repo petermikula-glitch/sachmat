@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shareWithImage } from '../lib/shareImage';
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
   import { onMount, onDestroy } from 'svelte';
@@ -70,15 +71,9 @@
     if (!ev) return;
     const url = eventUrl(ev.id);
     const text = ev.kind === 'match' ? `Zahrajeme si zápas v Šachmatu? ${ev.name}` : `Přidej se do turnaje „${ev.name}“ v Šachmatu!`;
-    try {
-      if (navigator.share) await navigator.share({ title: ev.name, text, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        copied = true;
-        setTimeout(() => (copied = false), 2000);
-      }
-    } catch {
-      /* sdílení zrušeno */
+    if ((await shareWithImage(ev.kind === 'match' ? 'pozvanka' : 'turnaj', { title: ev.name, text, url })) === 'copied') {
+      copied = true;
+      setTimeout(() => (copied = false), 2000);
     }
   }
 

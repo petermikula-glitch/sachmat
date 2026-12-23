@@ -1,6 +1,6 @@
 <script lang="ts">
   import Face from '../components/Face.svelte';
-  import { AVATARS, avatarImage } from '../lib/faces';
+  import { AVATARS, avatarImage, themeImage } from '../lib/faces';
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
   import { THEMATIC, thematicFen } from '../content/thematic';
@@ -289,6 +289,12 @@
     const e = estimateRating(levelInput());
     return e.confidence > 0 ? e.rating : undefined;
   }
+
+  /** telefon: méně posouvání – delší karty jsou sbalené, na širším displeji rozbalené */
+  const roomy = typeof matchMedia === 'function' ? matchMedia('(min-width: 700px)').matches : true;
+  // Formulář nové partie: na telefonu sbalený, když už hráč někoho má (podle uloženého stavu při otevření obrazovky).
+  // Rozhoduje se jednou – kdyby se řídil živým seznamem, zavřel by se hráči pod rukama, jakmile se přátelé načtou.
+  const newOpen = roomy || (!(cached?.friends?.length ?? 0) && !(cached?.games?.length ?? 0));
 </script>
 
 {#if !me || editName}
@@ -433,8 +439,8 @@
       </div>
     {/if}
 
-    <div class="card" id="nova-partie">
-      <h2>{challengeName ? `Výzva pro ${challengeName}` : 'Nová partie'}</h2>
+    <details class="card newgame" id="nova-partie" open={newOpen || !!challengeName} data-testid="new-online">
+      <summary><h2>{challengeName ? `Výzva pro ${challengeName}` : 'Nová partie'}</h2><span class="muted small">založit partii, zápas nebo turnaj</span></summary>
       {#if challengeName}
         <p class="muted small">
           {challengeName} dostane upozornění a partii uvidí v seznamu.
@@ -472,9 +478,11 @@
             {/each}
           </select>
           {#if theme}
-            <p class="muted small hint" data-testid="theme-note">
-              {theme.idea} Tematická partie je cvičení: nepočítá se do ratingu ani do vzájemného skóre. V odvetě si prohodíte barvy a hrajete ze
+            <p class="muted small hint themenote" data-testid="theme-note">
+              {#if themeImage(theme.id)}<Illustration name={themeImage(theme.id)!} size={72} decorative />{/if}
+              <span>{theme.idea} Tematická partie je cvičení: nepočítá se do ratingu ani do vzájemného skóre. V odvetě si prohodíte barvy a hrajete ze
               stejné pozice.
+            </span>
             </p>
           {/if}
         </fieldset>
@@ -542,7 +550,7 @@
               ? `Vyzvat ${challengeName}`
               : 'Vytvořit partii a pozvat kamaráda'}
       </button>
-    </div>
+    </details>
 
     <a class="card duel-link" href="#/online/s">
       <span class="grow">
@@ -655,6 +663,26 @@
 {/if}
 
 <style>
+  .newgame > summary {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.6rem;
+    cursor: pointer;
+    min-block-size: 32px;
+  }
+  .newgame > summary h2 {
+    margin: 0;
+    display: inline;
+  }
+  .newgame[open] > summary {
+    margin-block-end: 0.6rem;
+  }
+  .themenote {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
   .meline {
     display: flex;
     align-items: center;
@@ -830,6 +858,8 @@
   }
   .friends li {
     display: flex;
+    /* při větším písmu se tlačítka přesunou pod jméno, místo aby řádek přetekl */
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     padding: 0.4rem 0.5rem;
@@ -838,8 +868,10 @@
   }
   .fname {
     display: grid;
-    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 8rem;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   .dot {
     inline-size: 0.6rem;

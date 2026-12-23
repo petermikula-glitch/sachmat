@@ -172,6 +172,15 @@ export const state = {
 /** Přejde na obrazovku aplikace (hash routing), např. open(page, 'trenink/strazce'). */
 export async function open(page: Page, route = '') {
   await page.goto('/#/' + route);
+  // Nastavení má na telefonu oddíly sbalené (0.77); testy pracují s jejich volbami, proto se rozbalí jako po ťuknutí.
+  if (route === 'nastaveni') await expandSettings(page);
+}
+
+/** Rozbalí oddíly Nastavení (Vzhled, Hra, Aplikace), které jsou na úzkém displeji sbalené. */
+export async function expandSettings(page: Page) {
+  const sections = page.locator('details[data-section]');
+  await sections.first().waitFor();
+  for (const el of await sections.all()) if (!(await el.evaluate((d: HTMLDetailsElement) => d.open))) await el.locator('> summary').click();
 }
 
 /** Aktuální cesta v aplikaci (bez „#“). */
