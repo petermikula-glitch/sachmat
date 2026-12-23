@@ -116,10 +116,13 @@ async function sha256(s: string): Promise<string> {
 
 function cleanName(raw: unknown): string {
   const s = String(raw ?? '')
-    .replace(/[\u0000-\u001f\u007f]/g, '')
+    // řídicí znaky, neviditelné mezery a znaky měnící směr textu – přezdívka je nadpis upozornění u soupeře
+    .replace(/[\u0000-\u001f\u007f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 24);
   if (!s) throw new HttpError(400, 'Zadej přezdívku.');
+  if (s.toLocaleLowerCase('cs') === DELETED_NAME.toLocaleLowerCase('cs')) throw new HttpError(400, 'Tahle přezdívka je vyhrazená.');
   return s;
 }
 
@@ -461,6 +464,10 @@ function deadline(g: GameRow): Date | null {
 const MOVE_LIMITS = [24, 72, 168];
 /** nejvíc různých strategických úloh ve statistice obtížnosti */
 const PLAN_STATS_IDS = 400;
+/** nejvíc různých strategických úloh, které smí do statistiky poslat jeden hráč */
+const PLAN_SEEN_PER_PLAYER = 200;
+/** nejvíc upozornění s pozvánkou (výzva, odveta, zápas) od jednoho hráče druhému za čtvrt hodiny */
+const INVITE_PUSHES = 5;
 /** v jakém rozsahu smí nový hráč začít podle odhadu síly z aplikace */
 const SEED_MIN = 800;
 const SEED_MAX = 2000;
@@ -527,7 +534,7 @@ async function saveIfVersion(
       turn_started_at = CASE WHEN ${reset} THEN ${nowIso}::timestamptz ELSE turn_started_at END,
       nudge = CASE WHEN ${reset} THEN 0 ELSE nudge END,
       aborted_by = ${next.aborted_by ?? null}, counted = ${counted},
-      rated = CASE WHEN ${finishing && !counted} THEN FALSE ELSE rated END,
+      rated = CASE WHEN ${finishing && (!counted || !!next.friendly)} THEN FALSE ELSE rated END,
       finished_at = CASE WHEN ${finishing} THEN NOW() ELSE finished_at END,
       version = version + 1, updated_at = NOW()
     WHERE id = ${g.id} AND moves = ${g.moves} AND status = ${g.status}
@@ -537,9 +544,9 @@ async function saveIfVersion(
   if (!rows.length) throw new HttpError(409, 'Partie se mezitím změnila, načítám znovu.');
   // partie právě skončila → přepočítat rating obou hráčů (díky zámku verze jen jednou)
   if (finishing && next.result) {
-    // přátelská partie rating nemění (do vzájemného skóre se počítá dál)
-    if (counted && next.friendly) await db.sql`UPDATE games SET rated = FALSE WHERE id = ${g.id}`;
-    else if (counted) await rateGame(next);
+    // přátelská partie rating nemění (do vzájemného skóre se počítá dál) – `rated = FALSE` už zapsal dotaz výše.
+    // Chyba při přepočtu ratingu nesmí zastavit zápas: další partie se založit musí (druhá kontrola, V6).
+    if (counted && !next.friendly) await rateGame(next).catch((e) => console.error('rateGame', g.id, e));
     if (next.event_id) await advanceEvent(next.event_id);
   }
 }
@@ -960,7 +967,9 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
     const kind = body.kind === 'tournament' ? 'tournament' : 'match';
     const tc = kind === 'match' && typeof body.clock === 'string' && TIME_CONTROLS[body.clock] ? String(body.clock) : null;
     // v turnaji běží všechny partie najednou – hodiny by nedávaly smysl, jen limit na tah
-    const limit = !tc && MOVE_LIMITS.includes(Number(body.moveLimitHours)) ? Number(body.moveLimitHours) : null;
+    // bez hodin vždy limit na tah (výchozí 72 h): partii bez jakéhokoli času hodinová kontrola nevidí a jeden
+    // nepřítomný hráč by zablokoval celý zápas nebo turnaj (druhá kontrola, S9)
+    const limit = tc ? null : MOVE_LIMITS.includes(Number(body.moveLimitHours)) ? Number(body.moveLimitHours) : 72;
     const count = kind === 'match' ? (MATCH_LENGTHS.includes(Number(body.gamesCount)) ? Number(body.gamesCount) : 3) : 1;
     let invited: string | null = null;
     if (kind === 'match' && body.opponent) {
@@ -976,12 +985,14 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
     }
     const rawName = String(body.name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
     const name = rawName || (kind === 'match' ? `Zápas na ${count} partie` : `Turnaj ${new Date().toLocaleDateString('cs-CZ')}`);
+    const [{ n: openEvents }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM events WHERE creator_id = ${me.id} AND status = 'open'`;
+    if (openEvents >= OPEN_WAITING_GAMES) throw new HttpError(429, 'Máš otevřeno příliš mnoho zápasů a turnajů. Některý nejdřív zruš.');
     const id = await newEventId();
     await db.sql`
       INSERT INTO events (id, kind, name, creator_id, games_count, clock, move_limit_hours, invited_id)
       VALUES (${id}, ${kind}, ${name}, ${me.id}, ${count}, ${tc}, ${limit}, ${invited})`;
     await db.sql`INSERT INTO event_players (event_id, player_id) VALUES (${id}, ${me.id})`;
-    if (invited)
+    if (invited && (await invitePushAllowed(me.id, invited)))
       context.waitUntil(
         notify(invited, { title: 'Výzva na zápas', body: `${me.name} tě vyzývá na zápas na ${count} partie.`, gameId: '', url: `/#/online/z/${id}` }).catch(
           (e) => console.error(e),
@@ -1001,13 +1012,14 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
       if (e.invited_id && e.invited_id !== me.id) throw new HttpError(403, 'Tahle výzva je pro jiného hráče.');
       // zápas jeden na jednoho: zablokovaný hráč se k autorovi nepřipojí (do turnaje pro víc hráčů ano)
       if (e.kind === 'match') await assertCanInvite(me, e.creator_id);
-      const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM event_players WHERE event_id = ${e.id}`;
-      const max = e.kind === 'match' ? 2 : MAX_TOURNAMENT_PLAYERS;
-      if (n >= max) throw new HttpError(409, 'Už je plno.');
-      await db.sql`INSERT INTO event_players (event_id, player_id) VALUES (${e.id}, ${me.id}) ON CONFLICT DO NOTHING`;
+      // Souběh dvou připojení (druhá kontrola, S10): místo „spočítat a pak vložit“ rozhoduje jeden dotaz.
+      // Zápas: kdo první přepne stav z open na active, ten hraje; druhý dostane „plno“ a mezi hráče se nezapíše.
+      // Turnaj: hráč se vloží jen, dokud je jich pod stropem.
       if (e.kind === 'match') {
         // zápas začíná hned, jakmile jsou dva – barvy první partie losem
         const upd = await db.sql`UPDATE events SET status = 'active', updated_at = NOW() WHERE id = ${e.id} AND status = 'open' RETURNING id`;
+        if (!upd.length) throw new HttpError(409, 'Už je plno.');
+        await db.sql`INSERT INTO event_players (event_id, player_id) VALUES (${e.id}, ${me.id}) ON CONFLICT DO NOTHING`;
         if (upd.length) {
           const [w, b] = Math.random() < 0.5 ? [e.creator_id, me.id] : [me.id, e.creator_id];
           const gid = await insertActiveGame(e, w, b, 1);
@@ -1016,6 +1028,11 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
           );
         }
       } else {
+        const added = await db.sql`
+          INSERT INTO event_players (event_id, player_id)
+          SELECT ${e.id}, ${me.id} WHERE (SELECT COUNT(*) FROM event_players WHERE event_id = ${e.id}) < ${MAX_TOURNAMENT_PLAYERS}
+          ON CONFLICT DO NOTHING RETURNING player_id`;
+        if (!added.length) throw new HttpError(409, 'Už je plno.');
         context.waitUntil(
           notify(e.creator_id, { title: `Turnaj ${e.name}`, body: `${me.name} se přihlásil(a) do turnaje.`, gameId: '', url: `/#/online/z/${e.id}` }).catch(
             () => {},
@@ -1318,8 +1335,10 @@ const SYNC_KEY = /^sachmat\.[A-Za-z]{1,30}$/;
 const SYNC_EXCLUDED = new Set(['sachmat.online', 'sachmat.sync', 'sachmat.build', 'sachmat.pushOff', 'sachmat.installHint', 'sachmat.onlineCache']);
 const SYNC_MAX_VALUE = 1_500_000;
 /** nejvíc klíčů v jednom požadavku a nejvíc různých klíčů jednoho hráče celkem */
-const SYNC_MAX_KEYS = 60;
-const SYNC_MAX_TOTAL = 80;
+// Aplikace má kolem 75 synchronizovaných klíčů; strop 80 by další funkce tiše rozbily (druhá kontrola, S12).
+// Test tests/syncKeys.test.ts hlídá, že počet klíčů v aplikaci má k těmto stropům rezervu.
+const SYNC_MAX_KEYS = 150;
+const SYNC_MAX_TOTAL = 200;
 
 async function syncPull(me: Player, since: string | null) {
   const sinceDate = since && !Number.isNaN(Date.parse(since)) ? new Date(since) : new Date(0);
@@ -1541,6 +1560,23 @@ interface Bucket {
 
 async function bucket(kind: string, id: string, limit: number): Promise<Bucket> {
   return { kind, key: await sha256(`auth:${kind}:${id}`), limit };
+}
+
+/**
+ * Smí hráč poslat dalšímu hráči upozornění s pozvánkou? Nabídka → zrušení → nabídka jinak posílá upozornění bez
+ * omezení (druhá kontrola, S8). Akce sama proběhne vždy; nad stropem jen neodejde upozornění.
+ */
+async function invitePushAllowed(from: string, to: string): Promise<boolean> {
+  try {
+    const key = `${from}:${to}`;
+    await db.sql`INSERT INTO auth_attempts (kind, key) VALUES ('invite', ${key})`;
+    const [{ n }] = await db.sql<{ n: number }>`
+      SELECT COUNT(*)::int AS n FROM auth_attempts WHERE kind = 'invite' AND key = ${key} AND at > NOW() - ${AUTH_WINDOW}::interval`;
+    return n <= INVITE_PUSHES;
+  } catch (e) {
+    console.error('invitePushAllowed', e);
+    return true;
+  }
 }
 
 /**
@@ -1936,7 +1972,7 @@ async function deletePlayer(id: string, context: Context): Promise<'deleted' | '
     WITH old AS (SELECT id, name, login FROM players WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE),
     p AS (
       UPDATE players SET name = ${DELETED_NAME}, token_hash = NULL, login = NULL, pw_hash = NULL, recovery_hash = NULL,
-        pw_changed_at = NULL, pw_temp = NULL, remind_hour = NULL, remind_tz = NULL, remind_sent = NULL, deleted_at = NOW()
+        pw_changed_at = NULL, pw_temp = NULL, remind_hour = NULL, remind_tz = NULL, remind_sent = NULL, avatar = NULL, deleted_at = NOW()
       FROM old WHERE players.id = old.id
       RETURNING old.id, old.name, old.login
     ),
@@ -2374,7 +2410,7 @@ async function saveReport(body: Record<string, unknown>, ip: string | undefined)
     detail = '{}';
   }
   if (detail.length > REPORT_MAX_DETAIL) detail = JSON.stringify({ zkraceno: true, text: detail.slice(0, REPORT_MAX_DETAIL - 100) });
-  const ipHash = await sha256(`report:${ip ?? 'neznama'}`);
+  const ipHash = await sha256(`report:${ip ? ipKey(ip) : 'neznama'}`);
   const [{ n }] = await db.sql<{ n: number }>`
     SELECT COUNT(*)::int AS n FROM reports WHERE ip_hash = ${ipHash} AND created_at > NOW() - INTERVAL '1 day'`;
   if (n >= REPORT_DAILY_LIMIT) throw new HttpError(429, 'Dnes už přišlo hodně hlášení. Zkus to prosím zítra.');
@@ -2409,7 +2445,9 @@ async function listReports(req: Request, ip: string | undefined) {
 
 async function handle(req: Request, parts: string[], context: Context): Promise<Response> {
   const method = req.method;
-  const body = method === 'POST' ? await req.json().catch(() => ({})) : {};
+  // tělo musí být objekt: `null`, řetězec nebo pole by dál způsobily chybu 500 místo srozumitelné 400
+  const parsed: unknown = method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const body = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) as Record<string, any>;
 
   // GET /api/ping – probudí databázi (po delší pauze trvá první dotaz i desítky vteřin). Aplikace ho volá
   // na pozadí hned při startu, aby Online a synchronizace nečekaly, až je hráč otevře.
@@ -2570,15 +2608,20 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     if (!/^[a-z0-9-]{3,60}$/.test(pid) || !Number.isFinite(strength)) throw new HttpError(400, 'Neplatný výsledek.');
     // pásma po 200 bodech, 600–2400
     const band = Math.max(600, Math.min(2400, Math.round(strength / 200) * 200));
+    // Stropy se hlídají dřív, než se cokoli zapíše (druhá kontrola, S11): úloh je v aplikaci pár desítek, takže
+    // jeden hráč nemá důvod poslat víc než PLAN_SEEN_PER_PLAYER různých – a novou úlohu smí do společné statistiky
+    // přidat jen, dokud je v ní místo.
+    const [{ mine }] = await db.sql<{ mine: number }>`SELECT COUNT(*)::int AS mine FROM plan_seen WHERE player_id = ${me.id}`;
+    const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(DISTINCT puzzle_id)::int AS n FROM plan_stats`;
+    const [known] = await db.sql`SELECT 1 FROM plan_stats WHERE puzzle_id = ${pid} LIMIT 1`;
+    if (mine >= PLAN_SEEN_PER_PLAYER || (!known && n >= PLAN_STATS_IDS)) return Response.json({ ok: true, counted: false });
     const first = await db.sql`INSERT INTO plan_seen (player_id, puzzle_id) VALUES (${me.id}, ${pid}) ON CONFLICT DO NOTHING RETURNING puzzle_id`;
     if (first.length) {
-      // nejvýš PLAN_STATS_IDS různých úloh – ať tabulku nejde zaplnit smyšlenými id
-      const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(DISTINCT puzzle_id)::int AS n FROM plan_stats`;
-      const [known] = await db.sql`SELECT 1 FROM plan_stats WHERE puzzle_id = ${pid} LIMIT 1`;
-      if (known || n < PLAN_STATS_IDS)
+      {
         await db.sql`
           INSERT INTO plan_stats (puzzle_id, band, ok, total) VALUES (${pid}, ${band}, ${body.ok === true ? 1 : 0}, 1)
           ON CONFLICT (puzzle_id, band) DO UPDATE SET ok = plan_stats.ok + EXCLUDED.ok, total = plan_stats.total + 1`;
+      }
     }
     return Response.json({ ok: true, counted: first.length > 0 });
   }
@@ -2677,7 +2720,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         clock_initial_ms, clock_increment_ms, clock_w_ms, clock_b_ms, invited_id, first_move_ms, friendly)
       VALUES (${id}, ${me.id}, ${color === 'w' ? me.id : null}, ${color === 'b' ? me.id : null}, ${start}, ${start}, ${limit},
         ${clockMs}, ${incMs}, ${clockMs}, ${clockMs}, ${invited}, ${clockMs != null ? FIRST_MOVE_MS : null}, ${friendly})`;
-    if (invited) {
+    if (invited && (await invitePushAllowed(me.id, invited))) {
       const tcLabel = tc ? ` na hodiny ${tc[0]} + ${tc[1]}` : '';
       context.waitUntil(
         notify(invited, { title: 'Výzva k partii', body: `${me.name} tě vyzývá na partii${tcLabel}. Klepni a přijmi.`, gameId: id }).catch(
@@ -2858,6 +2901,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       // Dřív odveta rovnou spustila partii se soupeřovým časem; tuhle adresu volají i starší verze aplikace,
       // proto i jim vrací jen nabídku.
       if (!myColor || g.status !== 'finished') throw new HttpError(409, 'Odvetu lze nabídnout až po partii.');
+      // partie zápasu a turnaje mají pokračování daná rozpisem (aplikace tu odvetu nenabízí; starší klient by mohl)
+      if (g.event_id) throw new HttpError(409, 'V zápase a turnaji odveta není – další partii určuje rozpis.');
       // nabídka už existuje (třeba ji mezitím poslal soupeř) → vrátí se ta
       if (g.rematch_id && g.rematch_status) return gameResponse(g.rematch_id, me);
       const opp = myColor === 'w' ? g.black_id : g.white_id;
@@ -2880,13 +2925,14 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         await db.sql`DELETE FROM games WHERE id = ${newId}`;
         throw e;
       }
-      context.waitUntil(
-        notify(opp, {
-          title: `Šachmat – ${me.name}`,
-          body: `${me.name} nabízí ${g.result ? 'odvetu' : 'novou partii'}. Klepni a přijmi, nebo odmítni.`,
-          gameId: newId,
-        }).catch((e) => console.error(e)),
-      );
+      if (await invitePushAllowed(me.id, opp!))
+        context.waitUntil(
+          notify(opp, {
+            title: `Šachmat – ${me.name}`,
+            body: `${me.name} nabízí ${g.result ? 'odvetu' : 'novou partii'}. Klepni a přijmi, nebo odmítni.`,
+            gameId: newId,
+          }).catch((e) => console.error(e)),
+        );
       return gameResponse(newId, me, 201);
     }
     case 'claim': {
@@ -3052,6 +3098,9 @@ export async function sweepGames(now = Date.now()): Promise<SweepResult> {
     SELECT id FROM games WHERE status = 'active' AND clock_initial_ms IS NULL AND move_limit_hours IS NOT NULL
       AND turn_started_at IS NOT NULL
       AND turn_started_at < ${nowIso}::timestamptz - (move_limit_hours * ${NUDGE_SHARE}::float8) * INTERVAL '1 hour'
+      -- Volnou partii server sám neukončí; po druhém upozornění (nudge = 2) u ní už není co dělat. Bez téhle podmínky
+      -- by sto opuštěných volných partií navždy zabralo celou dávku a na partie zápasů by nedošlo (druhá kontrola, V5).
+      AND (event_id IS NOT NULL OR COALESCE(nudge, 0) < 2)
     ORDER BY turn_started_at LIMIT 100`;
   for (const { id } of limited)
     await safe(id, async () => {
@@ -3101,6 +3150,15 @@ export async function sweepGames(now = Date.now()): Promise<SweepResult> {
         );
       }
     });
+  // 4. zápasy a turnaje, které po dohrané partii nepokročily (pád funkce mezi uložením partie a založením další):
+  //    mají odehranou aspoň jednu partii, žádná neběží a chvíli se nic nedělo → zkusit pokročit znovu
+  const stuck = await db.sql<{ id: string }>`
+    SELECT e.id FROM events e WHERE e.status = 'active' AND e.updated_at < ${nowIso}::timestamptz - INTERVAL '5 minutes'
+      AND EXISTS (SELECT 1 FROM games g WHERE g.event_id = e.id AND g.status = 'finished' AND g.result IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM games g WHERE g.event_id = e.id AND g.status <> 'finished')
+      AND NOT EXISTS (SELECT 1 FROM games g WHERE g.event_id = e.id AND g.updated_at > ${nowIso}::timestamptz - INTERVAL '5 minutes')
+    LIMIT 20`;
+  for (const { id } of stuck) await safe(id, () => advanceEvent(id));
   await Promise.all(pending);
   return out;
 }

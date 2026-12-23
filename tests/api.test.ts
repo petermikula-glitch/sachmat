@@ -205,6 +205,34 @@ describe('online API', () => {
   });
 });
 
+describe('nálezy druhé kontroly', () => {
+  it('tělo, které není objekt, nezpůsobí chybu 500; vyhrazená a „neviditelná“ přezdívka neprojde', async () => {
+    // tělo „null“ (platný JSON, ale ne objekt) → srozumitelná 400, ne pád
+    expect((await call('player', undefined, null))[0]).toBe(400);
+    expect((await call('player', undefined, { name: 'Smazaný hráč' }))[0]).toBe(400);
+    expect((await call('player', undefined, { name: '\u200b\u200f' }))[0]).toBe(400);
+    const [s, p] = await call('player', undefined, { name: 'Pe\u200btr  Novák' });
+    expect(s).toBeLessThan(300);
+    expect(p.name).toBe('Petr Novák');
+  });
+
+  it('zápas bez hodin dostane limit na tah, i když ho klient nepošle; v partii zápasu odveta není', async () => {
+    const x = await player('Xaver');
+    const y = await player('Yveta');
+    const [s, ev] = await call('events', x.token, { kind: 'match', gamesCount: 2 });
+    expect(s).toBe(201);
+    expect(ev.moveLimitHours).toBe(72);
+    const [s2, joined] = await call(`events/${ev.id}/join`, y.token, {});
+    expect(s2).toBe(200);
+    // třetí hráč se do zápasu pro dva nedostane a mezi hráče se nezapíše
+    const z = await player('Zdena');
+    expect((await call(`events/${ev.id}/join`, z.token, {}))[0]).toBe(409);
+    const [, after] = await call(`events/${ev.id}`, x.token);
+    expect(after.players).toHaveLength(2);
+    expect(joined.status).toBe('active');
+  });
+});
+
 describe('připomínka tréninku', () => {
   it('reakce poslaná mezi načtením a uložením tahu tah neshodí; souběžný tah ano', async () => {
     const a = await player('Reakce A');

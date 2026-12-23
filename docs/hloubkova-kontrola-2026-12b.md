@@ -10,6 +10,25 @@ aniž by to data unesla; (2) dvě místa na serveru, která se po čase sama zas
 
 Značení: **V** vážné, **S** střední, **N** nízké. Soubor a řádek platí pro verzi 0.77.
 
+## Stav oprav (verze 0.78)
+
+**Opraveno:** V1, V2, V3, V4, V5, V6, S1, S2, S3, S4 (stárnutí testu), S5, S6, S7, S8, S9, S10, S11, S12.
+Z nízkých: neviditelné znaky a vyhrazené jméno v přezdívce, chybný vstup bez chyby 500, avatar smazaného hráče,
+odveta v partii zápasu, strop hlášení podle adresy, dotazování po trvalé chybě a u dohraného zápasu, rozehraná
+partie z Lichess, text o tísni u krátkých temp. Ze sekce Rozhraní tři opravy uvedené níže.
+
+**Zůstává otevřené:**
+- S4 druhá část: u nováčka se test počítá zároveň jako rating úloh i jako vlastní zdroj.
+- V2 je řešené vyšší hranicí (2 · √2 · kolísání ratingu), ne porovnáním výkonu ve dvou obdobích ze záznamu.
+- V5: volné partie po vypršení limitu server dál sám neukončuje – jen už neblokují frontu.
+- Nízké: čas tahu při dvou rychlých tazích, remíza přepisující soupeřovu nabídku, lhůta 400 ms u diváka,
+  počítadlo pokusů u propojení kódem, viditelnost pro blokovaného hráče, pořadí partií v přehledu, rating na hodiny
+  v zápasech, výchozí rating podle klienta, připomínka při pomalém běhu, sloučení záznamů dvou zařízení, plná
+  historie a opakovaný rozbor, medaile „napoprvé“, prahy, které se nesplní, tahy zahájení v porovnání rychlosti.
+- Rozhraní: jednosloupcové mřížky mimo dosah strojové kontroly, mezery ve dvousloupcovém rozložení, 61 MB
+  zdrojových obrázků, ověření na skutečných zařízeních.
+- Soukromí (k rozhodnutí, ne chyba): co posílá AI trenér, kód AI trenéra v synchronizaci, viditelnost „online“.
+
 ---
 
 ## 1. Měření a statistika

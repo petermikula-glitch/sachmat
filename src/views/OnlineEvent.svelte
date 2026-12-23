@@ -100,7 +100,8 @@
   onMount(() => {
     load();
     timer = setInterval(() => {
-      if (document.visibilityState === 'visible') load();
+      // dohraný zápas nebo turnaj se už nemění – není proč se ptát dál
+      if (document.visibilityState === 'visible' && ev?.status !== 'finished') load();
     }, 10000);
   });
   onDestroy(() => clearInterval(timer));

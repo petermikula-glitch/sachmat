@@ -295,7 +295,7 @@ export function troubleRisk(recs: TroubleRec[]): TroubleRisk | null {
 /** Věta pro kartu Pozornost: spěch bez důvodu, tíseň, obojí, nebo nic z toho. */
 export function troubleText(t: TroubleRisk): string {
   const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const share = `V tísni (pod desetinou času) jsi skončil v ${t.troubleGames} z ${t.games} partií`;
+  const share = `V tísni (pod desetinou času, u krátkých partií pod 20 vteřin) jsi skončil v ${t.troubleGames} z ${t.games} partií`;
   const haste = t.calmFast !== null ? `rychlé tahy s dostatkem času: chyba v ${pct(t.calmFast)} případů, rozmyšlené: ${pct(t.calmSlow)}` : '';
   const trouble = t.low !== null ? `tahy v tísni: chyba v ${pct(t.low)} případů, rozmyšlené mimo tíseň: ${pct(t.calmSlow)}` : '';
   if (t.hasteVerdict && t.troubleVerdict) return `Spěcháš zbytečně a k tomu se dostáváš do tísně. ${share}; ${trouble}; ${haste}. Začni tím, že před každým tahem zkontroluješ šachy, braní a hrozby – i když máš času dost.`;
