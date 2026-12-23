@@ -2,7 +2,7 @@
 // úspěšnost témat úloh, výsledky cvičení Strážce a koncovek.
 import { kv } from './kv';
 import type { MoveReview, MistakeKind } from './coach';
-import { tempoStats } from './tempo';
+import { tempoStats, troubleStats } from './tempo';
 import { critRecord, critStats } from './critical';
 import { INTERVALS, schedule, srsReady, type SrsState } from './srs';
 import { persist, today, bumpDay } from './store.svelte';
@@ -232,6 +232,16 @@ export interface GameRecord {
   fastMoves?: number;
   /** průměrný čas na tah (ms) */
   avgMs?: number;
+  /**
+   * časová tíseň (od 0.70, jen partie se známým stavem hodin – Lichess, Chess.com): tahy se známým stavem hodin,
+   * z nich v tísni a chyby v tísni, rychlé tahy mimo tíseň a chyby v nich, chyby celkem (lib/tempo troubleStats)
+   */
+  tKnown?: number;
+  tLow?: number;
+  tLowErr?: number;
+  tCalmFast?: number;
+  tCalmFastErr?: number;
+  tErr?: number;
   /** Moje zásady platné během partie a které z nich partie porušila */
   rules?: string[];
   rulesBroken?: string[];
@@ -256,11 +266,14 @@ export function addGameRecord(
   reviews: (MoveReview | null)[],
   rec: Omit<GameRecord, 'date' | 'accuracy' | 'blunders' | 'mistakes' | 'inaccuracies' | 'moves'> & { date?: string },
   times?: (number | null)[],
+  /** stav hodin před vlastními tahy (partie z Lichess / Chess.com) – pro časovou tíseň */
+  clock?: { before: (number | null)[]; initialMs: number },
 ) {
   const mine = reviews.filter((r): r is MoveReview => !!r);
   if (mine.length < 5) return;
   if (rec.key && history.some((h) => h.key === rec.key)) return;
   const tempo = tempoStats(reviews, times);
+  const trouble = troubleStats(reviews, times, clock);
   // zásady se hodnotí jen u partií hraných v aplikaci (ne u partií hraných jinde)
   // partie s počítačem předá zásady platné při jejím začátku (prázdný seznam = žádné)
   const given = rec.rules ?? (rec.source !== 'import' ? rules.active : []);
@@ -270,6 +283,7 @@ export function addGameRecord(
     date: today(),
     at: Date.now(),
     ...(tempo ? { timedErr: tempo.errors, fastErr: tempo.fastErrors, avgMs: tempo.avgMs, timedMoves: tempo.timed, fastMoves: tempo.fast } : {}),
+    ...(trouble ? { tKnown: trouble.known, tLow: trouble.low, tLowErr: trouble.lowErr, tCalmFast: trouble.calmFast, tCalmFastErr: trouble.calmFastErr, tErr: trouble.errors } : {}),
     ...critRecord(critStats(reviews, times)),
     accuracy: Math.round(mine.reduce((s, r) => s + r.accuracy, 0) / mine.length),
     blunders: mine.filter((r) => r.cls === 'blunder').length,

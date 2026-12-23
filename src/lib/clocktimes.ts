@@ -118,6 +118,37 @@ export function ownTimes(spent: (number | null)[] | undefined, myColor: 'w' | 'b
   return out.some((t) => t !== null) ? out : undefined;
 }
 
+/** Stav hodin před vlastními tahy a základní čas partie – pro rozpoznání časové tísně (lib/tempo troubleStats). */
+export interface ClockBefore {
+  /** kolik času (ms) měl hráč na hodinách, když na tah přišel; soupeřovy tahy a neznámé = null */
+  before: (number | null)[];
+  /** základní čas partie (ms) */
+  initialMs: number;
+}
+
+/**
+ * Stav hodin hráče před každým jeho tahem: před prvním tahem základní čas, jinak stav po jeho předchozím tahu
+ * (včetně přídavku, který server připsal). Vrací undefined, když tempo nebo údaje hodin chybí.
+ */
+export function clockBefore(clocks: readonly (number | null | undefined)[] | null | undefined, tc: TimeControl | null, plies: number, myColor: 'w' | 'b', first: 'w' | 'b' = 'w'): ClockBefore | undefined {
+  if (!tc || !Array.isArray(clocks) || !clocks.length || !(tc.initial > 0)) return undefined;
+  const valid = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const mine = myColor === first ? 0 : 1;
+  const initialMs = tc.initial * 1000;
+  const before: (number | null)[] = [];
+  let any = false;
+  for (let i = 0; i < plies; i++) {
+    if (i % 2 !== mine) {
+      before.push(null);
+      continue;
+    }
+    const v = i < 2 ? initialMs : clocks[i - 2];
+    if (valid(v)) any = true;
+    before.push(valid(v) ? v : null);
+  }
+  return any ? { before, initialMs } : undefined;
+}
+
 /** partie z Lichess (JSON s `clocks=true`); stačí pole, která se čtou */
 export interface LichessClockGame {
   speed?: string;
@@ -135,8 +166,14 @@ export interface LichessClockGame {
  * (jeho hodiny pak neodpovídají tempu partie a časy by vyšly špatně).
  */
 export function lichessTimes(g: LichessClockGame, plies: number, myColor: 'w' | 'b', first: 'w' | 'b' = 'w'): (number | null)[] | undefined {
-  if (!g || g.speed === 'correspondence') return undefined;
-  if (g.players?.[myColor === 'w' ? 'white' : 'black']?.berserk) return undefined;
+  const c = lichessClocks(g, plies, myColor);
+  return c ? ownTimes(spentTimes(c.clocks, c.tc, plies), myColor, first) : undefined;
+}
+
+/** Tempo a stavy hodin (ms po každém půltahu) partie z Lichess; null = bez hodin, korespondenční nebo berserk. */
+function lichessClocks(g: LichessClockGame, plies: number, myColor: 'w' | 'b'): { tc: TimeControl; clocks: (number | null)[] | null } | null {
+  if (!g || g.speed === 'correspondence') return null;
+  if (g.players?.[myColor === 'w' ? 'white' : 'black']?.berserk) return null;
   let tc: TimeControl | null = null;
   const c = g.clock;
   if (c && typeof c.initial === 'number' && c.initial >= 0 && Number.isFinite(c.initial)) {
@@ -144,11 +181,17 @@ export function lichessTimes(g: LichessClockGame, plies: number, myColor: 'w' | 
     if (c.initial > 0 || increment > 0) tc = { initial: c.initial, increment };
   }
   tc ??= typeof g.pgn === 'string' ? parseTimeControl(pgnHeader(g.pgn, 'TimeControl')) : null;
-  if (!tc) return undefined;
+  if (!tc) return null;
   let clocks: (number | null)[] | null = null;
   if (Array.isArray(g.clocks) && g.clocks.length) clocks = g.clocks.map((v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v * 10 : null));
   else if (typeof g.pgn === 'string') clocks = alignedPgnClocks(g.pgn, plies);
-  return ownTimes(spentTimes(clocks, tc, plies), myColor, first);
+  return { tc, clocks };
+}
+
+/** Stav hodin před vlastními tahy partie z Lichess (pro časovou tíseň). */
+export function lichessClockBefore(g: LichessClockGame, plies: number, myColor: 'w' | 'b', first: 'w' | 'b' = 'w'): ClockBefore | undefined {
+  const c = lichessClocks(g, plies, myColor);
+  return c ? clockBefore(c.clocks, c.tc, plies, myColor, first) : undefined;
 }
 
 /** partie z Chess.com (měsíční archiv); stačí pole, která se čtou */
@@ -165,4 +208,11 @@ export function chesscomTimes(g: ChessComClockGame, plies: number, myColor: 'w' 
   const tc = parseTimeControl(g.time_control) ?? parseTimeControl(pgnHeader(g.pgn, 'TimeControl'));
   if (!tc) return undefined;
   return ownTimes(spentTimes(alignedPgnClocks(g.pgn, plies), tc, plies), myColor, first);
+}
+
+/** Stav hodin před vlastními tahy partie z Chess.com (pro časovou tíseň). */
+export function chesscomClockBefore(g: ChessComClockGame, plies: number, myColor: 'w' | 'b', first: 'w' | 'b' = 'w'): ClockBefore | undefined {
+  if (!g || g.time_class === 'daily' || typeof g.pgn !== 'string') return undefined;
+  const tc = parseTimeControl(g.time_control) ?? parseTimeControl(pgnHeader(g.pgn, 'TimeControl'));
+  return clockBefore(alignedPgnClocks(g.pgn, plies), tc, plies, myColor, first);
 }

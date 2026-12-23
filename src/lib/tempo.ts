@@ -172,3 +172,127 @@ export function hastyNudge(cls: string, ms: number | null | undefined, moveNo: n
     ? `Tenhle tah jsi zahrál za ${t}. Než příště sáhneš na figuru, projdi si tři věci: šachy, braní, hrozby – soupeřovy i svoje.`
     : `Zase rychlý tah (${t}) a zase to něco stálo. Dej si aspoň pět vteřin: co soupeř chce a co se mým tahem změní?`;
 }
+
+// ---------- časová tíseň (0.70) ----------
+// Rychlý tah může znamenat dvě různé věci: hráč spěchá, i když má času dost, nebo už čas nemá. Lék je jiný
+// (zpomalit × hospodařit s časem dřív), proto se obojí měří zvlášť. Jde to jen u partií, kde je znám stav hodin
+// před tahem – z Lichess a Chess.com.
+
+/** tíseň = na hodinách méně než tento díl základního času … */
+export const TROUBLE_SHARE = 0.1;
+/** … nejmíň ale tolik (u bleskových partií by desetina byla pár vteřin) */
+export const TROUBLE_MIN_MS = 20_000;
+
+export const troubleLimit = (initialMs: number) => Math.max(TROUBLE_MIN_MS, initialMs * TROUBLE_SHARE);
+
+export interface TroubleStats {
+  /** vlastní tahy se známým časem i stavem hodin */
+  known: number;
+  /** z nich zahrané v časové tísni a kolik z těch bylo chyb */
+  low: number;
+  lowErr: number;
+  /** rychlé tahy (do FAST_MS) zahrané MIMO tíseň a kolik z nich bylo chyb – „spěch bez důvodu“ */
+  calmFast: number;
+  calmFastErr: number;
+  /** chyby mezi všemi tahy se známým stavem hodin */
+  errors: number;
+}
+
+/** Statistika tísně jedné partie; null, když stav hodin není znám nebo je změřených tahů málo. */
+export function troubleStats(
+  reviews: (ReviewLike | null | undefined)[],
+  times: (number | null | undefined)[] | undefined,
+  clock: { before: (number | null)[]; initialMs: number } | undefined,
+): TroubleStats | null {
+  if (!times?.length || !clock) return null;
+  const limit = troubleLimit(clock.initialMs);
+  const out: TroubleStats = { known: 0, low: 0, lowErr: 0, calmFast: 0, calmFastErr: 0, errors: 0 };
+  for (let i = 0; i < reviews.length; i++) {
+    const r = reviews[i];
+    const t = times[i];
+    const b = clock.before[i];
+    if (!r || typeof t !== 'number' || !(t >= 0) || typeof b !== 'number') continue;
+    const err = r.cls === 'blunder' || r.cls === 'mistake';
+    out.known++;
+    if (err) out.errors++;
+    if (b < limit) {
+      out.low++;
+      if (err) out.lowErr++;
+    } else if (t < FAST_MS) {
+      out.calmFast++;
+      if (err) out.calmFastErr++;
+    }
+  }
+  return out.known >= 5 ? out : null;
+}
+
+export interface TroubleRisk {
+  /** partie se známým stavem hodin a kolik z nich skončilo v tísni (aspoň 3 tahy pod hranicí) */
+  games: number;
+  troubleGames: number;
+  /** chybovost: tahy v tísni, rychlé tahy mimo tíseň, pomalé tahy mimo tíseň (základ pro srovnání) */
+  low: number | null;
+  calmFast: number | null;
+  calmSlow: number;
+  /** 1 = tíseň prokazatelně přidává chyby, 0 = nedá se říct / málo tahů v tísni */
+  troubleVerdict: 0 | 1;
+  /** 1 = rychlé tahy s dostatkem času prokazatelně přidávají chyby */
+  hasteVerdict: 0 | 1;
+  lowMoves: number;
+  calmFastMoves: number;
+}
+
+/** nejmíň tahů ve skupině, aby se její chybovost porovnávala */
+const TROUBLE_MIN_MOVES = 15;
+
+type TroubleRec = { tKnown?: number; tLow?: number; tLowErr?: number; tCalmFast?: number; tCalmFastErr?: number; tErr?: number };
+
+/**
+ * Souhrn přes partie: přidává chyby tíseň, nebo spěch bez důvodu? Každá skupina se porovná s pomalými tahy
+ * mimo tíseň (test dvou podílů, 2 směrodatné chyby). null = málo partií se známým stavem hodin.
+ */
+export function troubleRisk(recs: TroubleRec[]): TroubleRisk | null {
+  const known = recs.filter((r) => typeof r.tKnown === 'number' && r.tKnown > 0);
+  if (known.length < 5) return null;
+  const sum = (k: keyof TroubleRec) => known.reduce((a, r) => a + (r[k] ?? 0), 0);
+  const all = sum('tKnown');
+  const low = sum('tLow');
+  const lowErr = sum('tLowErr');
+  const cf = sum('tCalmFast');
+  const cfErr = sum('tCalmFastErr');
+  const slow = all - low - cf;
+  const slowErr = sum('tErr') - lowErr - cfErr;
+  if (slow < TROUBLE_MIN_MOVES) return null;
+  const base = slowErr / slow;
+  const worse = (err: number, n: number): 0 | 1 => {
+    if (n < TROUBLE_MIN_MOVES) return 0;
+    const p = (err + slowErr) / (n + slow);
+    const se = Math.sqrt(p * (1 - p) * (1 / n + 1 / slow));
+    return se > 0 && err / n - base >= 2 * se ? 1 : 0;
+  };
+  return {
+    games: known.length,
+    troubleGames: known.filter((r) => (r.tLow ?? 0) >= 3).length,
+    low: low >= TROUBLE_MIN_MOVES ? lowErr / low : null,
+    calmFast: cf >= TROUBLE_MIN_MOVES ? cfErr / cf : null,
+    calmSlow: base,
+    troubleVerdict: worse(lowErr, low),
+    hasteVerdict: worse(cfErr, cf),
+    lowMoves: low,
+    calmFastMoves: cf,
+  };
+}
+
+/** Věta pro kartu Pozornost: spěch bez důvodu, tíseň, obojí, nebo nic z toho. */
+export function troubleText(t: TroubleRisk): string {
+  const pct = (v: number) => `${Math.round(v * 100)} %`;
+  const share = `V tísni (pod desetinou času) jsi skončil v ${t.troubleGames} z ${t.games} partií`;
+  const haste = t.calmFast !== null ? `rychlé tahy s dostatkem času: chyba v ${pct(t.calmFast)} případů, rozmyšlené: ${pct(t.calmSlow)}` : '';
+  const trouble = t.low !== null ? `tahy v tísni: chyba v ${pct(t.low)} případů, rozmyšlené mimo tíseň: ${pct(t.calmSlow)}` : '';
+  if (t.hasteVerdict && t.troubleVerdict) return `Spěcháš zbytečně a k tomu se dostáváš do tísně. ${share}; ${trouble}; ${haste}. Začni tím, že před každým tahem zkontroluješ šachy, braní a hrozby – i když máš času dost.`;
+  if (t.hasteVerdict) return `Spěcháš zbytečně: ${haste}. Čas na hodinách jsi měl – ${share.charAt(0).toLowerCase()}${share.slice(1)}. Zpomal tam, kde na to čas máš.`;
+  if (t.troubleVerdict) return `Dostáváš se do tísně: ${share} a ${trouble}. Hospodař s časem dřív – v zahájení a v klidných pozicích hraj svižněji.`;
+  if (t.low === null && t.calmFast === null) return `${share}. Na porovnání chyb v tísni a mimo ni zatím nemám dost tahů.`;
+  return `${share}. Ani tíseň, ani rychlé tahy ti chyby prokazatelně nepřidávají${trouble ? ` (${trouble})` : ''}.`;
+}
+

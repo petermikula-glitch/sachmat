@@ -25,6 +25,8 @@ export interface OutsideGame {
   playedAt?: number;
   /** čas nad vlastními tahy (ms podle půltahu, soupeřovy tahy null) – z hodin partie, když je server posílá */
   times?: (number | null)[];
+  /** stav hodin před vlastními tahy a základní čas (pro časovou tíseň) */
+  clock?: { before: (number | null)[]; initialMs: number };
   /** uložit i do archivu Moje partie */
   archive?: {
     id: string;
@@ -57,7 +59,7 @@ export async function reviewOutsideGame(
   const date = g.date ?? today();
   const saved = addMistakes(reviews, 'import', g.from, date);
   // do historie se zapíše den, kdy se partie hrála (ne den rozboru); čas dohrání jen když je známý
-  addGameRecord(reviews, { source: 'import', outcome: g.outcome, label: g.label, key: g.key, date, dated: true, at: g.playedAt }, g.times);
+  addGameRecord(reviews, { source: 'import', outcome: g.outcome, label: g.label, key: g.key, date, dated: true, at: g.playedAt }, g.times, g.clock);
   logOpening(g.startFen, g.moves, g.myColor, g.date);
   if (g.archive) {
     archiveGame({
