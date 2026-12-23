@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.72',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Soupeři mají tvář',
+        text: 'Každá z osmi úrovní má ve všech třech stylech svou postavu: mechanické automaty u Počítače, hráče z klubu u stylu Jako člověk a sovu, která roste, u Maii. Uvidíš ji v okně nové partie a nad šachovnicí.',
+        href: '#/hra',
+      },
+      {
+        title: 'Avatar k přezdívce',
+        text: 'V online hře si u svého jména vyber jeden z dvanácti obrázků – šachové figurky nebo zvířata. Soupeři ho uvidí v partii, mezi přáteli i v žebříčku.',
+      },
+      {
+        title: 'Bez avataru se nic nemění',
+        text: 'Kdo si nevybere, zůstává jen se jménem. Avatar jde kdykoli změnit nebo zrušit.',
+      },
+    ],
+  },
+  {
     version: '0.71',
     date: 'prosinec 2026',
     items: [

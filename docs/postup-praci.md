@@ -3,7 +3,7 @@
 Předávka mezi rozhovory: co je hotové, kde to v kódu je, co zbývá a jak se tu pracuje.
 Po každé sloučené verzi uprav jen dotčené řádky – nepřipisuj dodatky na konec.
 
-Stav: **verze 0.71**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
+Stav: **verze 0.72**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
 
 ## Podklady
 
@@ -33,6 +33,7 @@ Stav: **verze 0.71**, 23. 12. 2026. Schválený plán šesti etap z prosincové 
 | 6 | Rating z Lichess / Chess.com jako zdroj úrovně, stupeň 5 Cesty | 0.58, 0.61 |
 | – | Po plánu: automatický rozbor partií z Lichess, změřený převod ratingů, test lekce Obrana, měření obtížnosti strategických úloh | 0.65–0.66 |
 | – | Úpravy rozhraní po průchodu se snímky, karta Pozornost (typ přehlédnutí, trend, spěch × časová tíseň), stupnice písma | 0.67–0.70 |
+| – | Tváře soupeřů a avatary hráčů (`src/lib/faces.ts`); další zadané obrázky čekají: `docs/zadani-ilustraci-4.md` | 0.72 |
 
 ## Kde co je
 

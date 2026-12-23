@@ -284,3 +284,30 @@ test('tah mimo pořadí ani nepovolený tah neprojde – v aplikaci ani přímo 
   await expect(moves(cyril)).toHaveText(['e4', 'e5']);
   expect(await onServer()).toBe('e2e4 e7e5');
 });
+
+test('avatar: hráč si ho vybere, soupeř ho vidí u jména v partii i mezi přáteli', async ({ page: anna, newDevice }) => {
+  await seed(anna);
+  const bara = await newDevice();
+  await enter(anna, 'Anna');
+  // výběr avataru: tlačítko u jména, dvanáct obrázků, zvolený se uloží na server
+  await anna.getByTestId('avatar-open').click();
+  await expect(anna.getByTestId('avatar-picker').locator('.apick')).toHaveCount(12);
+  await anna.locator('.apick[data-avatar="liska"]').click();
+  await expect(anna.getByTestId('avatar-picker')).toBeHidden();
+  await expect(anna.getByTestId('avatar-open').locator('img')).toHaveAttribute('src', /avatar-liska/);
+  // (jiné testy mají v téže databázi své hráčky jménem Anna – počítá se ta s avatarem)
+  await expect.poll(async () => (await serverSql(anna, "SELECT count(*)::int AS n FROM players WHERE name = 'Anna' AND avatar = 'liska'"))[0].n).toBe(1);
+  // server odmítne hodnotu, která nevypadá jako klíč avataru
+  expect((await apiCall(anna, 'player/avatar', { avatar: '<img>' })).status).toBe(400);
+
+  const id = await createGame(anna, 'Bílé');
+  await enter(bara, 'Bára');
+  await joinByCode(bara, id);
+  // Bára vidí Annin avatar nad šachovnicí; sama žádný nemá
+  await expect(bara.locator('.player.top img')).toHaveAttribute('src', /avatar-liska/);
+  await expect(bara.locator('.player:not(.top) img')).toHaveCount(0);
+  // … a v seznamu přátel
+  await open(bara, 'online');
+  await expect(bara.locator('.friends li', { hasText: 'Anna' }).locator('img')).toHaveAttribute('src', /avatar-liska/);
+});
+

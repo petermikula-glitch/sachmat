@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Face from '../components/Face.svelte';
+  import { avatarImage } from '../lib/faces';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { partie } from '../lib/plural';
   import { Chess, type Square } from 'chess.js';
@@ -785,6 +787,7 @@
   {@const lead = color === 'w' ? material.diff : -material.diff}
   <div class="player" class:top>
     <span class="dot {color}"></span>
+    {#if avatarImage(p?.avatar)}<Face name={avatarImage(p?.avatar)!} size={24} eager />{/if}
     <span class="pname">{p?.name ?? '…'}{#if p?.rating}<span class="rating">{p.rating}</span>{/if}</span>
     {#if bubbles[color]}<span class="bubble" class:text={bubbles[color]!.length > 3} aria-live="polite">{bubbles[color]}</span>{/if}
     <span class="taken" aria-label="Sebrané figury">{material.taken[color]}{#if lead > 0}<span class="lead">+{lead}</span>{/if}</span>

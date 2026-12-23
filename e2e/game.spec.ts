@@ -187,3 +187,17 @@ test('po pádu praporku ukazují hodiny 0:00 i po obnovení stránky', async ({ 
   await page.reload();
   await expect(page.locator('.clocks')).toContainText('Ty 0:00');
 });
+
+test('tvář soupeře: v okně nové partie se mění s úrovní a stylem, nad šachovnicí zůstává', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { onboarded: true, level: 2, style: 'human' } });
+  await open(page, 'hra');
+  const dialog = page.locator('dialog[open], .dialog, [role="dialog"]').first();
+  // shrnutí výchozích voleb má tvář hned; po „Upravit volby“ je u posuvníku síly
+  await expect(page.getByTestId('new-summary').locator('img')).toHaveAttribute('src', /souper-clovek-3/);
+  await page.getByRole('button', { name: /Upravit volby/ }).click();
+  const face = dialog.locator('.oppline img');
+  await expect(face).toHaveAttribute('src', /souper-clovek-3/);
+  await dialog.getByLabel('Počítač').check();
+  await expect(face).toHaveAttribute('src', /souper-pocitac-3/);
+});
+

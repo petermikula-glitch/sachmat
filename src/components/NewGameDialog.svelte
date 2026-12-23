@@ -2,6 +2,8 @@
   // Okno nové partie s počítačem: režim (s trenérem / naostro), barva, síla a styl soupeře, hodiny.
   // Volby drží obrazovka partie (přežijí zavření okna); okno je jen ukazuje a mění.
   import { LEVELS } from '../lib/engine';
+  import Face from './Face.svelte';
+  import { opponentFace, opponentFaceAlt } from '../lib/faces';
   import { CLOCKS, type GameMode, type OpponentStyle } from '../lib/game';
   import { settings, saveSettings } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
@@ -142,7 +144,7 @@
       </fieldset>
     {/if}
     <label class="field">
-      <span>Síla soupeře: <strong>{LEVELS[level].label}</strong>{#if strict && level === proposal}{' '}<span class="muted small">(navržený)</span>{/if}</span>
+      <span class="oppline"><Face name={opponentFace(style, level)} alt={opponentFaceAlt(style, level)} size={56} eager /><span>Síla soupeře: <strong>{LEVELS[level].label}</strong>{#if strict && level === proposal}{' '}<span class="muted small">(navržený)</span>{/if}</span></span>
       <input type="range" min={range[0]} max={range[1]} bind:value={level} />
       <span class="muted small">
         {strict
@@ -187,7 +189,7 @@
     {:else}
       <!-- jedno rozhodnutí (jak hrát) a start; ostatní volby jsou shrnuté a jdou upravit -->
       <div class="summary" data-testid="new-summary">
-        <p>{summary}</p>
+        <p class="oppline"><Face name={opponentFace(style, level)} alt={opponentFaceAlt(style, level)} size={48} eager /><span>{summary}</span></p>
         <button class="link" onclick={() => (edit = true)}>Upravit volby</button>
       </div>
     {/if}
@@ -199,6 +201,11 @@
 </div>
 
 <style>
+  .oppline {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
   .summary {
     margin: 0.4rem 0 0.8rem;
     padding: 0.6rem 0.75rem;

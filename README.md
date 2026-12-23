@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.72** (tváře soupeřů a avatary):
+  - 36 obrázků (`design/ilustrace/souper-*`, `avatar-*`; zadání `docs/zadani-ilustraci-3.md`), `scripts/build-illustrations.mjs` je bere jako kulaté portréty bez okraje. `lib/faces.ts` (`opponentFace`, `AVATARS`, `avatarImage`), `Face.svelte`. Tvář soupeře v `NewGameDialog` a nad šachovnicí v `Game.svelte`. Avatar: sloupec `players.avatar` (migrace `20270104090000_avatar`), `POST /api/player/avatar`, v odpovědích partie a přátel; výběr v `Online.svelte`, zobrazení v přátelích, žebříčku a `OnlineGame.svelte`.
 - **Novinky ve verzi 0.71** (přepínač částí na jeden řádek):
   - `SegNav.svelte`: `white-space: nowrap`, šířka políčka podle textu a písmo `min(var(--fs-base), 4cqw)` s lištou jako kontejnerem – při zvětšeném písmu systému se popisky nezalomí.
 - **Novinky ve verzi 0.70** (časová tíseň):
