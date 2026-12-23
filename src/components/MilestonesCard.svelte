@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shareWithImage, APP_URL } from '../lib/shareImage';
   // Profil: medaile za milníky. Získané barevně s dnem získání, nezískané šedé s postupem; ťuknutím se ukáže,
   // jak medaili získat. Otevřením profilu hráč nové medaile viděl – upozornění na úvodní obrazovce zmizí.
   import Illustration from './Illustration.svelte';
@@ -14,6 +15,12 @@
   const got = $derived(list.filter((m) => m.achieved).length);
   let open = $state<MilestoneId | null>(null);
   const detail = $derived(list.find((m) => m.id === open) ?? null);
+
+  let shareNote = $state('');
+  async function shareMilestone(title: string) {
+    const r = await shareWithImage('milnik', { title: 'Šachmat – nový milník', text: `Mám nový milník v šachovém tréninku: ${title}.`, url: APP_URL });
+    shareNote = r === 'copied' ? 'Zkopírováno do schránky.' : '';
+  }
 </script>
 
 <div class="card milestones" id="milniky">
@@ -43,6 +50,7 @@
       <strong>{detail.title}.</strong>
       {#if detail.achieved}
         Získáno{detail.date ? ` ${milestoneDate(detail.date)}` : ''}. {detail.howTo}
+        <button class="link" data-testid="milestone-share" onclick={() => shareMilestone(detail.title)}>Pochlubit se</button>{#if shareNote}{' '}<span class="muted">{shareNote}</span>{/if}
       {:else}
         {detail.howTo}{detail.progress ? ` Teď: ${detail.progress}.` : ''}
       {/if}

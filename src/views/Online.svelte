@@ -1,6 +1,6 @@
 <script lang="ts">
   import Face from '../components/Face.svelte';
-  import { AVATARS, avatarImage } from '../lib/faces';
+  import { AVATARS, avatarImage, themeImage } from '../lib/faces';
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
   import { THEMATIC, thematicFen } from '../content/thematic';
@@ -472,9 +472,11 @@
             {/each}
           </select>
           {#if theme}
-            <p class="muted small hint" data-testid="theme-note">
-              {theme.idea} Tematická partie je cvičení: nepočítá se do ratingu ani do vzájemného skóre. V odvetě si prohodíte barvy a hrajete ze
+            <p class="muted small hint themenote" data-testid="theme-note">
+              {#if themeImage(theme.id)}<Illustration name={themeImage(theme.id)!} size={72} decorative />{/if}
+              <span>{theme.idea} Tematická partie je cvičení: nepočítá se do ratingu ani do vzájemného skóre. V odvetě si prohodíte barvy a hrajete ze
               stejné pozice.
+            </span>
             </p>
           {/if}
         </fieldset>
@@ -655,6 +657,11 @@
 {/if}
 
 <style>
+  .themenote {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
   .meline {
     display: flex;
     align-items: center;
@@ -830,6 +837,8 @@
   }
   .friends li {
     display: flex;
+    /* při větším písmu se tlačítka přesunou pod jméno, místo aby řádek přetekl */
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     padding: 0.4rem 0.5rem;
@@ -838,8 +847,10 @@
   }
   .fname {
     display: grid;
-    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 8rem;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   .dot {
     inline-size: 0.6rem;
