@@ -83,7 +83,7 @@
     margin: 0 0 0.4rem;
   }
   h3 {
-    font-size: 0.95rem;
+    font-size: var(--fs-base);
     margin: 0.8rem 0 0.3rem;
   }
   .list {

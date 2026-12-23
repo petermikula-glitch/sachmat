@@ -67,6 +67,6 @@
     flex-wrap: wrap;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

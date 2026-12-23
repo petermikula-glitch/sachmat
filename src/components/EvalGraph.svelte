@@ -109,7 +109,7 @@
     fill: var(--warn);
   }
   figcaption {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     margin-top: 0.2rem;
   }
 </style>

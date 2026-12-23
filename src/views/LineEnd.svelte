@@ -211,11 +211,11 @@
 
 <style>
   h1 {
-    font-size: 1.4rem;
+    font-size: var(--fs-lg);
     margin: 0.2rem 0 0.4rem;
   }
   h2 {
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
     margin: 0.2rem 0 0.5rem;
   }
   .intro {
@@ -237,7 +237,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 0.6rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
     font-weight: 600;
     margin: 0 0 0.3rem;
   }
@@ -262,7 +262,7 @@
   .replay button {
     min-width: 2.9rem;
     min-height: 44px;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
     line-height: 1;
   }
   .q {
@@ -317,7 +317,7 @@
   .wide {
     width: 100%;
     min-height: 48px;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .foot {
     margin-top: 1rem;

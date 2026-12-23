@@ -93,7 +93,7 @@
   .ch {
     display: block;
     margin-top: 0.3rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .item {
     scroll-margin-top: 1rem;

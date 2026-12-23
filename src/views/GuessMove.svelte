@@ -283,7 +283,7 @@
   }
   h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .note {
     border-left: 3px solid var(--accent);

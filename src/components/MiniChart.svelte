@@ -110,7 +110,7 @@
     fill: transparent;
   }
   .tip {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     min-height: 1.3em;
     margin-top: 0.2rem;
   }

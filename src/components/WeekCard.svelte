@@ -2,6 +2,7 @@
   // Tento týden: co je odtrénováno, srovnání s minulým týdnem a malý cíl s plněním.
   import { stats, today, persist } from '../lib/store.svelte';
   import { history } from '../lib/training.svelte';
+  import { attentionTrend, trendText } from '../lib/attention';
   import { dny, partie, ulohy } from '../lib/plural';
   import { weekRange, prevWeek, weekStats, suggestGoal, goalLines, weekSentence, type WeekGoal } from '../lib/week';
 
@@ -30,6 +31,8 @@
   const lines = $derived(goalLines(goal, cur));
   const doneAll = $derived(lines.every((l) => l.done));
   const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
+  /** jedna věta o pozornosti: hrubé chyby v posledních partiích bez pomoci a jestli jich ubývá */
+  const attention = $derived(attentionTrend(history));
 </script>
 
 <section class="card week" aria-label="Tento týden">
@@ -51,6 +54,9 @@
       </li>
     {/each}
   </ul>
+  {#if attention}
+    <p class="muted small att" data-testid="week-attention"><a href="#/profil">Pozornost:</a> {trendText(attention)}</p>
+  {/if}
 </section>
 
 <style>
@@ -60,7 +66,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -71,7 +77,7 @@
   }
   .chip.ok {
     background: color-mix(in srgb, var(--good) 20%, var(--panel));
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
   }
   .nums {
     display: flex;
@@ -80,7 +86,7 @@
     font-variant-numeric: tabular-nums;
   }
   .nums strong {
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .goals {
     list-style: none;
@@ -102,7 +108,7 @@
     border: 2px solid var(--muted);
     display: grid;
     place-items: center;
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     font-weight: 800;
   }
   li.done .check {

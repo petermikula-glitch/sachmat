@@ -432,7 +432,7 @@
   }
   .own {
     margin: 1.2rem 0 0.2rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .devs {
     list-style: none;
@@ -496,11 +496,11 @@
     text-decoration: none;
   }
   .meta {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     color: var(--accent);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .trainer-op {
     display: grid;
@@ -525,11 +525,11 @@
   }
   h1 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
   }
   h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .moves {
     font-weight: 600;

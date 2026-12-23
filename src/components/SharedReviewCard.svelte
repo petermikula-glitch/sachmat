@@ -106,16 +106,16 @@
 <style>
   h2 {
     margin: 0 0 0.4rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   h3 {
     margin: 0.7rem 0 0.3rem;
-    font-size: 0.95rem;
+    font-size: var(--fs-base);
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   th,
   td {
@@ -126,7 +126,7 @@
   thead th {
     font-weight: 500;
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
   }
   .tchart {
     display: flex;

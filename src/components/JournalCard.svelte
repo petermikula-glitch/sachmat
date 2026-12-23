@@ -62,7 +62,7 @@
 <style>
   .journal h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   blockquote {
     margin: 0.4rem 0;
@@ -95,6 +95,6 @@
     white-space: normal;
   }
   .done {
-    font-size: 0.95rem;
+    font-size: var(--fs-base);
   }
 </style>

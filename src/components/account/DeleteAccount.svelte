@@ -76,7 +76,7 @@
   }
   .field label {
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .danger-btn {
     border-color: var(--bad);

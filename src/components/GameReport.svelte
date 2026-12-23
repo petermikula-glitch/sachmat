@@ -217,7 +217,7 @@
   }
   .report h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .head {
     display: flex;
@@ -255,10 +255,10 @@
     margin-top: 0.3rem;
   }
   .acc strong {
-    font-size: 1.6rem;
+    font-size: var(--fs-xl);
   }
   .acc span {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     color: var(--muted);
   }
   .rows {
@@ -341,14 +341,14 @@
     accent-color: var(--accent);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .replay {
     margin-top: 0.75rem;
   }
   .replay h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .replay p {
     margin: 0.2rem 0 0.4rem;
@@ -378,7 +378,7 @@
     padding: 0.55rem 0.7rem;
     border-radius: 0.6rem;
     background: var(--surface-2, rgba(127, 127, 127, 0.12));
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
     line-height: 1.4;
   }
 </style>

@@ -103,7 +103,7 @@
     }
   }
   .real-chip {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     padding: 0.05rem 0.5rem;
     border-radius: 99px;
@@ -152,7 +152,7 @@
     }
   }
   .opening {
-    font-size: 0.78rem;
+    font-size: var(--fs-xs);
     color: var(--muted);
     margin-left: auto;
     /* dlouhý název zahájení se zkrátí „…“ a nikdy nerozšíří řádek */

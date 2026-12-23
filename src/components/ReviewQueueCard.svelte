@@ -47,7 +47,7 @@
 <style>
   .queue h2 {
     margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
     display: flex;
     justify-content: space-between;
     align-items: baseline;

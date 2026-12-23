@@ -329,14 +329,17 @@ export function recommendFocus(
   provenWeak?: { id: string; label: string; note: string },
   /** dovednost s největším prokazatelným propadem na společné stupnici (lib/skills weakestSkill) */
   weakSkill?: { label: string; note: string; href: string },
+  /** typ přehlédnutí, který u hráče převažuje (lib/attention oversightText) – určí, které cvičení pozornosti doporučit */
+  oversight?: { text: string; drill: { href: string; label: string } } | null,
 ): { text: string; href: string } | null {
   const recent = history.filter(unassisted).slice(-10);
   if (recent.length >= FOCUS_MIN_GAMES) {
     const b = avg(recent.map((g) => g.blunders));
     if (b >= FOCUS_BLUNDERS)
       return {
-        text: `Pozornost: v posledních ${recent.length} partiích bez pomoci děláš ${cz1(b)} hrubé chyby na partii. Ty rozhodují partie víc než cokoli jiného.`,
-        href: '#/trenink/strazce',
+        text: `Pozornost: v posledních ${recent.length} partiích bez pomoci děláš ${cz1(b)} hrubé chyby na partii. Ty rozhodují partie víc než cokoli jiného.${oversight ? ` ${oversight.text}` : ''}`,
+        // cvičení podle toho, co hráč přehlíží; bez vyčnívajícího typu Strážce (základ proti přehlédnutí)
+        href: oversight?.drill.href ?? '#/trenink/strazce',
       };
   }
   if (weakSkill) return { text: `${weakSkill.label}: ${weakSkill.note}.`, href: weakSkill.href };

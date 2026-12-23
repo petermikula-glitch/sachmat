@@ -102,7 +102,7 @@
     margin: 0;
   }
   .grp {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     color: var(--muted);
     margin: 1rem 0 0.2rem;
   }
@@ -151,13 +151,13 @@
     margin-top: 0.6rem;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   h2 {
     margin: 0 0 0.2rem;
   }
   h3 {
     margin: 0.6rem 0 0.2rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
 </style>

@@ -158,7 +158,7 @@
   }
   .chipbtn {
     border-radius: 999px;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     padding: 0.2rem 0.75rem;
   }
   .ask {

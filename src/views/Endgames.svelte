@@ -405,7 +405,7 @@
   }
   h2 {
     margin: 0 0 0.4rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   .narrow > h2 {
     margin: 0.5rem 0 0;
@@ -442,7 +442,7 @@
     display: grid;
   }
   .state {
-    font-size: 1.4rem;
+    font-size: var(--fs-lg);
     width: 2rem;
     text-align: center;
   }

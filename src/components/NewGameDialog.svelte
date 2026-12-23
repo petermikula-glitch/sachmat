@@ -269,7 +269,7 @@
     flex-wrap: wrap;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .tired {
     margin: 0 0 0.8rem;

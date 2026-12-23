@@ -607,7 +607,7 @@
   }
   .sec {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
   }
   .level {
     margin-top: 1rem;
@@ -672,7 +672,7 @@
   .state {
     width: 1.8rem;
     text-align: center;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
     flex: none;
   }
   .state.done {

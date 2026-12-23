@@ -108,7 +108,7 @@
 <style>
   .human-share {
     margin: 0.35rem 0 0;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     line-height: 1.4;
   }
   .ask {
@@ -120,7 +120,7 @@
   .note {
     display: block;
     margin-top: 0.15rem;
-    font-size: 0.78rem;
+    font-size: var(--fs-xs);
   }
   .no {
     color: var(--muted);

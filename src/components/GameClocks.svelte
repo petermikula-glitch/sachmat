@@ -37,11 +37,11 @@
     border-radius: 99px;
     background: var(--panel-2);
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
   }
   .clock strong {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     color: var(--text);
   }
   .clock.run {

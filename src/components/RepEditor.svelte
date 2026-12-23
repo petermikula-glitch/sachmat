@@ -210,7 +210,7 @@
 <style>
   h1 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
   }
   p {
     margin: 0;

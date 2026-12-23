@@ -138,10 +138,10 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
   }
   .chip {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     padding: 0.15rem 0.55rem;
     border-radius: 99px;
     background: color-mix(in srgb, var(--c, var(--muted)) 18%, transparent);
@@ -179,6 +179,6 @@
     min-height: 2.6rem;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

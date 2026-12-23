@@ -310,7 +310,7 @@
     color: var(--bad);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .field {
     display: grid;
@@ -318,6 +318,6 @@
   }
   .field input {
     font-family: ui-monospace, monospace;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 </style>

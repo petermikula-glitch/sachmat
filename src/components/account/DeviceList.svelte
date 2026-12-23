@@ -142,7 +142,7 @@
     gap: 0.4rem;
   }
   .chip {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 0.05rem 0.5rem;
     border-radius: 999px;
@@ -152,7 +152,7 @@
   .small-btn {
     min-height: 36px;
     padding: 0.2rem 0.8rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .pick {
     flex-basis: 100%;

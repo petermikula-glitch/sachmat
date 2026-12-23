@@ -67,7 +67,7 @@
   }
   .msg h3 {
     margin: 0 0 0.25rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .msg :global(p) {
     margin: 0.2rem 0;
@@ -77,7 +77,7 @@
     align-items: center;
     gap: 0.45rem;
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .msg.good {
     border-color: var(--good);

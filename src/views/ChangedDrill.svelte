@@ -313,7 +313,7 @@
   }
   h2 {
     margin: 0.3rem 0 0.5rem;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   p {
     margin: 0 0 0.6rem;
@@ -325,7 +325,7 @@
   }
   .choices button,
   .wide {
-    font-size: 1.05rem;
+    font-size: var(--fs-base);
     min-height: 48px;
     padding: 0.7rem;
   }

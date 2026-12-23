@@ -29,7 +29,7 @@
     border-radius: 999px;
     color: var(--muted);
     text-decoration: none;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
     font-weight: 600;
   }
   a.active {

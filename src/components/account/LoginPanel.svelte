@@ -254,7 +254,7 @@
   }
   .field label {
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: var(--fs-base);
   }
   .choice {
     display: grid;
@@ -266,7 +266,7 @@
   }
   .choice h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .choice p {
     margin: 0 0 0.3rem;

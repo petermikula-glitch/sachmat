@@ -219,7 +219,7 @@
     font-weight: 400;
   }
   .nums thead th {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     color: var(--muted);
     font-weight: 600;
   }

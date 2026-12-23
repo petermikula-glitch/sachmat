@@ -302,7 +302,7 @@
   }
   .head h1 {
     margin: 0;
-    font-size: 1.4rem;
+    font-size: var(--fs-lg);
   }
   .head .ico {
     display: grid;
@@ -315,7 +315,7 @@
     flex: none;
   }
   .eyebrow {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--accent);
@@ -342,11 +342,11 @@
   }
   .score strong {
     font-family: var(--font-display);
-    font-size: 2.6rem;
+    font-size: var(--fs-2xl);
     line-height: 1;
   }
   .colon {
-    font-size: 2rem;
+    font-size: var(--fs-xl);
     color: var(--muted);
   }
   .final {
@@ -389,7 +389,7 @@
   }
   .round {
     margin: 0.6rem 0 0.2rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
     color: var(--muted);
   }
   .games {
@@ -430,7 +430,7 @@
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
     background: var(--panel-2);
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .res.live {
     color: var(--good);

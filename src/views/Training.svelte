@@ -21,6 +21,7 @@
   import ReviewQueueCard from '../components/ReviewQueueCard.svelte';
   import { currentStage, pathProgress } from '../lib/path';
   import SkillRows from '../components/SkillRows.svelte';
+  import { oversightProfile, oversightText } from '../lib/attention';
   import { weakSkillNow } from '../lib/profileData.svelte';
   import { pathStateNow } from '../lib/pathState.svelte';
   import { rated } from '../lib/ratedLog.svelte';
@@ -194,7 +195,7 @@
     const base = (h: string) => h.split('?')[0];
     const byPlan = nextStep ? GROUPS.find((g) => g.tiles().some((t) => base(nextStep.href) === base(t.href) || base(nextStep.href).startsWith(base(t.href) + '/'))) : undefined;
     if (byPlan) return byPlan.id;
-    const focus = recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakSkillNow());
+    const focus = recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakSkillNow(), oversightText(oversightProfile(mistakes, today())));
     return focus?.href.startsWith('#/ulohy') ? 'propocet' : 'pozornost';
   });
 
@@ -302,7 +303,7 @@
   }
   .go {
     color: var(--accent);
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
   }
   .tiles {
     display: grid;
@@ -326,7 +327,7 @@
     display: grid;
     gap: 0.05rem;
     margin-top: 0.3rem;
-    font-size: 0.7rem;
+    font-size: var(--fs-xs);
     line-height: 1.25;
     white-space: normal;
     max-width: 100%;
@@ -343,18 +344,18 @@
     margin: 0 0 0.5rem;
   }
   .tile strong {
-    font-size: 0.98rem;
+    font-size: var(--fs-base);
     line-height: 1.2;
   }
   .sub {
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     line-height: 1.25;
   }
   .ico {
     color: var(--accent);
   }
   .sec {
-    font-size: 1rem;
+    font-size: var(--fs-base);
     color: var(--text);
     margin: 1.2rem 0 0.5rem;
   }
@@ -378,7 +379,7 @@
   }
   .hint {
     font-weight: 400;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     margin-left: 0.3rem;
   }
   .rest {

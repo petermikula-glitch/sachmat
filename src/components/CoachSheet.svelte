@@ -75,7 +75,7 @@
   }
   h3 {
     margin: 0 0 0.35rem;
-    font-size: 1rem;
+    font-size: var(--fs-base);
   }
   .body {
     overflow-y: auto;

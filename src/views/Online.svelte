@@ -625,7 +625,7 @@
   }
   h2 {
     margin: 0 0 0.6rem;
-    font-size: 1.1rem;
+    font-size: var(--fs-md);
     display: flex;
     gap: 0.5rem;
     align-items: center;
@@ -647,7 +647,7 @@
     margin: 0.5rem 0 0;
   }
   .tc .small {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
   fieldset {
     border: 0;
@@ -768,7 +768,7 @@
     gap: 0.25rem;
     padding: 0.35rem 0.6rem;
     min-block-size: 40px;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .board li {
     display: grid;
@@ -785,7 +785,7 @@
     color: var(--muted, #888);
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .duel-link {
     display: flex;

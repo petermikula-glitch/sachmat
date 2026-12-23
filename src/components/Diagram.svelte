@@ -111,7 +111,7 @@
   }
   .lbl {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
   .san {
     background: none;
@@ -129,7 +129,7 @@
   }
   figcaption {
     margin-top: 0.5rem;
-    font-size: 0.95rem;
+    font-size: var(--fs-base);
     text-wrap: pretty;
   }
 </style>

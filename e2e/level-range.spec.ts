@@ -131,3 +131,27 @@ test('profil: rating z Lichess je zdroj odhadu síly a vysvětlení ho popisuje'
   await open(page, 'profil/vypocet');
   await expect(page.getByTestId('how-outside')).toContainText('Lichess rapid: 120 partií');
 });
+
+test('pozornost: trend hrubých chyb, převažující typ přehlédnutí a cvičení podle něj', async ({ page }) => {
+  const iso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  // dvacet partií z Lichess: starších deset po třech hrubých chybách, novějších deset bez nich
+  const history = Array.from({ length: 20 }, (_, i) => ({ date: iso(25 - i), accuracy: 70, blunders: i < 10 ? 3 : 0, mistakes: 1, inaccuracies: 1, moves: 30, source: 'import', dated: true, key: `import-lichess-${i}`, outcome: 'win' }));
+  // chyby za poslední měsíc: hlavně přehlédnuté soupeřovy hrozby
+  const mistake = (i: number, kind: string) => ({ id: `m${i}`, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', played: 'e2e4', playedSan: 'e4', best: 'd2d4', bestSan: 'd4', bestLine: [], cls: 'blunder', title: 't', lines: [], source: 'import', added: iso(10), box: 0, due: iso(-30), ok: 0, fail: 0, kind });
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.history': history,
+    'sachmat.mistakes': [...Array.from({ length: 8 }, (_, i) => mistake(i, 'sach')), mistake(8, 'visici'), mistake(9, 'pozicni')],
+  });
+  await open(page, 'profil');
+  const card = page.getByTestId('attention-card');
+  await expect(card).toContainText('zlepšuje se');
+  await expect(card.getByTestId('attention-trend')).toContainText('0,0 hrubé chyby na partii (posledních 10 partií proti lidem) – prokazatelně méně než v předchozích 10 (3,0)');
+  await expect(card.getByTestId('attention-type')).toContainText('přehlížíš, co soupeř svým tahem hrozí');
+  await expect(card.getByTestId('attention-type')).toContainText('8 z 10 chyb');
+  await expect(card.getByRole('link', { name: /Trénovat: Co se změnilo\?/ })).toHaveAttribute('href', '#/trenink/zmena');
+  // stejná věta je v týdenním přehledu na úvodní obrazovce
+  await open(page);
+  await expect(page.getByTestId('week-attention')).toContainText('prokazatelně méně');
+});
+

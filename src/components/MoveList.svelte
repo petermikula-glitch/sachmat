@@ -78,7 +78,7 @@
   }
   .no {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     min-width: 1.6rem;
   }
   .mv {

@@ -50,7 +50,7 @@
     background: var(--panel);
     border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
     box-shadow: var(--shadow-sm);
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .t {
     flex: 1;
@@ -75,7 +75,7 @@
     flex: none;
     padding: 0.3rem 0.8rem;
     min-block-size: 44px;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
   .x {
     background: none;

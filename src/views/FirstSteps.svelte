@@ -352,7 +352,7 @@
   }
   h1 {
     margin: 0 0 0.3rem;
-    font-size: 1.3rem;
+    font-size: var(--fs-lg);
   }
   .steps {
     display: grid;
@@ -360,7 +360,7 @@
   }
   .steps h2 {
     margin: 0.4rem 0 0;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .first-game ol {
     margin: 0.4rem 0;

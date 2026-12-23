@@ -182,12 +182,12 @@
   }
   .head h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--fs-md);
   }
   .link {
     background: none;
     border: none;
-    font-size: 1.2rem;
+    font-size: var(--fs-md);
     padding: 0.3rem 0.5rem;
     color: var(--muted);
   }
