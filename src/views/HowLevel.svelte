@@ -2,7 +2,7 @@
   // „Jak se to počítá“: z čeho je odhad síly, proč je to rozsah a co se do něj nepočítá.
   import { OUTSIDE_MIN_GAMES } from '../lib/outsideRating';
   import { levelInput } from '../lib/profileData.svelte';
-  import { estimateRating, PUZZLE_OFFSET, PUZZLE_OFFSET_SD, BOT_SCALE_SD } from '../lib/level';
+  import { estimateRating, puzzleOffset, PUZZLE_OFFSET_SD, BOT_SCALE_SD } from '../lib/level';
   import { stats } from '../lib/store.svelte';
 
   const input = $derived(levelInput());
@@ -59,7 +59,7 @@
       <dd>
         {#if puzzles}Započítáno {puzzles.n}: rating úloh {stats.puzzleRating}, to odpovídá síle kolem {r10(puzzles.mid)} ± {r10(1.64 * puzzles.sd)}.{:else}Zatím
           se nepočítají – je potřeba aspoň deset (máš {input.puzzlesDone}).{/if}
-        Rating úloh bývá vyšší než síla v partii: nad úlohou máš čas a víš, že v pozici něco je. Odečítám proto {PUZZLE_OFFSET} bodů. U každého
+        Rating úloh bývá vyšší než síla v partii: nad úlohou máš čas a víš, že v pozici něco je. Odečítám proto {puzzleOffset(stats.puzzleRating)} bodů – tolik vychází průměrně u hráčů s tvým ratingem úloh (změřeno na 2 773 hráčích Lichess; u slabších je rozdíl kolem 190, u nejsilnějších přes 450). U každého
         hráče je ten rozdíl jiný (± {r10(1.64 * PUZZLE_OFFSET_SD)}), a tahle nejistota nezmizí, ani když vyřešíš tisíc úloh.
       </dd>
       <dt>Vstupní a kontrolní test</dt>

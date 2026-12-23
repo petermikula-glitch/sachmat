@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.79',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Přesnější úroveň z úloh',
+        text: 'Rozdíl mezi ratingem úloh a silou v partii už není odhad 300 bodů pro všechny. Změřil jsem ho na 2 773 hráčích Lichess: u slabších je kolem 190 bodů, u silných přes 450. Tvá úroveň z úloh se podle toho přepočítala.',
+        href: '#/profil/vypocet',
+      },
+      {
+        title: 'Širší, ale poctivější rozsah',
+        text: 'Měření ukázalo, že se hráči v tom rozdílu liší víc, než jsem předpokládal (± 210 bodů místo ± 150). Rozsah úrovně jen z úloh je proto širší; zúží ho partie naostro nebo rating z Lichess.',
+      },
+      {
+        title: 'Méně rozbitého zobrazení',
+        text: 'Na 109 místech v aplikaci už dlouhý text nebo pole neroztáhne stránku do strany. Porovnal jsem snímky všech obrazovek před úpravou a po ní – vypadají stejně.',
+      },
+      {
+        title: 'Drobnosti v online hře',
+        text: 'Když oba nabídnete remízu, partie skončí remízou. Rozehrané partie jsou v přehledu vždy nahoře. Kdo tě zablokoval, toho nevidíš online.',
+      },
+    ],
+  },
+  {
     version: '0.78',
     date: 'prosinec 2026',
     items: [

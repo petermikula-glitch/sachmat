@@ -78,10 +78,10 @@ describe('týdenní záznamy profilu po přepočtu', () => {
       '2026-12-21': { r: 1250, pr: 1330, gr: 1100, pn: 90, gn: 3, b: 1 },
     };
     expect(rebaseSnapshots(log, undefined)).toBe(true);
-    // jen úlohy: 1320 − 300
-    expect(log['2026-11-30']).toEqual({ r: 1020, pr: 1320, pn: 80, gn: 0, b: 2 });
-    // úlohy (1030, přesnější) a tři partie (1100, velká nejistota) vážené podle přesnosti
-    expect(log['2026-12-21']).toEqual({ r: 1040, pr: 1330, gr: 1100, pn: 90, gn: 3, b: 2 });
+    // jen úlohy: 1320 − 199 (změřený rozdíl pro tento rating úloh)
+    expect(log['2026-11-30']).toEqual({ r: 1120, pr: 1320, pn: 80, gn: 0, b: 2 });
+    // úlohy (1131) a tři partie (1100, velká nejistota) vážené podle přesnosti
+    expect(log['2026-12-21']).toEqual({ r: 1120, pr: 1330, gr: 1100, pn: 90, gn: 3, b: 2 });
     expect(rebaseSnapshots(log, undefined)).toBe(false);
   });
 });

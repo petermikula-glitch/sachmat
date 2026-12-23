@@ -3,7 +3,7 @@
 Předávka mezi rozhovory: co je hotové, kde to v kódu je, co zbývá a jak se tu pracuje.
 Po každé sloučené verzi uprav jen dotčené řádky – nepřipisuj dodatky na konec.
 
-Stav: **verze 0.78**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
+Stav: **verze 0.79**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
 
 ## Podklady
 
@@ -81,7 +81,7 @@ Jen věci, které opravdu hotové nejsou. Seřazeno zhruba podle přínosu.
 
 **Měření**
 - Převod z Chess.com stojí na 14 (rapid) a 12 (blesk) hráčích. Přepočítat na větším vzorku: `scripts/outside-sample.mjs`, `outside-pairs.mjs`.
-- Rozdíl úlohy − partie (`PUZZLE_OFFSET = 300 ± 150`) je předpoklad, ne měření. Dá se změřit z partií hráčů s ratingem z Lichess.
+- Rozdíl úlohy − partie je od 0.79 změřený na ratingu úloh Lichess (`docs/kalibrace/ulohy-partie.md`); rating úloh v aplikaci se počítá jinak, takže je to nejlepší dostupný odhad, ne přesný převod.
 - Síly soupeřů jsou změřené mezi sebou, ne proti lidem (`BOT_SCALE_SD = 250`).
 - Obtížnost strategických úloh je odhad podle úrovně úlohy; změřená data se teprve sbírají (`plan_stats`, jen od hráčů s online účtem).
 - Zahájení jako dovednost měří jen taktiku v prvních tazích a potřebuje asi 300 hodnocených úloh. Trenažér koncovek a repertoár se do dovedností nepočítají.

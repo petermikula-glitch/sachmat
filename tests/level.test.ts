@@ -29,14 +29,15 @@ describe('odhad úrovně', () => {
     expect(e.confidence).toBe(0);
     expect(e.rating).toBe(1100);
   });
-  it('s partiemi a úlohami dává rozsah; rating úloh se převádí o 300 bodů níž a zdroje váží podle přesnosti', () => {
+  it('s partiemi a úlohami dává rozsah; rating úloh se převádí změřeným rozdílem a zdroje váží podle přesnosti', () => {
     const e = estimateRating({ ...base, ratedGames: 12, gameRating: 1300, puzzlesDone: 100, puzzleRating: 1500 });
-    expect(e.confidence).toBe(2);
-    // úlohy (1200) jsou přesnější než 12 partií proti nezměřeným soupeřům (1300)
-    expect(e.rating).toBe(1220);
-    expect(e.lo).toBe(990);
-    expect(e.hi).toBe(1450);
-    expect(e.sources.map((s) => [s.id, s.n, s.mid])).toEqual([['games', 12, 1300], ['puzzles', 100, 1200]]);
+    // převod úloh na partie má mezi hráči rozptyl ± 210 bodů – samotné úlohy a pár partií jistotu nedají
+    expect(e.confidence).toBe(1);
+    // úlohy 1500 → 1277 (rozdíl 223 bodů podle změřené křivky), partie 1300
+    expect(e.rating).toBe(1290);
+    expect(e.lo).toBe(1000);
+    expect(e.hi).toBe(1570);
+    expect(e.sources.map((s) => [s.id, s.n, s.mid])).toEqual([['games', 12, 1300], ['puzzles', 100, 1277]]);
     expect(e.conflict).toBeNull();
   });
   it('málo dat: jedna dvě partie ani pár úloh odhad nedělají; se samotným testem je rozsah široký', () => {
@@ -47,20 +48,20 @@ describe('odhad úrovně', () => {
     const few = estimateRating({ ...base, puzzlesDone: 20, puzzleRating: 1500 });
     const many = estimateRating({ ...base, puzzlesDone: 2000, puzzleRating: 1500 });
     expect(many.hi - many.lo).toBeLessThan(few.hi - few.lo);
-    expect(many.hi - many.lo).toBeGreaterThanOrEqual(490);
+    expect(many.hi - many.lo).toBeGreaterThanOrEqual(690);
   });
   it('přizpůsobivý test je na stupnici úloh a nejistota převodu se s úlohami započte jen jednou', () => {
-    // test 1500 ± 90 na stupnici úloh → síla kolem 1200
+    // test 1500 ± 90 na stupnici úloh → síla kolem 1280 (rozdíl 223 bodů)
     const t = estimateRating({ ...base, diagnosisRating: 1500, diagnosisSe: 90 });
-    expect(t.rating).toBe(1200);
-    expect(t.sources[0]).toMatchObject({ id: 'test', mid: 1200 });
-    // užší než starší test (± 200), ale ne užší než nejistota převodu úlohy → partie (150)
-    expect(t.sd).toBeGreaterThan(150);
-    expect(t.sd).toBeLessThan(200);
-    // s úlohami k tomu: rozsah se zúží jen o statistickou část, pod 150 se nedostane
+    expect(t.rating).toBe(1280);
+    expect(t.sources[0]).toMatchObject({ id: 'test', mid: 1277 });
+    // ne užší než nejistota převodu úlohy → partie (210)
+    expect(t.sd).toBeGreaterThan(210);
+    expect(t.sd).toBeLessThan(240);
+    // s úlohami k tomu: rozsah se zúží jen o statistickou část, pod 210 se nedostane
     const both = estimateRating({ ...base, diagnosisRating: 1500, diagnosisSe: 90, puzzlesDone: 400, puzzleRating: 1500 });
-    expect(both.rating).toBe(1200);
-    expect(both.sd).toBeGreaterThan(150);
+    expect(both.rating).toBe(1280);
+    expect(both.sd).toBeGreaterThan(210);
     expect(both.sd).toBeLessThan(t.sd);
     expect(both.sources.map((s) => s.id)).toEqual(['puzzles', 'test']);
   });
