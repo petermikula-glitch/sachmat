@@ -712,6 +712,7 @@
   }
   .avatars {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .agrid {
@@ -800,6 +801,7 @@
     padding: 0;
     margin: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .games a {
@@ -820,6 +822,7 @@
   }
   .vs {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .turn {
     background: var(--accent);
@@ -838,6 +841,7 @@
   .offline-card > span,
   .empty-card > span {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .row {
@@ -918,6 +922,7 @@
   .duel-link .grow {
     flex: 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
   }
 </style>

@@ -24,6 +24,7 @@
     padding: 0;
     margin: 0.4rem 0 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   li.ok {

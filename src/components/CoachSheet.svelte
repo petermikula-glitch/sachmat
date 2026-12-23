@@ -97,6 +97,7 @@
     overflow-y: auto;
     min-height: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
   }
   .body :global(p) {

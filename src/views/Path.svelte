@@ -160,6 +160,7 @@
   }
   .head {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .items {
     list-style: none;

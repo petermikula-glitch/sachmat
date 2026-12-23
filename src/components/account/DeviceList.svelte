@@ -115,6 +115,7 @@
     margin: 0.6rem 0 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
   }
   .devices li {
@@ -133,6 +134,7 @@
     flex: 1;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
   }
   .name {

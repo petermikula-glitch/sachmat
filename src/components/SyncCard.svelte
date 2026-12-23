@@ -225,6 +225,7 @@
   }
   .pw {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     margin-top: 0.6rem;
   }

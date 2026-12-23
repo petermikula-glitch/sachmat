@@ -32,10 +32,12 @@
     padding: 0;
     margin: 0.6rem 0 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
   }
   li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
     line-height: 1.4;
   }

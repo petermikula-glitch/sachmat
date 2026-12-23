@@ -322,6 +322,7 @@
     padding: 0;
     margin: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .narrow {
@@ -366,6 +367,7 @@
   }
   .tile {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
   }
   .tile strong {
@@ -376,6 +378,7 @@
     margin: 0;
     padding-left: 1.2rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .themes {

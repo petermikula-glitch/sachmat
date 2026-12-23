@@ -439,11 +439,13 @@
     padding: 0;
     margin: 0.3rem 0 0.8rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .devs a,
   .devs .plain {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
     text-decoration: none;
     color: inherit;
@@ -487,6 +489,7 @@
     max-width: 46rem;
     margin: 0 auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .item {
@@ -520,6 +523,7 @@
   }
   .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     align-content: start;
   }

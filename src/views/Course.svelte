@@ -591,6 +591,7 @@
 <style>
   .resume {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
     border-left: 4px solid var(--accent);
   }
@@ -640,6 +641,7 @@
   }
   .lv-txt {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
     min-width: 0;
   }
@@ -651,6 +653,7 @@
     padding: 0;
     margin: 0.4rem 0 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
   }
   .item {
@@ -668,6 +671,7 @@
   }
   .txt {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .state {
     width: 1.8rem;
@@ -694,6 +698,7 @@
     max-width: 44rem;
     margin: 0 auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .lesson h1 {
@@ -726,6 +731,7 @@
   }
   .review-due {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
     border-color: var(--accent);
     margin: 0.6rem 0;

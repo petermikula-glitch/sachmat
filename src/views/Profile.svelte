@@ -544,6 +544,7 @@
     padding: 0;
     margin: 0.6rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     font-size: var(--fs-base);
   }
@@ -560,6 +561,7 @@
     padding: 0;
     margin: 0.3rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
   }
   .tp li {
@@ -581,6 +583,7 @@
     padding: 0;
     margin: 0.6rem 0 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.55rem;
   }
   .trends li {

@@ -55,6 +55,7 @@
 <style>
   .reasons {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .reasons button {

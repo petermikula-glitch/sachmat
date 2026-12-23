@@ -288,6 +288,7 @@
   }
   .modes {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     margin-bottom: 0.9rem;
   }
@@ -368,6 +369,7 @@
     padding: 0;
     margin: 0 0 0.6rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .lines li {

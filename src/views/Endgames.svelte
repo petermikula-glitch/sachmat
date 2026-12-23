@@ -412,6 +412,7 @@
   }
   .own {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .own h2,
@@ -429,6 +430,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .item {
@@ -440,6 +442,7 @@
   }
   .txt {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .state {
     font-size: var(--fs-lg);

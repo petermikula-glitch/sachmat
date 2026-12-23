@@ -204,6 +204,7 @@
     margin: 0.3rem 0 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .rules-check li span {
@@ -266,6 +267,7 @@
     padding: 0;
     margin: 0.6rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .row {
@@ -358,6 +360,7 @@
     padding: 0;
     margin: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .replay li {

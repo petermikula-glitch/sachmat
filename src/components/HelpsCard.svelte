@@ -91,10 +91,12 @@
     padding: 0;
     margin: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .list li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.05rem;
     padding-left: 0.7rem;
     border-left: 3px solid var(--line);

@@ -277,6 +277,7 @@
   }
   .stat {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
     padding: 0.6rem 0.75rem;
     border-radius: var(--radius);
@@ -314,10 +315,12 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .accounts li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
     padding: 0.65rem 0.75rem;
     border-radius: var(--radius);
@@ -358,6 +361,7 @@
   }
   .confirm {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     padding: 0.6rem 0.7rem;
     border-radius: 10px;
@@ -380,6 +384,7 @@
   }
   .reset dl {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     margin: 0.6rem 0;
   }

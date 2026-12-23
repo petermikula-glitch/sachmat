@@ -459,6 +459,7 @@
   .help-level {
     margin-top: 0.6rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .aicode {
@@ -553,6 +554,7 @@
   }
   .group-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     margin-top: 1rem;
   }
@@ -572,6 +574,7 @@
   }
   .pickers {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .chips {
@@ -610,6 +613,7 @@
     padding: 0;
     margin: 0.4rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .snaps li {
