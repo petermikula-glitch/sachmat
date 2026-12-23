@@ -352,7 +352,7 @@
 
 {#if !lesson}
   <a class="back" href="#/trenink">← Trénink</a>
-  <section class="narrow">
+  <section class="narrow cols">
     <h1>Kurz: od pozornosti ke strategii</h1>
     <p>
       {LESSONS.length} lekcí ve {LEVELS.length} stupních. Každá lekce má výklad s příkladem, procvičování a krátký test – až ho

@@ -147,7 +147,7 @@
   const blundDir = $derived(rateChange({ events: sumBlunders(prev10), n: prev10.length }, { events: sumBlunders(last10), n: last10.length }));
 </script>
 
-<section class="narrow progress">
+<section class="narrow cols progress">
   <div class="head">
     <h1>Můj pokrok</h1>
     <button class="no-print" onclick={exportPdf} title="Uložit přehled jako PDF nebo vytisknout">
@@ -329,6 +329,17 @@
     margin: 0 auto;
     display: grid;
     gap: 0.75rem;
+  }
+  /* počítač a tablet na šířku: karty ve sloupcích (app.css .cols) */
+  @media (min-width: 1000px) {
+    .narrow {
+      max-width: 78rem;
+    }
+  }
+  @media (min-width: 1500px) {
+    .narrow {
+      max-width: 104rem;
+    }
   }
   h1 {
     margin-bottom: 0;

@@ -546,3 +546,28 @@ fieldset {
   min-inline-size: 0;
 }
 
+/* Počítač a tablet na šířku: přehledové obrazovky (Trénink, Pokrok, Cesta, Kurz, Moje partie, Profil, Nastavení)
+   nejsou jeden úzký sloupec uprostřed – karty stojí ve dvou sloupcích vedle sebe, na velmi širokém displeji ve třech.
+   Nadpisy, úvodní texty a seznamy zůstávají přes celou šířku; karta, která je mezi nimi sama, taky. */
+@media (min-width: 1000px) {
+  .cols {
+    max-width: 78rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .cols > :not(.card, details),
+  .cols > :not(.card, details) + :is(.card, details):has(+ :not(.card, details)),
+  .cols > :not(.card, details) + :is(.card, details):last-child,
+  .cols > :is(.card, details):first-child:has(+ :not(.card, details)),
+  .cols > :is(.card, details):only-child,
+  .cols > .card.full {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1500px) {
+  .cols {
+    max-width: 104rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+

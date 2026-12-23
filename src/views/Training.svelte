@@ -212,7 +212,7 @@
   ];
 </script>
 
-<section class="narrow">
+<section class="narrow cols">
   <h1>Trénink</h1>
 
   <a class="card today" href={nextStep ? nextStep.href : '#/'}>
@@ -286,6 +286,17 @@
   .narrow {
     max-width: 44rem;
     margin: 0 auto;
+  }
+  /* počítač a tablet na šířku: karty ve sloupcích (app.css .cols) */
+  @media (min-width: 1000px) {
+    .narrow {
+      max-width: 78rem;
+    }
+  }
+  @media (min-width: 1500px) {
+    .narrow {
+      max-width: 104rem;
+    }
   }
   .today {
     display: grid;

@@ -145,7 +145,7 @@
   }
 </script>
 
-<section class="settings">
+<section class="settings cols">
   <h1>Nastavení</h1>
 
   <AccountCard />
@@ -485,6 +485,17 @@
     gap: 1rem;
     max-width: 40rem;
     margin: 0 auto;
+  }
+  /* počítač a tablet na šířku: karty ve sloupcích (app.css .cols) */
+  @media (min-width: 1000px) {
+    .settings {
+      max-width: 78rem;
+    }
+  }
+  @media (min-width: 1500px) {
+    .settings {
+      max-width: 104rem;
+    }
   }
   h2 {
     margin: 0 0 0.6rem;

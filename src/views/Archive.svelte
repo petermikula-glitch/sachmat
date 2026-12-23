@@ -135,7 +135,7 @@
 
 {#if !game || !h}
   <a class="back" href="#/hra">← Hra</a>
-  <section class="narrow">
+  <section class="narrow cols">
     <h1>Moje partie</h1>
     {#if id}<p class="muted">Tahle partie už v archivu není.</p>{/if}
     <p class="muted">

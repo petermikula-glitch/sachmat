@@ -100,3 +100,37 @@ test('archiv partií: řádek s tváří soupeře se na telefon vejde', async ({
   await expect(rows.filter({ hasText: 'VelmiDlouha' }).locator('img')).toHaveCount(0);
   await check(page, 'archiv partií');
 });
+
+test('počítač (1440 × 900): partie se vejde na výšku, rady trenéra jsou ve sloupci vedle šachovnice, přehledy mají sloupce', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page, { 'sachmat.settings': { onboarded: true, color: 'w', threatPrompt: false, reflect: false, tiltGate: false }, 'sachmat.game': game() });
+  await open(page, 'hra');
+  await boardReady(page);
+  // šachovnice, stavový řádek i tlačítka pod ní jsou vidět bez posouvání
+  const toolbar = (await page.locator('.toolbar').first().boundingBox())!;
+  expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(900);
+  const board = (await page.locator('cg-board').boundingBox())!;
+  expect(board.width).toBeGreaterThan(560);
+
+  // „Naveď mě“ se otevře ve sloupci vedle šachovnice a nic nepřekrývá
+  await page.getByRole('button', { name: /Nápověda/ }).click();
+  const sheet = page.locator('.coach-sheet, .coach-pop').first();
+  if (await sheet.count()) {
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate((el) => getComputedStyle(el).position)).toBe('static');
+    expect(await sheet.evaluate((el) => !!el.closest('[data-coach-slot]'))).toBe(true);
+    const s = (await sheet.boundingBox())!;
+    expect(s.x).toBeGreaterThanOrEqual(board.x + board.width);
+  }
+
+  // přehledové obrazovky: karty vedle sebe, ne jeden úzký sloupec uprostřed
+  for (const route of ['trenink', 'cesta', 'profil', 'nastaveni']) {
+    await open(page, route);
+    const cards = page.locator('main .cols > .card, main .cols > details');
+    await expect(cards.nth(1)).toBeVisible();
+    const xs = await cards.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
+    expect(xs.length, `sloupce na /${route}`).toBeGreaterThanOrEqual(2);
+    expect(await problems(page), `/${route}`).toEqual([]);
+  }
+});
+

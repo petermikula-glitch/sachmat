@@ -1653,6 +1653,8 @@
     {#if guard}
       <GuardDialog review={guard.review} bind:step={guard.step} ontakeback={guardTakeBack} onplay={guardPlayAnyway} />
     {/if}
+    <!-- sem se na širokém displeji přesouvají rady trenéra a úkoly („Naveď mě“), aby nic nepřekrývaly (lib/dock) -->
+    <div class="coach-slot" data-coach-slot></div>
     {#if firstGame && !game.result && game.startFen === START && myMoveIdx.length < FIRST_GAME_MOVES}
       <OpeningChecklist startFen={game.startFen} moves={game.moves} color={game.myColor} />
     {/if}
@@ -1758,6 +1760,14 @@
 {/if}
 
 <style>
+  .coach-slot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+  .coach-slot:empty {
+    display: none;
+  }
   .oppchip {
     display: flex;
     align-items: center;
@@ -1775,8 +1785,14 @@
   }
   @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {
     .game {
-      grid-template-columns: minmax(0, min(78vh, 62%)) minmax(280px, 1fr);
+      /* šachovnice jen tak velká, aby se pod ni na výšku vešel stavový řádek i tlačítka (bez posouvání stránky) */
+      grid-template-columns: minmax(0, min(calc(100dvh - 17rem), 62%)) minmax(280px, 1fr);
       align-items: start;
+    }
+    /* při čtení dlouhého sloupce vpravo zůstává šachovnice na očích */
+    .board-col {
+      position: sticky;
+      top: 0.5rem;
     }
   }
   .board-row {
