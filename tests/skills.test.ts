@@ -78,6 +78,19 @@ describe('dovednosti na společné stupnici', () => {
     expect(recent.rate).toBe(0);
   });
 
+  it('pozornost dává přednost partiím proti lidem, když jich je dost', () => {
+    const bots = Array.from({ length: 10 }, () => g(0));
+    const people = (n: number, blunders: number) => Array.from({ length: n }, () => g(blunders, { source: 'import' }));
+    // osm partií z Lichess s hrubými chybami přebije čisté partie proti počítači, i když jsou ty novější
+    const s = by(skillEstimates(input({ history: [...people(8, 2), ...bots] })), 'pozornost');
+    expect(s).toMatchObject({ rate: 2, verdict: -1, n: 8 });
+    expect(s.detail).toContain('partií proti lidem');
+    // sedm partií proti lidem nestačí → berou se všechny bez pomoci
+    const few = by(skillEstimates(input({ history: [...people(7, 2), ...bots] })), 'pozornost');
+    expect(few.rate).toBe(0);
+    expect(few.detail).toContain('partií bez pomoci');
+  });
+
   it('doporučení: slabá dovednost má přednost před slabým tématem, hrubé chyby před obojím', () => {
     const weakSkill = { label: 'Propočet', note: 'o 150 ± 80 bodů pod tvou taktikou jako celkem', href: '#/trenink/propocet' };
     const weakTheme = { id: 'vidlicka', label: 'Vidličky', note: 'o 110 ± 70 bodů pod tvým průměrem' };

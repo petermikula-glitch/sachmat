@@ -113,7 +113,11 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
   const games = p.strength.sources.find((s) => s.id === 'games');
 
   // ---- Pozornost: hrubé chyby na partii bez pomoci (četnost s Poissonovou nejistotou)
-  const recent = p.history.filter(unassisted).slice(-ATTENTION_WINDOW);
+  // přednost mají partie proti lidem (Lichess, Chess.com, online v aplikaci): tam se přehlédnutí trestá doopravdy.
+  // Když jich v okně není dost, berou se všechny partie bez pomoci včetně těch proti počítači.
+  const vsPeople = p.history.filter((g) => g.source === 'online' || g.source === 'import').slice(-ATTENTION_WINDOW);
+  const human = vsPeople.length >= MIN_GAMES;
+  const recent = human ? vsPeople : p.history.filter(unassisted).slice(-ATTENTION_WINDOW);
   let attention: SkillEst = {
     id: 'pozornost',
     label: 'Pozornost',
@@ -122,7 +126,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     n: recent.length,
     verdict: null,
     value: 'zatím málo dat',
-    detail: `Potřebuju aspoň ${MIN_GAMES} partií bez pomoci (naostro nebo online); máš ${recent.length}.`,
+    detail: `Potřebuju aspoň ${MIN_GAMES} partií bez pomoci (naostro, online nebo z Lichess); máš ${recent.length}.`,
   };
   if (recent.length >= MIN_GAMES) {
     const events = recent.reduce((a, g) => a + g.blunders, 0);
@@ -136,7 +140,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
       se,
       verdict: rate - Z * se > ATTENTION_RATE ? -1 : rate + Z * se < ATTENTION_RATE ? 1 : 0,
       value: `${cz1(rate)} hrubé chyby na partii`,
-      detail: `Posledních ${recent.length} partií bez pomoci. Jiné měřítko než u ostatních dovedností – hrubé chyby se na body ratingu převést nedají.`,
+      detail: `Posledních ${recent.length} ${human ? 'partií proti lidem' : 'partií bez pomoci'}. Jiné měřítko než u ostatních dovedností – hrubé chyby se na body ratingu převést nedají.`,
     };
   }
 

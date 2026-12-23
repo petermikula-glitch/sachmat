@@ -87,6 +87,8 @@ export interface Settings {
   puzzleLine?: boolean;
   /** úlohy: procvičování bez hodnocení (rating se nemění, nápověda a přeskočení nic nestojí) */
   puzzlePractice?: boolean;
+  /** nové partie ze zapamatovaného účtu Lichess / Chess.com rozebírat automaticky (výchozí ano; false = vypnuto) */
+  autoImport?: boolean;
   /** Trénink: ukazovat všechna cvičení (jinak se nepoužívaná, která nemíří na slabiny, schovají pod „Další“) */
   showAllDrills?: boolean;
   /** délka denního plánu v minutách; 'auto' (výchozí) = podle toho, kolik hráč opravdu trénuje */

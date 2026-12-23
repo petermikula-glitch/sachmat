@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.65',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Nové partie z Lichess se rozeberou samy',
+        text: 'Když máš v Rozboru partií odjinud uložené své jméno, aplikace si po otevření sama stáhne tvé nové partie, rozebere nejvýš dvě denně a chyby uloží do Mých chyb. Odtud se ti vracejí jako úlohy v denním plánu – „tady jsi něco přehlédl“.',
+        href: '#/trenink/import',
+      },
+      {
+        title: 'Pozornost podle partií proti lidem',
+        text: 'Dovednost Pozornost se teď počítá přednostně z partií proti lidem (Lichess, Chess.com, online v aplikaci), jakmile jich máš aspoň osm. Partie proti počítači se berou, jen když jich proti lidem tolik není.',
+      },
+      {
+        title: 'Běží na pozadí a jde vypnout',
+        text: 'Rozbor poběží, jen dokud máš otevřenou úvodní obrazovku, a partie na minutu vynechává. Vypneš ho zaškrtávátkem v Rozboru partií odjinud.',
+      },
+    ],
+  },
+  {
     version: '0.64',
     date: 'prosinec 2026',
     items: [
