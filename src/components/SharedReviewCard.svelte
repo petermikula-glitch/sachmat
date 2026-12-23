@@ -29,6 +29,12 @@
     (['w', 'b'] as const).map((c) => ({ c, name: c === myColor ? 'Ty' : names[c], me: c === myColor, r: parseShared(shared[c]) as SharedReview | null })).sort((a, b) => Number(b.me) - Number(a.me)),
   );
   const both = $derived(sides.every((s) => s.r));
+  /** sloupce grafu času: jen tahy se známým časem; výška 6–100 % podle logaritmu času */
+  const bars = $derived.by(() => {
+    const known = times.map((ms, i) => ({ ms, ply: i + 1, me: ((i % 2 === 0) === whiteStarts ? 'w' : 'b') === myColor })).filter((t) => t.ms >= 0);
+    const max = Math.log(Math.max(2000, ...known.map((t) => t.ms)) + 1);
+    return known.map((t) => ({ ...t, h: Math.max(6, Math.round((Math.log(t.ms + 1) / max) * 100)) }));
+  });
   const timeRows = $derived(sides.map((s) => ({ ...s, t: timeSummary(times, s.c, whiteStarts) })).filter((s) => s.t));
   /** momenty obou hráčů v pořadí partie */
   const moments = $derived(sides.flatMap((s) => (s.r?.moments ?? []).map((m) => ({ ...m, who: s.name, me: s.me }))).sort((a, b) => a.ply - b.ply));
@@ -66,6 +72,21 @@
   {/if}
   {#if timeRows.length}
     <h3>Čas na tah</h3>
+    <!-- sloupec = jeden tah; výška podle času (logaritmicky, ať dlouhé přemýšlení nezploští zbytek) -->
+    <div class="tchart" data-testid="time-chart" role="group" aria-label="Graf času na tah: {bars.length} tahů. Vyšší sloupec znamená delší přemýšlení.">
+      {#each bars as b (b.ply)}
+        <button
+          class="bar"
+          class:me={b.me}
+          class:fast={clocked && b.ms < 3000}
+          style:height="{b.h}%"
+          title="{moveLabel(b.ply, sans[b.ply - 1] ?? '', whiteStarts)} · {b.me ? 'ty' : 'soupeř'} · {spanText(b.ms)}"
+          aria-label="{moveLabel(b.ply, sans[b.ply - 1] ?? '', whiteStarts)}, {b.me ? 'ty' : 'soupeř'}, {spanText(b.ms)}"
+          onclick={() => onpick(b.ply)}
+        ></button>
+      {/each}
+    </div>
+    <p class="muted small legend"><span class="sw me"></span> ty <span class="sw"></span> soupeř{#if clocked} · <span class="sw fast"></span> tah do 3 vteřin{/if}</p>
     <ul data-testid="shared-times">
       {#each timeRows as s (s.c)}
         <li>
@@ -106,6 +127,54 @@
     font-weight: 500;
     color: var(--muted);
     font-size: 0.8rem;
+  }
+  .tchart {
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+    height: 4.5rem;
+    margin: 0.3rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bar {
+    flex: 1 1 0;
+    min-width: 2px;
+    max-width: 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px 2px 0 0;
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+    cursor: pointer;
+  }
+  .bar.me {
+    background: var(--accent);
+  }
+  .bar.fast {
+    outline: 1px solid var(--bad);
+    outline-offset: -1px;
+  }
+  .bar:focus-visible {
+    outline: 2px solid var(--text);
+  }
+  .legend {
+    margin: 0 0 0.4rem;
+  }
+  .sw {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    vertical-align: -0.05rem;
+    margin-left: 0.5rem;
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+  }
+  .sw.me {
+    margin-left: 0;
+    background: var(--accent);
+  }
+  .sw.fast {
+    background: none;
+    outline: 1px solid var(--bad);
   }
   ul {
     list-style: none;

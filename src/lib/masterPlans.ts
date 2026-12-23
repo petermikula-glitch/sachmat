@@ -1,4 +1,4 @@
-// „Najdi plán“: pozice z mistrovských partií, výběr plánu a přehrání pokračování. Čistá logika bez úložiště
+// „Plány mistrů“: pozice z mistrovských partií, výběr plánu a přehrání pokračování. Čistá logika bez úložiště
 // (obrazovka je views/MasterPlans.svelte, výsledky v `sachmat.masterPlans`).
 import { Chess } from 'chess.js';
 import { FAMOUS_GAMES, type FamousGame } from '../content/games';

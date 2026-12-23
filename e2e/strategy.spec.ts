@@ -1,4 +1,4 @@
-// Strategie: „Najdi plán“ (pozice z mistrovských partií, výběr plánu, přehrání pokračování, uložený postup)
+// Strategie: „Plány mistrů“ (pozice z mistrovských partií, výběr plánu, přehrání pokračování, uložený postup)
 // a „Moje typické pozice“ (pěšcové struktury z partií v archivu, karta v profilu, prázdný stav).
 import { Chess } from 'chess.js';
 import { test, expect, seed, open, hash, ls, pieceAt, boardInView, ONBOARDED, START_FEN } from './helpers';
@@ -7,11 +7,11 @@ import { MASTER_PLANS } from '../src/content/masterPlans';
 
 const TOTAL = MASTER_PLANS.length;
 
-test('Najdi plán: špatný a pak správný plán, vysvětlení, pokračování partie a uložený postup', async ({ page }) => {
+test('Plány mistrů: špatný a pak správný plán, vysvětlení, pokračování partie a uložený postup', async ({ page }) => {
   await seed(page);
   await open(page, 'trenink/najdi-plan');
   const main = page.locator('main');
-  await expect(main.getByRole('heading', { name: 'Najdi plán' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Plány mistrů' })).toBeVisible();
   await expect(main).toContainText(`Vyřešeno 0 z ${TOTAL}`);
   // první je nejlehčí úloha: Tajmanov – Najdorf, černý na tahu
   await expect(main.getByRole('heading', { name: 'Kam míří řetěz' })).toBeVisible();
@@ -72,7 +72,7 @@ test('Najdi plán: špatný a pak správný plán, vysvětlení, pokračování 
   await expect(main.getByRole('heading', { name: 'Kam míří řetěz' })).toHaveCount(0);
 });
 
-test('Najdi plán: filtr podle struktury a správný plán napoprvé', async ({ page }) => {
+test('Plány mistrů: filtr podle struktury a správný plán napoprvé', async ({ page }) => {
   await seed(page);
   await open(page, 'trenink/najdi-plan/iqp');
   const main = page.locator('main');
@@ -91,7 +91,7 @@ test('Najdi plán: filtr podle struktury a správný plán napoprvé', async ({ 
   expect(await hash(page)).toBe('/trenink/najdi-plan');
 });
 
-test('Najdi plán: úloha z partie mimo knížku (Stonewall) – zdroj zápisu místo odkazu do knížky', async ({ page }) => {
+test('Plány mistrů: úloha z partie mimo knížku (Stonewall) – zdroj zápisu místo odkazu do knížky', async ({ page }) => {
   await seed(page);
   await open(page, 'trenink/najdi-plan/stonewall');
   const main = page.locator('main');
@@ -158,7 +158,7 @@ test('Moje typické pozice: karta v profilu, plány, vlastní partie a souvisej�
       archived('gr1', 'reti-tartakower', 'w', 'win', 15),
     ],
   });
-  await open(page, 'profil');
+  await open(page, 'pokrok');
   const card = page.locator('.card.structs');
   await expect(card.getByRole('heading', { name: 'Moje typické pozice' })).toBeVisible();
   await expect(card).toContainText('Nejčastěji hraješ pozice typu Karlovarská struktura (3 partie, výsledky +2 =0 −1)');
@@ -184,10 +184,10 @@ test('Moje typické pozice: karta v profilu, plány, vlastní partie a souvisej�
   await expect(main.locator('article.struct')).toHaveCount(3);
   await expect(main.locator('article.struct h2').first()).toContainText('Karlovarská struktura');
 
-  // související úlohy Najdi plán k téže struktuře
+  // související úlohy Plány mistrů k téže struktuře
   const plans = MASTER_PLANS.filter((p) => p.structure === 'carlsbad').length;
-  await expect(carlsbad.locator('ul.links')).toContainText(`Najdi plán – úlohy z mistrovských partií (${plans} úlohy)`);
-  await carlsbad.getByRole('link', { name: 'Najdi plán – úlohy z mistrovských partií' }).click();
+  await expect(carlsbad.locator('ul.links')).toContainText(`Plány mistrů – úlohy z mistrovských partií (${plans} úlohy)`);
+  await carlsbad.getByRole('link', { name: 'Plány mistrů – úlohy z mistrovských partií' }).click();
   expect(await hash(page)).toBe('/trenink/najdi-plan/carlsbad');
   await expect(main).toContainText('Struktura: Karlovarská struktura');
   await page.goBack();
@@ -203,7 +203,7 @@ test('Moje typické pozice: málo partií – poctivý prázdný stav s odkazem 
     ...ONBOARDED,
     'sachmat.archive': [archived('gk1', 'smyslov-keres', 'w', 'win', 10), archived('gr1', 'reti-tartakower', 'w', 'win', 15)],
   });
-  await open(page, 'profil');
+  await open(page, 'pokrok');
   const card = page.locator('.card.structs');
   await expect(card).toContainText('aspoň 5 partií delších než 12 tahů');
   await expect(card).toContainText('Zatím jich tam je 1.');

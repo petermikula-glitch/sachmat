@@ -132,7 +132,7 @@ test('profil: přenos tréninku do partií a měsíční plán', async ({ page }
       diagnosis: { date: day(-1), rating: 1100, level: 1, areas: { pozornost: { ok: 3, n: 3 }, koncovka: { ok: 0, n: 3 } }, eval: { ok: 0, n: 0 } },
     },
   });
-  await open(page, 'profil');
+  await open(page, 'pokrok');
   const transfer = page.locator('.card', { hasText: 'Projevuje se trénink v partiích?' });
   const row = transfer.locator('tbody tr', { hasText: 'vidličku' });
   await expect(row).toContainText('2,0');

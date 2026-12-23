@@ -105,11 +105,14 @@ test('partie naostro na čas: hodiny přežijí obnovení, partie se zapíše je
   const main = page.locator('main');
   // bez započítané partie, úloh a testu aplikace úroveň netvrdí
   await expect(main).toContainText('Úroveň zatím neznám');
+  // srovnání „naostro a s trenérem“ je v Podrobnostech
+  await open(page, 'pokrok');
   await expect(main.locator('tr', { hasText: 'Naostro a online' }).locator('td').first()).toHaveText('1');
   // tréninková partie naostro se do ratingu nepočítá, takže úroveň zatím nemá z čeho vzniknout
   // a týdenní snímek se nezapíše (výchozí hodnoty by se jinak staly základem pro srovnání)
   expect(Object.keys((await ls(page, 'sachmat.profileLog')) ?? {})).toHaveLength(0);
   expect((await state.stats(page)).ratedGames ?? 0).toBe(0);
+  await open(page, 'profil');
   await page.locator('button.link', { hasText: /jméno/ }).click();
   await page.fill('input[aria-label="Tvoje jméno"]', 'Tester');
   await page.getByRole('button', { name: 'Uložit' }).click();

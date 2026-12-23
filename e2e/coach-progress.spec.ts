@@ -104,7 +104,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('a.card.resume.month-notice')).toHaveCount(0);
 
     // profil: karta „Co ti pomáhá“
-    await open(page, 'profil');
+    await open(page, 'pokrok');
     const card = page.locator('.helps-card');
     await expect(card.locator('h2')).toHaveText('Co ti pomáhá');
     await expect(card).toContainText('Vypadá to, že pomáhá');
@@ -120,7 +120,7 @@ for (const theme of ['light', 'dark'] as const) {
     const attention = page.locator('nav.tiles[aria-label="Pozornost"]');
     await expect(attention.locator('a.tile').first()).toHaveAttribute('href', '#/trenink/sken');
     await expect(attention.locator('a.tile').first()).toContainText('pomáhá: nekryté figury');
-    // „Nejlepší plán“ hráč nedělá a nemíří na jeho chyby → je pod „Další“
+    // „Vyber plán“ hráč nedělá a nemíří na jeho chyby → je pod „Další“
     const plans = page.locator('nav.tiles[aria-label="Strategie"] a.tile[href="#/trenink/plany"]');
     await expect(plans).toHaveCount(0);
     const more = page.locator('details.rest', { has: page.locator('[aria-label="Strategie – další cvičení"]') });
@@ -148,7 +148,7 @@ test('dokončené cvičení se zapíše do použití a schované cvičení se vr
   await expect(strategy.locator('a.tile')).toHaveCount(1);
   await expect(strategy.locator('a.tile[href="#/trenink/plany"]')).toHaveCount(0);
 
-  // jedna strategická úloha „Nejlepší plán“
+  // jedna strategická úloha „Vyber plán“
   await open(page, 'trenink/plany');
   await page.locator('button.opt').first().click();
   await expect.poll(async () => (await ls(page, 'sachmat.usage'))?.['2027-01-03']?.plany).toBe(1);

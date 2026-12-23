@@ -35,7 +35,7 @@ export const EXERCISES: Exercise[] = [
   // Pozornost
   { id: 'chyby', label: 'Moje chyby', href: '#/trenink/chyby', targets: TACTIC_KINDS, measure: { kinds: TACTIC_KINDS }, measureLabel: 'taktická přehlédnutí' },
   { id: 'strazce', label: 'Strážce', href: '#/trenink/strazce', targets: ['visici', 'sach', 'mat'], measure: { kinds: ['visici', 'sach', 'mat'] }, measureLabel: 'nekryté figury, šachy a maty soupeře' },
-  { id: 'jetu', label: 'Je tu vůbec něco?', href: '#/trenink/jetu', targets: ['prilezitost', 'prehlednuty-mat'], measure: { kinds: ['prilezitost', 'prehlednuty-mat'] }, measureLabel: 'přehlédnutá vlastní taktika' },
+  { id: 'jetu', label: 'Taktika, nebo klid?', href: '#/trenink/jetu', targets: ['prilezitost', 'prehlednuty-mat'], measure: { kinds: ['prilezitost', 'prehlednuty-mat'] }, measureLabel: 'přehlédnutá vlastní taktika' },
   { id: 'zmena', label: 'Co se změnilo?', href: '#/trenink/zmena', targets: ['visici', 'vidlicka', 'sach'], measure: { kinds: ['visici', 'vidlicka', 'sach'] }, measureLabel: 'nekryté figury, vidličky a šachy' },
   { id: 'sken', label: 'Rychlý sken', href: '#/trenink/sken', targets: ['visici'], measure: { kinds: ['visici'] }, measureLabel: 'nekryté figury' },
   // v partii s trenérem (není dlaždice): odhad soupeřovy odpovědi v rozhodující chvíli
@@ -43,15 +43,15 @@ export const EXERCISES: Exercise[] = [
   // Taktika a propočet
   { id: 'ulohy', label: 'Taktické úlohy', href: '#/ulohy', targets: ['prilezitost', 'vidlicka', 'prehlednuty-mat'], measure: { kinds: ['prilezitost', 'vidlicka', 'prehlednuty-mat'] }, measureLabel: 'přehlédnutá taktika' },
   { id: 'zapis', label: 'Zapiš celou variantu', href: '#/ulohy', targets: ['propocet'], measure: 'slow', measureLabel: 'chyby po rozmyslu' },
-  { id: 'varianta', label: 'Varianta naráz', href: '#/trenink/propocet/varianta', targets: ['propocet'], measure: 'slow', measureLabel: 'chyby po rozmyslu' },
+  { id: 'varianta', label: 'Celá varianta zpaměti', href: '#/trenink/propocet/varianta', targets: ['propocet'], measure: 'slow', measureLabel: 'chyby po rozmyslu' },
   { id: 'konec', label: 'Jak to skončí?', href: '#/trenink/propocet/konec', targets: ['propocet'], measure: 'slow', measureLabel: 'chyby po rozmyslu' },
   { id: 'propocet', label: 'Propočet', href: '#/trenink/propocet', targets: ['propocet', 'prilezitost', 'sach'], measure: 'slow', measureLabel: 'chyby po rozmyslu' },
   { id: 'bourka', label: 'Bouřka úloh', href: '#/trenink/bourka', targets: ['prilezitost', 'vidlicka'], measure: { kinds: ['prilezitost', 'vidlicka'] }, measureLabel: 'přehlédnutá taktika' },
   { id: 'datel', label: 'Woodpecker', href: '#/trenink/datel', targets: ['prilezitost', 'vidlicka'], measure: { kinds: ['prilezitost', 'vidlicka'] }, measureLabel: 'přehlédnutá taktika' },
   // Strategie
   { id: 'kurz', label: 'Kurz', href: '#/kurz', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
-  { id: 'plany', label: 'Nejlepší plán', href: '#/trenink/plany', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
-  { id: 'najdi-plan', label: 'Najdi plán', href: '#/trenink/najdi-plan', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
+  { id: 'plany', label: 'Vyber plán', href: '#/trenink/plany', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
+  { id: 'najdi-plan', label: 'Plány mistrů', href: '#/trenink/najdi-plan', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
   { id: 'hodnoceni', label: 'Hodnocení pozice', href: '#/trenink/hodnoceni', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
   { id: 'typicke', label: 'Typické pozice', href: '#/trenink/typicke', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },
   { id: 'hadej', label: 'Hádej tah', href: '#/trenink/hadej', targets: ['pozicni'], measure: { kinds: ['pozicni'] }, measureLabel: 'strategické chyby' },

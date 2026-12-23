@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stopAutoImport } from './lib/autoImport.svelte';
   import { route } from './lib/store.svelte';
   import { updateState } from './lib/pwa.svelte';
   import Home from './views/Home.svelte';
@@ -88,6 +89,11 @@
   const section = $derived(parts[0] ?? '');
   /** kam která obrazovka patří v dolní liště: pět záložek (Online je část Hrát; profil, pokrok a nastavení část Já) */
   const JA = ['profil', 'pokrok', 'nastaveni', 'problem', 'novinky', 'zarizeni', 'sprava'];
+  // automatický rozbor nových partií (lib/autoImport) běží na pozadí; kde hráč potřebuje motor sám
+  // (partie, online, cvičení), ustoupí – rozebrané partie zůstanou a zbytek se dodělá příště
+  $effect(() => {
+    if (section === 'hra' || section === 'online' || section === 'trenink' || section === 'partie') stopAutoImport();
+  });
   const navKey = $derived(JA.includes(section) ? 'ja' : section === 'partie' || section === 'online' ? 'hra' : section === 'ulohy' || section === 'kurz' || section === 'cesta' || section === 'prvni-kroky' ? 'trenink' : section);
 
   const NAV: { href: string; key: string; label: string; icon: IconName }[] = [

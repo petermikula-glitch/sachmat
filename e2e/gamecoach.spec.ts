@@ -876,7 +876,8 @@ test('klávesnice: šipky, Home/End, Esc, otočení, nápověda, hrozba a vráce
 
 test('vyskakovací rady na telefonu: úvodní rada, hodnocení chyby s „Ukázat tah“ a zavření', async ({ page }) => {
   test.slow();
-  await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true }, 'sachmat.game': saved(BLUNDER_MOVES) });
+  // ukazatel hodnocení zapnutý = plná pomoc; od „menší pomoci“ výš trenér tipy k zahájení nedává (tišší trenér)
+  await seed(page, { 'sachmat.settings': { ...QUIET, coachPopup: true, evalBar: true, threatPrompt: true }, 'sachmat.game': saved(BLUNDER_MOVES) });
   await open(page, 'hra');
   await boardReady(page);
   const pop = page.locator('.coach-pop');

@@ -30,7 +30,7 @@
     type LineTask,
   } from '../lib/fullline';
 
-  // Cvičení propočtu „Varianta naráz“: běžná úloha potvrdí každý tah zvlášť. Tady hráč zadá na šachovnici
+  // Cvičení propočtu „Celá varianta zpaměti“: běžná úloha potvrdí každý tah zvlášť. Tady hráč zadá na šachovnici
   // celou variantu – své tahy i odpovědi soupeře – a teprve po „Hotovo“ se dozví, jestli ji viděl až do konce.
 
   type Phase = 'loading' | 'intro' | 'enter' | 'checked' | 'summary';
@@ -257,7 +257,7 @@
         <p class="bad-text">{error}</p>
         <button onclick={begin}>Zkusit znovu</button>
       {:else if phase === 'loading'}
-        <h2>Varianta naráz</h2>
+        <h2>Celá varianta zpaměti</h2>
         <p>Připravuji úlohy…</p>
       {:else if phase === 'summary'}
         <h2>Celá varianta správně: {summary.perfect} z {summary.total}</h2>

@@ -1,4 +1,4 @@
-// „Najdi plán“: úlohy z mistrovských partií (src/content/masterPlans.ts, src/lib/masterPlans.ts).
+// „Plány mistrů“: úlohy z mistrovských partií (src/content/masterPlans.ts, src/lib/masterPlans.ts).
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { FAMOUS_GAMES } from '../src/content/games';
@@ -21,7 +21,7 @@ import {
 } from '../src/lib/masterPlans';
 import { mergeValue } from '../src/lib/sync';
 
-describe('úlohy Najdi plán – data', () => {
+describe('úlohy Plány mistrů – data', () => {
   it('je jich 30–45, id jsou jedinečná a odkazují na existující partie', () => {
     expect(MASTER_PLANS.length).toBeGreaterThanOrEqual(30);
     expect(MASTER_PLANS.length).toBeLessThanOrEqual(45);
@@ -147,7 +147,7 @@ describe('úlohy Najdi plán – data', () => {
   });
 });
 
-describe('úlohy Najdi plán – logika', () => {
+describe('úlohy Plány mistrů – logika', () => {
   it('popisek tahu', () => {
     expect(moveLabel(20, 'Vab1')).toBe('11. Vab1');
     expect(moveLabel(19, 'f5')).toBe('10… f5');

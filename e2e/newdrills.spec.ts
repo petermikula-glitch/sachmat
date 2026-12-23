@@ -1,4 +1,4 @@
-// Cvičení „Je tu vůbec něco?“ a „Varianta naráz“: celé kolo skončí souhrnem a výsledek se uloží.
+// Cvičení „Taktika, nebo klid?“ a „Celá varianta zpaměti“: celé kolo skončí souhrnem a výsledek se uloží.
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import type { Page } from '@playwright/test';
@@ -91,7 +91,7 @@ function today(page: Page): Promise<string> {
   });
 }
 
-test('„Je tu vůbec něco?“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {
+test('„Taktika, nebo klid?“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {
   test.slow();
   await seed(page);
   await open(page, 'trenink/jetu');
@@ -175,7 +175,7 @@ test('„Je tu vůbec něco?“: celé kolo skončí souhrnem a uloží výslede
   await expect(page.locator('a.tile[href="#/trenink/jetu"]')).toContainText(`rekord ${saved.best}/10`);
 });
 
-test('„Varianta naráz“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {
+test('„Celá varianta zpaměti“: celé kolo skončí souhrnem a uloží výsledek', async ({ page }) => {
   test.slow();
   await seed(page);
 

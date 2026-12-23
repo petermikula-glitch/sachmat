@@ -159,3 +159,17 @@ Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a 
 
 Zbývá a nápady: vlastní lekce pro stupeň 5, úlohy nad 2500, graf času na tah, tematická partie v zápase, automatický rozbor i mimo úvodní obrazovku (teď se odchodem přeruší), vyzkoušení na skutečných zařízeních a na začátečníkovi.
 
+## Úpravy rozhraní (verze 0.67)
+
+Průchod se snímky na telefonu a počítači (23. 12. 2026) a automatická kontrola přístupnosti (axe, pravidla WCAG 2 A a AA) na 11 obrazovkách ve světlém i tmavém vzhledu – bez nálezu.
+
+- ✅ Profil rozdělen na Přehled a Podrobnosti; na telefonu z asi 3 800 na 1 900 bodů výšky.
+- ✅ Návod k instalaci sbalený, dnešní plán je hned nahoře.
+- ✅ Přejmenovaná cvičení: Varianta naráz → Celá varianta zpaměti, Je tu vůbec něco? → Taktika, nebo klid?, Nejlepší plán → Vyber plán, Najdi plán → Plány mistrů. Adresy (`#/trenink/…`) a klíče úložiště zůstaly.
+- ✅ Na konci partie jedno okno; sebereflexe dělí dlouhou partii na části.
+- ✅ Tišší trenér od úrovně „Menší pomoc“.
+- ✅ Graf času na tah ve společném shrnutí; osa u dovedností; „ještě N úloh“ místo „málo dat“.
+- ✅ Automatický rozbor běží i mimo úvodní obrazovku, zastaví ho partie nebo cvičení.
+
+Nehotové: kontrola přístupnosti je jen automatická (čtečka obrazovky a ovládání klávesnicí ručně zkoušené nejsou); společné shrnutí a test obrany jsem na telefonu neviděl se skutečnými daty; typografie má pořád mnoho velikostí písma (`ux.md` 4.4).
+

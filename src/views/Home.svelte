@@ -6,7 +6,7 @@
   import WeekCard from '../components/WeekCard.svelte';
   import WeekReport from '../components/WeekReport.svelte';
   import { importState, checkNewGames } from '../lib/importCheck.svelte';
-  import { autoImport, runAutoImport, stopAutoImport } from '../lib/autoImport.svelte';
+  import { autoImport, runAutoImport } from '../lib/autoImport.svelte';
   import { course } from '../lib/course.svelte';
   import { retestDue, DIAG_MINUTES } from '../lib/courseutil';
   import { unseenWeekReport } from '../lib/weekReportState';
@@ -63,15 +63,13 @@
   }
 
   // zapamatovaný účet na Lichess / Chess.com: jednou denně zjistit nové partie (na pozadí)
-  // … a nové partie rovnou rozebrat (nejvýš dvě denně); odchodem z obrazovky se rozbor přeruší
+  // … a nové partie rovnou rozebrat (nejvýš dvě denně). Rozbor běží dál i po odchodu z této obrazovky;
+  // přeruší ho až vstup tam, kde je motor potřeba pro hráče (partie, cvičení) – hlídá App.svelte.
   void checkNewGames().then((n) => {
     if (n > 0) autoTimer = setTimeout(() => void runAutoImport(), 2500);
   });
   let autoTimer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => {
-    clearTimeout(autoTimer);
-    stopAutoImport();
-  });
+  onDestroy(() => clearTimeout(autoTimer));
 
   // profil: týdenní záznam vývoje + úroveň do záhlaví
   snapshotProfile();

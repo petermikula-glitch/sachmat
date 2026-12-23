@@ -501,7 +501,7 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
       // id → první pokus {ok, at}; platí ten dřívější
       return mergeByKey(a, b, (x, y) => (isObj(x) && isObj(y) ? (num(y.at) < num(x.at) ? y : x) : (x ?? y)));
     case 'sachmat.masterPlans':
-      // Najdi plán: id → pokusy a vyřešení; víc pokusů a „vyřešeno“ z kteréhokoli zařízení
+      // Plány mistrů: id → pokusy a vyřešení; víc pokusů a „vyřešeno“ z kteréhokoli zařízení
       return isObj(a) && isObj(b) ? (mergeMasterPlans(a, b) as Json) : undefined;
     case 'sachmat.guess':
       return mergeGuess(a, b);

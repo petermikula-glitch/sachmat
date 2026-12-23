@@ -188,7 +188,7 @@
       {#if error}<p class="bad-text">{error}</p>{/if}
       <label class="check small" data-testid="auto-toggle">
         <input type="checkbox" checked={settings.autoImport !== false} onchange={(e) => ((settings.autoImport = e.currentTarget.checked), saveSettings())} />
-        Nové partie rozebírat automaticky (nejvýš {AUTO_MAX_PER_DAY} denně, po otevření aplikace; partie na minutu vynechávám)
+        Nové partie rozebírat automaticky (nejvýš {AUTO_MAX_PER_DAY} denně, po otevření aplikace; partie na minutu vynechávám). Rozbor běží na pozadí a přeruší se, když začneš hrát nebo cvičit.
       </label>
     </form>
 

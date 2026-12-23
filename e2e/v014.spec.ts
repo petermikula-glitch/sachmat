@@ -56,6 +56,8 @@ test('týdenní zpráva trenéra se napíše sama a jen jednou; profil ukáže u
 
   await open(page, 'profil');
   await expect(page.locator('section.report')).toContainText('Úkol dva');
+  // uspěchané chyby jsou v Podrobnostech
+  await open(page, 'pokrok');
   await expect(page.locator('.haste')).toContainText('Uspěchané chyby: 73 %');
   await expect(page.locator('.haste')).toContainText('8 z 11 chyb');
   expect(coach, 'zpráva se nepíše znovu při každém otevření').toBe(1);

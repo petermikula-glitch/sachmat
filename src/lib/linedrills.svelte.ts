@@ -1,4 +1,4 @@
-// Uložený stav cvičení „Je tu vůbec něco?“, „Varianta naráz“, „Rychlý sken“, „Jak to skončí?“,
+// Uložený stav cvičení „Taktika, nebo klid?“, „Celá varianta zpaměti“, „Rychlý sken“, „Jak to skončí?“,
 // úloh se zapsanou variantou a „Ubraň horší pozici“ (rekordy, součty, pokusy).
 import { persist } from './store.svelte';
 import { EMPTY_JETU, type JetuStats } from './tacticornot';

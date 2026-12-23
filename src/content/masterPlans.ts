@@ -1,4 +1,4 @@
-// „Najdi plán“: pozice z mistrovských partií. Část partií je ve vzorových partiích knížky (src/content/games.ts,
+// „Plány mistrů“: pozice z mistrovských partií. Část partií je ve vzorových partiích knížky (src/content/games.ts,
 // zápisy ověřené proti PGN Mentor), další jsou jen pro tyto úlohy (src/content/planGames.ts, zápisy z databáze
 // mistrovských partií Lichess). Hráč vybírá ze tří plánů – jeden je ten, který mistr v partii skutečně
 // provedl – a pak si přehraje, jak partie pokračovala.

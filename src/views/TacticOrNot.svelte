@@ -36,7 +36,7 @@
     type Verdict,
   } from '../lib/tacticornot';
 
-  // Cvičení pozornosti „Je tu vůbec něco?“: úloha vždycky prozradí, že kombinace existuje – partie ne.
+  // Cvičení pozornosti „Taktika, nebo klid?“: úloha vždycky prozradí, že kombinace existuje – partie ne.
   // Zhruba polovina pozic je z úloh Lichess (hráč má vyhrávající úder), polovina jsou klidné pozice
   // ověřené enginem. Hráč nejdřív rozhodne, co to je, a kombinaci musí doložit prvním tahem.
 
@@ -370,7 +370,7 @@
         <p class="bad-text">{error}</p>
         <button onclick={begin}>Zkusit znovu</button>
       {:else if phase === 'loading'}
-        <h2>Je tu vůbec něco?</h2>
+        <h2>Taktika, nebo klid?</h2>
         <p>Připravuji pozici…</p>
       {:else if phase === 'summary'}
         <h2>Správně {summary.correct} z {summary.total}</h2>

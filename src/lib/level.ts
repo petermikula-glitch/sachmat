@@ -31,11 +31,11 @@ export interface LevelInput {
   outside?: OutsideRating | null;
   history: LevelGame[];
   themeStats: Record<string, { ok: number; fail: number }>;
-  /** cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo?): součet za posledních 14 dní */
+  /** cvičení pozornosti (Strážce, Rychlý sken, Taktika, nebo klid?, Co se změnilo?): součet za posledních 14 dní */
   guard: { ok: number; fail: number };
   thinking: { threatAsked: number; threatOk: number; whyAsked: number; whyOk: number };
   evalQuiz: { total: number; points: number };
-  /** strategické úlohy „Nejlepší plán“: správně napoprvé / celkem zkoušených */
+  /** strategické úlohy „Vyber plán“: správně napoprvé / celkem zkoušených */
   plans: { ok: number; total: number };
   /** repertoár zahájení: průměrná krabička (0–6) a počet naučených variant */
   repertoire: { cards: number; avgBox: number; total: number };

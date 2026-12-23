@@ -1,4 +1,4 @@
-// Cvičení „Varianta naráz“ (propočet): čistá logika bez stavu – testovatelná bez prohlížeče.
+// Cvičení „Celá varianta zpaměti“ (propočet): čistá logika bez stavu – testovatelná bez prohlížeče.
 // Běžná úloha potvrdí každý tah zvlášť. Tady hráč zadá celou variantu (své tahy i odpovědi soupeře)
 // a teprve potom se dozví, jestli ji viděl správně až do konce.
 import { Chess } from 'chess.js';

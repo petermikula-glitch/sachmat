@@ -80,6 +80,11 @@ export function groupVsRest(puzzles: RatedPuzzle[], rating: number, groupThemes:
   return { n: mine.length, diff: g.diff - rest.diff, se: Math.hypot(g.se, rest.se) };
 }
 
+/** Kolik hodnocených úloh z okna patří do skupiny témat. */
+export function groupCount(puzzles: RatedPuzzle[], groupThemes: string[]): number {
+  return puzzles.filter((p) => Array.isArray(p.t) && p.t.length).slice(-THEME_WINDOW).filter((p) => p.t!.some((t) => groupThemes.includes(t))).length;
+}
+
 /** Největší prokazatelná slabina, nebo null. */
 export function weakestProven(perfs: ThemePerf[]): ThemePerf | null {
   return perfs.find((p) => p.verdict === -1) ?? null;

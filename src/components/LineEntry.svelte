@@ -1,6 +1,6 @@
 <script lang="ts">
   // Zadávání celé varianty (své tahy i odpovědi soupeře): tahy na šachovnici přidává rodič, tady je
-  // výpis zadané varianty, psaní tahů textem a tlačítka zpět / znovu. Používá „Varianta naráz“
+  // výpis zadané varianty, psaní tahů textem a tlačítka zpět / znovu. Používá „Celá varianta zpaměti“
   // i úlohy v režimu „Zapiš celou variantu“.
   import { lineTokens } from '../lib/balance';
   import { FULLLINE_MAX_INPUT, canExtend, parseLineText } from '../lib/fullline';

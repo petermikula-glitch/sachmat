@@ -3,7 +3,6 @@
   import MiniChart from '../components/MiniChart.svelte';
   import { dny, vyhry, remizy, prohry } from '../lib/plural';
   import WeekReport from '../components/WeekReport.svelte';
-  import WeekCard from '../components/WeekCard.svelte';
   import TeacherCards from '../components/TeacherCards.svelte';
   import StructuresCard from '../components/StructuresCard.svelte';
   import HelpsCard from '../components/HelpsCard.svelte';
@@ -28,6 +27,13 @@
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
 
+  /**
+   * 'main' = Přehled (jméno, úroveň, dovednosti, zpráva trenéra, milníky); 'detail' = karty, které patří do
+   * Podrobností (vývoj v čase, srovnání, co pomáhá, čísla) – vkládá je obrazovka Můj pokrok. Dřív bylo všechno
+   * na jedné stránce dlouhé jedenáct obrazovek telefonu.
+   */
+  let { part = 'main' }: { part?: 'main' | 'detail' } = $props();
+
   snapshotProfile();
 
   const input = $derived(levelInput());
@@ -35,6 +41,8 @@
   const tier = $derived(tierOf(est.rating));
   const tierName = $derived(tierLabel(est));
   const skills = $derived(skillsNow(input));
+  /** podrobnosti u dovedností (z čeho číslo je) jsou sbalené – na telefonu jinak zaberou tři obrazovky */
+  let skillDetail = $state(false);
   /** poloha na pruhu dovednosti: stupnice 400–2400 */
   const skillPos = (r: number) => Math.max(0, Math.min(100, (r - 400) / 20));
   const tr = $derived(trends(input, profileLog));
@@ -77,7 +85,8 @@
   const synced = syncEnabled();
 </script>
 
-<section class="profile">
+<section class="profile" class:detail={part === 'detail'}>
+  {#if part === 'main'}
   <header class="card head">
     <span class="avatar" aria-hidden="true">{(name.trim()[0] ?? '♞').toUpperCase()}</span>
     <div class="who">
@@ -156,8 +165,90 @@
     {/if}
   </div>
 
+  <div class="card">
+    <h2>Dovednosti</h2>
+    {#if focus}
+      <p data-testid="focus"><strong>Na čem teď pracovat.</strong> {focus.text} <a href={focus.href}>Trénovat →</a></p>
+    {:else}
+      <p class="muted small" data-testid="focus">Žádná dovednost teď není prokazatelně slabší než ostatní – trénuj podle denního plánu. Čísla 0–100 níž jsou orientační a mezi sebou se nedají srovnávat.</p>
+    {/if}
+    {#if themes.length}
+      <div class="themes" data-testid="theme-perf">
+        <h3>Témata úloh proti tvému průměru</h3>
+        {#if proven.length}
+          <ul class="tp">
+            {#each proven as t (t.id)}
+              <li class:weak={t.verdict === -1}>
+                <a href="#/ulohy?filtr={t.id}">{t.label}</a>
+                <span class="muted small">{themePerfText(t)} · {t.n} úloh</span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="small">Žádné téma se od tvého průměru prokazatelně neliší.</p>
+        {/if}
+        {#if skillDetail}
+          <p class="muted small">
+            Z hodnocených úloh (naslepo, napoprvé): výsledek proti tomu, co se čeká podle obtížnosti úlohy. Ukazuju jen rozdíl větší než běžné
+            kolísání; na téma je potřeba aspoň {THEME_MIN} úloh.
+          </p>
+        {/if}
+      </div>
+    {/if}
+    <ul class="skills" data-testid="skills">
+      {#each skills as s (s.id)}
+        <li>
+          <a href={s.href} data-skill={s.id}>
+            <span class="sl">
+              <strong>{s.label}</strong>
+              <span class="sv" class:muted={s.kind === 'none'}>
+                {s.value}
+                {#if s.kind === 'scale'}<span class="rng">{s.lo}–{s.hi}</span>{/if}
+                {#if s.verdict === -1}<span class="tag weak">slabší místo</span>{:else if s.verdict === 1}<span class="tag strong">silnější místo</span>{/if}
+              </span>
+            </span>
+            {#if s.kind === 'scale'}
+              <span class="track" aria-hidden="true">
+                <span class="srange" style:left="{skillPos(s.lo ?? 0)}%" style:width="{Math.max(2, skillPos(s.hi ?? 0) - skillPos(s.lo ?? 0))}%"></span>
+                <span class="me" style:left="{skillPos(est.rating)}%"></span>
+              </span>
+            {/if}
+            {#if skillDetail}<span class="muted small">{s.detail}</span>{/if}
+          </a>
+        </li>
+      {/each}
+    </ul>
+    {#if skills.some((s) => s.kind === 'scale')}
+      <p class="muted small axis-note" aria-hidden="true"><span>400</span><span>1400</span><span>2400</span></p>
+      <p class="muted small">Pruh = rozsah dovednosti, svislá čárka = tvoje celková úroveň. Pruh vlevo od čárky je pod tvou úrovní.</p>
+    {/if}
+    <button class="link small" aria-expanded={skillDetail} onclick={() => (skillDetail = !skillDetail)} data-testid="skill-detail-toggle">
+      {skillDetail ? 'Skrýt podrobnosti' : 'Z čeho ta čísla jsou?'}
+    </button>
+    {#if skillDetail}
+      <p class="muted small">
+        Čísla jsou na stejné stupnici jako tvoje úroveň (Lichess rapid), pruh ukazuje rozsah a čárka tvou celkovou úroveň. „Slabší místo“ píšu jen
+        tam, kde je rozdíl větší než běžné kolísání. Počítá se z posledních 400 hodnocených úloh a 10 partií bez pomoci, takže se čísla hýbou
+        s tím, jak hraješ teď. Ťuknutím přejdeš na cvičení.
+      </p>
+    {/if}
+  </div>
+
+  <WeekReport auto seen />
+
   <MilestonesCard />
 
+  <p class="more-link"><a class="button" href="#/pokrok">Vývoj v čase, srovnání a čísla →</a></p>
+
+  <p class="muted small safe">
+    {#if synced}
+      Profil je synchronizovaný mezi tvými zařízeními.
+    {:else}
+      Profil je uložený jen v tomto zařízení{lastBackup ? ` (poslední záloha ${fmt(lastBackup)})` : ' a zatím nemá zálohu'}.
+      <a href="#/nastaveni">Zapnout synchronizaci nebo stáhnout zálohu</a>
+    {/if}
+  </p>
+  {:else}
   <div class="card">
     <h2>Jak se vyvíjíš</h2>
     <p>{verdict(tr)}</p>
@@ -234,68 +325,6 @@
     {/if}
   </div>
 
-  <WeekCard />
-
-  <WeekReport auto seen />
-
-  <div class="card">
-    <h2>Dovednosti</h2>
-    {#if focus}
-      <p data-testid="focus"><strong>Na čem teď pracovat.</strong> {focus.text} <a href={focus.href}>Trénovat →</a></p>
-    {:else}
-      <p class="muted small" data-testid="focus">Žádná dovednost teď není prokazatelně slabší než ostatní – trénuj podle denního plánu. Čísla 0–100 níž jsou orientační a mezi sebou se nedají srovnávat.</p>
-    {/if}
-    {#if themes.length}
-      <div class="themes" data-testid="theme-perf">
-        <h3>Témata úloh proti tvému průměru</h3>
-        {#if proven.length}
-          <ul class="tp">
-            {#each proven as t (t.id)}
-              <li class:weak={t.verdict === -1}>
-                <a href="#/ulohy?filtr={t.id}">{t.label}</a>
-                <span class="muted small">{themePerfText(t)} · {t.n} úloh</span>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="small">Žádné téma se od tvého průměru prokazatelně neliší.</p>
-        {/if}
-        <p class="muted small">
-          Z hodnocených úloh (naslepo, napoprvé): výsledek proti tomu, co se čeká podle obtížnosti úlohy. Ukazuju jen rozdíl větší než běžné
-          kolísání; na téma je potřeba aspoň {THEME_MIN} úloh.
-        </p>
-      </div>
-    {/if}
-    <ul class="skills" data-testid="skills">
-      {#each skills as s (s.id)}
-        <li>
-          <a href={s.href} data-skill={s.id}>
-            <span class="sl">
-              <strong>{s.label}</strong>
-              <span class="sv" class:muted={s.kind === 'none'}>
-                {s.value}
-                {#if s.kind === 'scale'}<span class="rng">{s.lo}–{s.hi}</span>{/if}
-                {#if s.verdict === -1}<span class="tag weak">slabší místo</span>{:else if s.verdict === 1}<span class="tag strong">silnější místo</span>{/if}
-              </span>
-            </span>
-            {#if s.kind === 'scale'}
-              <span class="track" aria-hidden="true">
-                <span class="srange" style:left="{skillPos(s.lo ?? 0)}%" style:width="{Math.max(2, skillPos(s.hi ?? 0) - skillPos(s.lo ?? 0))}%"></span>
-                <span class="me" style:left="{skillPos(est.rating)}%"></span>
-              </span>
-            {/if}
-            <span class="muted small">{s.detail}</span>
-          </a>
-        </li>
-      {/each}
-    </ul>
-    <p class="muted small">
-      Čísla jsou na stejné stupnici jako tvoje úroveň (Lichess rapid), pruh ukazuje rozsah a čárka tvou celkovou úroveň. „Slabší místo“ píšu jen
-      tam, kde je rozdíl větší než běžné kolísání. Počítá se z posledních 400 hodnocených úloh a 10 partií bez pomoci, takže se čísla hýbou
-      s tím, jak hraješ teď. Ťuknutím přejdeš na cvičení.
-    </p>
-  </div>
-
   {#if cmp.real || cmp.coach}
     <div class="card">
       <h2>Naostro a s trenérem</h2>
@@ -333,17 +362,8 @@
       <div><dt>Kurz</dt><dd><strong>{input.course.passed} / {input.course.total}</strong><span class="muted small">splněných lekcí</span></dd></div>
       <div><dt>Knížka</dt><dd><strong>{stats.chaptersRead.length}</strong><span class="muted small">přečtených kapitol</span></dd></div>
     </dl>
-    <p><a href="#/pokrok">Podrobné grafy a tabulka partií →</a></p>
   </div>
-
-  <p class="muted small safe">
-    {#if synced}
-      Profil je synchronizovaný mezi tvými zařízeními.
-    {:else}
-      Profil je uložený jen v tomto zařízení{lastBackup ? ` (poslední záloha ${fmt(lastBackup)})` : ' a zatím nemá zálohu'}.
-      <a href="#/nastaveni">Zapnout synchronizaci nebo stáhnout zálohu</a>
-    {/if}
-  </p>
+  {/if}
 </section>
 
 <style>
@@ -416,11 +436,26 @@
   .lv {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
   }
+  /* název úrovně se nesmí zlomit uprostřed slova – na úzkém displeji se rozsah přesune pod něj */
   .lvname {
-    flex: 1;
+    flex: 1 1 9.5rem;
     min-width: 0;
+  }
+  .lv h2 {
+    overflow-wrap: normal;
+    word-break: keep-all;
+    hyphens: none;
+  }
+  .axis-note {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.2rem 0 0;
+  }
+  .more-link {
+    margin: 0;
   }
   .lvname p {
     margin: 0;

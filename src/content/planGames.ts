@@ -1,4 +1,4 @@
-// Mistrovské partie jen pro úlohy „Najdi plán“ (bez komentáře v knížce). Zápisy pocházejí z databáze
+// Mistrovské partie jen pro úlohy „Plány mistrů“ (bez komentáře v knížce). Zápisy pocházejí z databáze
 // mistrovských partií Lichess (https://explorer.lichess.ovh/masters/pgn/<lichessId>), stažené a ověřené skriptem
 // scripts/fetch-master-games.mjs („verify“ každou partii znovu stáhne, vypíše hráče a turnaj ze zdroje a porovná
 // rok, výsledek a tahy).

@@ -92,6 +92,9 @@ test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo j
   await expect(list.locator('li')).toHaveCount(6);
   const calc = list.locator('[data-skill="propocet"]');
   await expect(calc).toContainText('slabší místo');
+  // podrobnosti (z čeho číslo je) jsou sbalené, dokud si je hráč nerozbalí
+  await expect(calc).not.toContainText('Vícetahové úlohy');
+  await page.getByTestId('skill-detail-toggle').click();
   await expect(calc).toContainText('Vícetahové úlohy (120 hodnocených)');
   await expect(calc.locator('.rng')).toHaveText(/^\d+–\d+$/);
   // taktika je základ: číslo s rozsahem, bez nálepky
@@ -99,8 +102,8 @@ test('profil: dovednosti jsou na stupnici úrovně s rozsahem; slabší místo j
   await expect(tac.locator('.rng')).toHaveText(/^\d+–\d+$/);
   await expect(tac).not.toContainText('místo');
   // co se neměří, to o sobě řekne
-  await expect(list.locator('[data-skill="strategie"]')).toContainText('zatím málo dat');
-  await expect(list.locator('[data-skill="pozornost"]')).toContainText('zatím málo dat');
+  await expect(list.locator('[data-skill="strategie"]')).toContainText('ještě 12 úloh');
+  await expect(list.locator('[data-skill="pozornost"]')).toContainText('ještě 8 partií');
   await expect(page.locator('main')).not.toContainText('Stupnice 0–100');
   // doporučení vychází ze slabé dovednosti
   await expect(page.getByTestId('focus')).toContainText('Propočet: o');

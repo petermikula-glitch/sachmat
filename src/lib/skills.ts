@@ -3,10 +3,10 @@
 //  · co se změřit dá, je odhad na stejné stupnici jako úroveň (Lichess rapid) s rozsahem, jen z měřených výkonů
 //    bez pomoci a z klouzavého okna (posledních 400 hodnocených úloh, posledních 10 partií bez pomoci);
 //  · „slabší místo“ / „silnější místo“ se řekne jen u rozdílu většího než dvojnásobek nejistoty;
-//  · strategie (od 0.60) se měří z prvních pokusů u úloh „Nejlepší plán“ – hrubě, s přiznanou nejistotou stupnice.
+//  · strategie (od 0.60) se měří z prvních pokusů u úloh „Vyber plán“ – hrubě, s přiznanou nejistotou stupnice.
 import type { RatedPuzzle } from './ratedLog';
 import type { LevelGame, SkillId, Strength } from './level';
-import { groupVsRest } from './themePerf';
+import { groupVsRest, groupCount, THEME_MIN } from './themePerf';
 import { Z, MIN_GAMES } from './significance';
 
 /** vícetahové úlohy (tři a víc tahů řešení) – měří, jak daleko hráč dopočítá */
@@ -139,6 +139,8 @@ export interface SkillInput {
   evalQuiz: { total: number; points: number };
   endgames: { mastered: number; total: number };
   repertoire: { cards: number; total: number };
+  /** kolik úloh naslepo má hráč celkem (pro „ještě N úloh“ u taktiky) */
+  puzzlesDone?: number;
   /** první pokusy u strategických úloh: obtížnost úlohy na stupnici ratingu a výsledek */
   planFirst?: { r: number; ok: 0 | 1 }[];
 }
@@ -147,6 +149,15 @@ const r10 = (v: number) => Math.round(v / 10) * 10;
 const num = (v: number) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
 const unassisted = (g: LevelGame) => g.mode === 'real' || g.source === 'online' || g.source === 'import';
+
+/** nejmíň úloh naslepo, aby se taktika odhadla (stejná mez jako v odhadu síly) */
+const TACTICS_MIN = 10;
+
+/** „ještě 7 úloh“ – kolik výkonů chybí, než se dovednost dá změřit (lepší než holé „málo dat“) */
+function missing(n: number, one: string, few: string, many: string): string {
+  const k = Math.max(1, Math.round(n));
+  return `ještě ${k} ${k === 1 ? one : k < 5 ? few : many}`;
+}
 
 export function skillEstimates(p: SkillInput): SkillEst[] {
   const src = p.strength.sources.find((s) => s.id === 'puzzles');
@@ -165,7 +176,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     kind: 'none',
     n: recent.length,
     verdict: null,
-    value: 'zatím málo dat',
+    value: missing(MIN_GAMES - recent.length, 'partie', 'partie', 'partií'),
     detail: `Potřebuju aspoň ${MIN_GAMES} partií bez pomoci (naostro, online nebo z Lichess); máš ${recent.length}.`,
   };
   if (recent.length >= MIN_GAMES) {
@@ -185,7 +196,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
   }
 
   // ---- Taktika: rating úloh převedený na společnou stupnici
-  let tactics: SkillEst = { id: 'taktika', label: 'Taktika', href: '#/ulohy', kind: 'none', n: src?.n ?? 0, verdict: null, value: 'zatím málo dat', detail: 'Vyřeš aspoň 10 nových úloh naslepo.' };
+  let tactics: SkillEst = { id: 'taktika', label: 'Taktika', href: '#/ulohy', kind: 'none', n: src?.n ?? 0, verdict: null, value: missing(TACTICS_MIN - (p.puzzlesDone ?? 0), 'úloha', 'úlohy', 'úloh'), detail: `Vyřeš aspoň ${TACTICS_MIN} nových úloh naslepo.` };
   if (src) {
     const half = 1.64 * src.sdStat;
     // proti síle z partií: obě nejistoty včetně převodu na společnou stupnici, proto vyjde rozdíl jen zřídka
@@ -205,7 +216,8 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
 
   // ---- dílčí dovednosti z úloh: skupina témat proti ostatním úlohám, přičtená k taktice
   const part = (id: SkillId, label: string, href: string, themes: string[], what: string, empty: string, done: string): SkillEst => {
-    const base: SkillEst = { id, label, href, kind: 'none', n: 0, verdict: null, value: 'zatím málo dat', detail: `${empty}${done ? ` ${done}` : ''}` };
+    const have = groupCount(p.puzzles, themes);
+    const base: SkillEst = { id, label, href, kind: 'none', n: have, verdict: null, value: missing(THEME_MIN - have, 'úloha', 'úlohy', 'úloh'), detail: `${empty}${done ? ` ${done}` : ''}` };
     const g = src ? groupVsRest(p.puzzles, p.puzzleRating, themes) : null;
     if (!src || !g) return base;
     const mid = src.mid + g.diff;
@@ -244,7 +256,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     p.repertoire.cards ? `Repertoár: naučeno ${p.repertoire.cards} z ${p.repertoire.total} variant (neměří se, jen přehled).` : '',
   );
 
-  // ---- Strategie: první pokusy u úloh „Nejlepší plán“ (výběr ze tří plánů) s obtížností podle úrovně úlohy
+  // ---- Strategie: první pokusy u úloh „Vyber plán“ (výběr ze tří plánů) s obtížností podle úrovně úlohy
   const sDone = [p.plans.total ? `plány ${p.plans.ok}/${p.plans.total}` : '', p.evalQuiz.total ? `hodnocení pozice ${cz1(p.evalQuiz.points / p.evalQuiz.total)} b. ze 3` : ''].filter(Boolean).join(', ');
   const first = p.planFirst ?? [];
   let strategy: SkillEst = {
@@ -254,8 +266,8 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     kind: 'none',
     n: first.length,
     verdict: null,
-    value: 'zatím málo dat',
-    detail: `Potřebuju aspoň ${STRATEGY_MIN} strategických úloh „Nejlepší plán“ řešených poprvé; máš ${first.length}.${sDone ? ` Odcvičeno dřív: ${sDone}.` : ''}`,
+    value: missing(STRATEGY_MIN - first.length, 'úloha', 'úlohy', 'úloh'),
+    detail: `Potřebuju aspoň ${STRATEGY_MIN} strategických úloh „Vyber plán“ řešených poprvé; máš ${first.length}.${sDone ? ` Odcvičeno dřív: ${sDone}.` : ''}`,
   };
   const st = first.length >= STRATEGY_MIN ? choiceEstimate(first) : null;
   if (st) {

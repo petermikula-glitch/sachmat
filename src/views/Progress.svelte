@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Profile from './Profile.svelte';
   import MiniChart from '../components/MiniChart.svelte';
   import { plural, dny } from '../lib/plural';
   import Icon from '../components/Icon.svelte';
@@ -92,7 +93,7 @@
         value: String(stats.blundersSaved),
         sub: `zahrané celkem: ${stats.blundersPlayed}`,
       },
-      // čtyři cvičení pozornosti (Strážce, Rychlý sken, Je tu vůbec něco?, Co se změnilo?) zapisují do jednoho počítadla
+      // čtyři cvičení pozornosti (Strážce, Rychlý sken, Taktika, nebo klid?, Co se změnilo?) zapisují do jednoho počítadla
       week.pct !== null && { label: 'Cvičení pozornosti (7\u00a0dní)', value: `${week.pct} %`, sub: week.sec !== null ? `${week.sec.toFixed(1).replace('.', ',')} s na pozici` : '' },
       mistakes.length > 0 && { label: 'Opravené chyby', value: `${mastered}/${mistakes.length}`, sub: 'vyřešené aspoň 2×' },
       stats.stormBest > 0 && { label: 'Bouřka úloh', value: String(stats.stormBest), sub: 'nejlepší výsledek' },
@@ -153,7 +154,7 @@
       <Icon name="upload" size={18} /> Export do PDF
     </button>
   </div>
-  <p class="no-print"><a href="#/profil">Můj profil: úroveň, dovednosti a vývoj →</a></p>
+  <Profile part="detail" />
   <p class="print-only muted">Šachmat – můj trenér · přehled ze dne {today()}</p>
 
   {#if history.length}

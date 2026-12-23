@@ -83,7 +83,7 @@ export function todayBudget(setting: PlanLength = settings.planMinutes ?? 'auto'
   return planBudget(setting, minutesByDay(t, gameMinutes(history)), t);
 }
 
-/** Propočet ve cvičeních: celé varianty správně (Zapiš variantu + Varianta naráz). */
+/** Propočet ve cvičeních: celé varianty správně (Zapiš variantu + Celá varianta zpaměti). */
 function calcInput() {
   const n = lineCalcStats.total + fullLineStats.total;
   return n ? { rate: (lineCalcStats.ok + fullLineStats.perfect) / n, n } : undefined;
