@@ -42,6 +42,13 @@ function perf(items: RatedPuzzle[], theta: number): { diff: number; se: number }
 }
 
 /**
+ * Hranice pro verdikt u jednoho tématu. Témat je kolem šestnácti a testují se naráz: při běžných 2 směrodatných
+ * chybách by „prokazatelně slabé“ téma vyšlo asi 30 % hráčů, kteří žádné slabé nemají (druhá kontrola, V4).
+ * 2,9 odpovídá zhruba pěti procentům pro celou rodinu.
+ */
+export const THEME_Z = 2.9;
+
+/**
  * Témata proti průměru hráče. `rating` = rating úloh hráče. Bere jen hodnocené úlohy se zapsanými tématy
  * (od 0.33) z posledních `THEME_WINDOW`. Seřazeno od největšího propadu.
  */
@@ -61,7 +68,7 @@ export function themePerformance(puzzles: RatedPuzzle[], rating: number): ThemeP
     const base = rest ?? all;
     const diff = g.diff - base.diff;
     const se = Math.hypot(g.se, rest ? rest.se : 0);
-    out.push({ id: f.id, label: f.label, n: mine.length, diff: Math.round(diff), se: Math.round(se), verdict: Math.abs(diff) >= Z * se ? (diff > 0 ? 1 : -1) : 0 });
+    out.push({ id: f.id, label: f.label, n: mine.length, diff: Math.round(diff), se: Math.round(se), verdict: Math.abs(diff) >= THEME_Z * se ? (diff > 0 ? 1 : -1) : 0 });
   }
   return out.sort((a, b) => a.diff - b.diff);
 }

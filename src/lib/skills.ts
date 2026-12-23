@@ -31,7 +31,7 @@ const GUESS = 1 / 3;
  * Odhad síly z úloh s výběrem odpovědi (model s hádáním): P(správně) = c + (1 − c) / (1 + 10^((r − θ)/400)).
  * Největší věrohodnost hledaná půlením na 400–2600; směrodatná chyba z Fisherovy informace.
  */
-export function choiceEstimate(items: { r: number; ok: 0 | 1 }[], guess = GUESS): { theta: number; se: number } | null {
+export function choiceEstimate(items: { r: number; ok: 0 | 1 }[], guess = GUESS, prior?: { mu: number; sd: number }): { theta: number; se: number } | null {
   if (!items.length) return null;
   const K = Math.LN10 / 400;
   const parts = (theta: number) => {
@@ -43,6 +43,12 @@ export function choiceEstimate(items: { r: number; ok: 0 | 1 }[], guess = GUESS)
       const dp = (1 - guess) * K * e * (1 - e);
       grad += ((it.ok - pr) * dp) / (pr * (1 - pr));
       info += (dp * dp) / (pr * (1 - pr));
+    }
+    // Slabý výchozí odhad (jako u vstupního testu): bez něj dá 12 z 12 krajní hodnotu 2600 a tři správně 400 –
+    // jedna odpověď by hýbala číslem o tisíc bodů (druhá kontrola, S1).
+    if (prior) {
+      grad += (prior.mu - theta) / prior.sd ** 2;
+      info += 1 / prior.sd ** 2;
     }
     return { grad, info };
   };
@@ -269,7 +275,9 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     value: missing(STRATEGY_MIN - first.length, 'úloha', 'úlohy', 'úloh'),
     detail: `Potřebuju aspoň ${STRATEGY_MIN} strategických úloh „Vyber plán“ řešených poprvé; máš ${first.length}.${sDone ? ` Odcvičeno dřív: ${sDone}.` : ''}`,
   };
-  const st = first.length >= STRATEGY_MIN ? choiceEstimate(first) : null;
+  // výchozí odhad kolem celkové síly hráče (široký: ± 400), bez dat kolem 1200 ± 500
+  const stPrior = p.strength.confidence > 0 ? { mu: p.strength.rating, sd: 400 } : { mu: 1200, sd: 500 };
+  const st = first.length >= STRATEGY_MIN ? choiceEstimate(first, undefined, stPrior) : null;
   if (st) {
     // obtížnost úloh je odhadnutá z jejich úrovně, ne změřená na hráčích – proto přičtená nejistota stupnice
     const sd = Math.hypot(st.se, STRATEGY_SCALE_SD);

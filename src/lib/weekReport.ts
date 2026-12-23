@@ -2,7 +2,7 @@
 // Čistá logika bez úložiště – skládá text, který dostane AI jako kontext.
 import { weekStats, gamesPlayed, type WeekGame, type WeekStats } from './week';
 import { dny, partie, ulohy, vyhry, remizy, prohry } from './plural';
-import { fastShare } from './tempo';
+import { provenHaste } from './tempo';
 
 type Day = { puzzles?: number; games?: number; drills?: number; reading?: number; mistakes?: number };
 
@@ -77,7 +77,7 @@ export function buildWeekContext(i: WeekReportInput): string {
   for (const g of games) if (g.outcome) res[g.outcome] = (res[g.outcome] ?? 0) + 1;
   if (games.length) lines.push(`Výsledky partií: ${res.win} ${vyhry(res.win)}, ${res.draw} ${remizy(res.draw)}, ${res.loss} ${prohry(res.loss)}.`);
 
-  const haste = fastShare(games);
+  const haste = provenHaste(games);
   if (haste) lines.push(`Čas na tah: ${haste.fast} z ${haste.errors} chyb zahráno do 5 vteřin (${haste.pct} %).`);
   else {
     const fast = games.reduce((n, g) => n + (g.fastErr ?? 0), 0);

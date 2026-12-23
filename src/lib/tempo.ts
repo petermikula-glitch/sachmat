@@ -147,6 +147,15 @@ export function hasteRisk(recs: { fastErr?: number; timedErr?: number; timedMove
 }
 
 /** Věta k porovnání rychlých a pomalých tahů. */
+/**
+ * Podíl chyb ve spěchu jen tehdy, když rychlé tahy chyby prokazatelně přidávají (hasteRisk). Podíl sám nic neříká:
+ * v bleskové partii je pod 5 s většina tahů, takže „75 % chyb ve spěchu“ vyjde i hráči, kterému spěch neškodí
+ * (druhá kontrola, S2). Podle tohohle se řídí plán, doporučení a zásady; `fastShare` zůstává jen jako popis.
+ */
+export function provenHaste(recs: { fastErr?: number; timedErr?: number; timedMoves?: number; fastMoves?: number }[]): ReturnType<typeof fastShare> {
+  return hasteRisk(recs)?.verdict === 1 ? fastShare(recs) : null;
+}
+
 export function hasteRiskText(h: HasteRisk): string {
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const nums = `Rychlé tahy (do ${FAST_MS / 1000} s): chyba v ${pct(h.fast)} případů, pomalé: ${pct(h.slow)}`;
@@ -286,7 +295,7 @@ export function troubleRisk(recs: TroubleRec[]): TroubleRisk | null {
 /** Věta pro kartu Pozornost: spěch bez důvodu, tíseň, obojí, nebo nic z toho. */
 export function troubleText(t: TroubleRisk): string {
   const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const share = `V tísni (pod desetinou času) jsi skončil v ${t.troubleGames} z ${t.games} partií`;
+  const share = `V tísni (pod desetinou času, u krátkých partií pod 20 vteřin) jsi skončil v ${t.troubleGames} z ${t.games} partií`;
   const haste = t.calmFast !== null ? `rychlé tahy s dostatkem času: chyba v ${pct(t.calmFast)} případů, rozmyšlené: ${pct(t.calmSlow)}` : '';
   const trouble = t.low !== null ? `tahy v tísni: chyba v ${pct(t.low)} případů, rozmyšlené mimo tíseň: ${pct(t.calmSlow)}` : '';
   if (t.hasteVerdict && t.troubleVerdict) return `Spěcháš zbytečně a k tomu se dostáváš do tísně. ${share}; ${trouble}; ${haste}. Začni tím, že před každým tahem zkontroluješ šachy, braní a hrozby – i když máš času dost.`;

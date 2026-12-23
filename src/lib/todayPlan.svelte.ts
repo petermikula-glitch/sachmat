@@ -1,5 +1,6 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { levelInput } from './profileData.svelte';
 import { firstNext, isNovice } from './firstStepsState';
 import { firstStepsProgress } from './pathState.svelte';
 import { estimateRating } from './level';
@@ -8,7 +9,7 @@ import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
 import { BOOK } from '../content/book';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
-import { fastShare } from './tempo';
+import { provenHaste } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
 import { course, currentLesson, awaitingConfirm } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
@@ -105,14 +106,8 @@ function firstStepsInput() {
 
 /** odhad síly pro volbu šablony plánu (null, dokud není z čeho odhadovat) */
 function strengthNow(): number | null {
-  const e = estimateRating({
-    puzzleRating: stats.puzzleRating,
-    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
-    gameRating: stats.gameRating,
-    ratedGames: stats.ratedGames ?? 0,
-    diagnosisRating: course.diagnosis?.rating,
-    diagnosisSe: course.diagnosis?.se,
-  });
+  // stejný vstup jako profil – včetně ratingu z Lichess / Chess.com a počtu hodnocených (ne všech) úloh
+  const e = estimateRating(levelInput());
   return e.confidence > 0 ? e.rating : null;
 }
 
@@ -151,7 +146,7 @@ export function todayPlan(): DailyPlan {
     ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
     provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,
-    haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
+    haste: provenHaste(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),
     lessonConfirm: lessonConfirmInput(t),
     stuck: stuckInput(t),

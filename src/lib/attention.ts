@@ -37,7 +37,9 @@ export const groupOfKind = (k: MistakeKind | undefined): OversightGroup | null =
 
 /** kolik dní zpět se chyby berou a kolik jich je potřeba, aby šlo mluvit o typu */
 export const OVERSIGHT_DAYS = 60;
-export const OVERSIGHT_MIN = 6;
+export const OVERSIGHT_MIN = 12;
+/** čtyři skupiny se testují naráz – přísnější hranice než 2 směrodatné chyby (druhá kontrola, S5) */
+export const OVERSIGHT_Z = 2.5;
 
 export interface OversightProfile {
   /** chyb se známým typem v okně */
@@ -79,7 +81,7 @@ export function oversightProfile(mistakes: MistakeLike[], today: string, days = 
   }).sort((a, b) => b.n - a.n);
   const base = 1 / GROUP_IDS.length;
   const top = groups[0];
-  const dominant = n >= OVERSIGHT_MIN && top.share - base >= 2 * Math.sqrt((base * (1 - base)) / n) ? top.id : null;
+  const dominant = n >= OVERSIGHT_MIN && top.share - base >= OVERSIGHT_Z * Math.sqrt((base * (1 - base)) / n) ? top.id : null;
   return { n, human, groups, dominant };
 }
 

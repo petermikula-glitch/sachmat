@@ -25,7 +25,7 @@
   import { weakSkillNow } from '../lib/profileData.svelte';
   import { pathStateNow } from '../lib/pathState.svelte';
   import { rated } from '../lib/ratedLog.svelte';
-  import { fastShare } from '../lib/tempo';
+  import { provenHaste } from '../lib/tempo';
   import { own } from '../lib/ownEndgames.svelte';
   import { todaySteps } from '../lib/todayPlan.svelte';
   import { PUZZLE_TOTAL_TEXT } from '../content/puzzles';
@@ -58,7 +58,7 @@
     sub: string;
   }
   /** podíl chyb zahraných ve spěchu – podle něj se v Pozornosti a Propočtu doporučuje cvičení */
-  const haste = $derived(fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
+  const haste = $derived(provenHaste(history.filter((h) => typeof h.timedErr === 'number').slice(-20)));
   /** nejčastější chyba z partií (bez strategických) – zdůvodnění doporučení v Pozornosti */
   const top = $derived(topKindsNow()[0]);
   const steps = $derived(todaySteps());

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { testChange } from '../lib/significance';
+  import { ratedPuzzleCount } from '../lib/ratedLog.svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
   import { plural, count } from '../lib/plural';
   import EvalQuiz from '../components/EvalQuiz.svelte';
@@ -182,7 +184,7 @@
     cycleDone = closeCycleWithTest()?.verdict ?? null;
     cycleStarted = false;
     // nováček bez historie úloh: rating úloh nastavíme podle testu
-    if (stats.puzzlesSolved + stats.puzzlesFailed < 30) {
+    if (ratedPuzzleCount() < 30) {
       setRatedStart('puzzle', d.rating);
     }
     items = [];
@@ -265,9 +267,9 @@
           {:else}
             <p>
               Odhad {prev.rating} → <strong>{result.rating}</strong>
-              {#if result.lo !== undefined && result.lo > prev.rating}
+              {#if testChange(prev, result) === 1}
                 – zlepšení větší než nejistota testu.
-              {:else if result.hi !== undefined && result.hi < prev.rating}
+              {:else if testChange(prev, result) === -1}
                 – pokles větší než nejistota testu.
               {:else}
                 – rozdíl je v rámci nejistoty testu.

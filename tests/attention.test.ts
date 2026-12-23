@@ -29,8 +29,8 @@ describe('pozornost: typ přehlédnutí', () => {
 
   it('přednost mají chyby z partií proti lidem; staré chyby se nepočítají', () => {
     // proti lidem hlavně hrozby, proti počítači hlavně nechané figury
-    const p = oversightProfile([...many(7, 'sach', 'online'), ...many(1, 'visici', 'online'), ...many(20, 'visici', 'hra')], TODAY);
-    expect(p).toMatchObject({ human: true, n: 8, dominant: 'hrozba' });
+    const p = oversightProfile([...many(11, 'sach', 'online'), ...many(1, 'visici', 'online'), ...many(20, 'visici', 'hra')], TODAY);
+    expect(p).toMatchObject({ human: true, n: 12, dominant: 'hrozba' });
     // málo chyb proti lidem → berou se všechny
     expect(oversightProfile([...many(2, 'sach', 'online'), ...many(20, 'visici', 'hra')], TODAY)).toMatchObject({ human: false, dominant: 'figura' });
     expect(oversightProfile(Array.from({ length: 10 }, () => m('visici', 'import', '2026-09-01')), TODAY).n).toBe(0);
@@ -63,7 +63,7 @@ describe('pozornost: doporučení podle typu přehlédnutí', () => {
   it('při hrubých chybách doporučí cvičení podle toho, co hráč přehlíží; bez typu Strážce', async () => {
     const { recommendFocus } = await import('../src/lib/level');
     const games = Array.from({ length: 6 }, () => ({ date: TODAY, accuracy: 60, blunders: 2, mistakes: 1, moves: 30, source: 'import' as const }));
-    const type = oversightText(oversightProfile([...many(8, 'sach'), ...many(2, 'visici')], TODAY));
+    const type = oversightText(oversightProfile([...many(10, 'sach'), ...many(2, 'visici')], TODAY));
     const f = recommendFocus(games, undefined, undefined, type)!;
     expect(f.href).toBe('#/trenink/zmena');
     expect(f.text).toContain('přehlížíš, co soupeř svým tahem hrozí');

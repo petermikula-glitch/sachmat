@@ -138,7 +138,10 @@ export function compareDiagnoses(prev: Diagnosis, cur: Diagnosis, labels: { id: 
   type R = { ok: number; n: number } | undefined;
   const pct = (r: R) => (r && r.n ? Math.round((r.ok / r.n) * 100) : null);
   // jedna úloha ze tří je 33 bodů: šipku dostane jen rozdíl aspoň o dvě úlohy ze tří (nebo o polovinu u víc úloh)
-  const dir = (x: R, y: R, b: number, n: number): 1 | 0 | -1 => (Math.min(x?.n ?? 0, y?.n ?? 0) >= 3 && Math.abs(n - b) >= 50 ? (n > b ? 1 : -1) : 0);
+  // Přizpůsobivý test dává každému úlohy na jeho úrovni, takže úspěšnost v oblasti se drží kolem poloviny a mezi
+  // dvěma testy se nedá porovnat – šipky by tu byly náhoda (druhá kontrola, S3). Šipku dostanou jen starší testy.
+  const adaptive = cur.se !== undefined || prev.se !== undefined;
+  const dir = (x: R, y: R, b: number, n: number): 1 | 0 | -1 => (!adaptive && Math.min(x?.n ?? 0, y?.n ?? 0) >= 3 && Math.abs(n - b) >= 50 ? (n > b ? 1 : -1) : 0);
   const out: DiagChange[] = [];
   for (const a of labels) {
     const b = pct(prev.areas[a.id]);

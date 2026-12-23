@@ -77,3 +77,13 @@ export function setRatedStart(kind: 'game' | 'puzzle', rating: number, initial =
   toStats();
   saveStats();
 }
+
+/**
+ * Kolik hodnocených úloh stojí za ratingem úloh. Ne `stats.puzzlesSolved + puzzlesFailed`: to počítá i tematické,
+ * opakované a procvičovací úlohy, které ratingem nehýbou – nejistota odhadu by pak vyšla menší, než je
+ * (druhá hloubková kontrola, V1).
+ */
+export function ratedPuzzleCount(): number {
+  return puzzleRatingOf(log).rated;
+}
+

@@ -3,7 +3,7 @@
 import { outsideEstimate, outsideLabel, type OutsideRating } from './outsideRating';
 import type { IllustrationName } from '../content/illustrations';
 import { hasPlayedDate } from './played';
-import { meanChange, rateChange, ratingChange, NO_REAL_CHANGE, MIN_RATED_GAMES, MIN_RATED_PUZZLES, type Direction } from './significance';
+import { meanChange, rateChange, ratingChange, NO_REAL_CHANGE, MIN_RATED_GAMES, MIN_RATED_PUZZLES, MIN_GAMES, PUZZLE_RATING_NOISE, GAME_RATING_NOISE, type Direction } from './significance';
 
 export interface LevelGame {
   date: string;
@@ -27,6 +27,8 @@ export interface LevelInput {
   diagnosisRating?: number;
   /** směrodatná chyba přizpůsobivého testu (od 0.31); s ní je `diagnosisRating` na stupnici ratingu úloh */
   diagnosisSe?: number;
+  /** den testu (YYYY-MM-DD) – starší test váží míň */
+  diagnosisDate?: string;
   /** rating z Lichess / Chess.com (lib/outsideRating) – skutečné partie proti lidem */
   outside?: OutsideRating | null;
   history: LevelGame[];
@@ -112,7 +114,7 @@ const round10 = (v: number) => Math.round(v / 10) * 10;
 const statSd = (n: number, steady: number) => Math.hypot(steady, 400 / Math.sqrt(Math.max(1, n)));
 
 /** Odhad síly na stupnici Lichess rapid z partií naostro, úloh naslepo a testu – vždy s rozsahem. */
-export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating' | 'diagnosisSe' | 'outside'>, now = Date.now()): Strength {
+export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone' | 'gameRating' | 'ratedGames' | 'diagnosisRating' | 'diagnosisSe' | 'outside'> & Partial<Pick<LevelInput, 'diagnosisDate' | 'today'>>, now = Date.now()): Strength {
   const sources: StrengthSource[] = [];
   // rating z Lichess / Chess.com: jediný zdroj ze skutečných partií proti lidem, proto jde první
   const out = outsideEstimate(p.outside, now);
@@ -128,7 +130,10 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
   // přizpůsobivý test měří na stupnici ratingu úloh a nese vlastní nejistotu; starší test dával hrubé skóre
   const adaptive = !!p.diagnosisRating && p.diagnosisSe !== undefined;
   if (p.diagnosisRating && adaptive) {
-    const sdStat = p.diagnosisSe!;
+    // Test je jednorázový snímek: hráč se od něj mohl zlepšit i zhoršit. Za každý měsíc stáří přibude nejistota
+    // 30 bodů (nejvýš 150), jinak by rok starý test držel čtvrtinovou váhu navždy (druhá kontrola, S4).
+    const months = p.diagnosisDate && p.today ? Math.max(0, (Date.parse(p.today) - Date.parse(p.diagnosisDate)) / (30 * 86_400_000)) : 0;
+    const sdStat = Math.hypot(p.diagnosisSe!, Math.min(TEST_AGE_MAX, TEST_AGE_PER_MONTH * months));
     sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating - PUZZLE_OFFSET, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
   } else if (p.diagnosisRating) sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating, sd: TEST_SD, sdStat: 120 });
   if (!sources.length) {
@@ -172,10 +177,19 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
   };
 }
 
-/** Je změna odhadu od minula skutečná? Aspoň dvojnásobek nejistoty změny (teď i tehdy). */
-export function realChange(delta: number, sdChange: number): boolean {
-  return Math.abs(delta) >= 2 * Math.SQRT2 * sdChange;
+/**
+ * Je změna odhadu od minula skutečná? Aspoň dvojnásobek nejistoty změny – dnešní i tehdejší. Bez tehdejší
+ * (starší záznam) se bere dnešní dvakrát, jako dřív.
+ */
+export function realChange(delta: number, sdChange: number, sdChangeOld = sdChange): boolean {
+  return Math.abs(delta) >= 2 * Math.hypot(sdChange, sdChangeOld);
 }
+
+/** Ze kterých zdrojů odhad stojí („games+puzzles“) – změna se smí hlásit jen mezi odhady ze stejných zdrojů. */
+export const sourceSet = (e: { sources: { id: string }[] }): string => e.sources.map((s) => s.id).sort().join('+');
+
+export const TEST_AGE_PER_MONTH = 30;
+export const TEST_AGE_MAX = 150;
 
 /**
  * Název úrovně k rozsahu: jedna úroveň, když se do ní (a nejvýš půlky sousední) rozsah vejde; jinak „mezi A a B“.
@@ -220,6 +234,9 @@ export interface Snapshot {
   b?: 1 | 2;
   /** kolik úloh a započítaných partií za ratingy tehdy stálo (bez nich jsou to jen výchozí hodnoty) */
   pn?: number;
+  /** ze kterých zdrojů odhad `r` stál a jeho nejistota změny (od 0.78) – bez nich se změna odhadu nehlásí */
+  src?: string;
+  sc?: number;
   gn?: number;
 }
 
@@ -250,6 +267,8 @@ export interface Trend {
   now: string;
   /** 1 = zlepšení, -1 = zhoršení, 0 = beze změny */
   dir: 1 | 0 | -1;
+  /** v některém období je partií míň, než kolik test potřebuje – směr se neurčuje */
+  unsure?: boolean;
 }
 
 /** partie bez pomoci (naostro, online, hrané jinde) – jen ty se mezi obdobími srovnávají */
@@ -275,18 +294,20 @@ export function trends(p: LevelInput, log: Record<string, Snapshot>): Trend[] {
     const b0 = avg(prev.map((g) => g.blunders));
     const b1 = avg(cur.map((g) => g.blunders));
     // míň hrubých chyb = zlepšení
-    out.push({ label: 'Hrubé chyby na partii', before: cz1(b0), now: cz1(b1), dir: flip(rateChange({ events: sum(prev), n: prev.length }, { events: sum(cur), n: cur.length })) });
+    // pod MIN_GAMES v některém období se nic netestuje – řádek to řekne („málo partií“), ne „stejné“
+    const few = cur.length < MIN_GAMES || prev.length < MIN_GAMES;
+    out.push({ label: 'Hrubé chyby na partii', before: cz1(b0), now: cz1(b1), dir: flip(rateChange({ events: sum(prev), n: prev.length }, { events: sum(cur), n: cur.length })), ...(few ? { unsure: true } : {}) });
     const a0 = avg(prev.map((g) => g.accuracy));
     const a1 = avg(cur.map((g) => g.accuracy));
-    out.push({ label: 'Přesnost v partiích', before: `${Math.round(a0)} %`, now: `${Math.round(a1)} %`, dir: meanChange(prev.map((g) => g.accuracy), cur.map((g) => g.accuracy)) });
+    out.push({ label: 'Přesnost v partiích', before: `${Math.round(a0)} %`, now: `${Math.round(a1)} %`, dir: meanChange(prev.map((g) => g.accuracy), cur.map((g) => g.accuracy)), ...(few ? { unsure: true } : {}) });
   }
   const old = snapshotBefore(log, p.today);
   if (old) {
     // ratingy srovnáváme jen se záznamem, který už stál na skutečných datech (ne na výchozí hodnotě)
     if (p.puzzlesDone >= 10 && (old.snap.pn ?? 0) >= 10)
-      out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: ratingChange(p.puzzleRating - old.snap.pr, p.puzzlesDone - (old.snap.pn ?? 0), MIN_RATED_PUZZLES) });
+      out.push({ label: 'Rating úloh', before: String(old.snap.pr), now: String(p.puzzleRating), dir: ratingChange(p.puzzleRating - old.snap.pr, p.puzzlesDone - (old.snap.pn ?? 0), MIN_RATED_PUZZLES, PUZZLE_RATING_NOISE) });
     if (p.ratedGames > 0 && (old.snap.gn ?? 0) > 0 && typeof old.snap.gr === 'number')
-      out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: ratingChange(p.gameRating - old.snap.gr, p.ratedGames - (old.snap.gn ?? 0), MIN_RATED_GAMES) });
+      out.push({ label: 'Rating z partií', before: String(old.snap.gr), now: String(p.gameRating), dir: ratingChange(p.gameRating - old.snap.gr, p.ratedGames - (old.snap.gn ?? 0), MIN_RATED_GAMES, GAME_RATING_NOISE) });
   }
   return out;
 }

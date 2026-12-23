@@ -1,4 +1,5 @@
 // Sběr dat pro profil hráče z úložišť aplikace + týdenní záznamy vývoje.
+import { ratedPuzzleCount } from './ratedLog.svelte';
 import { stats, today, persist, settings } from './store.svelte';
 import { history, themeStats, drill, endgameProgress, addDays } from './training.svelte';
 import { evalStats, techniqueStats } from './drills.svelte';
@@ -8,7 +9,7 @@ import { LESSONS } from '../content/curriculum';
 import { ENDGAMES } from '../content/endgames';
 import { REPERTOIRES } from '../content/repertoire';
 import { readStore } from './repcustom';
-import { estimateRating, weekKey, type LevelInput, type Snapshot } from './level';
+import { estimateRating, weekKey, type LevelInput, type Snapshot, sourceSet } from './level';
 import { skillEstimates, weakestSkill, planDifficulty, PLAN_LEVEL_RATING, type SkillEst } from './skills';
 import { readPlanStats } from './planStats';
 import { readPlanFirst } from './planFirst';
@@ -41,11 +42,12 @@ export function levelInput(now = today()): LevelInput {
   return {
     today: now,
     puzzleRating: stats.puzzleRating,
-    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
+    puzzlesDone: ratedPuzzleCount(),
     gameRating: stats.gameRating,
     ratedGames: stats.ratedGames ?? 0,
     diagnosisRating: course.diagnosis?.rating,
     diagnosisSe: course.diagnosis?.se,
+    diagnosisDate: course.diagnosis?.date,
     outside: importState.rating ?? null,
     history,
     themeStats,
@@ -98,7 +100,7 @@ export function snapshotProfile(now = today()) {
   const est = estimateRating(input);
   // dokud nejsou žádná data, není co zaznamenat – výchozí hodnoty by se jinak staly základem pro srovnání
   if (est.confidence === 0) return;
-  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk: {}, pn: input.puzzlesDone, gn: input.ratedGames, b: 2 };
+  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk: {}, pn: input.puzzlesDone, gn: input.ratedGames, b: 2, src: sourceSet(est), sc: Math.round(est.sdChange) };
   const keys = Object.keys(profileLog).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 104))) delete profileLog[k];
   persist('sachmat.profileLog', profileLog);

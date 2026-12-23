@@ -67,6 +67,8 @@ export async function loadLichess(name: string): Promise<Imported[]> {
     if (!line.trim()) continue;
     const g = JSON.parse(line);
     if (g.variant !== 'standard' || !g.pgn) continue;
+    // rozehraná partie nemá výsledek – uložila by se jako remíza a už by se neopravila
+    if (g.status === 'started' || g.status === 'created') continue;
     const p = parse(g.pgn);
     if (!p) continue;
     const w = g.players?.white?.user?.name ?? 'Anonym';

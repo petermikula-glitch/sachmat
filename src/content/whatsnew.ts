@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.78',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Poctivější „zlepšuješ se“',
+        text: 'Šipky u ratingu a hláška o zlepšení se teď ukážou až při rozdílu, který je větší než běžné kolísání ratingu. Změna úrovně se hlásí jen tehdy, když odhad stojí na stejných zdrojích jako minule – připojení Lichess už nevypadá jako tvé zlepšení.',
+        href: '#/profil',
+      },
+      {
+        title: 'Slabší téma jen s oporou v datech',
+        text: 'Téma úloh a typ přehlédnutí se označí za slabé až při přísnější hranici – dřív ho dostal skoro každý třetí hráč čistě náhodou. Počet úloh za ratingem už nezahrnuje procvičování.',
+      },
+      {
+        title: 'Spolehlivější online hra',
+        text: 'Hodinová kontrola se už nezahltí opuštěnými partiemi, zápas se po výpadku sám rozběhne dál, turnaj má vždy limit na tah a upozornění s pozvánkou nejde posílat pořád dokola.',
+      },
+      {
+        title: 'Další opravy z kontroly',
+        text: 'Denní plán počítá s ratingem z Lichess, starý vstupní test váží postupně méně, Strategie už neukazuje krajní čísla po pár úlohách a plán se podle „spěchu“ řídí jen tehdy, když ti spěch chyby opravdu přidává.',
+      },
+    ],
+  },
+  {
     version: '0.77',
     date: 'prosinec 2026',
     items: [

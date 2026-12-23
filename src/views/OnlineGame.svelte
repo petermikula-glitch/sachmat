@@ -443,6 +443,9 @@
         if (!alive) return;
         if ((e as Error).name === 'AbortError') continue;
         error = (e as Error).message;
+        // partie neexistuje (zrušená pozvánka) nebo zařízení už není přihlášené: další dotazy nic nezmění
+        const st = (e as { status?: number }).status;
+        if (st === 401 || st === 403 || st === 404) return;
         await new Promise((r) => setTimeout(r, 3000));
       }
     }
