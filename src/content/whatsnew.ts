@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.82',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rychlejší první spuštění',
+        text: 'Aplikace si při instalaci stahovala oba šachové motory, i když zařízení použije jen jeden. Teď stáhne jen ten svůj, a to až chvíli po spuštění. První stažení kleslo ze 7,6 na 4,1 MB.',
+        href: '#/hra',
+      },
+      {
+        title: 'Hra bez připojení funguje dál',
+        text: 'Motor se uloží do zařízení během první chvíle po otevření aplikace, takže partie i úlohy jdou pak hrát bez internetu jako dřív.',
+      },
+      {
+        title: 'Šetrnější online hra',
+        text: 'U partie bez hodin, ve které se dlouho nic neděje, se aplikace ptá serveru méně často. O tahu soupeře se dozvíš nejpozději do minuty – a hned upozorněním, pokud ho máš zapnuté.',
+      },
+    ],
+  },
+  {
     version: '0.81',
     date: 'prosinec 2026',
     items: [

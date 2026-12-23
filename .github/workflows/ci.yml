@@ -30,9 +30,15 @@ jobs:
       - name: Sestavení aplikace
         run: npm run build
 
-  e2e:
+  # Prohlížečové testy ve třech souběžných skupinách (celý běh trval skoro 8 minut, takhle asi 3).
+  e2e-shard:
+    name: e2e (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,14 +49,25 @@ jobs:
       - name: Prohlížeč pro testy (Chromium)
         run: npx playwright install --with-deps chromium
       - name: Prohlížečové testy (Playwright)
-        run: npm run e2e -- --trace off
+        run: npm run e2e -- --trace off --shard=${{ matrix.shard }}/3
       - name: Zpráva z testů (při selhání)
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Jedna souhrnná kontrola se stálým jménem „e2e“: zelená, jen když prošly všechny tři skupiny.
+  e2e:
+    runs-on: ubuntu-latest
+    needs: e2e-shard
+    if: always()
+    steps:
+      - name: Výsledek všech skupin
+        run: |
+          echo "skupiny: ${{ needs.e2e-shard.result }}"
+          test "${{ needs.e2e-shard.result }}" = "success"

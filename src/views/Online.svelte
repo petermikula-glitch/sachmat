@@ -73,8 +73,10 @@
     busy = false;
   }
 
+  let lastRefresh = 0;
   async function refresh() {
     if (!me || id) return;
+    lastRefresh = Date.now();
     loading = true;
     try {
       games = await api.myGames();
@@ -273,7 +275,10 @@
     refresh();
     // přehled se obnovuje jednou za 45 s (dřív 15 s – tři dotazy pokaždé) a hned při návratu na stránku
     timer = setInterval(() => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState !== 'visible') return;
+      // bez rozehrané nebo čekající partie není co hlídat – stačí jednou za tři minuty
+      const live = games.some((g) => g.status !== 'finished') || events.some((e) => e.status !== 'finished');
+      if (live || Date.now() - lastRefresh >= 4 * LOBBY_REFRESH_MS) refresh();
     }, LOBBY_REFRESH_MS);
     document.addEventListener('visibilitychange', onVisible);
   });

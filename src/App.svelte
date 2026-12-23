@@ -11,6 +11,7 @@
   import Icon, { type IconName } from './components/Icon.svelte';
   import { settings, stats } from './lib/store.svelte';
   import { initTheme } from './lib/theme';
+  import { prefetchEngine } from './lib/prefetchEngine';
   import { onStorageProblem, type StorageProblem } from './lib/kv';
   import { setBadgePart } from './lib/badge';
   import { dueMistakes } from './lib/training.svelte';
@@ -28,6 +29,8 @@
   $effect(() => onStorageProblem((k) => (storageProblem = k)));
 
   initTheme();
+  // šachový motor do mezipaměti, až má prohlížeč klid (není součástí instalace – viz lib/prefetchEngine)
+  prefetchEngine();
 
   // obrazovky se načítají až při otevření (menší první načtení); partie a úlohy (i se šachovnicí a rozborem)
   // se navíc stáhnou na pozadí chvíli po startu, ať karty „Hra“ a „Úlohy“ naskočí hned

@@ -428,7 +428,11 @@
         const force = stale;
         const g = await api.get(gameId, force ? -1 : (game?.version ?? -1), ctrl.signal);
         if (!alive) return;
-        if (!game || force || stale || g.version !== game.version) apply(g);
+        const changed = !game || force || stale || g.version !== game.version;
+        if (changed) {
+          apply(g);
+          lastChange = Date.now();
+        }
         stale = false;
         error = '';
         if (shouldIdle(g)) {
@@ -438,7 +442,7 @@
         if (g.status === 'finished' && g.rematchId === null && !together) {
           // po konci partie stačí kontrolovat zřídka (kvůli odvetě)
           await new Promise((r) => setTimeout(r, 4000));
-        }
+        } else if (!changed) await quietPause(g);
       } catch (e) {
         if (!alive) return;
         if ((e as Error).name === 'AbortError') continue;
@@ -451,7 +455,23 @@
     }
   }
 
+  /**
+   * Partie bez hodin, ve které se dlouho nic neděje (soupeř přemýšlí hodiny): mezi dotazy na server pauza.
+   * Po 3 minutách klidu 15 s, po čtvrt hodině minuta. O tahu soupeře se hráč dozví nejpozději za tu dobu – a hned
+   * upozorněním, pokud je má zapnuté. Partie na hodiny se ptá dál bez pauzy.
+   */
+  let lastChange = Date.now();
+  async function quietPause(g: OnlineGame) {
+    if (g.status !== 'active' || g.clock) return;
+    const quiet = Date.now() - lastChange;
+    const pause = quiet > 15 * 60_000 ? 60_000 : quiet > 3 * 60_000 ? 15_000 : 0;
+    const until = Date.now() + pause;
+    // po kouscích: návrat na stránku nebo vlastní tah (lastChange) pauzu ukončí
+    while (alive && Date.now() < until && Date.now() - lastChange > 3 * 60_000) await new Promise((r) => setTimeout(r, 1000));
+  }
+
   function onVisibility() {
+    if (document.visibilityState === 'visible') lastChange = Date.now();
     if (document.visibilityState === 'hidden') ctrl?.abort();
     // návrat na stránku s dohranou partií: jedno kolo dotazů navíc (mohla mezitím přijít nabídka odvety)
     else wakePoll();
