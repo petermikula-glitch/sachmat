@@ -68,8 +68,16 @@ export default defineConfig({
         // rozšířená sada úloh (~5 MB) a „lidská“ kniha zahájení se nestahují předem – jen co hráč použije
         // zkušební soupeř Maia (model 10,7 MB + běhové prostředí ONNX 14,8 MB) si soubory stáhne a uloží sám,
         // až když si ho hráč vybere (src/lib/maia.worker.ts) – do instalace aplikace nepatří
-        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*', 'maia/**', '**/ort-wasm*'],
+        // šachový motor (dvě varianty po ~1,8 MB) se nestahuje předem: zařízení použije jen jednu a tu si stáhne
+        // chvíli po spuštění (lib/prefetchEngine) – z mezipaměti „motor“ pak funguje i bez připojení
+        globIgnores: ['data/puzzles/**', 'data/book/**', '**/*vietnamese*', 'maia/**', '**/ort-wasm*', 'engine/*.wasm'],
         runtimeCaching: [
+          {
+            // motor: soubor se s verzí motoru jmenuje jinak, takže stačí „nejdřív z mezipaměti“
+            urlPattern: ({ url }) => url.pathname.startsWith('/engine/') && url.pathname.endsWith('.wasm'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'motor-v1', expiration: { maxEntries: 4 } },
+          },
           {
             // ilustrace: stáhnou se poprvé, když jsou vidět, pak fungují i offline (soubory se nemění – nová verze = nové jméno cache)
             urlPattern: ({ url }) => url.pathname.startsWith('/ilustrace/'),

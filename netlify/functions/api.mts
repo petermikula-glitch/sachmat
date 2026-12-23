@@ -2753,7 +2753,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     let g = await loadGame(id);
     if ((await expireIfDue(g, context)) || (await replayIfMissing(g))) g = await loadGame(id);
     // u partie na hodiny kontrolujeme častěji, aby tah soupeře přišel rychle
-    const step = g.clock_initial_ms != null && g.status === 'active' ? 450 : 1200;
+    // u partie bez hodin (tahy po hodinách až dnech) stačí dotaz do databáze jednou za 2,5 s – méně než polovina dotazů
+    const step = g.clock_initial_ms != null && g.status === 'active' ? 450 : 2500;
     while (g.version <= since && Date.now() < deadline && !req.signal.aborted) {
       await sleep(step);
       const rows = await db.sql<{ version: number }>`SELECT version FROM games WHERE id = ${id}`;
