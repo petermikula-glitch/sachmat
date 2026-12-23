@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { whyLog } from '../lib/whyLog.svelte';
+  import { whySummary, whyText } from '../lib/whyLog';
   import Illustration from './Illustration.svelte';
   // Pozornost v kostce (0.68): kolik hrubých chyb, jestli jich ubývá, co přesně hráč přehlíží a jak to souvisí
   // s časem na tah. Všechno z partií bez pomoci, přednostně proti lidem. Čísla počítá lib/attention a lib/tempo.
@@ -16,6 +18,8 @@
   const trouble = $derived(troubleRisk(history.filter((h) => h.source !== 'hra').slice(-40)));
   /** obrázek k převažujícímu typu přehlédnutí */
   const TYPE_ART = { figura: 'pozornost-figura', hrozba: 'pozornost-hrozba', sance: 'pozornost-sance', pozice: 'pozornost-plan' } as const;
+  /** deník přehlédnutí: co hráč sám uvedl jako příčinu svých chyb */
+  const why = $derived(whyText(whySummary(whyLog, today())));
 </script>
 
 {#if trend}
@@ -36,6 +40,12 @@
           .filter((g) => g.n)
           .map((g) => `${OVERSIGHT[g.id].label.toLowerCase()} ${g.n}×`)
           .join(', ')}).
+      </p>
+    {/if}
+    {#if why}
+      <p class="small" data-testid="attention-why">
+        {why.text}
+        {#if why.drill}<a href={why.drill.href}>Trénovat: {why.drill.label} →</a>{/if}
       </p>
     {/if}
     {#if trouble}

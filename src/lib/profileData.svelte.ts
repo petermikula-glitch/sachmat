@@ -100,7 +100,7 @@ export function snapshotProfile(now = today()) {
   const est = estimateRating(input);
   // dokud nejsou žádná data, není co zaznamenat – výchozí hodnoty by se jinak staly základem pro srovnání
   if (est.confidence === 0) return;
-  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk: {}, pn: input.puzzlesDone, gn: input.ratedGames, b: 2, src: sourceSet(est), sc: Math.round(est.sdChange) };
+  profileLog[key] = { r: est.rating, pr: stats.puzzleRating, gr: stats.gameRating, sk: {}, pn: input.puzzlesDone, gn: input.ratedGames, b: 2, src: sourceSet(est), sc: Math.round(est.sdChange), u: Math.round(est.sd) };
   const keys = Object.keys(profileLog).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 104))) delete profileLog[k];
   persist('sachmat.profileLog', profileLog);

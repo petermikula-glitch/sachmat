@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WhyAsk from '../components/WhyAsk.svelte';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
@@ -238,6 +239,9 @@
       </a>
     {/if}
   </div>
+
+  <!-- deník přehlédnutí: jedna otázka k nejnovější chybě z partie -->
+  <WhyAsk />
 
   {#if autoImport.running || autoImport.games}
     <a class="card resume" href={autoImport.running ? '#/trenink/import' : '#/trenink/chyby'} data-testid="auto-import">

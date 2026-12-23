@@ -16,6 +16,44 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.81',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Deník přehlédnutí',
+        text: 'Po partii se tě aplikace na úvodní obrazovce zeptá u nejhorší chyby: co se tu stalo? Jedním ťuknutím vybereš z pěti příčin – neviděl jsem hrozbu, špatně jsem to spočítal, hleděl jsem jen na svůj plán, spěchal jsem, nevěděl jsem co hrát.',
+        href: '#/',
+      },
+      {
+        title: 'Souhrn v kartě Pozornost',
+        text: 'Odpovědi se sčítají. Od šesti odpovědí ti karta Pozornost řekne, která příčina se opakuje nejčastěji, a nabídne k ní cvičení.',
+      },
+      {
+        title: 'Jedna otázka, jde přeskočit',
+        text: 'Ptám se jen na chyby z partií za poslední týden, vždy na jednu. Když nevíš, přeskoč – přeskočená se už nevrátí.',
+      },
+    ],
+  },
+  {
+    version: '0.80',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Graf úrovně za celou dobu',
+        text: 'Na profilu je u karty úrovně graf: jedna čára od prvního týdne po dnešek a kolem ní pásmo, které ukazuje, jak moc si je aplikace odhadem jistá.',
+        href: '#/profil',
+      },
+      {
+        title: 'Skok není vždy zlepšení',
+        text: 'Když připojíš Lichess, uděláš test nebo odehraješ první partie naostro, odhad se může posunout, i když hraješ stejně. Graf takové místo označí svislou čárou a napíše proč.',
+      },
+      {
+        title: 'Klepni na bod',
+        text: 'Uvidíš hodnotu a rozsah v daném týdnu. Osa nezačíná u nuly, takže je vidět i změna o pár desítek bodů.',
+      },
+    ],
+  },
+  {
     version: '0.79',
     date: 'prosinec 2026',
     items: [
