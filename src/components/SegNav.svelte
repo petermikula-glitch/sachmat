@@ -28,16 +28,16 @@
     display: grid;
     place-items: center;
     text-align: center;
-    padding: 0 0.35rem;
+    padding: 0 0.35em;
     border-radius: 999px;
     color: var(--muted);
     text-decoration: none;
     /*
      * Popisky se nesmí zalomit („S počítačem“ na dva řádky). Na iPhonu se zvětšeným písmem se tři popisky
-     * do šířky nevešly; písmo proto nepřeroste 4,4 % šířky lišty – při běžné velikosti se nezmění.
+     * do šířky nevešly; písmo proto nepřeroste 4 % šířky lišty. Rezerva počítá i s širším náhradním písmem, než se načte písmo aplikace.
      */
     white-space: nowrap;
-    font-size: min(var(--fs-base), 4.4cqw);
+    font-size: min(var(--fs-base), 4cqw);
     font-weight: 600;
   }
   a.active {

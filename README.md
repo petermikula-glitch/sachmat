@@ -22,7 +22,7 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
 - **Novinky ve verzi 0.71** (přepínač částí na jeden řádek):
-  - `SegNav.svelte`: `white-space: nowrap`, šířka políčka podle textu a písmo `min(var(--fs-base), 4.4cqw)` s lištou jako kontejnerem – při zvětšeném písmu systému se popisky nezalomí.
+  - `SegNav.svelte`: `white-space: nowrap`, šířka políčka podle textu a písmo `min(var(--fs-base), 4cqw)` s lištou jako kontejnerem – při zvětšeném písmu systému se popisky nezalomí.
 - **Novinky ve verzi 0.70** (časová tíseň):
   - `clockBefore`, `lichessClockBefore`, `chesscomClockBefore` (`lib/clocktimes.ts`): stav hodin před vlastními tahy. `troubleStats`, `troubleRisk`, `troubleText` (`lib/tempo.ts`): tahy v tísni (pod `TROUBLE_SHARE` základního času, nejmíň `TROUBLE_MIN_MS`) a rychlé tahy mimo tíseň, každá skupina proti rozmyšleným tahům mimo tíseň testem dvou podílů. Záznam partie nese `tKnown`, `tLow`, `tLowErr`, `tCalmFast`, `tCalmFastErr`, `tErr`. Karta Pozornost ukáže `troubleText`, když je dat dost, jinak dosavadní porovnání rychlých a pomalých tahů.
 - **Novinky ve verzi 0.69** (sjednocení písma):

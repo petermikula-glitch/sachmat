@@ -48,6 +48,8 @@ test('přepínač částí se nezalomí ani při zvětšeném písmu telefonu', 
       await page.addStyleTag({ content: `html{font-size:${scale}% !important}` });
       const nav = page.locator('.segnav');
       await expect(nav.locator('a')).toHaveCount(3);
+      // jednou s písmem aplikace, jednou s širším náhradním (než se písmo načte, nebo když se nenačte vůbec)
+      await page.evaluate(() => document.fonts.ready);
       const m = await nav.evaluate((n) => {
         const as = [...n.querySelectorAll('a')];
         return { height: n.getBoundingClientRect().height, fits: n.scrollWidth <= n.clientWidth + 1, clipped: as.some((a) => a.scrollWidth > a.clientWidth + 1), font: parseFloat(getComputedStyle(as[0]).fontSize) };
@@ -56,6 +58,10 @@ test('přepínač částí se nezalomí ani při zvětšeném písmu telefonu', 
       expect(m.height, `${route} ${scale} %`).toBeLessThan(60);
       expect(m.fits && !m.clipped, `${route} ${scale} %`).toBe(true);
       expect(m.font).toBeGreaterThanOrEqual(12);
+      const wideFont = await page.addStyleTag({ content: '.segnav a{font-family:Verdana,"DejaVu Sans",sans-serif !important}' });
+      const wide = await nav.evaluate((n) => n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().height < 60 && ![...n.querySelectorAll('a')].some((a) => a.scrollWidth > a.clientWidth + 1));
+      expect(wide, `${route} ${scale} % s širším písmem`).toBe(true);
+      await wideFont.evaluate((el) => el.remove());
     }
   }
 });
