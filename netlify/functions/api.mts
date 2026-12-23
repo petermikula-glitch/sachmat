@@ -468,6 +468,8 @@ const PLAN_STATS_IDS = 400;
 const PLAN_SEEN_PER_PLAYER = 200;
 /** nejvíc upozornění s pozvánkou (výzva, odveta, zápas) od jednoho hráče druhému za čtvrt hodiny */
 const INVITE_PUSHES = 5;
+/** nejvíc pokusů o připojení zařízení kódem z jedné adresy za čtvrt hodiny */
+const LINK_CLAIMS_PER_IP = 10;
 /** v jakém rozsahu smí nový hráč začít podle odhadu síly z aplikace */
 const SEED_MIN = 800;
 const SEED_MAX = 2000;
@@ -611,6 +613,7 @@ async function friends(me: Player) {
     games: number;
     my_score: number;
     live_game: string | null;
+    blocks_me: boolean;
   }>`
     WITH mine AS (
       SELECT g.*, CASE WHEN g.white_id = ${me.id} THEN g.black_id ELSE g.white_id END AS opp
@@ -623,7 +626,8 @@ async function friends(me: Player) {
         WHEN m.result = '1/2-1/2' THEN 0.5
         WHEN (m.result = '1-0') = (m.white_id = ${me.id}) THEN 1 ELSE 0 END), 0)::float AS my_score,
       (SELECT g2.id FROM games g2 WHERE g2.status = 'active' AND (g2.white_id = p.id OR g2.black_id = p.id)
-        ORDER BY g2.updated_at DESC LIMIT 1) AS live_game
+        ORDER BY g2.updated_at DESC LIMIT 1) AS live_game,
+      EXISTS (SELECT 1 FROM blocks b WHERE b.player_id = p.id AND b.blocked_id = ${me.id}) AS blocks_me
     FROM mine m JOIN players p ON p.id = m.opp
     WHERE p.id <> ${me.id} AND p.deleted_at IS NULL
     GROUP BY p.id
@@ -643,11 +647,12 @@ async function friends(me: Player) {
       ratingClock: r.rating_clock,
       avatar: r.avatar,
       ratedClockGames: r.rated_clock,
-      online: now - new Date(r.last_seen).getTime() < 3 * 60_000,
+      // kdo mě zablokoval, neukazuje mi, že je online, ani kód své rozehrané partie
+      online: !r.blocks_me && now - new Date(r.last_seen).getTime() < 3 * 60_000,
       games: r.games,
       myScore: r.my_score,
       oppScore: r.games - r.my_score,
-      liveGame: r.live_game,
+      liveGame: r.blocks_me ? null : r.live_game,
       blocked: blocked.has(r.id),
     })),
   };
@@ -2499,7 +2504,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
 
   // POST /api/link/claim – nové zařízení se připojí kódem k existujícímu hráči
   if (parts[0] === 'link' && parts[1] === 'claim' && method === 'POST') {
-    return Response.json(await claimLinkCode(body.code, userAgent(req)), { status: 201 });
+    // šestimístný kód dává plný přístup k účtu → počítadlo pokusů na adresu jako u přihlášení (druhá kontrola)
+    const ik = ipKey(context.ip);
+    const attempt = ik ? await takeAttempts([await bucket('link', ik, LINK_CLAIMS_PER_IP)]) : null;
+    const claimed = await claimLinkCode(body.code, userAgent(req));
+    await attempt?.clear('link');
+    return Response.json(claimed, { status: 201 });
   }
 
   // POST /api/account/login | recover – přihlášení na novém zařízení (bez tokenu)
@@ -2667,7 +2677,8 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
           OR (g.creator_id = ${me.id} AND g.status = 'waiting'))
         AND (g.status <> 'finished' OR g.updated_at > NOW() - INTERVAL '14 days')
         AND NOT (g.status = 'finished' AND g.result IS NULL AND g.updated_at < NOW() - INTERVAL '2 days')
-      ORDER BY g.updated_at DESC
+      -- rozehrané a čekající napřed: pomalá partie by jinak u aktivního hráče vypadla za padesát novějších dohraných
+      ORDER BY (g.status = 'finished'), g.updated_at DESC
       LIMIT 50`;
     return Response.json({ games: rows.map((g) => view(g, me)) });
   }
@@ -2841,6 +2852,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       if (what === 'offer') {
         // nabídka už visí → nic se nemění a soupeř nedostane další upozornění
         if (g.draw_offer === myColor) break;
+        // remízu už nabízí soupeř: moje nabídka je souhlas (dřív jeho nabídku přepsala a remíza nevznikla)
+        if (g.draw_offer) {
+          await saveIfVersion(g, { status: 'finished', result: '1/2-1/2', reason: 'agreement', draw_offer: null, ...frozenClock(g) });
+          notifyOpponent(context, g, me, 'draw-accept');
+          break;
+        }
         // další nabídka až po DRAW_OFFER_GAP půltazích – jinak jde soupeře zahltit upozorněními
         const plies = pliesOf(g);
         const last = myColor === 'w' ? g.draw_ply_w : g.draw_ply_b;

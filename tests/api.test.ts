@@ -233,6 +233,30 @@ describe('nálezy druhé kontroly', () => {
   });
 });
 
+describe('nízké nálezy druhé kontroly', () => {
+  it('nabídka remízy proti soupeřově nabídce je souhlas – partie končí remízou', async () => {
+    const x = await player('Radek');
+    const y = await player('Sabina');
+    const [, g] = await call('games', x.token, { color: 'w' });
+    await call(`games/${g.id}/join`, y.token, {});
+    expect((await call(`games/${g.id}/draw`, x.token, { action: 'offer' }))[0]).toBe(200);
+    const [s, after] = await call(`games/${g.id}/draw`, y.token, { action: 'offer' });
+    expect(s).toBe(200);
+    expect(after).toMatchObject({ status: 'finished', result: '1/2-1/2' });
+  });
+
+  it('kdo mě zablokoval, neukazuje mi, že je online', async () => {
+    const x = await player('Tomáš');
+    const y = await player('Uršula');
+    const [, g] = await call('games', x.token, { color: 'w' });
+    await call(`games/${g.id}/join`, y.token, {});
+    const seen = async () => (await call('friends', x.token))[1].friends.find((f: Json) => f.id === y.id);
+    expect(await seen()).toMatchObject({ online: true, liveGame: g.id });
+    await call(`friends/${x.id}/block`, y.token, { blocked: true });
+    expect(await seen()).toMatchObject({ online: false, liveGame: null });
+  });
+});
+
 describe('připomínka tréninku', () => {
   it('reakce poslaná mezi načtením a uložením tahu tah neshodí; souběžný tah ano', async () => {
     const a = await player('Reakce A');

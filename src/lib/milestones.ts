@@ -20,8 +20,8 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'serie-7', title: '7 dní v řadě', howTo: 'Trénuj sedm dní po sobě – stačí jedna úloha, partie nebo cvičení denně.', rank: 1 },
   { id: 'serie-30', title: '30 dní v řadě', howTo: 'Trénuj třicet dní po sobě, každý den aspoň chvilku.', rank: 6 },
   { id: 'serie-100', title: '100 dní v řadě', howTo: 'Sto dní tréninku bez přerušení.', rank: 8 },
-  { id: 'ulohy-100', title: '100 vyřešených úloh', howTo: 'Vyřeš sto úloh napoprvé (sekce Úlohy).', rank: 2 },
-  { id: 'ulohy-1000', title: '1000 vyřešených úloh', howTo: 'Vyřeš tisíc úloh napoprvé (sekce Úlohy).', rank: 7 },
+  { id: 'ulohy-100', title: '100 vyřešených úloh', howTo: 'Vyřeš sto úloh v sekci Úlohy (počítají se i opakované a procvičovací).', rank: 2 },
+  { id: 'ulohy-1000', title: '1000 vyřešených úloh', howTo: 'Vyřeš tisíc úloh v sekci Úlohy (počítají se i opakované a procvičovací).', rank: 7 },
   { id: 'vyhra-naostro', title: 'První výhra naostro', howTo: 'Vyhraj partii bez pomoci trenéra – naostro proti počítači nebo online.', rank: 3 },
   { id: 'mesicni-plan', title: 'Splněný měsíční plán', howTo: 'Projdi čtyři týdny měsíčního plánu (Profil) a zakonči je kontrolním testem.', rank: 4 },
   { id: 'test-zlepseni', title: 'Zlepšení v kontrolním testu', howTo: 'Udělej kontrolní test s výsledkem lepším o víc, než kolik dělá nejistota testu – dolní mez nového rozsahu musí být nad minulým odhadem.', rank: 5 },
@@ -32,7 +32,7 @@ export const milestoneImage = (id: MilestoneId): IllustrationName => `milnik-${i
 export interface MilestoneInput {
   /** dny s tréninkem (YYYY-MM-DD, v libovolném pořadí) */
   activeDays: string[];
-  /** úlohy vyřešené napoprvé (stats.puzzlesSolved) */
+  /** vyřešené úlohy včetně opakovaných a procvičovacích (stats.puzzlesSolved) */
   puzzlesSolved: number;
   /** historie partií */
   history: { date: string; source: string; mode?: string; outcome?: string }[];
