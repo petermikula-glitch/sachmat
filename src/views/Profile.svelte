@@ -10,7 +10,7 @@
   import KindIcon from '../components/KindIcon.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
-  import { history } from '../lib/training.svelte';
+  import { history, mistakes } from '../lib/training.svelte';
   import { course } from '../lib/course.svelte';
   import { fastShare, hasteRisk, hasteRiskText, FAST_MS, HASTE_MIN_ERRORS } from '../lib/tempo';
   import { critSummary, critSummaryText } from '../lib/critical';
@@ -19,6 +19,8 @@
   import { precheckStats, tiltStats } from '../lib/attention.svelte';
   import { syncEnabled } from '../lib/sync';
   import { levelInput, skillsNow, profileLog, snapshotProfile, playerName, firstDay } from '../lib/profileData.svelte';
+  import { oversightProfile, oversightText } from '../lib/attention';
+  import AttentionCard from '../components/AttentionCard.svelte';
   import { weakestSkill } from '../lib/skills';
   import { themePerformance, themePerfText, provenWeak, THEME_MIN } from '../lib/themePerf';
   import { rated } from '../lib/ratedLog.svelte';
@@ -59,7 +61,7 @@
   const themes = $derived(themePerformance(rated.log.puzzles, stats.puzzleRating));
   const proven = $derived(themes.filter((t) => t.verdict !== 0));
   /** na čem pracovat: jen z měřených výkonů bez pomoci (lib/level recommendFocus) */
-  const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakestSkill(skills)));
+  const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakestSkill(skills), oversightText(oversightProfile(mistakes, today()))));
 
   // vývoj odhadu síly po týdnech
   const logKeys = $derived(Object.keys(profileLog).sort().slice(-16));
@@ -233,6 +235,8 @@
       </p>
     {/if}
   </div>
+
+  <AttentionCard />
 
   <WeekReport auto seen />
 

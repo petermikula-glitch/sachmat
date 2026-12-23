@@ -1,0 +1,65 @@
+<script lang="ts">
+  // Pozornost v kostce (0.68): kolik hrubých chyb, jestli jich ubývá, co přesně hráč přehlíží a jak to souvisí
+  // s časem na tah. Všechno z partií bez pomoci, přednostně proti lidem. Čísla počítá lib/attention a lib/tempo.
+  import { history, mistakes } from '../lib/training.svelte';
+  import { today } from '../lib/store.svelte';
+  import { attentionTrend, oversightProfile, oversightText, trendText, OVERSIGHT } from '../lib/attention';
+  import { hasteRisk, hasteRiskText } from '../lib/tempo';
+
+  const trend = $derived(attentionTrend(history));
+  const profile = $derived(oversightProfile(mistakes, today()));
+  const type = $derived(oversightText(profile));
+  /** spěch: jen partie proti lidem se změřeným časem (hodiny z Lichess / Chess.com, online v aplikaci) */
+  const haste = $derived(hasteRisk(history.filter((h) => h.source !== 'hra' && typeof h.timedMoves === 'number').slice(-30)));
+</script>
+
+{#if trend}
+  <div class="card attention" data-testid="attention-card">
+    <h2>
+      Pozornost
+      {#if trend.dir === -1}<span class="tag good">zlepšuje se</span>{:else if trend.dir === 1}<span class="tag bad">zhoršuje se</span>{/if}
+    </h2>
+    <p data-testid="attention-trend">{trendText(trend)}</p>
+    {#if type}
+      <p data-testid="attention-type">{type.text} <a href={type.drill.href}>Trénovat: {type.drill.label} →</a></p>
+    {:else if profile.n > 0}
+      <p class="muted small" data-testid="attention-type">
+        Žádný typ chyb u tebe prokazatelně nepřevažuje ({profile.groups
+          .filter((g) => g.n)
+          .map((g) => `${OVERSIGHT[g.id].label.toLowerCase()} ${g.n}×`)
+          .join(', ')}).
+      </p>
+    {/if}
+    {#if haste}
+      <p class="muted small" data-testid="attention-haste">{hasteRiskText(haste)}</p>
+    {:else}
+      <p class="muted small">Souvislost s časem na tah ukážu, až budu mít dost partií se změřeným časem (z Lichess, Chess.com nebo online).</p>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  h2 {
+    margin: 0 0 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  p {
+    margin: 0.35rem 0;
+  }
+  .tag {
+    font-family: var(--font-body, inherit);
+    font-weight: 600;
+    font-size: 0.72rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 99px;
+    border: 1px solid currentColor;
+  }
+  .tag.good {
+    color: var(--good);
+  }
+  .tag.bad {
+    color: var(--bad);
+  }
+</style>

@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.68',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Pozornost: co přesně přehlížíš',
+        text: 'Na profilu je nová karta Pozornost. Z chyb ve tvých partiích pozná, jestli spíš necháváš figury, přehlížíš soupeřovy hrozby, nebo míjíš vlastní šance – a doporučí cvičení, které k tomu patří.',
+        href: '#/profil',
+      },
+      {
+        title: 'Zlepšuje se to, nebo ne?',
+        text: 'Karta porovná hrubé chyby v posledních deseti partiích s deseti předchozími a řekne „zlepšuje se“ jen tehdy, když je rozdíl větší než běžné kolísání. Stejnou větu najdeš v týdenním přehledu na úvodní obrazovce.',
+      },
+      {
+        title: 'Souvislost s časem',
+        text: 'Když máš partie se změřeným časem (z Lichess, Chess.com nebo online), karta ukáže, jestli chybuješ víc v rychlých tazích, nebo tam, kde dlouho počítáš.',
+      },
+    ],
+  },
+  {
     version: '0.67',
     date: 'prosinec 2026',
     items: [
