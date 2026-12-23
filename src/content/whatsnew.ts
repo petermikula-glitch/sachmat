@@ -16,6 +16,44 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.75',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Online hra už neujíždí do strany',
+        text: 'Výběr „Začít z pozice“ byl na telefonu širší než displej a celá obrazovka se dala posouvat do strany. Teď se vejde.',
+        href: '#/online',
+      },
+      {
+        title: 'Oprava čtyř obrazovek při větším písmu',
+        text: 'Rozbor partií odjinud, Plány mistrů, Cesta a Nastavení při zvětšeném písmu v telefonu přetékaly přes pravý okraj. Opraveno.',
+      },
+      {
+        title: 'Kontrola všech obrazovek',
+        text: 'Všech 40 obrazovek jsem strojově prošel na rozměru iPhonu 17 při běžném i zvětšeném písmu. Hlídá se přetékání, zalomené štítky, oříznutý text a překryvy.',
+      },
+    ],
+  },
+  {
+    version: '0.74',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Přehlednější karta dovedností',
+        text: 'Štítek „slabší místo“ se na telefonu lámal na dva řádky a přetékal přes okraj. Teď stojí celý u názvu dovednosti a číslo zůstává vpravo.',
+        href: '#/trenink',
+      },
+      {
+        title: 'Funguje i se zvětšeným písmem',
+        text: 'Při větším písmu v telefonu se štítek posune pod název a číslo se případně zalomí – nic se nepřekrývá.',
+      },
+      {
+        title: 'Větší plocha pro ťuknutí',
+        text: 'Každý řádek dovednosti je vysoký aspoň 44 bodů, takže se na něj lépe trefíš.',
+      },
+    ],
+  },
+  {
     version: '0.73',
     date: 'prosinec 2026',
     items: [

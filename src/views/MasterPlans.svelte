@@ -223,6 +223,8 @@
 <style>
   .mplans {
     display: grid;
+    /* sloupec se smí zúžit pod šířku obsahu – jinak dlouhý výběr nebo pole roztáhne stránku do strany */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
   @media (min-width: 900px) and (orientation: landscape), (min-width: 1000px) {
@@ -239,6 +241,7 @@
   }
   .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
     align-content: start;
     min-width: 0;

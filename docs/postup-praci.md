@@ -3,7 +3,7 @@
 Předávka mezi rozhovory: co je hotové, kde to v kódu je, co zbývá a jak se tu pracuje.
 Po každé sloučené verzi uprav jen dotčené řádky – nepřipisuj dodatky na konec.
 
-Stav: **verze 0.73**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
+Stav: **verze 0.75**, 23. 12. 2026. Schválený plán šesti etap z prosincové kontroly je hotový.
 
 ## Podklady
 
@@ -70,6 +70,7 @@ Všechno níže hlídají jen automatické testy. Tohle je teď nejcennější d
 - **Rating a rozbor z Lichess** na skutečném účtu (testy používají napodobenou odpověď).
 - **Online hra na dvou zařízeních**: vypršený čas, tematická a přátelská partie, společné shrnutí s grafem času, blokování, žebříček na hodiny.
 - **První kroky** se skutečným začátečníkem.
+- **Zobrazení na telefonu**: strojová kontrola 40 obrazovek na 402 × 874 při písmu 100 % a 135 % je bez nálezu (0.75); nepokrývá rozehranou partii, otevřená okna a stavy, které potřebují server. Jednosloupcové mřížky bez `minmax(0, 1fr)` můžou při dlouhém obsahu přetéct i jinde.
 - **Přístupnost** ručně: kontrola je jen automatická (axe, WCAG 2 A/AA, 11 obrazovek, bez nálezu); čtečka obrazovky a ovládání klávesnicí zkoušené nejsou.
 - **Nové obrazovky na telefonu** se skutečnými daty: společné shrnutí, test obrany.
 

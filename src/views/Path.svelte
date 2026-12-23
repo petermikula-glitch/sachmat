@@ -170,7 +170,8 @@
   }
   .items a {
     display: grid;
-    grid-template-columns: 1.6rem 1fr auto;
+    /* název se zalomí, popisek vpravo taky – při zvětšeném písmu se jinak řádek nevešel */
+    grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, auto);
     align-items: center;
     gap: 0.4rem;
     min-block-size: 44px;
@@ -190,6 +191,6 @@
     opacity: 0.6;
   }
   .kind {
-    white-space: nowrap;
+    text-align: right;
   }
 </style>

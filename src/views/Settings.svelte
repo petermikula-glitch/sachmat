@@ -460,6 +460,8 @@
   }
   .aicode {
     display: grid;
+    /* sloupec se smí zúžit pod šířku obsahu (pole s kódem jinak při větším písmu přeteče) */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
     padding: 0.6rem 0;
   }
@@ -490,6 +492,8 @@
   }
   .field {
     display: grid;
+    /* sloupec se smí zúžit pod šířku obsahu – jinak dlouhý výběr nebo pole roztáhne stránku do strany */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
     margin-bottom: 0.9rem;
   }
