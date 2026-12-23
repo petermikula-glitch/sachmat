@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skillEstimates, weakestSkill, choiceEstimate, SKILL_THEMES, STRATEGY_MIN, type SkillInput } from '../src/lib/skills';
+import { skillEstimates, weakestSkill, choiceEstimate, planDifficulty, SKILL_THEMES, STRATEGY_MIN, type SkillInput } from '../src/lib/skills';
 import { estimateRating, recommendFocus, type LevelGame } from '../src/lib/level';
 import type { RatedPuzzle } from '../src/lib/ratedLog';
 
@@ -78,6 +78,19 @@ describe('dovednosti na společné stupnici', () => {
     expect(recent.rate).toBe(0);
   });
 
+  it('pozornost dává přednost partiím proti lidem, když jich je dost', () => {
+    const bots = Array.from({ length: 10 }, () => g(0));
+    const people = (n: number, blunders: number) => Array.from({ length: n }, () => g(blunders, { source: 'import' }));
+    // osm partií z Lichess s hrubými chybami přebije čisté partie proti počítači, i když jsou ty novější
+    const s = by(skillEstimates(input({ history: [...people(8, 2), ...bots] })), 'pozornost');
+    expect(s).toMatchObject({ rate: 2, verdict: -1, n: 8 });
+    expect(s.detail).toContain('partií proti lidem');
+    // sedm partií proti lidem nestačí → berou se všechny bez pomoci
+    const few = by(skillEstimates(input({ history: [...people(7, 2), ...bots] })), 'pozornost');
+    expect(few.rate).toBe(0);
+    expect(few.detail).toContain('partií bez pomoci');
+  });
+
   it('doporučení: slabá dovednost má přednost před slabým tématem, hrubé chyby před obojím', () => {
     const weakSkill = { label: 'Propočet', note: 'o 150 ± 80 bodů pod tvou taktikou jako celkem', href: '#/trenink/propocet' };
     const weakTheme = { id: 'vidlicka', label: 'Vidličky', note: 'o 110 ± 70 bodů pod tvým průměrem' };
@@ -134,6 +147,24 @@ describe('strategie z úloh s výběrem odpovědi', () => {
     let flagged = 0;
     for (let k = 0; k < 200; k++) if (by(skillEstimates(input({ strength: strength(300, 1800), planFirst: play(1500, 36, rnd) })), 'strategie').verdict !== 0) flagged++;
     expect(flagged / 200).toBeLessThan(0.05);
+  });
+});
+
+describe('změřená obtížnost strategické úlohy', () => {
+  it('bez dat platí odhad podle úrovně; s daty se obtížnost posouvá ke skutečné', () => {
+    expect(planDifficulty(1100)).toBe(1100);
+    expect(planDifficulty(1100, [])).toBe(1100);
+    // úloha je ve skutečnosti těžká (1800): hráči kolem 1400 ji řeší skoro jen hádáním, kolem 2000 většinou
+    const truth = (band: number) => 1 / 3 + (2 / 3) / (1 + Math.pow(10, (1800 - band) / 400));
+    const data = (n: number) => [1200, 1400, 1600, 1800, 2000].map((band) => ({ band, total: n, ok: Math.round(n * truth(band)) }));
+    const few = planDifficulty(1100, data(3));
+    const many = planDifficulty(1100, data(60));
+    expect(few).toBeGreaterThan(1100);
+    expect(few).toBeLessThan(many);
+    expect(Math.abs(many - 1800)).toBeLessThan(80);
+    // lehká úloha označená jako těžká se posune dolů
+    const easy = [1000, 1200, 1400].map((band) => ({ band, total: 40, ok: 38 }));
+    expect(planDifficulty(1850, easy)).toBeLessThan(1300);
   });
 });
 

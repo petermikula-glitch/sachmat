@@ -13,6 +13,8 @@ export interface ImportState {
   lastCheck?: string;
   /** kolik nových, ještě nerozebraných partií bylo při poslední kontrole */
   fresh?: number;
+  /** automatický rozbor: kolik partií se dnes už rozebralo samo (lib/autoImport) */
+  auto?: { day: string; count: number };
   /** rating hráče na té platformě (lib/outsideRating) – zdroj odhadu síly */
   rating?: OutsideRating | null;
 }

@@ -149,3 +149,13 @@ Pravidla jsou v `src/lib/significance.ts`. Nedodělané z nálezů F1.4, F5.x a 
 - Při každé změně zvýšit verzi v `package.json` a přidat blok do `src/content/whatsnew.ts`.
 - Nejvýš jeden až dva pomocníci naráz a jen na velké oddělené celky; dlouhou strojovou práci (zápasy soupeřů, testy) pouštět jako skripty na pozadí.
 - Před sloučením: `npx svelte-check`, `npx vitest run`, `npm run build`, prohlížečové testy (`e2e/README.md`). Testy s šachovým motorem při zátěži stroje občas kolísají; při selhání je pusť samostatně.
+
+## Po dokončení plánu šesti etap (verze 0.65–0.66)
+
+- ✅ (0.65) **Automatický rozbor nových partií** z Lichess / Chess.com: nejvýš dvě denně po otevření úvodní obrazovky, chyby do Mých chyb (`src/lib/autoImport.ts`, `autoImport.svelte.ts`, `importGames.ts`). Pozornost se měří přednostně z partií proti lidem.
+- ✅ (0.66) **Převod ratingů změřený** na vzorku hráčů (`docs/kalibrace/prevod-ratingu.md`). Převod z Chess.com stojí jen na 14 a 12 hráčích – až bude větší vzorek, přepočítat.
+- ✅ (0.66) **Test lekce Obrana horší pozice** hledá tah, který pozici drží (18 pozic, `src/content/defendTest.ts`).
+- ✅ (0.66) **Měření obtížnosti strategických úloh**: sbírají se první pokusy (součty po pásmech síly). Obtížnost se změní, až bude dat dost; do té doby platí odhad podle úrovně úlohy. Posílá se jen hráčům s online účtem.
+
+Zbývá a nápady: vlastní lekce pro stupeň 5, úlohy nad 2500, graf času na tah, tematická partie v zápase, automatický rozbor i mimo úvodní obrazovku (teď se odchodem přeruší), vyzkoušení na skutečných zařízeních a na začátečníkovi.
+

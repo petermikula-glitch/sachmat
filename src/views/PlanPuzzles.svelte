@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { sendPlanResult, refreshPlanStats } from '../lib/planStats';
+  import { estimateRating } from '../lib/level';
+  import { levelInput } from '../lib/profileData.svelte';
   import { recordPlanFirst } from '../lib/planFirst';
   import { recordUse } from '../lib/usage.svelte';
   import { untrack } from 'svelte';
@@ -57,7 +60,7 @@
     const ok = p.options[i].correct;
     ok ? sound.good() : sound.warn();
     // první pokus se zapisuje zvlášť a už se nepřepisuje – z něj se měří strategie (lib/skills)
-    recordPlanFirst(p.id, ok);
+    if (recordPlanFirst(p.id, ok)) sendPlanResult(p.id, ok, strengthForStats());
     if (!(p.id in done) || done[p.id] === false) {
       done = { ...done, [p.id]: ok };
       persist('sachmat.plans', done);
@@ -75,6 +78,12 @@
     pending.fen = p.fen;
     go('/hra');
   }
+  /** odhad síly pro statistiku obtížnosti úloh (jen když už nějaký je) */
+  function strengthForStats(): number | undefined {
+    const e = estimateRating(levelInput());
+    return e.confidence > 0 ? e.rating : undefined;
+  }
+  void refreshPlanStats();
 </script>
 
 {#if picking}

@@ -9,7 +9,8 @@ import { ENDGAMES } from '../content/endgames';
 import { REPERTOIRES } from '../content/repertoire';
 import { readStore } from './repcustom';
 import { estimateRating, weekKey, type LevelInput, type Snapshot } from './level';
-import { skillEstimates, weakestSkill, PLAN_LEVEL_RATING, type SkillEst } from './skills';
+import { skillEstimates, weakestSkill, planDifficulty, PLAN_LEVEL_RATING, type SkillEst } from './skills';
+import { readPlanStats } from './planStats';
 import { readPlanFirst } from './planFirst';
 import { PLAN_PUZZLES } from '../content/plans';
 import { rated } from './ratedLog.svelte';
@@ -63,7 +64,9 @@ export function levelInput(now = today()): LevelInput {
 /** První pokusy u strategických úloh s obtížností podle úrovně úlohy. */
 function planFirstItems(): { r: number; ok: 0 | 1 }[] {
   const first = readPlanFirst();
-  return PLAN_PUZZLES.filter((p) => first[p.id]).map((p) => ({ r: PLAN_LEVEL_RATING[p.level] ?? 1500, ok: first[p.id].ok }));
+  // obtížnost: výchozí podle úrovně úlohy, upravená změřenými součty prvních pokusů (lib/planStats)
+  const measured = readPlanStats().stats;
+  return PLAN_PUZZLES.filter((p) => first[p.id]).map((p) => ({ r: planDifficulty(PLAN_LEVEL_RATING[p.level] ?? 1500, measured[p.id]), ok: first[p.id].ok }));
 }
 
 /** Šest dovedností z měřených výkonů (lib/skills). Volej uvnitř $derived. */

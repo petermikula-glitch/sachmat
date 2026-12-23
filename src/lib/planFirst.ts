@@ -15,9 +15,10 @@ export function readPlanFirst(): PlanFirst {
   }
 }
 
-/** Zapíše první pokus úlohy; další pokusy téže úlohy už nic nemění. */
-export function recordPlanFirst(id: string, ok: boolean, now = Date.now()) {
+/** Zapíše první pokus úlohy; další pokusy téže úlohy už nic nemění. Vrací true, když šlo o první pokus. */
+export function recordPlanFirst(id: string, ok: boolean, now = Date.now()): boolean {
   const all = readPlanFirst();
-  if (all[id]) return;
+  if (all[id]) return false;
   persist(KEY, { ...all, [id]: { ok: ok ? 1 : 0, at: now } });
+  return true;
 }

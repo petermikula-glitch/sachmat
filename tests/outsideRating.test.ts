@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromChesscom, fromLichess, outsideEstimate, outsideLabel, OUTSIDE_MAX_AGE_DAYS } from '../src/lib/outsideRating';
+import { fromChesscom, fromLichess, outsideEstimate, outsideLabel, outsideShift, OUTSIDE_CURVE, OUTSIDE_MAX_AGE_DAYS } from '../src/lib/outsideRating';
 import { estimateRating } from '../src/lib/level';
 
 const NOW = Date.UTC(2026, 11, 22);
@@ -22,7 +22,8 @@ describe('rating z Lichess / Chess.com', () => {
     const li = outsideEstimate({ platform: 'lichess', perf: 'rapid', rating: 1640, rd: 60, games: 120, at: NOW }, NOW)!;
     expect(li).toEqual({ mid: 1640, sd: 60, sdStat: 60 });
     const cc = outsideEstimate({ platform: 'chesscom', perf: 'rapid', rating: 1210, rd: 40, games: 60, at: NOW }, NOW)!;
-    expect(cc.mid).toBe(1460);
+    // 1210 na Chess.com rapid odpovídá zhruba 1590 na Lichess rapid (naměřená křivka)
+    expect(cc.mid).toBe(1591);
     expect(cc.sd).toBeGreaterThan(li.sd);
     expect(outsideEstimate({ platform: 'lichess', perf: 'rapid', rating: 1640, rd: 60, games: 120, at: NOW - (OUTSIDE_MAX_AGE_DAYS + 1) * 86_400_000 }, NOW)).toBeNull();
     expect(outsideEstimate(null, NOW)).toBeNull();
@@ -40,5 +41,23 @@ describe('rating z Lichess / Chess.com', () => {
     expect(withLi.confidence).toBe(2);
     // jen rating z Lichess stačí na odhad
     expect(estimateRating({ puzzleRating: 1200, puzzlesDone: 0, gameRating: 1000, ratedGames: 0, outside: { platform: 'lichess', perf: 'rapid', rating: 1300, rd: 80, games: 40, at: NOW } }, NOW)).toMatchObject({ rating: 1300, confidence: 2 });
+  });
+  it('převod podle naměřené křivky: blesk se zvedá, klasické tempo snižuje, a rozdíl s ratingem slábne', () => {
+    expect(outsideShift('lichess', 'rapid', 1234)).toEqual({ add: 0, sd: 0 });
+    const b = (r: number) => outsideShift('lichess', 'blitz', r)!.add;
+    expect(b(600)).toBe(140);
+    expect(b(1350)).toBe(145);
+    expect(b(1500)).toBe(125); // mezi body lineárně
+    expect(b(2600)).toBe(0);
+    expect(b(1200)).toBeGreaterThan(b(1900));
+    const c = (r: number) => outsideShift('lichess', 'classical', r)!.add;
+    expect(c(1300)).toBeLessThan(-150);
+    expect(c(2300)).toBe(-20);
+    // křivky jsou seřazené podle ratingu
+    for (const plat of Object.values(OUTSIDE_CURVE)) for (const k of Object.values(plat)) expect(k.points.map((q) => q[0])).toEqual([...k.points.map((q) => q[0])].sort((x, y) => x - y));
+    // blesk 1500 z Lichess → odhad kolem 1625 s rozsahem širším než u rapidu
+    const e = outsideEstimate({ platform: 'lichess', perf: 'blitz', rating: 1500, rd: 60, games: 200, at: NOW }, NOW)!;
+    expect(e.mid).toBe(1625);
+    expect(e.sd).toBeGreaterThan(170);
   });
 });

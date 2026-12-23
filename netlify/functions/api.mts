@@ -457,6 +457,8 @@ function deadline(g: GameRow): Date | null {
 }
 
 const MOVE_LIMITS = [24, 72, 168];
+/** nejvíc různých strategických úloh ve statistice obtížnosti */
+const PLAN_STATS_IDS = 400;
 /** v jakém rozsahu smí nový hráč začít podle odhadu síly z aplikace */
 const SEED_MIN = 800;
 const SEED_MAX = 2000;
@@ -2548,6 +2550,32 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   if (parts[0] === 'duels') return duelRoutes(req, parts, body, me, context);
 
   // GET /api/friends – přátelé, jejich rating, vzájemné skóre a živé partie
+  // POST /api/plan-result {id, ok, strength} – první pokus u strategické úlohy; jde do součtů pro měření obtížnosti
+  if (parts[0] === 'plan-result' && method === 'POST') {
+    const pid = String(body.id ?? '');
+    const strength = Number(body.strength);
+    if (!/^[a-z0-9-]{3,60}$/.test(pid) || !Number.isFinite(strength)) throw new HttpError(400, 'Neplatný výsledek.');
+    // pásma po 200 bodech, 600–2400
+    const band = Math.max(600, Math.min(2400, Math.round(strength / 200) * 200));
+    const first = await db.sql`INSERT INTO plan_seen (player_id, puzzle_id) VALUES (${me.id}, ${pid}) ON CONFLICT DO NOTHING RETURNING puzzle_id`;
+    if (first.length) {
+      // nejvýš PLAN_STATS_IDS různých úloh – ať tabulku nejde zaplnit smyšlenými id
+      const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(DISTINCT puzzle_id)::int AS n FROM plan_stats`;
+      const [known] = await db.sql`SELECT 1 FROM plan_stats WHERE puzzle_id = ${pid} LIMIT 1`;
+      if (known || n < PLAN_STATS_IDS)
+        await db.sql`
+          INSERT INTO plan_stats (puzzle_id, band, ok, total) VALUES (${pid}, ${band}, ${body.ok === true ? 1 : 0}, 1)
+          ON CONFLICT (puzzle_id, band) DO UPDATE SET ok = plan_stats.ok + EXCLUDED.ok, total = plan_stats.total + 1`;
+    }
+    return Response.json({ ok: true, counted: first.length > 0 });
+  }
+
+  // GET /api/plan-stats – součty prvních pokusů po úlohách a pásmech síly
+  if (parts[0] === 'plan-stats' && method === 'GET') {
+    const rows = await db.sql<{ puzzle_id: string; band: number; ok: number; total: number }>`SELECT puzzle_id, band, ok, total FROM plan_stats`;
+    return Response.json({ stats: rows.map((r) => ({ id: r.puzzle_id, band: r.band, ok: r.ok, total: r.total })) });
+  }
+
   if (parts[0] === 'friends' && method === 'GET') return Response.json(await friends(me));
 
   // POST /api/friends/:id/block {blocked: boolean} – zablokovaný hráč mě nemůže vyzvat (partie, zápas, souboj, odveta)

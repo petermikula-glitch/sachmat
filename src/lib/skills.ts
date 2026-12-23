@@ -58,6 +58,46 @@ export function choiceEstimate(items: { r: number; ok: 0 | 1 }[], guess = GUESS)
   return { theta, se: info > 0 ? Math.min(600, 1 / Math.sqrt(info)) : 600 };
 }
 
+export interface PlanStat {
+  /** pásmo síly hráčů (střed, po 200 bodech) */
+  band: number;
+  ok: number;
+  total: number;
+}
+
+/** nejistota výchozí obtížnosti podle úrovně úlohy – jak rychle ji změřená data přebijí */
+export const PLAN_PRIOR_SD = 200;
+
+/**
+ * Obtížnost strategické úlohy na stupnici ratingu: výchozí odhad podle úrovně (`prior`) upravený podle toho,
+ * jak úlohu napoprvé řešili hráči různé síly (`stats`). Bez dat vrací `prior`; s přibývajícími pokusy data
+ * převáží (odhad s apriorním rozdělením N(prior, PLAN_PRIOR_SD) a stejným modelem s hádáním jako choiceEstimate).
+ */
+export function planDifficulty(prior: number, stats: PlanStat[] = [], guess = GUESS): number {
+  const data = stats.filter((s) => s.total > 0);
+  if (!data.length) return prior;
+  // derivace logaritmu věrohodnosti podle obtížnosti r (klesá s r); hledáme její nulu půlením
+  const K = Math.LN10 / 400;
+  const grad = (r: number) => {
+    let g = -(r - prior) / PLAN_PRIOR_SD ** 2;
+    for (const s of data) {
+      const e = 1 / (1 + Math.pow(10, (r - s.band) / 400));
+      const pr = guess + (1 - guess) * e;
+      const dp = -(1 - guess) * K * e * (1 - e);
+      g += ((s.ok - s.total * pr) * dp) / (pr * (1 - pr));
+    }
+    return g;
+  };
+  let lo = 400;
+  let hi = 2800;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (grad(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  return Math.round((lo + hi) / 2);
+}
+
 /** kolik posledních partií bez pomoci se bere pro pozornost */
 export const ATTENTION_WINDOW = 10;
 /** hranice hrubých chyb na partii: prokazatelně nad ní = slabší místo, prokazatelně pod ní = silnější */
@@ -113,7 +153,11 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
   const games = p.strength.sources.find((s) => s.id === 'games');
 
   // ---- Pozornost: hrubé chyby na partii bez pomoci (četnost s Poissonovou nejistotou)
-  const recent = p.history.filter(unassisted).slice(-ATTENTION_WINDOW);
+  // přednost mají partie proti lidem (Lichess, Chess.com, online v aplikaci): tam se přehlédnutí trestá doopravdy.
+  // Když jich v okně není dost, berou se všechny partie bez pomoci včetně těch proti počítači.
+  const vsPeople = p.history.filter((g) => g.source === 'online' || g.source === 'import').slice(-ATTENTION_WINDOW);
+  const human = vsPeople.length >= MIN_GAMES;
+  const recent = human ? vsPeople : p.history.filter(unassisted).slice(-ATTENTION_WINDOW);
   let attention: SkillEst = {
     id: 'pozornost',
     label: 'Pozornost',
@@ -122,7 +166,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
     n: recent.length,
     verdict: null,
     value: 'zatím málo dat',
-    detail: `Potřebuju aspoň ${MIN_GAMES} partií bez pomoci (naostro nebo online); máš ${recent.length}.`,
+    detail: `Potřebuju aspoň ${MIN_GAMES} partií bez pomoci (naostro, online nebo z Lichess); máš ${recent.length}.`,
   };
   if (recent.length >= MIN_GAMES) {
     const events = recent.reduce((a, g) => a + g.blunders, 0);
@@ -136,7 +180,7 @@ export function skillEstimates(p: SkillInput): SkillEst[] {
       se,
       verdict: rate - Z * se > ATTENTION_RATE ? -1 : rate + Z * se < ATTENTION_RATE ? 1 : 0,
       value: `${cz1(rate)} hrubé chyby na partii`,
-      detail: `Posledních ${recent.length} partií bez pomoci. Jiné měřítko než u ostatních dovedností – hrubé chyby se na body ratingu převést nedají.`,
+      detail: `Posledních ${recent.length} ${human ? 'partií proti lidem' : 'partií bez pomoci'}. Jiné měřítko než u ostatních dovedností – hrubé chyby se na body ratingu převést nedají.`,
     };
   }
 

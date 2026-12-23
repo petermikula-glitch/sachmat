@@ -16,6 +16,44 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.66',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Převod ratingů změřený na skutečných hráčích',
+        text: 'Převod blesku, klasického tempa a Chess.com na stupnici tvé úrovně už není odhad. Vychází z ratingů dvou tisíc hráčů Lichess a ukázal, že starý převod byl vedle: blesk bývá o 100–150 bodů pod rapidem, klasické tempo nad ním a Chess.com je u začátečníků níž i o několik set bodů.',
+        href: '#/profil/vypocet',
+      },
+      {
+        title: 'Lekce Obrana má vlastní test',
+        text: 'Test lekce „Obrana horší pozice“ teď dává šest pozic, kde stojíš hůř a máš najít tah, který je drží. Dřív zkoušel taktické úlohy na obranu, což je něco jiného.',
+      },
+      {
+        title: 'Obtížnost strategických úloh se začíná měřit',
+        text: 'První pokus u úlohy „Nejlepší plán“ se (jen hráčům s online účtem) pošle jako součet: úloha, správně nebo špatně a pásmo síly. Z těchto součtů se obtížnost úloh postupně zpřesní; dokud je dat málo, platí odhad podle úrovně úlohy.',
+      },
+    ],
+  },
+  {
+    version: '0.65',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Nové partie z Lichess se rozeberou samy',
+        text: 'Když máš v Rozboru partií odjinud uložené své jméno, aplikace si po otevření sama stáhne tvé nové partie, rozebere nejvýš dvě denně a chyby uloží do Mých chyb. Odtud se ti vracejí jako úlohy v denním plánu – „tady jsi něco přehlédl“.',
+        href: '#/trenink/import',
+      },
+      {
+        title: 'Pozornost podle partií proti lidem',
+        text: 'Dovednost Pozornost se teď počítá přednostně z partií proti lidem (Lichess, Chess.com, online v aplikaci), jakmile jich máš aspoň osm. Partie proti počítači se berou, jen když jich proti lidem tolik není.',
+      },
+      {
+        title: 'Běží na pozadí a jde vypnout',
+        text: 'Rozbor poběží, jen dokud máš otevřenou úvodní obrazovku, a partie na minutu vynechává. Vypneš ho zaškrtávátkem v Rozboru partií odjinud.',
+      },
+    ],
+  },
+  {
     version: '0.64',
     date: 'prosinec 2026',
     items: [

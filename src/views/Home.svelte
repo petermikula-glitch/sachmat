@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
   import BlindSpotCard from '../components/BlindSpotCard.svelte';
   import { plural, count, dny } from '../lib/plural';
   import WeekCard from '../components/WeekCard.svelte';
   import WeekReport from '../components/WeekReport.svelte';
   import { importState, checkNewGames } from '../lib/importCheck.svelte';
+  import { autoImport, runAutoImport, stopAutoImport } from '../lib/autoImport.svelte';
   import { course } from '../lib/course.svelte';
   import { retestDue, DIAG_MINUTES } from '../lib/courseutil';
   import { unseenWeekReport } from '../lib/weekReportState';
@@ -61,7 +63,15 @@
   }
 
   // zapamatovaný účet na Lichess / Chess.com: jednou denně zjistit nové partie (na pozadí)
-  void checkNewGames();
+  // … a nové partie rovnou rozebrat (nejvýš dvě denně); odchodem z obrazovky se rozbor přeruší
+  void checkNewGames().then((n) => {
+    if (n > 0) autoTimer = setTimeout(() => void runAutoImport(), 2500);
+  });
+  let autoTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => {
+    clearTimeout(autoTimer);
+    stopAutoImport();
+  });
 
   // profil: týdenní záznam vývoje + úroveň do záhlaví
   snapshotProfile();
@@ -231,7 +241,23 @@
     {/if}
   </div>
 
-  {#if notice === 'games'}
+  {#if autoImport.running || autoImport.games}
+    <a class="card resume" href={autoImport.running ? '#/trenink/import' : '#/trenink/chyby'} data-testid="auto-import">
+      <span class="ico"><Icon name="upload" size={24} /></span>
+      <span class="grow">
+        {#if autoImport.running}
+          <strong>Rozebírám tvé nové partie{autoImport.total ? ` (${autoImport.at} z ${autoImport.total})` : ''}…</strong>
+          <span class="muted small">Běží samo na pozadí, {Math.round(autoImport.progress * 100)} %. Chyby uložím do Mých chyb.</span>
+        {:else}
+          <strong>{count(autoImport.games, 'partie rozebrána', 'partie rozebrány', 'partií rozebráno')} z {importState.platform === 'chesscom' ? 'Chess.com' : 'Lichess'}</strong>
+          <span class="muted small">
+            {autoImport.saved ? `${count(autoImport.saved, 'tvoje chyba čeká', 'tvoje chyby čekají', 'tvých chyb čeká')} jako úloha – „tady jsi něco přehlédl“.` : 'Žádnou větší chybu jsem v nich nenašel. 👏'}
+          </span>
+        {/if}
+      </span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  {:else if notice === 'games'}
     {@const fresh = importState.fresh ?? 0}
     <a class="card resume" href="#/trenink/import">
       <span class="ico"><Icon name="upload" size={24} /></span>
