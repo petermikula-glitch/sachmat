@@ -44,12 +44,17 @@ describe('je ta změna skutečná?', () => {
     expect(ratingChange(-90, 25, 20)).toBe(-1);
     expect(ratingChange(90, 10, 20)).toBe(0);
     expect(ratingChange(40, 200, 20)).toBe(0);
+    // s vlastním kolísáním ratingu (45 bodů) je hranice 2 · √2 · 45 ≈ 127
+    expect(ratingChange(90, 25, 20, 45)).toBe(0);
+    expect(ratingChange(130, 25, 20, 45)).toBe(1);
     expect(skillChange(5)).toBe(0);
     expect(skillChange(-9)).toBe(-1);
     expect(testImproved({ rating: 1150 }, { rating: 1180 })).toBe(false);
     expect(testImproved({ rating: 1150 }, { rating: 1250 })).toBe(true);
     // přizpůsobivé testy: dolní mez nového rozsahu musí být nad minulým odhadem
-    expect(testImproved({ rating: 1150, se: 90 }, { rating: 1320, se: 90, lo: 1170 })).toBe(true);
+    // dva přizpůsobivé testy: počítá se nejistota obou (1,64 · √(90² + 90²) ≈ 209 bodů)
+    expect(testImproved({ rating: 1150, se: 90 }, { rating: 1370, se: 90, lo: 1220 })).toBe(true);
+    expect(testImproved({ rating: 1150, se: 90 }, { rating: 1320, se: 90, lo: 1170 })).toBe(false);
     expect(testImproved({ rating: 1150, se: 90 }, { rating: 1250, se: 90, lo: 1100 })).toBe(false);
     // starší test (hrubé skóre) se s přizpůsobivým nesrovnává
     expect(testImproved({ rating: 1000 }, { rating: 1500, se: 90, lo: 1350 })).toBe(false);

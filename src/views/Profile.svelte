@@ -24,7 +24,7 @@
   import { weakestSkill } from '../lib/skills';
   import { themePerformance, themePerfText, provenWeak, THEME_MIN } from '../lib/themePerf';
   import { rated } from '../lib/ratedLog.svelte';
-  import { recommendFocus, estimateRating, realChange, tierLabel, tierOf, tierBadge, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { recommendFocus, estimateRating, realChange, sourceSet, tierLabel, tierOf, tierBadge, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -55,7 +55,10 @@
   const risk = $derived(hasteRisk(history.filter((h) => typeof h.timedMoves === 'number').slice(-30)));
   const old = $derived(snapshotBefore(profileLog, today()));
   // změna odhadu jen proti záznamu, který už stál na skutečných datech
-  const ratingDelta = $derived(old && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
+  // … a jen když tehdy i dnes stojí na stejných zdrojích: připojení Lichess nebo nový test odhad posune,
+  // ale není to změna hráče (druhá kontrola, V3). Starší záznamy zdroje nemají – u nich se změna nehlásí.
+  const sameSources = $derived(!!old && old.snap.src === sourceSet(est));
+  const ratingDelta = $derived(old && sameSources && ((old.snap.pn ?? 0) >= 10 || (old.snap.gn ?? 0) > 0) ? est.rating - old.snap.r : null);
 
   /** témata úloh proti průměru hráče – jen ta, kde je rozdíl prokazatelný */
   const themes = $derived(themePerformance(rated.log.puzzles, stats.puzzleRating));
@@ -152,7 +155,7 @@
       {#if est.conflict}<p class="conflict">{est.conflict}</p>{/if}
       {#if ratingDelta !== null && Math.abs(ratingDelta) >= 10}
         <p class="small">
-          {#if realChange(ratingDelta, est.sdChange)}
+          {#if realChange(ratingDelta, est.sdChange, old!.snap.sc)}
             <span class="delta" class:up={ratingDelta > 0} class:down={ratingDelta < 0}>{ratingDelta > 0 ? '▲ +' : '▼ −'}{Math.abs(ratingDelta)} od {fmt(old!.date)}</span>
             – {ratingDelta > 0 ? 'skutečné zlepšení.' : 'pokles větší než běžné kolísání.'}
           {:else}
@@ -265,7 +268,7 @@
               <span class="muted">{t.before}</span>
               <span aria-hidden="true">→</span>
               <strong>{t.now}</strong>
-              <span class="arrow" class:up={t.dir === 1} class:down={t.dir === -1}>{t.dir === 1 ? '▲ lepší' : t.dir === -1 ? '▼ horší' : '● stejné'}</span>
+              <span class="arrow" class:up={t.dir === 1} class:down={t.dir === -1}>{t.dir === 1 ? '▲ lepší' : t.dir === -1 ? '▼ horší' : t.unsure ? 'málo partií' : '● stejné'}</span>
             </span>
           </li>
         {/each}

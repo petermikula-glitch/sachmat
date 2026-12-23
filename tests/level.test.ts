@@ -123,15 +123,20 @@ describe('vývoj', () => {
     // dvě partie proti dvěma: řádek se ukáže, ale šipka ne (na to je dat málo)
     const few = [g('2026-10-25', 60, 3, real), g('2026-11-05', 62, 3, real), g('2026-11-28', 75, 1, real), g('2026-12-10', 78, 1, real)];
     const log = { '2026-11-16': { r: 1100, pr: 1200, gr: 1000, sk: {}, pn: 15, gn: 3 } };
-    const t = trends({ ...base, history: few, puzzlesDone: 40, puzzleRating: 1290, ratedGames: 4, gameRating: 1005 }, log);
+    const t = trends({ ...base, history: few, puzzlesDone: 40, puzzleRating: 1340, ratedGames: 4, gameRating: 1005 }, log);
     expect(t.find((x) => x.label.startsWith('Hrubé'))).toMatchObject({ before: '3,0', now: '1,0', dir: 0 });
     expect(t.find((x) => x.label.startsWith('Přesnost'))!.dir).toBe(0);
-    // rating úloh: +90 bodů a 25 hodnocených úloh mezi tím → skutečná změna; rating z partií +5 ne
-    expect(t.find((x) => x.label === 'Rating úloh')).toMatchObject({ before: '1200', now: '1290', dir: 1 });
+    // rating úloh: +140 bodů a 25 hodnocených úloh mezi tím → skutečná změna; rating z partií +5 ne
+    expect(t.find((x) => x.label === 'Rating úloh')).toMatchObject({ before: '1200', now: '1340', dir: 1 });
+    // dvě partie proti dvěma: směr se netestuje a řádek to přizná
+    expect(t.find((x) => x.label.startsWith('Hrubé'))!.unsure).toBe(true);
+    // +90 bodů je v mezích vlastního kolísání ratingu (hranice je 2 · √2 · 45 ≈ 127), i po spoustě úloh
+    const small = trends({ ...base, history: [], puzzlesDone: 240, puzzleRating: 1290 }, log);
+    expect(small.find((x) => x.label === 'Rating úloh')!.dir).toBe(0);
     expect(t.find((x) => x.label === 'Rating z partií')!.dir).toBe(0);
     expect(verdict(t)).toMatch(/^Zlepšuješ se: rating úloh/);
-    // stejných +90 bodů po deseti úlohách je kolísání
-    const noisy = trends({ ...base, history: [], puzzlesDone: 25, puzzleRating: 1290 }, log);
+    // stejných +140 bodů po deseti úlohách je kolísání
+    const noisy = trends({ ...base, history: [], puzzlesDone: 25, puzzleRating: 1340 }, log);
     expect(noisy.find((x) => x.label === 'Rating úloh')!.dir).toBe(0);
     expect(verdict(noisy)).toMatch(/^Beze změny, kterou by šlo odlišit od náhody/);
 

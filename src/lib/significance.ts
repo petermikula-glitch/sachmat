@@ -57,9 +57,16 @@ export function meanChange(before: number[], now: number[], minDiff = MIN_ACCURA
 }
 
 /** Změna ratingu: aspoň 60 bodů a mezi oběma stavy dost hodnocených výkonů. */
-export function ratingChange(delta: number, results: number, minResults: number): Direction {
-  return Math.abs(delta) >= MIN_RATING_DIFF && results >= minResults ? (delta > 0 ? 1 : -1) : 0;
+export function ratingChange(delta: number, results: number, minResults: number, noiseSd = 0): Direction {
+  // Rating hráče se stálou silou sám kolísá (směrodatná odchylka `noiseSd`); rozdíl dvou stavů kolísá √2× tolik.
+  // Bez toho dostal „zlepšuješ se“ zhruba každý čtvrtý hráč, který se nezměnil (druhá hloubková kontrola, V2).
+  const need = Math.max(MIN_RATING_DIFF, Z * Math.SQRT2 * noiseSd);
+  return Math.abs(delta) >= need && results >= minResults ? (delta > 0 ? 1 : -1) : 0;
 }
+
+/** jak moc kolísá rating úloh (K = 20) a partií (K = 30) hráče, jehož síla se nemění – ze simulace */
+export const PUZZLE_RATING_NOISE = 45;
+export const GAME_RATING_NOISE = 55;
 
 /** Změna skóre dovednosti (0–100). */
 export function skillChange(delta: number): Direction {
@@ -95,6 +102,15 @@ export function testImproved(before: { rating: number; se?: number }, now: { rat
   const a = before.se !== undefined;
   const b = now.se !== undefined;
   if (a !== b) return false;
-  if (b && now.lo !== undefined) return now.lo > before.rating;
+  // nejistota obou testů (jednostranně 95 %): dřív se počítalo jen s tou novou a „zlepšení“ dostalo 12 % nezměněných hráčů
+  if (b) return now.rating - before.rating >= 1.64 * Math.hypot(before.se!, now.se!);
   return now.rating - before.rating >= TEST_MIN_GAIN;
 }
+
+/** Směr mezi dvěma přizpůsobivými testy s nejistotou obou: 1 lepší, −1 horší, 0 v rámci nejistoty. */
+export function testChange(before: { rating: number; se?: number }, now: { rating: number; se?: number }): Direction {
+  if (before.se === undefined || now.se === undefined) return 0;
+  const d = now.rating - before.rating;
+  return Math.abs(d) >= 1.64 * Math.hypot(before.se, now.se) ? (d > 0 ? 1 : -1) : 0;
+}
+

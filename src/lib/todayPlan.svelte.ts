@@ -1,5 +1,6 @@
 // Dnešní osobní plán (kroky a jejich plnění) + řízený průchod „Spustit dnešní trénink“.
 // Sdílí ho úvodní obrazovka a lišta tréninku.
+import { levelInput } from './profileData.svelte';
 import { firstNext, isNovice } from './firstStepsState';
 import { firstStepsProgress } from './pathState.svelte';
 import { estimateRating } from './level';
@@ -105,14 +106,8 @@ function firstStepsInput() {
 
 /** odhad síly pro volbu šablony plánu (null, dokud není z čeho odhadovat) */
 function strengthNow(): number | null {
-  const e = estimateRating({
-    puzzleRating: stats.puzzleRating,
-    puzzlesDone: stats.puzzlesSolved + stats.puzzlesFailed,
-    gameRating: stats.gameRating,
-    ratedGames: stats.ratedGames ?? 0,
-    diagnosisRating: course.diagnosis?.rating,
-    diagnosisSe: course.diagnosis?.se,
-  });
+  // stejný vstup jako profil – včetně ratingu z Lichess / Chess.com a počtu hodnocených (ne všech) úloh
+  const e = estimateRating(levelInput());
   return e.confidence > 0 ? e.rating : null;
 }
 
