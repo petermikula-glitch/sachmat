@@ -134,3 +134,26 @@ test('počítač (1440 × 900): partie se vejde na výšku, rady trenéra jsou v
   }
 });
 
+test('telefon: dlouhé karty jsou sbalené – Nastavení se vejde skoro na jednu obrazovku, dovednosti na jeden řádek', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const iso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const history = Array.from({ length: 12 }, (_, i) => ({ date: iso(14 - i), accuracy: 65, blunders: 2, mistakes: 1, inaccuracies: 1, moves: 30, source: 'hra', mode: 'real', outcome: 'loss' }));
+  await seed(page, { 'sachmat.settings': { onboarded: true }, 'sachmat.history': history, 'sachmat.stats': { puzzleRating: 1020, puzzlesSolved: 30 } });
+  await open(page, 'nastaveni');
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  expect(await height()).toBeLessThan(PHONE.height * 1.5);
+  // oddíl se rozbalí ťuknutím a jeho volby fungují
+  const look = page.locator('details[data-section="Vzhled"]');
+  await expect(look.getByLabel('Barvy aplikace')).toBeHidden();
+  await look.locator('summary').click();
+  await expect(look.getByLabel('Barvy aplikace')).toBeVisible();
+  await check(page, 'nastavení s rozbaleným Vzhledem');
+
+  await open(page, 'trenink');
+  const skills = page.getByTestId('skill-rows');
+  await expect(page.getByTestId('skill-brief')).toContainText('Pozornost');
+  await expect(skills.locator('a[data-skill]').first()).toBeHidden();
+  await skills.locator('summary').click();
+  await expect(skills.locator('a[data-skill]')).toHaveCount(6);
+});
+

@@ -289,6 +289,9 @@
     const e = estimateRating(levelInput());
     return e.confidence > 0 ? e.rating : undefined;
   }
+
+  /** telefon: méně posouvání – delší karty jsou sbalené, na širším displeji rozbalené */
+  const roomy = typeof matchMedia === 'function' ? matchMedia('(min-width: 700px)').matches : true;
 </script>
 
 {#if !me || editName}
@@ -433,8 +436,8 @@
       </div>
     {/if}
 
-    <div class="card" id="nova-partie">
-      <h2>{challengeName ? `Výzva pro ${challengeName}` : 'Nová partie'}</h2>
+    <details class="card newgame" id="nova-partie" open={roomy || !!challengeName || (!friends.length && !games.length)} data-testid="new-online">
+      <summary><h2>{challengeName ? `Výzva pro ${challengeName}` : 'Nová partie'}</h2><span class="muted small">založit partii, zápas nebo turnaj</span></summary>
       {#if challengeName}
         <p class="muted small">
           {challengeName} dostane upozornění a partii uvidí v seznamu.
@@ -544,7 +547,7 @@
               ? `Vyzvat ${challengeName}`
               : 'Vytvořit partii a pozvat kamaráda'}
       </button>
-    </div>
+    </details>
 
     <a class="card duel-link" href="#/online/s">
       <span class="grow">
@@ -657,6 +660,21 @@
 {/if}
 
 <style>
+  .newgame > summary {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.6rem;
+    cursor: pointer;
+    min-block-size: 32px;
+  }
+  .newgame > summary h2 {
+    margin: 0;
+    display: inline;
+  }
+  .newgame[open] > summary {
+    margin-block-end: 0.6rem;
+  }
   .themenote {
     display: flex;
     align-items: center;

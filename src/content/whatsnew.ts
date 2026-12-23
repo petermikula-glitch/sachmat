@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.77',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Na telefonu méně posouvání',
+        text: 'Nastavení má oddíly sbalené – rozbalíš jen ten, který potřebuješ. Místo tří obrazovek se vejde na jednu.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Dovednosti na jeden řádek',
+        text: 'Karta dovedností v Tréninku je na telefonu sbalená a ukazuje jen tvé slabší místo. Ťuknutím ji rozbalíš.',
+      },
+      {
+        title: 'Kratší Online a Knížka',
+        text: 'Formulář nové online partie je sbalený, jakmile máš přátele nebo rozehrané partie. V obsahu Knížky má každá kapitola jen jeden řádek úvodu.',
+      },
+    ],
+  },
+  {
     version: '0.76',
     date: 'prosinec 2026',
     items: [

@@ -34,6 +34,9 @@ test.describe('bez serveru', () => {
   test('Co je nového: přehled novinek s odkazy', async ({ page }) => {
     await seed(page);
     await open(page, 'nastaveni');
+    // na úzkém displeji je oddíl Aplikace sbalený – rozbalí se ťuknutím
+    const appSection = page.locator('details[data-section="Aplikace"]');
+    if (!(await appSection.evaluate((el: HTMLDetailsElement) => el.open))) await appSection.locator('summary').click();
     await page.getByRole('link', { name: /Co je nového/ }).click();
     await expect(page.locator('h1')).toHaveText('Co je nového');
     const first = page.locator('details.card').first();

@@ -143,6 +143,9 @@
     await replaceAll({});
     location.reload();
   }
+
+  /** telefon: méně posouvání – delší karty jsou sbalené, na širším displeji rozbalené */
+  const roomy = typeof matchMedia === 'function' ? matchMedia('(min-width: 700px)').matches : true;
 </script>
 
 <section class="settings cols">
@@ -150,8 +153,8 @@
 
   <AccountCard />
 
-  <div class="card">
-    <h2>Vzhled</h2>
+  <details class="card more" open={roomy} data-section="Vzhled">
+    <summary><h2>Vzhled</h2><span class="muted small">barvy, písmo, šachovnice, figury</span></summary>
     <label class="field">
       Barvy aplikace
       <select bind:value={settings.appTheme} onchange={() => (saveSettings(), applyTheme())}>
@@ -203,10 +206,10 @@
         </div>
       </div>
     </div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>Hra</h2>
+  <details class="card more" open={roomy} data-section="Hra">
+    <summary><h2>Hra</h2><span class="muted small">režim, síla soupeře, zvuky</span></summary>
     <div class="field">
       <span id="mode-label">Jak hrát novou partii</span>
       <div class="chips" role="radiogroup" aria-labelledby="mode-label">
@@ -238,7 +241,7 @@
       <input type="checkbox" bind:checked={settings.premove} onchange={saveSettings} />
       Předtahy v online partiích na hodiny
     </label>
-  </div>
+  </details>
 
   <details class="card more">
     <summary><h2>Trenér v partii s trenérem</h2><span class="muted small">nápovědy, Strážce, otázky, AI</span></summary>
@@ -343,8 +346,8 @@
     <span class="muted small">Okno se ukáže pod šachovnicí, takže nemusíš skrolovat. Všechny rady najdeš i pod šachovnicí.</span>
   </details>
 
-  <div class="card">
-    <h2>Aplikace</h2>
+  <details class="card more" open={roomy} data-section="Aplikace">
+    <summary><h2>Aplikace</h2><span class="muted small">instalace, upozornění, záloha dat</span></summary>
     <label class="field">
       Délka denního plánu
       <select
@@ -382,7 +385,7 @@
       {updateState.checking ? 'Kontroluji…' : 'Zkontrolovat aktualizace'}
     </button>
     {#if updateState.message}<p class="muted small">{updateState.message}</p>{/if}
-  </div>
+  </details>
 
   <details class="card more">
     <summary><h2>Zdroje a licence</h2></summary>
