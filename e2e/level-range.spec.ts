@@ -26,11 +26,12 @@ test('profil: rozsah místo jednoho čísla, zdroje a vysvětlení výpočtu', a
 });
 
 test('profil: téma úloh prokazatelně pod průměrem se ukáže s rozdílem v bodech', async ({ page }) => {
-  // 120 hodnocených úloh kolem ratingu 1500: vidličky skoro všechny zkažené, ostatní témata napůl
+  // 120 hodnocených úloh kolem ratingu 1500: vidličky všechny zkažené, ostatní témata většinou správně
+  // (témat se testuje víc naráz, proto je hranice přísnější než 2 směrodatné chyby – THEME_Z)
   const tags = ['fork', 'pin', 'mateIn2', 'hangingPiece'];
   const puzzles = Array.from({ length: 120 }, (_, i) => {
     const t = tags[i % 4];
-    return { at: 1000 + i, id: `p${i}`, r: 1450 + (i % 5) * 25, w: t === 'fork' ? (i % 20 === 0 ? 1 : 0) : Math.floor(i / 4) % 2, t: [t] };
+    return { at: 1000 + i, id: `p${i}`, r: 1450 + (i % 5) * 25, w: t === 'fork' ? 0 : i % 8 === 1 ? 0 : 1, t: [t] };
   });
   await seed(page, {
     'sachmat.settings': { onboarded: true },
@@ -141,14 +142,15 @@ test('pozornost: trend hrubých chyb, převažující typ přehlédnutí a cvič
   await seed(page, {
     'sachmat.settings': { onboarded: true },
     'sachmat.history': history,
-    'sachmat.mistakes': [...Array.from({ length: 8 }, (_, i) => mistake(i, 'sach')), mistake(8, 'visici'), mistake(9, 'pozicni')],
+    // aspoň 12 chyb a jeden typ výrazně navrch (OVERSIGHT_MIN, OVERSIGHT_Z)
+    'sachmat.mistakes': [...Array.from({ length: 10 }, (_, i) => mistake(i, 'sach')), mistake(10, 'visici'), mistake(11, 'pozicni')],
   });
   await open(page, 'profil');
   const card = page.getByTestId('attention-card');
   await expect(card).toContainText('zlepšuje se');
   await expect(card.getByTestId('attention-trend')).toContainText('0,0 hrubé chyby na partii (posledních 10 partií proti lidem) – prokazatelně méně než v předchozích 10 (3,0)');
   await expect(card.getByTestId('attention-type')).toContainText('přehlížíš, co soupeř svým tahem hrozí');
-  await expect(card.getByTestId('attention-type')).toContainText('8 z 10 chyb');
+  await expect(card.getByTestId('attention-type')).toContainText('10 z 12 chyb');
   await expect(card.getByRole('link', { name: /Trénovat: Co se změnilo\?/ })).toHaveAttribute('href', '#/trenink/zmena');
   // stejná věta je v týdenním přehledu na úvodní obrazovce
   await open(page);
