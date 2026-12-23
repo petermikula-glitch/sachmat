@@ -7,7 +7,7 @@ import { course } from './course.svelte';
 import { AREAS, weakestAreas } from './courseutil';
 import { FILTERS } from '../content/themes';
 import { KIND_FILTER } from './plan';
-import { fastShare } from './tempo';
+import { provenHaste } from './tempo';
 import {
   HELP_LEVELS,
   MAX_HELP,
@@ -38,7 +38,7 @@ function load<T>(key: string, fallback: T): T {
 
 /** Návrh zásad z posledních tří měsíců partií. */
 export function suggestedRules(): RuleId[] {
-  const haste = fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20));
+  const haste = provenHaste(history.filter((h) => typeof h.timedErr === 'number').slice(-20));
   return suggestRules(kindTotals(3), haste?.pct ?? null, 6);
 }
 

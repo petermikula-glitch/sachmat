@@ -3,7 +3,7 @@
 import { stats, today, settings } from './store.svelte';
 import { history, kindDays, kindLog, kindTotals } from './training.svelte';
 import { hasPlayedDate } from './played';
-import { fastShare } from './tempo';
+import { provenHaste } from './tempo';
 import { profileLog } from './profileData.svelte';
 import { usage, monthSeen, hasUsed } from './usage.svelte';
 import { effectRows, recentWindows, kindCountByDay, helpfulFor, effectNumbers, type EffectRow } from './effect';
@@ -29,7 +29,7 @@ export function topKindsNow(): MistakeKind[] {
 
 /** Slabiny hráče jako cíle cvičení (typy přehlédnutí a propočet). */
 export function weaknessesNow(): Target[] {
-  const haste = fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20));
+  const haste = provenHaste(history.filter((h) => typeof h.timedErr === 'number').slice(-20));
   return weaknessTargets(kindTotals(3), haste?.pct ?? null);
 }
 

@@ -9,7 +9,7 @@ import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
 import { BOOK } from '../content/book';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
-import { fastShare } from './tempo';
+import { provenHaste } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
 import { course, currentLesson, awaitingConfirm } from './course.svelte';
 import { LESSONS } from '../content/curriculum';
@@ -146,7 +146,7 @@ export function todayPlan(): DailyPlan {
     ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
     provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),
     lesson,
-    haste: fastShare(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
+    haste: provenHaste(history.filter((h) => typeof h.timedErr === 'number').slice(-20)) ?? undefined,
     lessonReview: lessonReviewInput(t),
     lessonConfirm: lessonConfirmInput(t),
     stuck: stuckInput(t),

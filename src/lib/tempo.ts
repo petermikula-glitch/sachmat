@@ -147,6 +147,15 @@ export function hasteRisk(recs: { fastErr?: number; timedErr?: number; timedMove
 }
 
 /** Věta k porovnání rychlých a pomalých tahů. */
+/**
+ * Podíl chyb ve spěchu jen tehdy, když rychlé tahy chyby prokazatelně přidávají (hasteRisk). Podíl sám nic neříká:
+ * v bleskové partii je pod 5 s většina tahů, takže „75 % chyb ve spěchu“ vyjde i hráči, kterému spěch neškodí
+ * (druhá kontrola, S2). Podle tohohle se řídí plán, doporučení a zásady; `fastShare` zůstává jen jako popis.
+ */
+export function provenHaste(recs: { fastErr?: number; timedErr?: number; timedMoves?: number; fastMoves?: number }[]): ReturnType<typeof fastShare> {
+  return hasteRisk(recs)?.verdict === 1 ? fastShare(recs) : null;
+}
+
 export function hasteRiskText(h: HasteRisk): string {
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const nums = `Rychlé tahy (do ${FAST_MS / 1000} s): chyba v ${pct(h.fast)} případů, pomalé: ${pct(h.slow)}`;
