@@ -266,6 +266,8 @@ export interface Snapshot {
   /** ze kterých zdrojů odhad `r` stál a jeho nejistota změny (od 0.78) – bez nich se změna odhadu nehlásí */
   src?: string;
   sc?: number;
+  /** celková nejistota odhadu `r` (směrodatná odchylka, od 0.80) – pro pásmo v grafu úrovně */
+  u?: number;
   gn?: number;
 }
 
@@ -396,3 +398,48 @@ export function recommendFocus(
   if (provenWeak) return { text: `Úlohy na téma „${provenWeak.label.split(':')[0]}“: ${provenWeak.note}.`, href: `#/ulohy?filtr=${provenWeak.id}` };
   return null;
 }
+
+// ---------- graf úrovně za celou dobu (0.80) ----------
+
+export interface LevelPoint {
+  /** den záznamu (pondělí týdne), u posledního bodu dnešek */
+  date: string;
+  rating: number;
+  /** rozsah 90 % (jen kde je známá nejistota; starší záznamy ji nemají) */
+  lo?: number;
+  hi?: number;
+  /** odhad od tohoto bodu stojí na jiných zdrojích než předchozí – skok tu není změna hráče */
+  changed?: boolean;
+  /** dnešní stav (ne uložený týdenní záznam) */
+  now?: boolean;
+}
+
+/**
+ * Body grafu úrovně: týdenní záznamy na dnešní stupnici (`b: 2`) a nakonec dnešní odhad. Záznam z právě běžícího
+ * týdne nahradí dnešní stav. Pásmo jen tam, kde je uložená nejistota. `changed` značí místo, kde se změnila sada
+ * zdrojů (připojený Lichess, nový test, první partie) – tam graf skočí, i když hráč hraje stejně.
+ */
+export function levelSeries(log: Record<string, Snapshot>, today: string, est: Strength): LevelPoint[] {
+  const out: LevelPoint[] = [];
+  let prevSrc: string | undefined;
+  const half = (sd: number) => 1.64 * sd;
+  const r10 = (v: number) => Math.round(v / 10) * 10;
+  for (const date of Object.keys(log).sort()) {
+    const s = log[date];
+    if (s.b !== 2 || date >= weekKey(today)) continue;
+    const p: LevelPoint = { date, rating: s.r };
+    if (typeof s.u === 'number' && s.u > 0) {
+      p.lo = Math.max(400, r10(s.r - half(s.u)));
+      p.hi = r10(s.r + half(s.u));
+    }
+    if (s.src !== undefined && prevSrc !== undefined && s.src !== prevSrc) p.changed = true;
+    if (s.src !== undefined) prevSrc = s.src;
+    out.push(p);
+  }
+  if (est.confidence > 0) {
+    const src = sourceSet(est);
+    out.push({ date: today, rating: est.rating, lo: est.lo, hi: est.hi, now: true, ...(prevSrc !== undefined && src !== prevSrc ? { changed: true } : {}) });
+  }
+  return out;
+}
+

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
-  import MiniChart from '../components/MiniChart.svelte';
+  import LevelChart from '../components/LevelChart.svelte';
   import { dny, vyhry, remizy, prohry } from '../lib/plural';
   import WeekReport from '../components/WeekReport.svelte';
   import TeacherCards from '../components/TeacherCards.svelte';
@@ -24,7 +24,7 @@
   import { weakestSkill } from '../lib/skills';
   import { themePerformance, themePerfText, provenWeak, THEME_MIN } from '../lib/themePerf';
   import { rated } from '../lib/ratedLog.svelte';
-  import { recommendFocus, estimateRating, realChange, sourceSet, tierLabel, tierOf, tierBadge, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
+  import { recommendFocus, estimateRating, realChange, sourceSet, levelSeries, tierLabel, tierOf, tierBadge, trends, verdict, modeCompare, snapshotBefore, TIERS } from '../lib/level';
   import { lineCalcStats, defendStats } from '../lib/linedrills.svelte';
   import { lineCalcLine, lineCalcSummary } from '../lib/lineCalc';
   import { defendSummary } from '../lib/defend';
@@ -67,7 +67,8 @@
   const focus = $derived(recommendFocus(history, provenWeak(rated.log.puzzles, stats.puzzleRating), weakestSkill(skills), oversightText(oversightProfile(mistakes, today()))));
 
   // vývoj odhadu síly po týdnech
-  const logKeys = $derived(Object.keys(profileLog).sort().slice(-16));
+  /** graf úrovně za celou dobu: týdenní záznamy + dnešek */
+  const series = $derived(levelSeries(profileLog, today(), est));
   const fmt = (d: string) => {
     const [, m, day] = d.split('-').map(Number);
     return `${day}. ${m}.`;
@@ -153,6 +154,12 @@
         {/each}
       </ul>
       {#if est.conflict}<p class="conflict">{est.conflict}</p>{/if}
+      {#if series.length >= 2}
+        <h3 class="chart-h">Vývoj úrovně</h3>
+        <LevelChart points={series} />
+      {:else if est.confidence > 0}
+        <p class="muted small" data-testid="level-chart-wait">Graf vývoje úrovně se začne kreslit příští týden – stav si ukládám jednou týdně.</p>
+      {/if}
       {#if ratingDelta !== null && Math.abs(ratingDelta) >= 10}
         <p class="small">
           {#if realChange(ratingDelta, est.sdChange, old!.snap.sc)}
@@ -324,12 +331,7 @@
         <span><strong>Obrana horších pozic:</strong> {defendSummary(defendStats)}. <a href="#/trenink/obrana">Trénovat</a></span>
       </p>
     {/if}
-    {#if logKeys.length >= 3}
-      <h3>Odhad síly po týdnech</h3>
-      <MiniChart values={logKeys.map((k) => profileLog[k].r)} labels={logKeys.map(fmt)} title="Odhad síly po týdnech" />
-    {:else}
-      <p class="muted small">Graf vývoje se začne kreslit po třech týdnech – stav si ukládám jednou týdně.</p>
-    {/if}
+    <p class="muted small">Graf úrovně za celou dobu je v <a href="#/profil">Přehledu</a> u karty úrovně.</p>
   </div>
 
   {#if cmp.real || cmp.coach}
@@ -374,6 +376,10 @@
 </section>
 
 <style>
+  .chart-h {
+    margin: 0.7rem 0 0;
+    font-size: var(--fs-sm);
+  }
   .profile {
     display: grid;
     gap: 1rem;

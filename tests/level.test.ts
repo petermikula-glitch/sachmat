@@ -167,3 +167,37 @@ describe('vývoj', () => {
     expect(c.real!.blunders).toBe(2.5);
   });
 });
+
+describe('graf úrovně za celou dobu', () => {
+  const snap = (r: number, over: Record<string, unknown> = {}) => ({ r, pr: r + 200, gr: 1000, sk: {}, b: 2 as const, ...over });
+  const est = { rating: 1300, lo: 1100, hi: 1500, confidence: 1 as const, sd: 120, sdChange: 60, sources: [{ id: 'puzzles' }], conflict: null } as never;
+
+  it('týdenní záznamy po řadě, nakonec dnešek; pásmo jen kde je známá nejistota', async () => {
+    const { levelSeries } = await import('../src/lib/level');
+    const log = {
+      '2026-11-30': snap(1150),
+      '2026-12-07': snap(1200, { src: 'puzzles', u: 100 }),
+      '2026-12-14': snap(1250, { src: 'puzzles', u: 100 }),
+      // starý záznam na jiné stupnici se nekreslí
+      '2026-11-23': { r: 900, pr: 1100, gr: 1000, sk: {} },
+      // záznam z právě běžícího týdne nahradí dnešní stav
+      '2026-12-21': snap(1290, { src: 'puzzles', u: 100 }),
+    };
+    const s = levelSeries(log, '2026-12-23', est);
+    expect(s.map((p) => [p.date, p.rating])).toEqual([['2026-11-30', 1150], ['2026-12-07', 1200], ['2026-12-14', 1250], ['2026-12-23', 1300]]);
+    expect(s[0].lo).toBeUndefined();
+    expect(s[1]).toMatchObject({ lo: 1040, hi: 1360 });
+    expect(s[3]).toMatchObject({ now: true, lo: 1100, hi: 1500 });
+    expect(s.some((p) => p.changed)).toBe(false);
+  });
+
+  it('označí místo, kde se změnily zdroje odhadu; bez dat graf není', async () => {
+    const { levelSeries } = await import('../src/lib/level');
+    const log = { '2026-12-07': snap(1200, { src: 'puzzles', u: 100 }), '2026-12-14': snap(1600, { src: 'outside+puzzles', u: 70 }) };
+    const s = levelSeries(log, '2026-12-23', { ...(est as object), sources: [{ id: 'outside' }, { id: 'puzzles' }] } as never);
+    expect(s.map((p) => !!p.changed)).toEqual([false, true, false]);
+    // dnes zdroj ubyl → značka u dnešního bodu
+    expect(levelSeries(log, '2026-12-23', est).at(-1)).toMatchObject({ now: true, changed: true });
+    expect(levelSeries({}, '2026-12-23', { ...(est as object), confidence: 0 } as never)).toEqual([]);
+  });
+});

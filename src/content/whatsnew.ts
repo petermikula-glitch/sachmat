@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.80',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Graf úrovně za celou dobu',
+        text: 'Na profilu je u karty úrovně graf: jedna čára od prvního týdne po dnešek a kolem ní pásmo, které ukazuje, jak moc si je aplikace odhadem jistá.',
+        href: '#/profil',
+      },
+      {
+        title: 'Skok není vždy zlepšení',
+        text: 'Když připojíš Lichess, uděláš test nebo odehraješ první partie naostro, odhad se může posunout, i když hraješ stejně. Graf takové místo označí svislou čárou a napíše proč.',
+      },
+      {
+        title: 'Klepni na bod',
+        text: 'Uvidíš hodnotu a rozsah v daném týdnu. Osa nezačíná u nuly, takže je vidět i změna o pár desítek bodů.',
+      },
+    ],
+  },
+  {
     version: '0.79',
     date: 'prosinec 2026',
     items: [
