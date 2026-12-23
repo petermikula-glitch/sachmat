@@ -356,6 +356,7 @@
   }
   .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     align-content: start;
   }
@@ -365,6 +366,7 @@
   }
   .steps {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
   }
   .steps h2 {
@@ -375,6 +377,7 @@
     margin: 0.4rem 0;
     padding-left: 1.3rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
   }
   .after {
@@ -392,6 +395,7 @@
     padding: 0;
     margin: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .uh {

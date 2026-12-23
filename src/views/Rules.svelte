@@ -93,6 +93,7 @@
     margin: 0;
     padding-left: 1.2rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .active li span {

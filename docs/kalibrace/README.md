@@ -135,3 +135,8 @@ node scripts/calibrate-fit.mjs
 pohnuly nejvýš o 10 bodů. Tabulka v aplikaci (`OPPONENT_STRENGTH` v `src/lib/ratedLog.ts`) je podle nového přepočtu.
 Stroj byl během měření sdílený s testy, takže časové pojistky motoru mohly zasáhnout častěji než v klidu.
 
+## Rozdíl úlohy − partie
+
+Změřený rozdíl mezi ratingem úloh a ratingem rapid na 2 773 hráčích Lichess: `ulohy-partie.md`
+(vzorek `puzzle-offset-sample.json`, skript `scripts/puzzle-offset-sample.mjs`).
+

@@ -55,6 +55,7 @@
 <style>
   .feed {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     max-height: 40vh;
     overflow-y: auto;

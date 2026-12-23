@@ -328,6 +328,7 @@
   }
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.7rem;
   }
   fieldset {

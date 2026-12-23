@@ -736,6 +736,7 @@
   .locked,
   .cmp {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
     margin: 0.4rem 0;
   }
@@ -772,6 +773,7 @@
   }
   .series {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
     padding: 0.6rem 0.9rem;
   }
@@ -800,6 +802,7 @@
   }
   .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
   .filter {

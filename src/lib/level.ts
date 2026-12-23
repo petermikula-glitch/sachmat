@@ -69,10 +69,39 @@ const cz1 = (v: number) => v.toFixed(1).replace('.', ',');
 // výkony nezmenšuje). Zdroje se spojí váženým průměrem podle přesnosti – špatně ukotvený zdroj váží málo sám
 // od sebe, žádné ručně nastavené váhy.
 
-/** O kolik bývá rating úloh vyšší než síla v partii (úlohy jsou bez času a ví se, že v pozici něco je). */
-export const PUZZLE_OFFSET = 300;
-/** nejistota toho rozdílu – mezi hráči se liší */
-export const PUZZLE_OFFSET_SD = 150;
+/**
+ * O kolik bývá rating úloh vyšší než síla v partii (úlohy jsou bez času a ví se, že v pozici něco je).
+ * Změřeno 23. 12. 2026 na 2 773 hráčích Lichess s ustáleným ratingem rapid i úloh (docs/kalibrace/ulohy-partie.md):
+ * rozdíl není stálý – roste s ratingem úloh. Dřív tu byl odhad 300 ± 150 pro všechny.
+ * Dvojice [rating úloh, rozdíl]; mezi body se interpoluje, mimo rozsah platí krajní hodnota.
+ */
+export const PUZZLE_OFFSET_CURVE: readonly (readonly [number, number])[] = [
+  [1000, 190],
+  [1350, 200],
+  [1650, 245],
+  [1950, 275],
+  [2250, 355],
+  [2550, 470],
+];
+export function puzzleOffset(puzzleRating: number): number {
+  const c = PUZZLE_OFFSET_CURVE;
+  if (!(puzzleRating > c[0][0])) return c[0][1];
+  for (let i = 1; i < c.length; i++) {
+    if (puzzleRating <= c[i][0]) {
+      const [x0, y0] = c[i - 1];
+      const [x1, y1] = c[i];
+      return Math.round(y0 + ((y1 - y0) * (puzzleRating - x0)) / (x1 - x0));
+    }
+  }
+  return c[c.length - 1][1];
+}
+/** rozdíl pro hráče kolem 1900 – jen jako orientační číslo do textů */
+export const PUZZLE_OFFSET = 275;
+/**
+ * Nejistota toho rozdílu – mezi hráči se liší. Změřená odchylka při daném ratingu úloh je 232; z ní asi 100 dělá
+ * nepřesnost obou ratingů ve vzorku (odchylka do 110 u každého), na rozdíl mezi hráči zbývá kolem 210.
+ */
+export const PUZZLE_OFFSET_SD = 210;
 /** nejistota převodu ratingu proti soupeřům v aplikaci na lidskou stupnici (soupeři nejsou změření proti lidem) */
 export const BOT_SCALE_SD = 250;
 /** nejistota výsledku vstupního / kontrolního testu včetně převodu */
@@ -125,7 +154,7 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
   }
   if (p.puzzlesDone >= 10) {
     const sdStat = statSd(p.puzzlesDone, 45);
-    sources.push({ id: 'puzzles', label: 'Úlohy', n: p.puzzlesDone, mid: p.puzzleRating - PUZZLE_OFFSET, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
+    sources.push({ id: 'puzzles', label: 'Úlohy', n: p.puzzlesDone, mid: p.puzzleRating - puzzleOffset(p.puzzleRating), sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
   }
   // přizpůsobivý test měří na stupnici ratingu úloh a nese vlastní nejistotu; starší test dával hrubé skóre
   const adaptive = !!p.diagnosisRating && p.diagnosisSe !== undefined;
@@ -134,7 +163,7 @@ export function estimateRating(p: Pick<LevelInput, 'puzzleRating' | 'puzzlesDone
     // 30 bodů (nejvýš 150), jinak by rok starý test držel čtvrtinovou váhu navždy (druhá kontrola, S4).
     const months = p.diagnosisDate && p.today ? Math.max(0, (Date.parse(p.today) - Date.parse(p.diagnosisDate)) / (30 * 86_400_000)) : 0;
     const sdStat = Math.hypot(p.diagnosisSe!, Math.min(TEST_AGE_MAX, TEST_AGE_PER_MONTH * months));
-    sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating - PUZZLE_OFFSET, sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
+    sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating - puzzleOffset(p.diagnosisRating), sd: Math.hypot(sdStat, PUZZLE_OFFSET_SD), sdStat });
   } else if (p.diagnosisRating) sources.push({ id: 'test', label: 'Test', n: 1, mid: p.diagnosisRating, sd: TEST_SD, sdStat: 120 });
   if (!sources.length) {
     const rating = Math.max(400, round10((p.gameRating + p.puzzleRating) / 2));

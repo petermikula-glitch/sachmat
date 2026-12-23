@@ -712,6 +712,7 @@
   }
   .avatars {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .agrid {
@@ -800,6 +801,7 @@
     padding: 0;
     margin: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .games a {
@@ -820,6 +822,7 @@
   }
   .vs {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .turn {
     background: var(--accent);
@@ -838,6 +841,7 @@
   .offline-card > span,
   .empty-card > span {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .row {
@@ -893,13 +897,31 @@
     min-block-size: 40px;
     font-size: var(--fs-sm);
   }
+  /* Řádek žebříčku: pořadí, (avatar), jméno, počet partií, rating. Pružný řádek místo mřížky s pevným počtem
+     sloupců – avatar je v řádku jen někdy a v mřížce o čtyřech sloupcích vytlačil rating na další řádek. */
   .board li {
-    display: grid;
-    grid-template-columns: 2rem 1fr auto auto;
+    display: flex;
     gap: 0.5rem;
     align-items: center;
     padding: 0.35rem 0.5rem;
     border-radius: 8px;
+  }
+  .board li .pos {
+    flex: none;
+    inline-size: 2rem;
+  }
+  .board li .bname {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .board li > :global(.face),
+  .board li > .small,
+  .board li > strong {
+    flex: none;
+  }
+  .board li > strong {
+    font-variant-numeric: tabular-nums;
   }
   .board li.me {
     background: var(--panel-2);
@@ -918,6 +940,7 @@
   .duel-link .grow {
     flex: 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
   }
 </style>

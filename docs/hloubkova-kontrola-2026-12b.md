@@ -17,16 +17,20 @@ Z nízkých: neviditelné znaky a vyhrazené jméno v přezdívce, chybný vstup
 odveta v partii zápasu, strop hlášení podle adresy, dotazování po trvalé chybě a u dohraného zápasu, rozehraná
 partie z Lichess, text o tísni u krátkých temp. Ze sekce Rozhraní tři opravy uvedené níže.
 
+**Doplněno ve verzi 0.79:** remíza proti soupeřově nabídce se uzavře, rozehrané partie jsou v přehledu napřed,
+blokující hráč není vidět online, strop pokusů u propojení kódem, pravdivý text medailí; 109 jednosloupcových
+mřížek se smí zúžit (ověřeno porovnáním snímků 41 obrazovek před a po); rozdíl úlohy − partie je změřený
+(`docs/kalibrace/ulohy-partie.md`).
+
 **Zůstává otevřené:**
 - S4 druhá část: u nováčka se test počítá zároveň jako rating úloh i jako vlastní zdroj.
 - V2 je řešené vyšší hranicí (2 · √2 · kolísání ratingu), ne porovnáním výkonu ve dvou obdobích ze záznamu.
 - V5: volné partie po vypršení limitu server dál sám neukončuje – jen už neblokují frontu.
-- Nízké: čas tahu při dvou rychlých tazích, remíza přepisující soupeřovu nabídku, lhůta 400 ms u diváka,
-  počítadlo pokusů u propojení kódem, viditelnost pro blokovaného hráče, pořadí partií v přehledu, rating na hodiny
-  v zápasech, výchozí rating podle klienta, připomínka při pomalém běhu, sloučení záznamů dvou zařízení, plná
+- Nízké: čas tahu při dvou rychlých tazích, lhůta 400 ms u diváka, rating na hodiny v zápasech, výchozí rating podle klienta, připomínka při pomalém běhu, sloučení záznamů dvou zařízení, plná
   historie a opakovaný rozbor, medaile „napoprvé“, prahy, které se nesplní, tahy zahájení v porovnání rychlosti.
-- Rozhraní: jednosloupcové mřížky mimo dosah strojové kontroly, mezery ve dvousloupcovém rozložení, 61 MB
-  zdrojových obrázků, ověření na skutečných zařízeních.
+- Rozhraní: mezery ve dvousloupcovém rozložení, ověření na skutečných zařízeních.
+- Zdrojové obrázky (61 MB): smazání z aktuální verze by repozitář nezmenšilo – zůstaly by v historii. Zmenšení
+  by vyžadovalo přepsat historii repozitáře, což se bez výslovného rozhodnutí nedělá.
 - Soukromí (k rozhodnutí, ne chyba): co posílá AI trenér, kód AI trenéra v synchronizaci, viditelnost „online“.
 
 ---

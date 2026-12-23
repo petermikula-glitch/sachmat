@@ -95,6 +95,7 @@
 <style>
   .socratic {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     padding: 0.7rem 0.8rem;
     border: 1px solid var(--accent-2);

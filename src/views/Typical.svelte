@@ -96,6 +96,7 @@
     max-width: 60rem;
     margin: 0 auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   h1 {
@@ -121,6 +122,7 @@
   }
   .item > span:last-child {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .mini {

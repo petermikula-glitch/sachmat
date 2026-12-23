@@ -51,6 +51,7 @@
     margin: 0.4rem 0;
     padding-left: 1.3rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .ico {

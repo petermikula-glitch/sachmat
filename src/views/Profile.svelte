@@ -365,7 +365,7 @@
     <h2>V číslech</h2>
     <dl class="nums">
       <div><dt>Partie</dt><dd><strong>{stats.games}</strong><span class="muted small">{stats.wins} {vyhry(stats.wins)} · {stats.draws} {remizy(stats.draws)} · {stats.losses} {prohry(stats.losses)}</span></dd></div>
-      <div><dt>Úlohy</dt><dd><strong>{stats.puzzlesSolved}</strong><span class="muted small">vyřešeno napoprvé</span></dd></div>
+      <div><dt>Úlohy</dt><dd><strong>{stats.puzzlesSolved}</strong><span class="muted small">vyřešeno</span></dd></div>
       <div><dt>Kurz</dt><dd><strong>{input.course.passed} / {input.course.total}</strong><span class="muted small">splněných lekcí</span></dd></div>
       <div><dt>Knížka</dt><dd><strong>{stats.chaptersRead.length}</strong><span class="muted small">přečtených kapitol</span></dd></div>
     </dl>
@@ -544,6 +544,7 @@
     padding: 0;
     margin: 0.6rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     font-size: var(--fs-base);
   }
@@ -560,6 +561,7 @@
     padding: 0;
     margin: 0.3rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
   }
   .tp li {
@@ -581,6 +583,7 @@
     padding: 0;
     margin: 0.6rem 0 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.55rem;
   }
   .trends li {

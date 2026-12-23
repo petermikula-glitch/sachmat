@@ -258,6 +258,7 @@
   }
   .choice {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     margin-top: 0.6rem;
     padding: 0.8rem 0.9rem;

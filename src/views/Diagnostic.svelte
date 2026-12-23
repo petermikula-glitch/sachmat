@@ -380,6 +380,7 @@
     padding: 0;
     margin: 0.6rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .areas li {
@@ -409,6 +410,7 @@
     padding: 0;
     margin: 0.4rem 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .cmp li {

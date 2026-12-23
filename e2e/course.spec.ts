@@ -1,4 +1,5 @@
 // Kurz: test lekce, vstupní test s návratem k rozdělané práci a cvičení „Co se změnilo?“.
+import { puzzleOffset } from '../src/lib/level';
 import { Chess } from 'chess.js';
 import { DEFEND_TASKS } from '../src/content/defendTest';
 import type { Page } from '@playwright/test';
@@ -141,11 +142,12 @@ test('vstupní test: výsledek je rozsah na stupnici úloh a propíše se do pro
   expect(d.level).toBe(2);
   // nováček bez úloh: rating úloh se nastaví podle testu
   expect((await ls(page, 'sachmat.stats')).puzzleRating).toBe(d.rating);
-  // profil: test je zdroj odhadu síly, převedený o 300 bodů níž (úlohy → partie)
+  // profil: test je zdroj odhadu síly, převedený ze stupnice úloh na partie
   await open(page, 'profil');
   const card = page.locator('.card.level');
   await expect(card.getByTestId('strength-range')).toBeVisible();
-  await expect(card).toContainText(`nejspíš kolem ${d.rating - 300}`);
+  // test měří na stupnici úloh; na sílu v partii se převádí změřeným rozdílem (lib/level puzzleOffset)
+  await expect(card).toContainText(`nejspíš kolem ${Math.round((d.rating - puzzleOffset(d.rating)) / 10) * 10}`);
 });
 
 test('kurz: lekce s jedním úspěšným testem čeká na potvrzení jindy a další lekce je otevřená', async ({ page }) => {

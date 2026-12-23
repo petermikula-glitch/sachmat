@@ -194,6 +194,7 @@
 <style>
   .quiz {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     margin: 0.75rem 0;
   }
@@ -210,6 +211,7 @@
   }
   .opts {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
   }
   .opt {

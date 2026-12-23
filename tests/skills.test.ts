@@ -38,9 +38,10 @@ describe('dovednosti na společné stupnici', () => {
 
   it('taktika je rating úloh převedený na stupnici úrovně, s rozsahem', () => {
     const t = by(skillEstimates(input({ strength: strength(200) })), 'taktika');
-    expect(t).toMatchObject({ kind: 'scale', rating: 1200, verdict: 0 });
-    expect(t.lo!).toBeLessThan(1200);
-    expect(t.hi!).toBeGreaterThan(1200);
+    // rating úloh 1500 → 1280 na stupnici úrovně (změřený rozdíl 223 bodů)
+    expect(t).toMatchObject({ kind: 'scale', rating: 1280, verdict: 0 });
+    expect(t.lo!).toBeLessThan(1280);
+    expect(t.hi!).toBeGreaterThan(1280);
     // víc úloh = užší rozsah
     const few = by(skillEstimates(input({ strength: strength(20) })), 'taktika');
     expect(few.hi! - few.lo!).toBeGreaterThan(t.hi! - t.lo!);

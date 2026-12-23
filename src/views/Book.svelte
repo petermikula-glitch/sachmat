@@ -232,6 +232,7 @@
   }
   .continue span:first-child {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
   }
   .part-read {
@@ -241,6 +242,7 @@
     list-style: none;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .chapter {
@@ -257,6 +259,7 @@
   }
   .body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .meta {
@@ -337,6 +340,7 @@
   }
   .extra > span {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .quiz-h {

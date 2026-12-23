@@ -178,6 +178,7 @@
   }
   .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     align-content: start;
   }
@@ -191,6 +192,7 @@
   }
   .opts {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
     margin-top: 0.6rem;
   }
@@ -250,6 +252,7 @@
     max-width: 40rem;
     margin: 0 auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .themes {
@@ -257,6 +260,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .theme {
@@ -272,6 +276,7 @@
   }
   .txt {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .count {
     white-space: nowrap;

@@ -284,6 +284,7 @@
     max-width: 44rem;
     margin: 0 auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
   .head {
@@ -294,6 +295,7 @@
   .head > div {
     flex: 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
   }
   .head h1 {
@@ -333,6 +335,7 @@
   }
   .score .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
     min-width: 7rem;
   }

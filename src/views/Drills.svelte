@@ -713,6 +713,7 @@
 <style>
   .hub {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     max-width: 720px;
   }
@@ -725,6 +726,7 @@
   }
   .link-card > span:last-child {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
   }
   .ic {

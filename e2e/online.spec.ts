@@ -309,5 +309,19 @@ test('avatar: hráč si ho vybere, soupeř ho vidí u jména v partii i mezi př
   // … a v seznamu přátel
   await open(bara, 'online');
   await expect(bara.locator('.friends li', { hasText: 'Anna' }).locator('img')).toHaveAttribute('src', /avatar-liska/);
+  // žebříček: řádek s avatarem i bez něj drží jednu řadu – rating je vpravo, ne zalomený pod jménem
+  for (const who of [bara, anna]) {
+    await open(who, 'online');
+    const rows = who.locator('ol.board li');
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all()) {
+      const li = (await row.boundingBox())!;
+      const rating = (await row.locator('strong').boundingBox())!;
+      const name = (await row.locator('.bname').boundingBox())!;
+      expect(li.height).toBeLessThan(56);
+      expect(rating.x).toBeGreaterThan(name.x + name.width - 1);
+      expect(Math.abs(rating.y + rating.height / 2 - (name.y + name.height / 2))).toBeLessThan(8);
+    }
+  }
 });
 
