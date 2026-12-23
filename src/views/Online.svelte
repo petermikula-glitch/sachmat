@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Face from '../components/Face.svelte';
+  import { AVATARS, avatarImage } from '../lib/faces';
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
   import { THEMATIC, thematicFen } from '../content/thematic';
@@ -44,7 +46,7 @@
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
   let friends = $state<Friend[]>(cached?.friends ?? []);
-  let meRating = $state<{ rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number } | null>(cached?.me ?? null);
+  let meRating = $state<{ rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null } | null>(cached?.me ?? null);
   /** žebříček: partie bez spěchu, nebo na hodiny (každé má svůj rating) */
   let boardKind = $state<'slow' | 'clock'>('slow');
   let boardTouched = false;
@@ -89,7 +91,7 @@
         .friends()
         .then((f) => {
           friends = f.friends;
-          meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames, ratingClock: f.me.ratingClock, ratedClockGames: f.me.ratedClockGames };
+          meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames, ratingClock: f.me.ratingClock, ratedClockGames: f.me.ratedClockGames, avatar: f.me.avatar ?? null };
           // žebříček napoprvé ukáže ten druh partií, kterých mám víc
           if (!boardTouched) boardKind = (f.me.ratedClockGames ?? 0) > f.me.ratedGames ? 'clock' : 'slow';
           saveCache();
@@ -233,14 +235,31 @@
     const clock = `⏱ ${p.ratingClock}${p.ratedClockGames < 10 ? '?' : ''}`;
     return p.ratedGames ? `${slow} · ${clock}` : clock;
   }
+  // avatar: z odpovědi serveru; po výběru se ukáže hned a při chybě se vrátí původní
+  let pickAvatar = $state(false);
+  let avatarLocal = $state<string | null | undefined>(undefined);
+  let avatarError = $state('');
+  const myAvatar = $derived(avatarLocal !== undefined ? avatarLocal : (meRating?.avatar ?? null));
+  async function chooseAvatar(id: string | null) {
+    const before = myAvatar;
+    avatarLocal = id;
+    avatarError = '';
+    try {
+      await api.setAvatar(id);
+      pickAvatar = false;
+    } catch (e) {
+      avatarLocal = before;
+      avatarError = (e as Error).message || 'Avatar se nepodařilo uložit.';
+    }
+  }
   /** rating a počet partií podle zvoleného žebříčku */
   const pick = (p: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number }) =>
     boardKind === 'clock' ? { rating: p.ratingClock ?? 1200, games: p.ratedClockGames ?? 0 } : { rating: p.rating, games: p.ratedGames };
   const board = $derived(
     meRating && me
       ? [
-          { id: me.id, name: me.name, ...pick(meRating), me: true },
-          ...friends.map((f) => ({ id: f.id, name: f.name, ...pick(f), me: false })),
+          { id: me.id, name: me.name, avatar: myAvatar, ...pick(meRating), me: true },
+          ...friends.map((f) => ({ id: f.id, name: f.name, avatar: f.avatar ?? null, ...pick(f), me: false })),
         ].sort((a, b) => b.rating - a.rating)
       : [],
   );
@@ -299,11 +318,31 @@
 {:else}
   <section class="narrow">
     <h1>Online hra s přáteli</h1>
-    <p class="muted">
-      Hraješ jako <strong>{me.name}</strong>
-      <button class="link" onclick={() => (editName = true)}>změnit</button>
-      {#if meRating}· rating {ratingText(meRating)}{/if}
+    <p class="muted meline">
+      <button class="avatar-btn" onclick={() => (pickAvatar = !pickAvatar)} aria-expanded={pickAvatar} aria-label="Vybrat avatar" data-testid="avatar-open">
+        {#if avatarImage(myAvatar)}<Face name={avatarImage(myAvatar)!} size={40} eager />{:else}<span class="noavatar" aria-hidden="true">+</span>{/if}
+      </button>
+      <span>
+        Hraješ jako <strong>{me.name}</strong>
+        <button class="link" onclick={() => (editName = true)}>změnit</button>
+        {#if meRating}· rating {ratingText(meRating)}{/if}
+      </span>
     </p>
+    {#if pickAvatar}
+      <div class="card avatars" data-testid="avatar-picker">
+        <strong>Vyber si avatar</strong>
+        <span class="muted small">Uvidí ho tví soupeři u tvého jména.</span>
+        <div class="agrid">
+          {#each AVATARS as a (a.id)}
+            <button class="apick" class:on={myAvatar === a.id} onclick={() => chooseAvatar(a.id)} aria-pressed={myAvatar === a.id} aria-label={a.label} data-avatar={a.id}>
+              <Face name={avatarImage(a.id)!} size={52} eager />
+            </button>
+          {/each}
+        </div>
+        {#if myAvatar}<button class="link small" onclick={() => chooseAvatar(null)}>Bez avataru</button>{/if}
+        {#if avatarError}<p class="error small" role="alert">{avatarError}</p>{/if}
+      </div>
+    {/if}
     {#if offline}
       <div class="card offline-card" role="status">
         <Illustration name="offline" size={96} alt="Pěšec pod deštníkem na šachovnici, kolem padají kapky" />
@@ -339,6 +378,7 @@
           {#each friends as f (f.id)}
             <li>
               <span class="dot" class:on={f.online} title={f.online ? 'online' : 'offline'}></span>
+              {#if avatarImage(f.avatar)}<Face name={avatarImage(f.avatar)!} size={32} />{/if}
               <span class="fname">
                 <strong>{f.name}</strong>
                 <span class="muted small">
@@ -370,6 +410,7 @@
           {#each board as r, i (r.id)}
             <li class:me={r.me}>
               <span class="pos">{i + 1}.</span>
+              {#if avatarImage(r.avatar)}<Face name={avatarImage(r.avatar)!} size={24} />{/if}
               <span class="bname">{r.name}{r.me ? ' (ty)' : ''}</span>
               <span class="muted small">{r.games} {partie(r.games)}</span>
               <strong>{r.rating}</strong>
@@ -614,6 +655,56 @@
 {/if}
 
 <style>
+  .meline {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .avatar-btn {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 50%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .noavatar {
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    border: 1.5px dashed var(--muted);
+    color: var(--muted);
+    font-size: var(--fs-md);
+  }
+  .avatars {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .agrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    gap: 0.4rem;
+    margin-block: 0.3rem;
+  }
+  .apick {
+    padding: 4px;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: none;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    justify-self: center;
+  }
+  .apick.on {
+    border-color: var(--accent);
+  }
   .narrow {
     max-width: 40rem;
     margin: 0 auto;

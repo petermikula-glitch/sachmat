@@ -8,6 +8,8 @@ export interface OnlinePlayer {
   id: string;
   name: string;
   rating?: number | null;
+  /** klíč avataru (lib/faces AVATARS), null = bez avataru; starší server ho neposílá */
+  avatar?: string | null;
 }
 
 /** souboj v úlohách: stejných deset úloh pro dva hráče */
@@ -30,6 +32,7 @@ export interface Duel {
 export interface Friend {
   id: string;
   name: string;
+  avatar?: string | null;
   rating: number;
   ratedGames: number;
   /** rating a počet hodnocených partií na hodiny (od 0.62; starší server je neposílá) */
@@ -327,7 +330,8 @@ export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
   create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
     call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
-  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number }; friends: Friend[] }>('friends'),
+  setAvatar: (avatar: string | null) => call<{ avatar: string | null }>('player/avatar', { method: 'POST', body: JSON.stringify({ avatar: avatar ?? '' }) }),
+  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null }; friends: Friend[] }>('friends'),
   planResult: (id: string, ok: boolean, strength: number) => call<{ ok: boolean }>('plan-result', { method: 'POST', body: JSON.stringify({ id, ok, strength }) }),
   planStats: () => call<{ stats: { id: string; band: number; ok: number; total: number }[] }>('plan-stats'),
   block: (id: string, blocked: boolean) =>
@@ -466,7 +470,7 @@ export interface OnlineCache {
   games: OnlineGame[];
   friends: Friend[];
   events: OnlineEvent[];
-  me: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number } | null;
+  me: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null } | null;
   at: number;
 }
 export function readOnlineCache(): OnlineCache | null {

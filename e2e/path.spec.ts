@@ -71,3 +71,13 @@ test('Trénink: bez čehokoli k opakování se fronta neukazuje', async ({ page 
   await expect(page.getByTestId('path-link')).toBeVisible();
   await expect(page.getByTestId('review-queue')).toHaveCount(0);
 });
+
+test('Cesta: aktuální stupeň má svůj obrázek zastávky', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { onboarded: true } });
+  await open(page, 'cesta');
+  const img = page.getByTestId('path-scene').locator('img');
+  await expect(img).toHaveAttribute('src', /ilustrace\/cesta-\d-\d+\.webp/);
+  // obrázek se opravdu načetl (soubor existuje)
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+});
+

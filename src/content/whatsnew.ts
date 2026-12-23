@@ -16,6 +16,43 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.73',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Cesta má krajinu',
+        text: 'Každý stupeň Cesty má svůj obrázek: od branky na louce přes strážní věž, můstek a les až na vrchol nad mraky. Zlatý jezdec s lampou jde s tebou.',
+        href: '#/cesta',
+      },
+      {
+        title: 'Obrázky u Pozornosti a Prvních kroků',
+        text: 'Karta Pozornost ukáže obrázek k tvému nejčastějšímu typu přehlédnutí a ke spěchu nebo časové tísni. První kroky mají obrázek u každého okruhu a diplom za splněnou zkoušku.',
+      },
+      {
+        title: 'Nový náhled odkazu a start na iPhonu',
+        text: 'Když někomu pošleš odkaz na aplikaci, ukáže se nový obrázek. Aplikace přidaná na plochu iPhonu se spouští s jezdcem a lampou místo bílé obrazovky.',
+      },
+    ],
+  },
+  {
+    version: '0.72',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Avatar k přezdívce',
+        text: 'V online hře si u svého jména vyber jeden z dvanácti obrázků – šachové figurky nebo zvířata. Soupeři ho uvidí v partii, mezi přáteli i v žebříčku.', href: '#/online' },
+      {
+        title: 'Soupeři mají tvář',
+        text: 'Každá z osmi úrovní má ve všech třech stylech svou postavu: mechanické automaty u Počítače, hráče z klubu u stylu Jako člověk a sovu, která roste, u Maii. Uvidíš ji v okně nové partie a nad šachovnicí.',
+        href: '#/hra',
+      },
+      {
+        title: 'Bez avataru se nic nemění',
+        text: 'Kdo si nevybere, zůstává jen se jménem. Avatar jde kdykoli změnit nebo zrušit.',
+      },
+    ],
+  },
+  {
     version: '0.71',
     date: 'prosinec 2026',
     items: [

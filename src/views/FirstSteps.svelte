@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Illustration from '../components/Illustration.svelte';
   // První kroky: jedna figura na šachovnici a úkol „dojdi na hvězdy“ / „seber soupeřovy figury“.
   // Pro úplné začátečníky – učí, jak se která figura pohybuje a jak bere (lib/firstSteps).
   import { untrack } from 'svelte';
@@ -272,6 +273,7 @@
         <span class="muted small">{textOf(firstOpen!)}</span>
       </a>
     {/if}
+    <div class="scene"><Illustration name="kroky-figury" size={120} decorative eager /></div>
     <ul class="units">
       {#each STEP_UNITS as u (u.piece)}
         {@const done = u.tasks.filter((t) => (progress[t.id] ?? 0) > 0).length}
@@ -291,8 +293,9 @@
         </li>
       {/each}
     </ul>
-    {#each [{ title: 'Šach, mat a pat', units: RULE_UNITS }, { title: 'Zvláštní tahy a hodnota figur', units: SPECIAL_UNITS }, { title: 'Šachovnice, zápis a remízy', units: NOTATION_UNITS }] as part (part.title)}
+    {#each [{ title: 'Šach, mat a pat', units: RULE_UNITS, art: 'kroky-pravidla' as const }, { title: 'Zvláštní tahy a hodnota figur', units: SPECIAL_UNITS, art: 'kroky-zvlastni' as const }, { title: 'Šachovnice, zápis a remízy', units: NOTATION_UNITS, art: 'kroky-zapis' as const }] as part (part.title)}
     <h2>{part.title}</h2>
+    <div class="scene"><Illustration name={part.art} size={110} decorative /></div>
     <ul class="units">
       {#each part.units as u (u.id)}
         {@const done = u.tasks.filter((t) => (progress[t.id] ?? 0) > 0).length}
@@ -315,6 +318,7 @@
     {/each}
     <h2>Závěrečná zkouška</h2>
     <div class="card" data-testid="exam-card">
+      {#if (progress.zkouska ?? 0) >= EXAM_PASS}<div class="scene"><Illustration name="kroky-diplom" size={120} alt="Svinutý diplom se zlatou pečetí" /></div>{/if}
       <p>{EXAM_SIZE} úloh ze všeho, co ses tu naučil: šach a mat, zvláštní tahy, hodnota figur, názvy polí a zápis. Ke splnění je potřeba {EXAM_PASS} napoprvé.</p>
       {#if progress.zkouska}<p class="muted small">Tvůj nejlepší výsledek: {progress.zkouska} z {EXAM_SIZE}{progress.zkouska >= EXAM_PASS ? ' – splněno ✓' : ''}.</p>{/if}
       <a class="button" class:primary={allDone && (progress.zkouska ?? 0) < EXAM_PASS} href="#/prvni-kroky/zkouska">Spustit zkoušku</a>
@@ -335,6 +339,11 @@
 {/if}
 
 <style>
+  .scene {
+    display: grid;
+    justify-items: center;
+    margin-block: 0.2rem 0.5rem;
+  }
   .steps-play {
     display: grid;
     gap: 0.75rem;

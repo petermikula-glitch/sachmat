@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { IllustrationName } from '../content/illustrations';
+  import Illustration from '../components/Illustration.svelte';
   // Cesta: čtyři stupně od „nepřehlížej“ po strategii a techniku, poskládané z lekcí kurzu, kapitol knížky
   // a trenažéru koncovek. Ukazuje, co je hotové, co je na řadě a kam podle odhadu síly hráč patří.
   import { PATH, type PathItem } from '../content/path';
@@ -45,6 +47,8 @@
   };
   /** lekce, kterou kurz ještě nepustí (předchozí není splněná) */
   const locked = (it: PathItem) => it.kind === 'lesson' && !isUnlocked(LESSONS, it.id, course);
+  /** obrázek zastávky na cestě do kopce (stupně 0–5) */
+  const scene = (n: number) => `cesta-${Math.min(5, Math.max(0, n))}` as IllustrationName;
 </script>
 
 <section class="narrow path">
@@ -56,6 +60,7 @@
   </p>
 
   <div class="card now" data-testid="path-now">
+    <div class="scene" data-testid="path-scene"><Illustration name={scene(cur.stage.n)} size={150} decorative eager /></div>
     <p class="muted small">Teď pracuješ na</p>
     <h2>Stupeň {cur.stage.n}: {cur.stage.title}</h2>
     <progress max={cur.total} value={cur.done} aria-label="Hotovo {cur.done} z {cur.total}"></progress>
@@ -87,6 +92,7 @@
           >
         </span>
       </summary>
+      {#if p.stage.n !== cur.stage.n}<div class="scene small"><Illustration name={scene(p.stage.n)} size={96} decorative /></div>{/if}
       <p class="muted small">{p.stage.goal}</p>
       <ul class="items">
         {#each p.stage.items as it (it.kind + it.id)}
@@ -109,6 +115,14 @@
 </section>
 
 <style>
+  .scene {
+    display: grid;
+    justify-items: center;
+    margin-block-end: 0.4rem;
+  }
+  .scene.small {
+    margin-block: 0.3rem;
+  }
   .path {
     display: grid;
     gap: 0.8rem;

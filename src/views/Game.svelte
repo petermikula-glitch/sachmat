@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Face from '../components/Face.svelte';
+  import { opponentFace, opponentFaceAlt } from '../lib/faces';
   import { onMount, onDestroy } from 'svelte';
   import { keepAwake, isTyping } from '../lib/device';
   import type { Square } from 'chess.js';
@@ -1548,6 +1550,10 @@
 {:else}
 <section class="game">
   <div class="board-col">
+    <p class="oppchip" data-testid="opp-chip">
+      <Face name={opponentFace(game.style, game.level)} alt={opponentFaceAlt(game.style, game.level)} size={28} eager />
+      <span>{archiveOpponent(game)}</span>
+    </p>
     <div class="board-row">
       {#if settings.evalBar && !live}
         <EvalBar score={scoreForBar} {orientation} />
@@ -1737,6 +1743,14 @@
 {/if}
 
 <style>
+  .oppchip {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0 0 0.35rem;
+    font-size: var(--fs-sm);
+    color: var(--muted);
+  }
   .game {
     display: grid;
     /* jeden sloupec přesně na šířku obrazovky – obsah (dlouhý text) ho nesmí roztáhnout (Safari) */

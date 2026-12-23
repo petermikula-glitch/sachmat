@@ -57,6 +57,8 @@ interface GameRow {
   invited_id?: string | null;
   white_name?: string | null;
   black_name?: string | null;
+  white_avatar?: string | null;
+  black_avatar?: string | null;
   white_rating?: number | null;
   black_rating?: number | null;
   invited_name?: string | null;
@@ -172,7 +174,7 @@ async function adoptLegacyToken(hash: string, ua: string | null): Promise<boolea
 
 async function loadGame(id: string): Promise<GameRow> {
   const rows = await db.sql<GameRow>`
-    SELECT g.*, w.name AS white_name, b.name AS black_name,
+    SELECT g.*, w.name AS white_name, b.name AS black_name, w.avatar AS white_avatar, b.avatar AS black_avatar,
       CASE WHEN g.clock_initial_ms IS NULL THEN w.rating ELSE w.rating_clock END AS white_rating,
       CASE WHEN g.clock_initial_ms IS NULL THEN b.rating ELSE b.rating_clock END AS black_rating,
       i.name AS invited_name, r.status AS rematch_status, r.creator_id AS rematch_creator
@@ -205,8 +207,8 @@ function view(g: GameRow, me: Player) {
     rematchId: rematch?.id ?? null,
     rematch,
     version: g.version,
-    white: g.white_id ? { id: g.white_id, name: g.white_name ?? '?', rating: g.white_rating ?? null } : null,
-    black: g.black_id ? { id: g.black_id, name: g.black_name ?? '?', rating: g.black_rating ?? null } : null,
+    white: g.white_id ? { id: g.white_id, name: g.white_name ?? '?', rating: g.white_rating ?? null, avatar: g.white_avatar ?? null } : null,
+    black: g.black_id ? { id: g.black_id, name: g.black_name ?? '?', rating: g.black_rating ?? null, avatar: g.black_avatar ?? null } : null,
     myColor,
     invited: g.invited_id ? { id: g.invited_id, name: g.invited_name ?? '?', me: g.invited_id === me.id } : null,
     isCreator: g.creator_id === me.id,
@@ -597,6 +599,7 @@ async function friends(me: Player) {
     rated_games: number;
     rating_clock: number;
     rated_clock: number;
+    avatar: string | null;
     last_seen: string | Date;
     games: number;
     my_score: number;
@@ -607,7 +610,7 @@ async function friends(me: Player) {
       FROM games g
       WHERE (g.white_id = ${me.id} OR g.black_id = ${me.id}) AND g.white_id IS NOT NULL AND g.black_id IS NOT NULL
     )
-    SELECT p.id, p.name, p.rating, p.rated_games, p.rating_clock, p.rated_clock, p.last_seen,
+    SELECT p.id, p.name, p.rating, p.rated_games, p.rating_clock, p.rated_clock, p.avatar, p.last_seen,
       COUNT(*) FILTER (WHERE m.status = 'finished' AND m.result IS NOT NULL AND COALESCE(m.counted, m.moves LIKE '% %'))::int AS games,
       COALESCE(SUM(CASE WHEN m.status <> 'finished' OR m.result IS NULL OR NOT COALESCE(m.counted, m.moves LIKE '% %') THEN 0
         WHEN m.result = '1/2-1/2' THEN 0.5
@@ -619,18 +622,19 @@ async function friends(me: Player) {
     GROUP BY p.id
     ORDER BY MAX(m.updated_at) DESC
     LIMIT 50`;
-  const [self] = await db.sql<{ rating: number; rated_games: number; rating_clock: number; rated_clock: number }>`
-    SELECT rating, rated_games, rating_clock, rated_clock FROM players WHERE id = ${me.id}`;
+  const [self] = await db.sql<{ rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null }>`
+    SELECT rating, rated_games, rating_clock, rated_clock, avatar FROM players WHERE id = ${me.id}`;
   const blocked = new Set((await db.sql<{ blocked_id: string }>`SELECT blocked_id FROM blocks WHERE player_id = ${me.id}`).map((r) => r.blocked_id));
   const now = Date.now();
   return {
-    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0, ratingClock: self?.rating_clock ?? 1200, ratedClockGames: self?.rated_clock ?? 0 },
+    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0, ratingClock: self?.rating_clock ?? 1200, ratedClockGames: self?.rated_clock ?? 0, avatar: self?.avatar ?? null },
     friends: rows.map((r) => ({
       id: r.id,
       name: r.name,
       rating: r.rating,
       ratedGames: r.rated_games,
       ratingClock: r.rating_clock,
+      avatar: r.avatar,
       ratedClockGames: r.rated_clock,
       online: now - new Date(r.last_seen).getTime() < 3 * 60_000,
       games: r.games,
@@ -2421,6 +2425,15 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // /api/admin/* – správa hráčů (hlavička x-admin-key; bez ADMIN_KEY neexistuje)
   if (parts[0] === 'admin') return adminRoutes(req, parts, body, context);
 
+  // POST /api/player/avatar – výběr avataru (klíč z pevného seznamu v aplikaci; prázdný = bez avataru)
+  if (parts[0] === 'player' && parts[1] === 'avatar' && method === 'POST') {
+    const me = await auth(req);
+    const raw = typeof body.avatar === 'string' ? body.avatar : '';
+    if (raw && !/^[a-z]{2,20}$/.test(raw)) throw new HttpError(400, 'Neznámý avatar.');
+    await db.sql`UPDATE players SET avatar = ${raw || null} WHERE id = ${me.id}`;
+    return Response.json({ avatar: raw || null });
+  }
+
   // POST /api/player – nový hráč (nebo změna jména)
   if (parts[0] === 'player' && !parts[1] && method === 'POST') {
     const name = cleanName(body.name);
@@ -2598,7 +2611,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
   // „Moje partie“ patří jen ty, ve kterých hraje. Partie zrušená před začátkem zmizí ze seznamu po dvou dnech.
   if (parts[0] === 'games' && parts.length === 1 && method === 'GET') {
     const rows = await db.sql<GameRow>`
-      SELECT g.*, w.name AS white_name, b.name AS black_name,
+      SELECT g.*, w.name AS white_name, b.name AS black_name, w.avatar AS white_avatar, b.avatar AS black_avatar,
       CASE WHEN g.clock_initial_ms IS NULL THEN w.rating ELSE w.rating_clock END AS white_rating,
       CASE WHEN g.clock_initial_ms IS NULL THEN b.rating ELSE b.rating_clock END AS black_rating,
         i.name AS invited_name, r.status AS rematch_status, r.creator_id AS rematch_creator
