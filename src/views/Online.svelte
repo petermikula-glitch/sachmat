@@ -292,6 +292,9 @@
 
   /** telefon: méně posouvání – delší karty jsou sbalené, na širším displeji rozbalené */
   const roomy = typeof matchMedia === 'function' ? matchMedia('(min-width: 700px)').matches : true;
+  // Formulář nové partie: na telefonu sbalený, když už hráč někoho má (podle uloženého stavu při otevření obrazovky).
+  // Rozhoduje se jednou – kdyby se řídil živým seznamem, zavřel by se hráči pod rukama, jakmile se přátelé načtou.
+  const newOpen = roomy || (!(cached?.friends?.length ?? 0) && !(cached?.games?.length ?? 0));
 </script>
 
 {#if !me || editName}
@@ -436,7 +439,7 @@
       </div>
     {/if}
 
-    <details class="card newgame" id="nova-partie" open={roomy || !!challengeName || (!friends.length && !games.length)} data-testid="new-online">
+    <details class="card newgame" id="nova-partie" open={newOpen || !!challengeName} data-testid="new-online">
       <summary><h2>{challengeName ? `Výzva pro ${challengeName}` : 'Nová partie'}</h2><span class="muted small">založit partii, zápas nebo turnaj</span></summary>
       {#if challengeName}
         <p class="muted small">

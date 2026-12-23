@@ -139,7 +139,9 @@ test('telefon: dlouhé karty jsou sbalené – Nastavení se vejde skoro na jedn
   const iso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
   const history = Array.from({ length: 12 }, (_, i) => ({ date: iso(14 - i), accuracy: 65, blunders: 2, mistakes: 1, inaccuracies: 1, moves: 30, source: 'hra', mode: 'real', outcome: 'loss' }));
   await seed(page, { 'sachmat.settings': { onboarded: true }, 'sachmat.history': history, 'sachmat.stats': { puzzleRating: 1020, puzzlesSolved: 30 } });
-  await open(page, 'nastaveni');
+  // (ne přes pomocníka open – ten oddíly Nastavení rozbaluje; tady se měří sbalený stav)
+  await page.goto('/#/nastaveni');
+  await page.locator('details[data-section]').first().waitFor();
   const height = () => page.evaluate(() => document.documentElement.scrollHeight);
   expect(await height()).toBeLessThan(PHONE.height * 1.5);
   // oddíl se rozbalí ťuknutím a jeho volby fungují

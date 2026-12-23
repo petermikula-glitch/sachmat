@@ -15,6 +15,9 @@ export async function enter(page: Page, name: string, route = 'online') {
 /** Založí partii (barva: „Bílé“ / „Černé“) a vrátí její kód z pozvánky. */
 export async function createGame(page: Page, color: 'Bílé' | 'Černé', opts: { clock?: boolean } = {}): Promise<string> {
   await expect(page.locator('main')).toContainText('Hraješ jako');
+  // formulář nové partie je na telefonu sbalený, když už hráč má přátele nebo partie
+  const form = page.getByTestId('new-online');
+  if (!(await form.evaluate((d: HTMLDetailsElement) => d.open))) await form.locator('> summary').click();
   await page.getByRole('radio', { name: color }).check();
   if (opts.clock) await page.getByRole('radio', { name: /Na hodiny/ }).check();
   await page.getByRole('button', { name: 'Vytvořit partii a pozvat kamaráda' }).click();

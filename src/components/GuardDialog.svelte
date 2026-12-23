@@ -92,7 +92,8 @@
       inset-inline: 0.5rem;
       inset-block-end: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 0.5rem);
       z-index: 30;
-      max-block-size: 45vh;
+      /* jen do místa pod šachovnicí (šachovnice je široká jako displej); na malém telefonu se obsah posouvá uvnitř */
+      max-block-size: max(9rem, calc(100dvh - 100vw - 12rem));
       overflow-y: auto;
       box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
     }

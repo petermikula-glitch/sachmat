@@ -8,6 +8,7 @@ Stav: **verze 0.77**, 23. 12. 2026. Schválený plán šesti etap z prosincové 
 ## Podklady
 
 - Shrnutí kontroly, plán a rozhodnutí: `docs/hloubkova-kontrola-2026-12.md`
+- **Druhá kontrola po verzích 0.24–0.77 (nálezy a návrhy, doporučené pořadí oprav): `docs/hloubkova-kontrola-2026-12b.md`**
 - Podrobné nálezy se soubory a řádky: `docs/audit-2026-12/` (`algorithms.md`, `content.md`, `online.md`, `ux.md`, `benchmark.md`)
 - Kalibrace soupeřů: `docs/kalibrace/README.md` (starší `docs/kalibrace-souperu.md`)
 - Převod ratingů z Lichess a Chess.com: `docs/kalibrace/prevod-ratingu.md`
