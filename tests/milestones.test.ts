@@ -52,6 +52,22 @@ describe('milníky', () => {
     expect(m['serie-30']).toMatchObject({ achieved: false, progress: '3 / 30 dní (rekord 9)' });
   });
 
+  it('kolečko kolem zamčené medaile: podíl splnění, kde ho jde vyjádřit číslem', () => {
+    const none = byId(computeMilestones(empty));
+    expect(none['ulohy-100'].ratio).toBe(0);
+    expect(none['serie-7'].ratio).toBe(0);
+    // slovní postup („zatím bez výhry“, „zatím bez testu“) kolečko nemá
+    expect(none['vyhra-naostro'].ratio).toBeUndefined();
+    expect(none['test-zlepseni'].ratio).toBeUndefined();
+    const m = byId(computeMilestones({ ...empty, puzzlesSolved: 130, activeDays: [...run('2026-10-10', 9), ...run(TODAY, 3)] }));
+    expect(m['ulohy-1000'].ratio).toBeCloseTo(0.13);
+    // rozběhnutá série 3 dny z 30 (rekord 9 je jen pro informaci)
+    expect(m['serie-30'].ratio).toBeCloseTo(0.1);
+    // získaná medaile podíl nepotřebuje
+    expect(m['ulohy-100'].achieved).toBe(true);
+    expect(m['ulohy-100'].ratio).toBeUndefined();
+  });
+
   it('série: dnešek se počítá, i když ještě neproběhl; přes přelom měsíce i roku', () => {
     expect(streakRecord(run('2026-12-20', 5), TODAY).current).toBe(5);
     expect(streakRecord(run('2027-01-02', 40), '2027-01-02', [30]).reached[30]).toBe('2026-12-23');

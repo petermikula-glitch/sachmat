@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.91',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Spouštěcí obrazovka ožila',
+        text: 'Lampa má při otevření sklopenou hlavu, zvedne ji ke koni a rozsvítí se, kůň pokývne a vyjede jméno Šachmat. Obrazovka je vidět asi dvě vteřiny, jen při prvním otevření.',
+        href: '#/',
+      },
+      {
+        title: 'Figurky v zápisu vypadají všude stejně',
+        text: 'Zápis tahů figurkami (♞f3) a sebraný materiál kreslí vlastní malé písmo aplikace. Dřív je kreslilo písmo zařízení – na iPhonu jinak než na počítači a pěšec někde jako barevný obrázek.',
+      },
+      {
+        title: 'Medaile ukazují, jak daleko k nim máš',
+        text: 'Kolem zamčené medaile na profilu je kolečko: u série dní, počtu úloh a měsíčního plánu ukazuje, kolik už máš splněno.',
+      },
+    ],
+  },
+  {
     version: '0.90',
     date: 'prosinec 2026',
     items: [
