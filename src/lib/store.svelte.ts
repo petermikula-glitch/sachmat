@@ -53,6 +53,8 @@ export interface Settings {
   boardTheme: BoardTheme;
   /** sada figur */
   pieceSet: PieceSet;
+  /** zápis tahů figurkami (♞f3) místo písmen (Jf3) */
+  figurines?: boolean;
   /** vzhled aplikace: podle systému / světlý / tmavý */
   appTheme: 'auto' | 'light' | 'dark';
   /** trenér přizpůsobuje sílu podle výsledků */

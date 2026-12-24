@@ -1,5 +1,6 @@
 // Světlý / tmavý vzhled: podle systému, nebo podle volby v Nastavení.
 import { settings } from './store.svelte';
+import { setFigurines } from './chessutil';
 
 const mq = window.matchMedia('(prefers-color-scheme: light)');
 
@@ -26,8 +27,14 @@ export function applyFont() {
   document.documentElement.style.fontSize = f === 1 ? '' : `${Math.round(f * 100)}%`;
 }
 
+/** zápis tahů: písmena, nebo figurky (lib/chessutil čte volbu odsud – sám na nastavení nesahá) */
+export function applyNotation() {
+  setFigurines(!!settings.figurines);
+}
+
 export function initTheme() {
   applyTheme();
   applyFont();
+  applyNotation();
   mq.addEventListener('change', applyTheme);
 }

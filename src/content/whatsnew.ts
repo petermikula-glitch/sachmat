@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.90',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Zápis tahů figurkami',
+        text: 'V Nastavení → Vzhled si můžeš zapnout figurky místo písmen: ♞f3 místo Jf3, jak to píšou šachové knihy. Platí pro pás s tahy pod šachovnicí i pro texty trenéra.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Sebraný materiál v partii s počítačem',
+        text: 'Vedle jména soupeře je vidět, co ti sebral, a vpravo, co jsi sebral ty a o kolik vedeš nebo ztrácíš. Online partie to už uměla; teď to vypadá všude stejně.',
+      },
+      {
+        title: 'Přesnost partie jako kolečko',
+        text: 'V hodnocení po partii je přesnost kolečkem jako u denního plánu – zelené od 85 %, zlaté od 65 %, jinak červené.',
+      },
+      {
+        title: 'Grafy v jednom stylu',
+        text: 'Graf vývoje úrovně, průběh partie i malé grafy mají stejnou tloušťku čáry, stejnou pomocnou čáru a stejné body. Průběh partie používá barvy proužku hodnocení.',
+      },
+    ],
+  },
+  {
     version: '0.89',
     date: 'prosinec 2026',
     items: [

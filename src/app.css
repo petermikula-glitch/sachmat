@@ -17,6 +17,13 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.65);
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  /* Grafy (vývoj úrovně, průběh partie, malé grafy): jedna tloušťka čáry, jedna pomocná čára, jedny body. */
+  --chart-line-w: 2;
+  --chart-dash: 3 3;
+  --chart-dot-edge: 1.5;
+  /* průběh partie: tmavá = černý, světlá = bílý (stejné barvy jako proužek hodnocení) */
+  --chart-black: #2b2722;
+  --chart-white: #f4efe4;
   /* Stupnice písma (0.69): sedm velikostí místo čtyřiceti. Nové styly berou velikost odsud, ne vlastním číslem. */
   --fs-xs: 0.75rem;
   --fs-sm: 0.85rem;

@@ -88,7 +88,7 @@
   .mid {
     stroke: color-mix(in srgb, var(--muted) 55%, transparent);
     stroke-width: 1;
-    stroke-dasharray: 2 2;
+    stroke-dasharray: var(--chart-dash);
   }
   .area {
     fill: color-mix(in srgb, var(--tone) 28%, transparent);
@@ -96,7 +96,7 @@
   .line {
     fill: none;
     stroke: var(--tone);
-    stroke-width: 1.6;
+    stroke-width: var(--chart-line-w);
     stroke-linejoin: round;
     stroke-linecap: round;
   }

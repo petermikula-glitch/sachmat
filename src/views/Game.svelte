@@ -21,6 +21,7 @@
   import { GameClock, MoveTimer } from '../lib/gameClock.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
+  import { materialOf } from '../lib/material';
   import { endBanner } from '../lib/mate';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, ENGINE_UNAVAILABLE, type Analysis } from '../lib/engine';
@@ -1510,6 +1511,11 @@
     return w === null || w === undefined ? undefined : { cp: cpFromWin(w) };
   });
 
+  // sebraný materiál v zobrazené pozici
+  const material = $derived(materialOf(boardFen));
+  const oppColor = $derived<'w' | 'b'>(game.myColor === 'w' ? 'b' : 'w');
+  const myLead = $derived(game.myColor === 'w' ? material.diff : -material.diff);
+
   /** průběh hodnocení až po zobrazenou pozici (šance bílého) – malý graf u hodnocení ve stavovém řádku */
   const evalTrail = $derived.by(() => {
     if (live || !settings.evalBar) return [];
@@ -1573,7 +1579,16 @@
   <div class="board-col">
     <p class="oppchip" data-testid="opp-chip">
       <Face name={opponentFace(game.style, game.level)} alt={opponentFaceAlt(game.style, game.level)} size={28} eager />
-      <span>{archiveOpponent(game)}</span>
+      <span class="oppname">{archiveOpponent(game)}</span>
+      <!-- sebraný materiál: vedle soupeře, co sebral on; vpravo, co jsi sebral ty, a kdo vede -->
+      {#if material.count.w + material.count.b > 0}
+        <span class="taken" aria-label="Soupeř sebral {material.count[oppColor]} figur">{material.taken[oppColor]}</span>
+        <span class="mine" data-testid="material">
+          <span class="who">ty</span>
+          <span class="taken" aria-label="Ty jsi sebral {material.count[game.myColor]} figur">{material.taken[game.myColor]}</span>
+          {#if myLead !== 0}<strong class="lead" class:behind={myLead < 0} aria-label="Materiál: {myLead > 0 ? 'vedeš' : 'ztrácíš'} o {Math.abs(myLead)}">{myLead > 0 ? '+' : '−'}{Math.abs(myLead)}</strong>{/if}
+        </span>
+      {/if}
     </p>
     <div class="board-row">
       {#if settings.evalBar && !live}
@@ -1787,6 +1802,49 @@
     margin: 0 0 0.35rem;
     font-size: var(--fs-sm);
     color: var(--muted);
+    min-width: 0;
+  }
+  .oppname {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* sebrané figury: znaky těsně u sebe, ať se jich vejde i víc */
+  .oppchip .taken {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 1.2rem;
+    letter-spacing: -0.16em;
+    line-height: 1;
+    color: var(--text);
+    opacity: 0.85;
+  }
+  .oppchip .mine {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .oppchip .who {
+    font-size: var(--fs-xs);
+  }
+  .oppchip .lead {
+    flex: none;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    color: var(--good);
+    background: color-mix(in srgb, var(--good) 14%, transparent);
+  }
+  .oppchip .lead.behind {
+    color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 14%, transparent);
   }
   .game {
     display: grid;
