@@ -59,3 +59,23 @@ test('spouštěcí obrazovka: je vidět, dokud se aplikace nenačte, pak zmizí 
   await expect(page.locator('.card.plan')).toBeVisible();
   await expect(splash).toHaveCount(0);
 });
+
+test('spouštěcí obrazovka: při prvním otevření zůstane chvíli vidět, při obnovení stránky už nezdržuje', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { onboarded: true } });
+  // testy jinak nečekají (navigator.webdriver) – tady si nejkratší dobu vynutíme
+  await page.addInitScript(() => ((window as unknown as { __splashMin: boolean }).__splashMin = !sessionStorage.getItem('sachmat.splash')));
+  const t0 = Date.now();
+  await page.goto('/#/');
+  const splash = page.locator('#splash');
+  // aplikace je pod ní načtená dřív, než spouštěcí obrazovka zmizí
+  await expect(page.locator('.card.plan')).toBeAttached();
+  await expect(splash).toBeVisible();
+  await expect(splash).toHaveCount(0, { timeout: 5000 });
+  expect(Date.now() - t0).toBeGreaterThan(1400);
+  // obnovení stránky za běhu (data z účtu, aktualizace): bez čekání
+  const t1 = Date.now();
+  await page.reload();
+  await expect(page.locator('.card.plan')).toBeVisible();
+  await expect(splash).toHaveCount(0);
+  expect(Date.now() - t1).toBeLessThan(1400);
+});

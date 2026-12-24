@@ -108,7 +108,7 @@
         background: #24211c;
         color: #f1ead9;
         --side: min(100vw, 100vh, 520px);
-        transition: opacity 0.28s ease;
+        transition: opacity 0.4s ease;
       }
       :root[data-theme='light'] #splash {
         background: #efe9df;
@@ -119,18 +119,25 @@
         inline-size: var(--side);
         block-size: var(--side);
         background: url('/splash/motiv-tmavy.webp') center / contain no-repeat;
+        /* začíná přesně jako obrázek systému a zvolna se přibližuje */
+        animation: splash-zoom 4s ease-out both;
       }
       :root[data-theme='light'] #splash .motif {
         background-image: url('/splash/motiv-svetly.webp');
       }
-      /* světlo lampy zvolna dýchá */
+      /* světlo lampy: nejdřív se „rozsvítí“ (krátce zabliká jako žárovka), pak zvolna dýchá */
       #splash .glow {
         grid-area: 1 / 1;
-        inline-size: calc(var(--side) * 0.62);
-        block-size: calc(var(--side) * 0.62);
+        inline-size: calc(var(--side) * 0.66);
+        block-size: calc(var(--side) * 0.66);
         border-radius: 50%;
-        background: radial-gradient(circle, rgb(255 205 110 / 0.2), rgb(255 205 110 / 0) 68%);
-        animation: splash-glow 2.6s ease-in-out infinite;
+        background: radial-gradient(circle, rgb(255 200 95 / 0.34), rgb(255 200 95 / 0) 68%);
+        animation:
+          splash-on 0.9s 0.15s ease-out both,
+          splash-glow 2.8s 1.05s ease-in-out infinite;
+      }
+      :root[data-theme='light'] #splash .glow {
+        background: radial-gradient(circle, rgb(255 186 70 / 0.3), rgb(255 186 70 / 0) 68%);
       }
       #splash .name {
         grid-area: 1 / 1;
@@ -138,7 +145,7 @@
         text-align: center;
         font: 600 1.7rem/1.1 ui-serif, Georgia, 'Times New Roman', serif;
         letter-spacing: 0.01em;
-        animation: splash-in 0.5s 0.12s both;
+        animation: splash-in 0.6s 0.35s ease-out both;
       }
       #splash .name small {
         display: block;
@@ -152,10 +159,32 @@
         opacity: 0;
         pointer-events: none;
       }
+      @keyframes splash-zoom {
+        to {
+          transform: scale(1.05);
+        }
+      }
+      @keyframes splash-on {
+        0% {
+          opacity: 0;
+        }
+        30% {
+          opacity: 0.9;
+        }
+        45% {
+          opacity: 0.3;
+        }
+        70% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0.65;
+        }
+      }
       @keyframes splash-glow {
         0%,
         100% {
-          opacity: 0.15;
+          opacity: 0.65;
         }
         50% {
           opacity: 1;
@@ -164,6 +193,7 @@
       @keyframes splash-in {
         from {
           opacity: 0;
+          transform: translateY(0.5rem);
         }
       }
       @media (prefers-reduced-motion: reduce) {

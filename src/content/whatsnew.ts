@@ -21,7 +21,7 @@ export const WHATS_NEW: NewsBlock[] = [
     items: [
       {
         title: 'Spouštěcí obrazovka',
-        text: 'Než se aplikace načte, ukáže koně pod lampou se jménem Šachmat a světlo lampy zvolna dýchá. Dřív byla chvíli vidět prázdná obrazovka. Do aplikace se rozplyne plynule.',
+        text: 'Při otevření aplikace se rozsvítí lampa nad koněm a vyjede jméno Šachmat. Obrazovka zůstane asi vteřinu a půl a do aplikace se plynule rozplyne. Dřív byla chvíli vidět prázdná obrazovka.',
         href: '#/',
       },
       {
