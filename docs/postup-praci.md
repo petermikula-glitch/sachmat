@@ -119,4 +119,10 @@ Jen věci, které opravdu hotové nejsou. Seřazeno zhruba podle přínosu.
 - Testy s šachovým motorem při zátěži stroje občas kolísají; při selhání je pusť samostatně.
 - Nejvýš jeden až dva pomocníci naráz a jen na velké oddělené celky; dlouhou strojovou práci (zápasy soupeřů, sběr dat) pouštět jako skripty na pozadí.
 - Změny serveru a migrace se nasadí sloučením do `main` – napřed je vyzkoušet v náhledu.
+- **Sloučení do `main` něco stojí.** Každé ostré nasazení ubírá 15 kreditů Netlify z 3 000 měsíčně (tarif Pro, ceník z 24. 12. 2026:
+  docs.netlify.com → Billing → How credits work); náhledy žádostí jsou zdarma. Mezi 18. a 24. 12. 2026 bylo 53 sloučení, tedy asi
+  795 kreditů za týden – tímhle tempem měsíční příděl nestačí. Drobné úpravy proto sbírat ve větvi a slučovat po dávkách.
+  Běh funkcí je proti tomu levný: celý server asi 120 kreditů měsíčně, z toho online partie (dotaz čekající až 20 s) kolem 100;
+  hodina online partie se dvěma hráči u obrazovky stojí asi 20 kreditů. Databázi neudržovat uměle vzhůru – běžela by nepřetržitě
+  (10 kreditů za GB-hodinu). Skutečný stav kreditů je v Netlify u týmu pod Billing; odsud vidět není.
 - Když náhled Netlify selže s „Internal error deploying … HTTP 500“, je to přechodná chyba na jejich straně: v Netlify „Retry deploy“.
