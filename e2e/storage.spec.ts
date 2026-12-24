@@ -36,9 +36,11 @@ test('smazání dat nechá automatickou zálohu a ta jde obnovit', async ({ page
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Smazat všechna data' }).click()]);
   expect(await ls(page, 'sachmat.history')).toBeNull();
   // po smazání je aplikace jako nová (úvodní průvodce) – zálohu najdeme v Nastavení
+  // (nastavení se čte při startu: nejdřív ho zapsat a stránku načíst znovu, teprve pak otevírat Nastavení –
+  // dřív test spoléhal na to, že zápis stihne dřív, než aplikace nastartuje)
   await page.evaluate(() => localStorage.setItem('sachmat.settings', JSON.stringify({ onboarded: true })));
-  await open(page, 'nastaveni');
   await page.reload();
+  await open(page, 'nastaveni');
   await page.locator('details.group > summary').click();
   const restore = page.locator('.snaps button', { hasText: 'Obnovit' }).first();
   await expect(restore).toBeVisible();
