@@ -37,3 +37,45 @@ test('přihlášený hráč: aplikace se ukáže, i když server neodpovídá', 
   await expect(page.locator('.card.plan')).toBeVisible({ timeout: 3500 });
   expect(answered).toBe(false);
 });
+
+test('spouštěcí obrazovka: je vidět, dokud se aplikace nenačte, pak zmizí a nepřekáží', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { onboarded: true } });
+  // aplikaci zdržíme, ať je spouštěcí obrazovka vidět
+  await page.route('**/assets/index-*.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  await page.goto('/#/', { waitUntil: 'commit' });
+  const splash = page.locator('#splash');
+  await expect(splash).toBeVisible();
+  await expect(splash).toContainText('Šachmat');
+  // motiv je čtverec uprostřed obrazovky (stejně jako na spouštěcím obrázku systému – navazují na sebe)
+  const view = page.viewportSize()!;
+  const motif = (await splash.locator('.motif').boundingBox())!;
+  expect(Math.abs(motif.width - Math.min(view.width, view.height, 520))).toBeLessThan(1);
+  expect(Math.abs(motif.x + motif.width / 2 - view.width / 2)).toBeLessThan(1);
+  expect(Math.abs(motif.y + motif.height / 2 - view.height / 2)).toBeLessThan(1);
+  // po načtení aplikace zmizí a obsah jde hned ovládat
+  await expect(page.locator('.card.plan')).toBeVisible();
+  await expect(splash).toHaveCount(0);
+});
+
+test('spouštěcí obrazovka: při prvním otevření zůstane chvíli vidět, při obnovení stránky už nezdržuje', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { onboarded: true } });
+  // testy jinak nečekají (navigator.webdriver) – tady si nejkratší dobu vynutíme
+  await page.addInitScript(() => ((window as unknown as { __splashMin: boolean }).__splashMin = !sessionStorage.getItem('sachmat.splash')));
+  const t0 = Date.now();
+  await page.goto('/#/');
+  const splash = page.locator('#splash');
+  // aplikace je pod ní načtená dřív, než spouštěcí obrazovka zmizí
+  await expect(page.locator('.card.plan')).toBeAttached();
+  await expect(splash).toBeVisible();
+  await expect(splash).toHaveCount(0, { timeout: 5000 });
+  expect(Date.now() - t0).toBeGreaterThan(1400);
+  // obnovení stránky za běhu (data z účtu, aktualizace): bez čekání
+  const t1 = Date.now();
+  await page.reload();
+  await expect(page.locator('.card.plan')).toBeVisible();
+  await expect(splash).toHaveCount(0);
+  expect(Date.now() - t1).toBeLessThan(1400);
+});

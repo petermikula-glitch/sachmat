@@ -139,6 +139,8 @@ export default defineConfig({
         // Z ilustrací (WebP, globPatterns je nezahrnují) se předem stahují jen tři z úvodního průvodce – ostatní až při
         // zobrazení (runtimeCaching níž). Varianta 640 px: tu si telefon (hustota 2–3×) při výšce 112–140 px vybere.
         additionalManifestEntries: [
+          // motiv spouštěcí obrazovky (index.html) – ať je vidět i při startu bez připojení
+          ...['motiv-svetly', 'motiv-tmavy'].map((n) => ({ url: `/splash/${n}.webp`, revision: fileRevision(`public/splash/${n}.webp`) })),
           ...['vitej-640', 'pozornost-640', 'kazdy-den-640'].map((n) => ({
             url: `/ilustrace/${n}.webp`,
             revision: illustrationRevision(n),

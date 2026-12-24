@@ -6,6 +6,7 @@ import { initPush, warmUp } from './lib/online';
 import { initialSync, startAutoSync, mergeValue, ensureAccountSync } from './lib/sync';
 import { kvInit, kvFlush, autoSnapshot } from './lib/kv';
 import { watchErrors } from './lib/report';
+import { hideSplash } from './lib/splash';
 
 watchErrors();
 initPwa();
@@ -29,6 +30,8 @@ await initialSync(reload);
 (await import('./lib/ratedLog.svelte')).initRatedLog();
 const { default: App } = await import('./App.svelte');
 mount(App, { target: document.getElementById('app')! });
+// spouštěcí obrazovka (index.html): při prvním otevření chvíli zůstane, pak se plynule rozplyne
+hideSplash();
 startAutoSync(reload);
 // automatická záloha všech dat v zařízení (jednou týdně, poslední tři) – až po startu, ať nezdržuje
 setTimeout(() => void autoSnapshot(), 8000);
