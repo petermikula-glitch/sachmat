@@ -97,8 +97,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Šachmat" />
     <style>
-      /* Spouštěcí obrazovka: je vidět, než se aplikace načte a než dorazí data z účtu (src/main.ts ji schová).
-         Motiv má stejnou velikost a místo jako spouštěcí obrázek systému (scripts/build-splash.mjs), takže na sebe navazují. */
+      /* Spouštěcí obrazovka: je vidět, než se aplikace načte a než dorazí data z účtu (src/lib/splash.ts ji schová).
+         Scéna je složená z dílů (public/splash/*.webp, vyrábí scripts/build-splash.mjs): lampa má nejdřív sklopenou
+         hlavu, zvedne ji a rozsvítí se, kůň pokývne a vyjede jméno. První snímek animace je zároveň spouštěcí
+         obrázek systému (stejný skript ho z této stránky vyfotí), takže na sebe navazují bez skoku. */
       #splash {
         position: fixed;
         inset: 0;
@@ -114,38 +116,66 @@
         background: #efe9df;
         color: #2a241b;
       }
-      #splash .motif {
+      #splash .scene {
         grid-area: 1 / 1;
+        position: relative;
         inline-size: var(--side);
         block-size: var(--side);
-        background: url('/splash/motiv-tmavy.webp') center / contain no-repeat;
-        /* začíná přesně jako obrázek systému a zvolna se přibližuje */
-        animation: splash-zoom 4s ease-out both;
       }
-      :root[data-theme='light'] #splash .motif {
-        background-image: url('/splash/motiv-svetly.webp');
+      /* díly: poloha a šířka v procentech strany scény (čísla z rozvržení v scripts/build-splash.mjs) */
+      #splash .scene img {
+        position: absolute;
+        display: block;
+        block-size: auto;
       }
-      /* světlo lampy: nejdřív se „rozsvítí“ (krátce zabliká jako žárovka), pak zvolna dýchá */
+      #splash .stinitko {
+        left: 44.68%;
+        top: 32.78%;
+        inline-size: 15.33%;
+        /* otáčí se kolem kloubu na konci ramene */
+        transform-origin: 73.2% 4.3%;
+        animation: splash-lift 0.7s 0.3s cubic-bezier(0.3, 1.35, 0.5, 1) both;
+      }
+      #splash .stojan {
+        left: 50.51%;
+        top: 31%;
+        inline-size: 16.57%;
+      }
+      #splash .kun {
+        left: 32.97%;
+        top: 39.15%;
+        inline-size: 17.27%;
+        transform-origin: 50% 100%;
+        animation: splash-nod 0.7s 1.35s ease-in-out both;
+      }
+      #splash .paprsky {
+        left: 50.78%;
+        top: 49.14%;
+        inline-size: 6.86%;
+        transform-origin: 80% 0%;
+        animation: splash-rays 0.35s 1s ease-out both;
+      }
+      /* světlo lampy: rozsvítí se (krátce zabliká jako žárovka), pak zvolna dýchá */
       #splash .glow {
         grid-area: 1 / 1;
-        inline-size: calc(var(--side) * 0.66);
-        block-size: calc(var(--side) * 0.66);
+        inline-size: calc(var(--side) * 0.7);
+        block-size: calc(var(--side) * 0.7);
         border-radius: 50%;
-        background: radial-gradient(circle, rgb(255 200 95 / 0.34), rgb(255 200 95 / 0) 68%);
+        background: radial-gradient(circle, rgb(255 196 84 / 0.62), rgb(255 196 84 / 0.28) 38%, rgb(255 196 84 / 0) 68%);
         animation:
-          splash-on 0.9s 0.15s ease-out both,
-          splash-glow 2.8s 1.05s ease-in-out infinite;
+          splash-on 0.8s 0.95s ease-out both,
+          splash-glow 2.8s 1.75s ease-in-out infinite;
       }
       :root[data-theme='light'] #splash .glow {
-        background: radial-gradient(circle, rgb(255 186 70 / 0.3), rgb(255 186 70 / 0) 68%);
+        background: radial-gradient(circle, rgb(255 184 60 / 0.5), rgb(255 184 60 / 0.2) 38%, rgb(255 184 60 / 0) 68%);
       }
       #splash .name {
         grid-area: 1 / 1;
-        translate: 0 calc(var(--side) * 0.4);
+        translate: 0 calc(var(--side) * 0.36);
         text-align: center;
         font: 600 1.7rem/1.1 ui-serif, Georgia, 'Times New Roman', serif;
         letter-spacing: 0.01em;
-        animation: splash-in 0.6s 0.35s ease-out both;
+        animation: splash-in 0.6s 1.45s ease-out both;
       }
       #splash .name small {
         display: block;
@@ -159,9 +189,20 @@
         opacity: 0;
         pointer-events: none;
       }
-      @keyframes splash-zoom {
-        to {
-          transform: scale(1.05);
+      @keyframes splash-lift {
+        from {
+          transform: rotate(-32deg);
+        }
+      }
+      @keyframes splash-nod {
+        45% {
+          transform: rotate(5deg);
+        }
+      }
+      @keyframes splash-rays {
+        from {
+          opacity: 0;
+          transform: scale(0.3);
         }
       }
       @keyframes splash-on {
@@ -178,13 +219,13 @@
           opacity: 1;
         }
         100% {
-          opacity: 0.65;
+          opacity: 0.75;
         }
       }
       @keyframes splash-glow {
         0%,
         100% {
-          opacity: 0.65;
+          opacity: 0.75;
         }
         50% {
           opacity: 1;
@@ -196,6 +237,7 @@
           transform: translateY(0.5rem);
         }
       }
+      /* omezený pohyb: rovnou hotová scéna se světlem a jménem */
       @media (prefers-reduced-motion: reduce) {
         #splash,
         #splash * {
@@ -207,8 +249,14 @@
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <div class="motif"></div>
+      <!-- světlo je pod figurami: svítí „za nimi“, ne přes ně -->
       <div class="glow"></div>
+      <div class="scene">
+        <img class="stinitko" src="/splash/stinitko.webp" alt="" />
+        <img class="paprsky" src="/splash/paprsky.webp" alt="" />
+        <img class="stojan" src="/splash/stojan.webp" alt="" />
+        <img class="kun" src="/splash/kun.webp" alt="" />
+      </div>
       <div class="name">Šachmat<small>můj trenér</small></div>
     </div>
     <script>

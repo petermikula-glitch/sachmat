@@ -105,4 +105,6 @@ test('sebraný materiál u jména soupeře a zápis tahů figurkami', async ({ p
   // zápis tahů: figurky místo písmen
   await expect(page.locator('main')).toContainText('♞');
   await expect(page.locator('main')).not.toContainText('Jxe5');
+  // figurky kreslí vlastní písmo aplikace (na každém zařízení stejně), ne písmo systému
+  expect(await page.evaluate(async () => (await document.fonts.load("16px 'Sachmat Figurky'", '♞')).length)).toBe(1);
 });

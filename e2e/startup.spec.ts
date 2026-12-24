@@ -49,9 +49,11 @@ test('spouštěcí obrazovka: je vidět, dokud se aplikace nenačte, pak zmizí 
   const splash = page.locator('#splash');
   await expect(splash).toBeVisible();
   await expect(splash).toContainText('Šachmat');
-  // motiv je čtverec uprostřed obrazovky (stejně jako na spouštěcím obrázku systému – navazují na sebe)
+  // scéna je čtverec uprostřed obrazovky; spouštěcí obrázek systému je její první snímek (scripts/build-splash.mjs)
   const view = page.viewportSize()!;
-  const motif = (await splash.locator('.motif').boundingBox())!;
+  const motif = (await splash.locator('.scene').boundingBox())!;
+  // všechny čtyři díly se načetly
+  await expect.poll(() => splash.locator('.scene img').evaluateAll((els) => els.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(4);
   expect(Math.abs(motif.width - Math.min(view.width, view.height, 520))).toBeLessThan(1);
   expect(Math.abs(motif.x + motif.width / 2 - view.width / 2)).toBeLessThan(1);
   expect(Math.abs(motif.y + motif.height / 2 - view.height / 2)).toBeLessThan(1);

@@ -407,6 +407,7 @@
     <summary><h2>Zdroje a licence</h2></summary>
     <ul class="small">
       <li>Šachový motor: <strong>Stockfish 19</strong> (WebAssembly verze stockfish.js), licence GPL-3.0.</li>
+      <li>Figurky v zápisu tahů a sebraný materiál: výřez z písma <strong>DejaVu Sans</strong> (volná licence Bitstream Vera / DejaVu).</li>
       <li>Šachovnice: <strong>chessground</strong> od Lichess, licence GPL-3.0. Figury „cburnett“ (Colin M. L. Burnett, GPL-2.0+), „merida“ (Armando H. Marroquin, GPL-2.0+), „chessnut“ (Alexis Luengas, Apache-2.0), „fantasy“ (Maurizio Monge, MIT) a „mpchess“ (Maxime Chupin, GPL-3.0+) – převzaté ze sady Lichess. Figury „Ilustrované“ a ilustrace vznikly pro tuto aplikaci.</li>
       <li>Pravidla a notace: <strong>chess.js</strong>, licence BSD-2.</li>
       <li>Vyhodnocení tahů používá stejné prahy šance na výhru jako Lichess.</li>

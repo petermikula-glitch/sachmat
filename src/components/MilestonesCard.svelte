@@ -13,6 +13,8 @@
 
   const list = $derived(milestonesNow());
   const got = $derived(list.filter((m) => m.achieved).length);
+  /** obvod kolečka kolem medaile (poloměr 33,5) */
+  const RING = 2 * Math.PI * 33.5;
   let open = $state<MilestoneId | null>(null);
   const detail = $derived(list.find((m) => m.id === open) ?? null);
 
@@ -36,7 +38,16 @@
           aria-label="{m.title}: {m.achieved ? 'získáno' : `zatím ne${m.progress ? `, ${m.progress}` : ''}`}"
           onclick={() => (open = open === m.id ? null : m.id)}
         >
-          <Illustration name={milestoneImage(m.id)} size={60} decorative />
+          <span class="pic">
+            <Illustration name={milestoneImage(m.id)} size={60} decorative />
+            <!-- zamčená medaile: kolečko ukazuje, jak daleko k ní je -->
+            {#if !m.achieved && m.ratio}
+              <svg class="ring" viewBox="0 0 72 72" aria-hidden="true" data-testid="medal-ring">
+                <circle cx="36" cy="36" r="33.5" class="track" />
+                <circle cx="36" cy="36" r="33.5" class="fill" stroke-dasharray="{RING * m.ratio} {RING}" transform="rotate(-90 36 36)" />
+              </svg>
+            {/if}
+          </span>
           <span class="t">{m.title}</span>
           <span class="s">
             {#if fresh.has(m.id)}<span class="new">nová</span>{:else if m.achieved}{m.date ? milestoneDate(m.date) : 'získáno'}{:else}{m.progress ?? ''}{/if}
@@ -61,6 +72,30 @@
 </div>
 
 <style>
+  .pic {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 72px;
+    block-size: 72px;
+  }
+  .ring {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .ring .track {
+    fill: none;
+    stroke: color-mix(in srgb, var(--muted) 18%, transparent);
+    stroke-width: 3;
+  }
+  .ring .fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
   h2 {
     margin: 0;
     display: flex;

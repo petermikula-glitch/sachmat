@@ -50,6 +50,8 @@ export interface Milestone extends MilestoneDef {
   date?: string;
   /** postup u nezískané: „12 / 30 dní“ */
   progress?: string;
+  /** jak daleko k medaili (0–1), když to jde vyjádřit číslem – kolečko kolem zamčené medaile */
+  ratio?: number;
 }
 
 const DAY = 86_400_000;
@@ -110,12 +112,14 @@ export function computeMilestones(input: MilestoneInput, seen: readonly string[]
         return {
           achieved: false,
           progress: streak.current && streak.current < streak.best ? `${streak.current} / ${goal} dní (rekord ${streak.best})` : `${streak.best} / ${goal} dní`,
+          // počítá se rozběhnutá série; rekord je jen pro informaci
+          ratio: Math.min(1, (streak.current && streak.current < streak.best ? streak.current : streak.best) / goal),
         };
       }
       case 'ulohy-100':
       case 'ulohy-1000': {
         const goal = Number(def.id.slice(6));
-        return solved >= goal ? { achieved: true } : { achieved: false, progress: `${solved} / ${goal}` };
+        return solved >= goal ? { achieved: true } : { achieved: false, progress: `${solved} / ${goal}`, ratio: Math.min(1, solved / goal) };
       }
       case 'vyhra-naostro':
         return win ? { achieved: true, date: win.date } : { achieved: false, progress: 'Zatím bez výhry' };
@@ -123,7 +127,7 @@ export function computeMilestones(input: MilestoneInput, seen: readonly string[]
         if (plan) return { achieved: true, date: plan.closed };
         if (!running) return { achieved: false, progress: 'Plán neběží' };
         const days = Math.max(0, Math.round((Date.parse(input.today) - Date.parse(running.start)) / DAY));
-        return { achieved: false, progress: days >= 28 ? 'Čeká kontrolní test' : `Týden ${Math.floor(days / 7) + 1} ze 4` };
+        return { achieved: false, progress: days >= 28 ? 'Čeká kontrolní test' : `Týden ${Math.floor(days / 7) + 1} ze 4`, ratio: Math.min(1, days / 28) };
       }
       case 'test-zlepseni':
         if (better) return { achieved: true, date: better.date };

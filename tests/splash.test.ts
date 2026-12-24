@@ -22,6 +22,6 @@ describe('spouštěcí obrazovka: jak dlouho zůstane', () => {
   });
   it('nejkratší doba je rozumná: je co vidět, ale start nezdržuje o vteřiny', () => {
     expect(SPLASH_MIN_MS).toBeGreaterThanOrEqual(1000);
-    expect(SPLASH_MIN_MS).toBeLessThanOrEqual(2000);
+    expect(SPLASH_MIN_MS).toBeLessThanOrEqual(2500);
   });
 });
