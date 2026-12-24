@@ -113,19 +113,19 @@
   .line {
     fill: none;
     stroke: var(--accent);
-    stroke-width: 2;
+    stroke-width: var(--chart-line-w);
     stroke-linejoin: round;
     stroke-linecap: round;
   }
   .src {
     stroke: var(--muted);
     stroke-width: 1;
-    stroke-dasharray: 3 3;
+    stroke-dasharray: var(--chart-dash);
   }
   .dot {
     fill: var(--accent);
     stroke: var(--panel);
-    stroke-width: 1.5;
+    stroke-width: var(--chart-dot-edge);
   }
   .dot.now {
     fill: var(--panel);

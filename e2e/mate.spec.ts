@@ -82,3 +82,27 @@ test('průběžné hodnocení partie: číslo a slovo z pohledu hráče, v tmav�
   const last = await page.locator('cg-board square.last-move').first().evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(last).toMatch(/rgba\(236, 172, 58/);
 });
+
+test('sebraný materiál u jména soupeře a zápis tahů figurkami', async ({ page }) => {
+  // 1.e4 e5 2.Dh5 Jc6 3.Sc4 g6 4.Dxe5+ Jxe5 – bílý (hráč) ztratil dámu za pěšce
+  const moves = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g7g6', 'h5e5', 'c6e5'];
+  await seed(page, {
+    'sachmat.settings': { onboarded: true, coachPopup: false, threatPrompt: false, guard: 'off', figurines: true },
+    'sachmat.game': { startFen: START, moves, myColor: 'w', level: 2, reviews: moves.map(() => null), result: null, tips: [], counted: false, mode: 'coach', style: 'engine', at: Date.now() },
+  });
+  await open(page, 'hra');
+  await boardReady(page);
+  const chip = page.getByTestId('opp-chip');
+  // soupeř sebral dámu (bílý znak), hráč pěšce; hráč ztrácí 8
+  await expect(chip).toContainText('♕');
+  const mine = page.getByTestId('material');
+  await expect(mine).toContainText('♟');
+  await expect(mine).toContainText('−8');
+  await expect(mine.locator('.lead')).toHaveClass(/behind/);
+  // řádek se jménem soupeře se nezalomí a stránka nepřeteče
+  expect((await chip.boundingBox())!.height).toBeLessThan(40);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // zápis tahů: figurky místo písmen
+  await expect(page.locator('main')).toContainText('♞');
+  await expect(page.locator('main')).not.toContainText('Jxe5');
+});

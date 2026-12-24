@@ -26,7 +26,7 @@
     position: relative;
     width: 14px;
     border-radius: 6px;
-    background: #2b2722;
+    background: var(--chart-black);
     /* obrys: bílá část proužku jinak na světlém pozadí splývá */
     border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
     overflow: hidden;
@@ -37,7 +37,7 @@
     flex-direction: column;
   }
   .white {
-    background: #f4efe4;
+    background: var(--chart-white);
     height: var(--p);
     border-block-start: 2px solid var(--accent);
     box-sizing: border-box;

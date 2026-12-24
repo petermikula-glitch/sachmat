@@ -52,9 +52,22 @@ export const THEIR_ACC: Record<PieceSymbol, string> = {
 
 const CZ_LETTER: Record<string, string> = { K: 'K', Q: 'D', R: 'V', B: 'S', N: 'J' };
 
-/** Převede anglickou notaci (Nf3, Qxd8+) na českou (Jf3, Dxd8+). */
-export function cz(san: string): string {
-  return san.replace(/[KQRBN]/g, (m) => CZ_LETTER[m]);
+/**
+ * Figurky místo písmen (♞f3 místo Jf3), jak je píšou šachové knihy. Znak U+FE0E za figurkou drží textovou podobu –
+ * bez něj by ji některé systémy nakreslily jako barevný obrázek jiné velikosti.
+ */
+export const FIGURINE: Record<string, string> = { K: '♚\uFE0E', Q: '♛\uFE0E', R: '♜\uFE0E', B: '♝\uFE0E', N: '♞\uFE0E' };
+/** všechny figurky zápisu (pro rozpoznání tahu v textu) */
+export const FIGURINE_CHARS = '♚♛♜♝♞';
+let figurines = false;
+/** Zápis tahů figurkami místo písmen – nastavuje se podle volby v Nastavení (lib/theme.ts). */
+export function setFigurines(on: boolean): void {
+  figurines = on;
+}
+
+/** Převede anglickou notaci (Nf3, Qxd8+) na českou (Jf3, Dxd8+), nebo na figurky (♞f3), když si je hráč zapnul. */
+export function cz(san: string, figurine = figurines): string {
+  return san.replace(/[KQRBN]/g, (m) => (figurine ? FIGURINE[m] : CZ_LETTER[m]));
 }
 
 export function parseUci(uci: string): { from: Square; to: Square; promotion?: PieceSymbol } {

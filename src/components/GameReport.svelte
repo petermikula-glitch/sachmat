@@ -90,6 +90,9 @@
   const verdict = $derived(
     gameVerdict({ outcome, onTime, moves: mine.length, accuracy: acc, blunders: counts.blunder ?? 0, mistakes: counts.mistake ?? 0 }),
   );
+  /** obvod kolečka přesnosti (poloměr 27) a jeho barva: zelená od 85 %, zlatá od 65 %, jinak červená */
+  const RING = 2 * Math.PI * 27;
+  const accTone = $derived(acc >= 85 ? 'good' : acc >= 65 ? 'mid' : 'low');
   /** vysvětlení přesnosti a značek – po ťuknutí na číslo přesnosti */
   let showHelp = $state(false);
 </script>
@@ -107,7 +110,13 @@
     <div class="head">
       <h2>Hodnocení partie</h2>
       <button class="acc" aria-label="Přesnost {acc} procent – co to znamená?" aria-expanded={showHelp} aria-controls="acc-help" onclick={() => (showHelp = !showHelp)}>
-        <strong>{acc}&nbsp;%</strong><span>přesnost <span class="i" aria-hidden="true">ⓘ</span></span>
+        <!-- přesnost jako kolečko (stejné jako denní plán): výsledek je čitelný na první pohled -->
+        <svg class="ring" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" class="track" />
+          <circle cx="32" cy="32" r="27" class="fill {accTone}" stroke-dasharray="{(RING * acc) / 100} {RING}" transform="rotate(-90 32 32)" />
+          <text x="32" y="37" text-anchor="middle">{acc}&nbsp;%</text>
+        </svg>
+        <span>přesnost <span class="i" aria-hidden="true">ⓘ</span></span>
       </button>
     </div>
     {#if verdict}<p class="verdict">{verdict}</p>{/if}
@@ -256,8 +265,29 @@
   .help + .muted {
     margin-top: 0.3rem;
   }
-  .acc strong {
-    font-size: var(--fs-xl);
+  .ring .track {
+    fill: none;
+    stroke: color-mix(in srgb, var(--muted) 22%, transparent);
+    stroke-width: 6;
+  }
+  .ring .fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.7s ease-out;
+  }
+  .ring .fill.good {
+    stroke: var(--good);
+  }
+  .ring .fill.low {
+    stroke: var(--bad);
+  }
+  .ring text {
+    fill: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
   .acc span {
     font-size: var(--fs-xs);

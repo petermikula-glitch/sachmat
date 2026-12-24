@@ -17,17 +17,8 @@ export function focusSquares(squares: string[]) {
   }
 }
 
-/**
- * V HTML textu (už escapovaném) udělá z polí a tahů („f7“, „Jxf7+“, „e4“) tlačítka,
- * která po klepnutí ukážou pole na šachovnici. U tahu se zvýrazní cílové pole.
- */
-export function linkSquares(html: string): string {
-  return html.replace(
-    /(^|[\s(„"'“.,;:–-]|<strong>|<em>)((?:[KDVSJ]?[a-h]?[1-8]?x?)?([a-h][1-8])(?:=[DVSJ])?[+#]?)(?=$|[\s)“".,;:!?–-]|<\/strong>|<\/em>|<br>)/g,
-    (_m, pre: string, token: string, sq: string) =>
-      `${pre}<button type="button" class="sq" data-sq="${sq}" aria-label="Ukázat pole ${sq} na šachovnici">${token}</button>`,
-  );
-}
+// odkazy na pole v textu trenéra jsou v čistém modulu (jde testovat bez prohlížeče)
+export { linkSquares } from './squareLinks';
 
 /** Obsluha klepnutí (delegovaná z kontejneru s textem). */
 export function onSquareClick(e: MouseEvent) {

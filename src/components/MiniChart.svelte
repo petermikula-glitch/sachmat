@@ -90,13 +90,14 @@
   .line {
     fill: none;
     stroke: var(--accent);
-    stroke-width: 2;
+    stroke-width: var(--chart-line-w);
     stroke-linejoin: round;
+    stroke-linecap: round;
   }
   .dot {
     fill: var(--accent);
     stroke: var(--panel);
-    stroke-width: 2;
+    stroke-width: var(--chart-dot-edge);
   }
   .bar {
     fill: var(--accent);

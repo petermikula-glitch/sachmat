@@ -80,26 +80,33 @@
     touch-action: manipulation;
   }
   .bg {
-    fill: #3a3631;
+    fill: var(--chart-black);
   }
   .area.w {
-    fill: #ece7df;
-    opacity: 0.85;
+    fill: var(--chart-white);
   }
   .mid {
-    stroke: #8a8378;
-    stroke-width: 0.6;
-    stroke-dasharray: 3 3;
+    stroke: #8c8272;
+    stroke-width: 1;
+    stroke-dasharray: var(--chart-dash);
+    vector-effect: non-scaling-stroke;
   }
   .ln {
     fill: none;
     stroke: var(--accent);
-    stroke-width: 1.4;
+    stroke-width: var(--chart-line-w);
+    stroke-linejoin: round;
+    stroke-linecap: round;
     vector-effect: non-scaling-stroke;
   }
   .cur {
     stroke: #1c7ed6;
     stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .mk {
+    stroke: var(--chart-black);
+    stroke-width: var(--chart-dot-edge);
     vector-effect: non-scaling-stroke;
   }
   .mk.blunder {

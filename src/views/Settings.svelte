@@ -16,7 +16,15 @@
   import { LEVELS } from '../lib/engine';
   import { checkForUpdate, updateState } from '../lib/pwa.svelte';
   import Board from '../components/Board.svelte';
-  import { applyTheme, applyFont, FONT_SCALES } from '../lib/theme';
+  import { applyTheme, applyFont, applyNotation, FONT_SCALES } from '../lib/theme';
+  import { cz } from '../lib/chessutil';
+
+  /** zápis tahů písmeny, nebo figurkami – projeví se na obrazovkách otevřených po změně */
+  function setNotation(on: boolean) {
+    settings.figurines = on;
+    saveSettings();
+    applyNotation();
+  }
 
   const BOARDS = [
     ['brown', 'Hnědá'],
@@ -204,6 +212,13 @@
               onclick={() => ((settings.pieceSet = id), saveSettings())}>{label}</button
             >
           {/each}
+        </div>
+        <span>Zápis tahů</span>
+        <div class="chips" role="radiogroup" aria-label="Zápis tahů">
+          <button role="radio" aria-checked={!settings.figurines} class:on={!settings.figurines} onclick={() => setNotation(false)}>Písmena · {cz('Nf3', false)}</button>
+          <button role="radio" aria-checked={!!settings.figurines} class:on={!!settings.figurines} onclick={() => setNotation(true)} data-testid="notation-figurines"
+            >Figurky · {cz('Nf3', true)}</button
+          >
         </div>
       </div>
     </div>
