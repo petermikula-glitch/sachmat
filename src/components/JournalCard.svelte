@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Deník „Co jsem se dnes naučil?“ a připomenutí zápisu po týdnu.
   import { journal, addJournal, wroteToday, recallEntry, answerRecall } from '../lib/memory.svelte';
   import { today } from '../lib/store.svelte';
@@ -25,7 +26,7 @@
 
 {#if recall}
   <div class="card journal">
-    <h2>📔 Před týdnem sis zapsal</h2>
+    <h2><Icon name="edit" size={18} /> Před týdnem sis zapsal</h2>
     <blockquote>„{recall.text}“</blockquote>
     <p>Daří se ti to v partiích dodržovat?</p>
     <div class="row">
@@ -49,7 +50,7 @@
   </div>
 {:else if active && !wroteToday()}
   <div class="card journal">
-    <h2>📔 Co ses dnes naučil?</h2>
+    <h2><Icon name="edit" size={18} /> Co ses dnes naučil?</h2>
     <p class="muted small">Jedna věta stačí. Zapsaná myšlenka se pamatuje mnohem líp – a za týden se tě na ni zeptám.</p>
     <textarea bind:value={text} rows="2" maxlength="280" placeholder="Např. „Před braním se podívám, co je kryté.“"></textarea>
     <div class="suggest">

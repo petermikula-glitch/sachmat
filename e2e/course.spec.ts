@@ -9,7 +9,7 @@ test('test lekce dokončený přes „Ukaž řešení“ se vyhodnotí a ukáže
   test.slow();
   await seed(page);
   await open(page, 'kurz/myslenkovy-postup');
-  await page.getByRole('button', { name: /^📝/ }).click();
+  await page.getByRole('button', { name: /^Test/ }).click();
 
   const next = page.locator('.side button.primary', { hasText: /Další|Vyhodnotit/ });
   for (let i = 0; i < 6; i++) {

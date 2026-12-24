@@ -113,7 +113,7 @@ test('signál „Tady se rozhoduje“: svítí v rozhodující pozici partie s t
   await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved() });
   await open(page, 'hra');
   await boardReady(page);
-  await expect(page.locator(FLAG)).toHaveText('⚑ Tady se rozhoduje – nespěchej', { timeout: 30_000 });
+  await expect(page.locator(FLAG)).toHaveText('Tady se rozhoduje – nespěchej', { timeout: 30_000 });
 });
 
 test('signál „Tady se rozhoduje“: vypnutý v nastavení se neukáže, po zapnutí ano', async ({ page }) => {

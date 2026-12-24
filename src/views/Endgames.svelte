@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { keepAwake } from '../lib/device';
@@ -311,7 +312,7 @@
           {#each showAllOwn ? ownList : ownList.slice(0, OWN_SHOWN) as e (e.id)}
             <li>
               <a class="card item" href="#/trenink/koncovky/{ownRoute(e)}">
-                <span class="state" class:done={e.solved > 0}>{e.solved > 0 ? '✓' : e.from === 'draw' ? '🛡' : '♔'}</span>
+                <span class="state" class:done={e.solved > 0}>{#if e.solved > 0}✓{:else if e.from === 'draw'}<Icon name="shield" size={18} />{:else}<Icon name="crown" size={18} />{/if}</span>
                 <span class="txt">
                   <strong>{ownSummary(e)}</strong>
                   <span class="muted small">{formatDay(e.date)} · {e.opponent} · {e.from === 'draw' ? 'udrž remízu' : 'dotáhni výhru'}{e.tries ? ` · pokusů ${e.tries}` : ' · nové'}</span>
@@ -338,7 +339,7 @@
         {@const p = endgameProgress[e.id]}
         <li>
           <a class="card item" href="#/trenink/koncovky/{e.id}">
-            <span class="state" class:done={p?.solved}>{p?.solved ? '✓' : e.goal === 'draw' ? '🛡' : '♔'}</span>
+            <span class="state" class:done={p?.solved}>{#if p?.solved}✓{:else if e.goal === 'draw'}<Icon name="shield" size={18} />{:else}<Icon name="crown" size={18} />{/if}</span>
             <span class="txt">
               <strong>{e.title}</strong>
               <span class="muted small">{e.goal === 'draw' ? 'udrž remízu' : e.goal === 'mate' ? 'dej mat' : 'proměň pěšce'} · {LEVEL[e.level]}{p ? ` · pokusů ${p.tries}` : ''}{p?.bestMoves ? ` · nejlépe ${p.bestMoves} tahů` : ''}</span>
@@ -371,7 +372,7 @@
           {#if status === 'won' || status === 'lost'}
             <button class="primary" onclick={reset}>Znovu</button>
           {:else}
-            <button onclick={hint} disabled={status !== 'play'}>💡 Nápověda</button>
+            <button onclick={hint} disabled={status !== 'play'}><Icon name="bulb" size={18} /> Nápověda</button>
             <button onclick={undo} disabled={status !== 'play' || fens.length < 3}>↶ Zpět</button>
             <button class="link" onclick={reset}>Začít znovu</button>
           {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Okno nové partie s počítačem: režim (s trenérem / naostro), barva, síla a styl soupeře, hodiny.
   // Volby drží obrazovka partie (přežijí zavření okna); okno je jen ukazuje a mění.
   import { LEVELS } from '../lib/engine';
@@ -81,7 +82,7 @@
     {#if tired || gated}
       <!-- rada k přestávce (fatigue.ts) a brána „nejdřív krátký rozbor“ (tilt.ts) v jednom okénku, ať si neodporují -->
       <div class="tired" role="note">
-        <strong>☕ {tired ? 'Chvilku počkej' : 'Nejdřív krátký rozbor'}</strong>
+        <strong><Icon name="coffee" size={18} /> {tired ? 'Chvilku počkej' : 'Nejdřív krátký rozbor'}</strong>
         {#if tired}<p>{tired.text}</p>{/if}
         {#if gated}
           <p>{tired ? '' : 'Po prohře (nebo partii s hrubými chybami) se chyby sčítají. '}Po „Začít“ si nejdřív projdeš dvě krátké pozice z tvých chyb, pak se partie spustí.</p>
@@ -106,12 +107,12 @@
       <div class="modes">
         <label class="mode" class:sel={mode === 'coach'}>
           <input type="radio" bind:group={mode} value="coach" />
-          <strong>🎓 S trenérem</strong>
+          <strong><Icon name="cap" size={18} /> S trenérem</strong>
           <span class="muted small">Nápovědy, „Co hrozí?“, varování před chybou a komentář ke každému tahu.</span>
         </label>
         <label class="mode" class:sel={mode === 'real'}>
           <input type="radio" bind:group={mode} value="real" />
-          <strong>⚔️ Naostro</strong>
+          <strong><Icon name="swords" size={18} /> Naostro</strong>
           <span class="muted small">Bez rad a vracení tahů. Po partii hodnocení všech tahů a průchod s trenérem.</span>
         </label>
       </div>

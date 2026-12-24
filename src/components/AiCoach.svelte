@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { count } from '../lib/plural';
   import { askCoach, type ChatMsg } from '../lib/aicoach';
@@ -79,7 +80,7 @@
 <!-- AI trenér je jen pro pozvané: bez přístupového kódu (Nastavení) se v aplikaci vůbec neukazuje -->
 {#if settings.aiCode?.trim()}
 <details class="card ai" bind:open={expanded}>
-  <summary>🤖 {title}</summary>
+  <summary><Icon name="chat" size={18} /> {title}</summary>
   <div class="body">
     {#if !chat.length}
       <p class="muted small">

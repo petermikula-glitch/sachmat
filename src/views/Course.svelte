@@ -421,7 +421,7 @@
               </a>
             {:else}
               <div class="card item locked" aria-disabled="true">
-                <span class="state">🔒</span>
+                <span class="state"><Icon name="lock" size={18} /></span>
                 <span class="txt"><strong>{LESSONS.indexOf(l) + 1}. {l.title}</strong><span class="muted small">Otevře se po splnění předchozí lekce.</span></span>
               </div>
             {/if}
@@ -575,13 +575,13 @@
 
     <div class="actions">
       {#if lesson.practice.kind === 'puzzles'}
-        <button disabled={loading} onclick={practice}>🧩 Procvičit ({lesson.practice.count} úloh){course.lessons[lesson.id]?.practice ? ` · vyřešeno ${course.lessons[lesson.id].practice}` : ''}</button>
+        <button disabled={loading} onclick={practice}><Icon name="puzzle" size={18} /> Procvičit ({lesson.practice.count} úloh){course.lessons[lesson.id]?.practice ? ` · vyřešeno ${course.lessons[lesson.id].practice}` : ''}</button>
       {:else}
-        <a class="button" href={lesson.practice.href}>🧩 {lesson.practice.label}</a>
+        <a class="button" href={lesson.practice.href}><Icon name="puzzle" size={18} /> {lesson.practice.label}</a>
         <span class="muted small">{lesson.practice.note}</span>
       {/if}
       <button class="primary" disabled={loading} onclick={test}>
-        📝 {course.lessons[lesson.id]?.status === 'passed' ? 'Test znovu' : 'Test'} ({lesson.test.count} {lesson.test.kind === 'eval' || lesson.test.kind === 'defend' ? 'pozic' : lesson.test.kind === 'plans' ? 'plánů' : 'úloh'}, splnit {lesson.test.pass})
+        <Icon name="edit" size={18} /> {course.lessons[lesson.id]?.status === 'passed' ? 'Test znovu' : 'Test'} ({lesson.test.count} {lesson.test.kind === 'eval' || lesson.test.kind === 'defend' ? 'pozic' : lesson.test.kind === 'plans' ? 'plánů' : 'úloh'}, splnit {lesson.test.pass})
       </button>
       {#if loading}<span class="muted small">Načítám…</span>{/if}
     </div>

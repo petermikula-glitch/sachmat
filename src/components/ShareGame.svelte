@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { toPgn, lichessAnalysisUrl, type PgnGame } from '../lib/pgn';
 
   let { game }: { game: () => PgnGame } = $props();
@@ -32,8 +33,8 @@
 </script>
 
 <div class="share">
-  <button onclick={share}>📤 Sdílet partii (PGN)</button>
-  <a class="button" href={lichessAnalysisUrl(game())} target="_blank" rel="noopener">🔬 Rozbor na Lichess</a>
+  <button onclick={share}><Icon name="share" size={18} /> Sdílet partii (PGN)</button>
+  <a class="button" href={lichessAnalysisUrl(game())} target="_blank" rel="noopener"><Icon name="external" size={18} /> Rozbor na Lichess</a>
   {#if msg}<span class="muted small" role="status">{msg}</span>{/if}
 </div>
 

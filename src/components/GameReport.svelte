@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { CLASS_ICON, keyMoments, type MoveReview, type MoveClass } from '../lib/coach';
   import { count } from '../lib/plural';
   import KeyMoments from './KeyMoments.svelte';
@@ -135,13 +136,13 @@
     </ul>
     {#if tempo}
       <p class="tempo">
-        <span class="ic" aria-hidden="true">⏱</span>
+        <span class="ic" aria-hidden="true"><Icon name="clock" size={18} /></span>
         <span>Průměrně {secText(tempo.avgMs)} na tah.{#if tempoText}{' '}{tempoText}{/if}</span>
       </p>
     {/if}
     {#if critText}
       <p class="tempo crit">
-        <span class="ic" aria-hidden="true">⚑</span>
+        <span class="ic" aria-hidden="true"><Icon name="flag" size={18} /></span>
         <span>{critText}</span>
       </p>
     {/if}
@@ -158,7 +159,7 @@
     {/if}
     {#if moments.length}
       <button class="primary walk" onclick={() => (showMoments = true)}>
-        🧩 Najdi lepší tah – {count(moments.length, 'klíčový moment', 'klíčové momenty', 'klíčových momentů')}
+        <Icon name="puzzle" size={18} /> Najdi lepší tah – {count(moments.length, 'klíčový moment', 'klíčové momenty', 'klíčových momentů')}
       </button>
       <p class="muted small">Vrátím tě do pozic, kde jsi nejvíc ztratil. Zkus v klidu najít, co šlo zahrát lépe.</p>
     {/if}

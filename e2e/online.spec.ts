@@ -116,12 +116,12 @@ test('partie na hodiny: pozvání kódem, tahy naživo, odmítnutá remíza, vzd
   // seznam partií, přátelé a žebříček (rating: výhra nad stejně silným soupeřem = +20)
   await open(anna, 'online');
   await expect(anna.locator(`a[href="#/online/${id}"]`)).toContainText(/Bára.*hraješ bílými · 20 půltahů.*Vyhrál jsi \(vzdání\)/s);
-  await expect(anna.locator('.friends li')).toContainText(['Bára ⏱ 1180? · skóre 1:0 (1 partie)']);
+  await expect(anna.locator('.friends li')).toContainText(['Bára ⏱\uFE0E 1180? · skóre 1:0 (1 partie)']);
   await expect(anna.locator('.board li')).toContainText([/1\.\s*Anna \(ty\).*1220/s, /2\.\s*Bára.*1180/s]);
   await open(bara, 'online');
   await expect(bara.locator(`a[href="#/online/${id}"]`)).toContainText(/Anna.*hraješ černými · 20 půltahů.*Prohrál jsi \(vzdání\)/s);
-  await expect(bara.locator('.friends li')).toContainText(['Anna ⏱ 1220? · skóre 0:1 (1 partie)']);
-  await expect(bara.locator('main')).toContainText('rating ⏱ 1180');
+  await expect(bara.locator('.friends li')).toContainText(['Anna ⏱\uFE0E 1220? · skóre 0:1 (1 partie)']);
+  await expect(bara.locator('main')).toContainText('rating ⏱\uFE0E 1180');
 });
 
 test('odveta je nabídka: krátká partie se nepočítá, soupeř odvetu přijme a barvy se prohodí', async ({ page: anna, newDevice }) => {

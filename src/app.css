@@ -342,6 +342,22 @@ cg-wrap,
   border-radius: 4px;
   overflow: hidden;
 }
+/* Jemný pohyb: obrazovka a rozbalený obsah se objeví plynule, tlačítko pod prstem lehce uhne.
+   Jen průhlednost a měřítko – nic, co by posouvalo rozložení. Kdo má v systému „omezit pohyb“, nedostane nic (pravidlo níž). */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+main > :not(.toast) {
+  animation: appear 0.16s ease-out;
+}
+details[open] > :not(summary) {
+  animation: appear 0.2s ease-out;
+}
+:where(button, .button, a.card, a.tile):not(:disabled):active {
+  transform: scale(0.97);
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
@@ -550,10 +566,21 @@ fieldset {
    nejsou jeden úzký sloupec uprostřed – karty stojí ve dvou sloupcích vedle sebe, na velmi širokém displeji ve třech.
    Nadpisy, úvodní texty a seznamy zůstávají přes celou šířku; karta, která je mezi nimi sama, taky. */
 @media (min-width: 1000px) {
-  .cols {
+  /* Sloupce textu, ne mřížka: v mřížce měl řádek výšku nejvyšší karty a pod kratší kartou zůstávala díra.
+     Tady se karty skládají pod sebe do sloupců, prohlížeč sloupce vyrovná a nadpisy jdou přes všechny.
+     (zdvojená třída: styly obrazovek nastavují display: grid a jinak by vyhrály) */
+  section.cols.cols {
+    display: block;
     max-width: 78rem;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    columns: 2;
+    column-gap: 1rem;
+  }
+  section.cols.cols > * {
+    break-inside: avoid;
+    margin-block-end: 1rem;
+  }
+  section.cols.cols > :is(.card, details) {
+    margin-block-start: 0;
   }
   .cols > :not(.card, details),
   .cols > :not(.card, details) + :is(.card, details):has(+ :not(.card, details)),
@@ -561,13 +588,13 @@ fieldset {
   .cols > :is(.card, details):first-child:has(+ :not(.card, details)),
   .cols > :is(.card, details):only-child,
   .cols > .card.full {
-    grid-column: 1 / -1;
+    column-span: all;
   }
 }
 @media (min-width: 1500px) {
-  .cols {
+  section.cols.cols {
     max-width: 104rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    columns: 3;
   }
 }
 

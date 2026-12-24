@@ -39,6 +39,9 @@
     white-space: nowrap;
     font-size: min(var(--fs-base), 4cqw);
     font-weight: 600;
+    transition:
+      background-color 0.18s,
+      color 0.18s;
   }
   a.active {
     background: var(--panel);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { kvFlush } from '../lib/kv';
   import { onDestroy } from 'svelte';
   import { syncEnabled, lastSync, syncNow, enableSync, disableSync, createLinkCode, claimLinkCode } from '../lib/sync';
@@ -104,7 +105,7 @@
 </script>
 
 <div class="card sync">
-  <h2>🔄 iPhone, iPad a další zařízení</h2>
+  <h2><Icon name="repeat" size={18} /> iPhone, iPad a další zařízení</h2>
   {#if enabled}
     <p>
       Synchronizace je zapnutá. Postup, Moje chyby, statistiky i rozehraná partie se přenášejí mezi tvými zařízeními.
@@ -119,7 +120,7 @@
 
   {#if !account.login}
     <p class="hint small">
-      💡 Jednodušší je <button class="link" onclick={() => document.getElementById('ucet')?.scrollIntoView({ behavior: 'smooth' })}>účet</button>
+      <Icon name="bulb" size={18} /> Jednodušší je <button class="link" onclick={() => document.getElementById('ucet')?.scrollIntoView({ behavior: 'smooth' })}>účet</button>
       (nahoře v Nastavení): na jiném zařízení se jen přihlásíš jménem a heslem, bez opisování kódu.
     </p>
   {/if}
@@ -155,10 +156,10 @@
 
   <div class="row">
     {#if enabled}
-      <button class="primary" onclick={newCode} disabled={busy}>📱 Propojit další zařízení</button>
+      <button class="primary" onclick={newCode} disabled={busy}><Icon name="phone" size={18} /> Propojit další zařízení</button>
       <button onclick={syncNowClick} disabled={busy}>Synchronizovat teď</button>
     {:else}
-      <button class="primary" onclick={newCode} disabled={busy}>📱 Propojit s jiným zařízením</button>
+      <button class="primary" onclick={newCode} disabled={busy}><Icon name="phone" size={18} /> Propojit s jiným zařízením</button>
       <button onclick={turnOn} disabled={busy}>Jen zálohovat na server</button>
     {/if}
     <button class="link" onclick={() => (showJoin = !showJoin)} aria-expanded={showJoin}>Mám kód z jiného zařízení</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Týdenní zpráva AI trenéra za uplynulý týden (pondělí–neděle). Jen s přístupovým kódem k AI trenérovi.
   // Vytvoří se sama jednou týdně (jde vypnout), nebo na tlačítko. Stojí jeden dotaz z denního limitu.
   import { settings, saveSettings, stats, today, persist } from '../lib/store.svelte';
@@ -146,7 +147,7 @@
 
 {#if settings.aiCode?.trim() && (saved || busy || active)}
   <section class="card report" aria-label="Zpráva trenéra za minulý týden">
-    <h2>🤖 Zpráva trenéra <span class="muted small">{fmt(week.from)} – {fmt(week.to)}</span></h2>
+    <h2><Icon name="chat" size={18} /> Zpráva trenéra <span class="muted small">{fmt(week.from)} – {fmt(week.to)}</span></h2>
     {#if busy}
       {#if draft}
         <div class="coach-text">{#each paragraphs(draft) as p}<p>{@html md(p).replace(/\n/g, '<br>')}</p>{/each}</div>

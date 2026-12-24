@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { keepAwake } from '../lib/device';
@@ -278,7 +279,7 @@
         <span class="chip">Pozice {Math.min(n, ROUNDS)}/{ROUNDS}</span>
         <span class="chip">Správně {correct}</span>
         <span class="chip">Série {streak}</span>
-        <span class="chip">⏱ {avgTime} s</span>
+        <span class="chip"><Icon name="clock" size={18} /> {avgTime} s</span>
       </div>
       {#if error}
         <p class="bad-text">{error}</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Panel s úkolem od trenéra (otázka, navádění). Na rozdíl od dialogu neblokuje šachovnici:
   // drží se pod ní (nebo vedle ní na šířku), aby šlo ťukat na pole.
   import { onMount, type Snippet } from 'svelte';
@@ -52,7 +53,7 @@
 </script>
 
 <div class="coach-sheet" class:docked bind:this={node} role="region" aria-label={title} {style}>
-  <h3>🎓 {title}</h3>
+  <h3><Icon name="cap" size={18} /> {title}</h3>
   <div class="body">{@render children()}</div>
 </div>
 

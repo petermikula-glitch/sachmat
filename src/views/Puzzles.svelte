@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onMount } from 'svelte';
   import { keepAwake } from '../lib/device';
@@ -660,7 +661,7 @@
       {/if}
       <div class="row">
         {#if !done && status !== 'write'}
-          {#if !hinted}<button onclick={showHint} class:ask={askHint} disabled={status === 'intro'}>{askHint ? 'Opravdu? Počítá se jako nevyřešená' : '💡 Nápověda'}</button>{/if}
+          {#if !hinted}<button onclick={showHint} class:ask={askHint} disabled={status === 'intro'}>{#if askHint}Opravdu? Počítá se jako nevyřešená{:else}<Icon name="bulb" size={18} /> Nápověda{/if}</button>{/if}
           <button onclick={revealClick} class:ask={askReveal} disabled={status === 'intro'}>
             {askReveal ? 'Opravdu? Počítá se jako nevyřešená' : 'Ukaž řešení'}
           </button>

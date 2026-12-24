@@ -197,7 +197,7 @@
         {/each}
         {#if ev.status === 'finished'}
           <p class="final">
-            {ev.standings[0].points > ev.standings[1].points ? `🏆 Zápas vyhrál(a) ${ev.standings[0].name}` : 'Zápas skončil nerozhodně 🤝'}
+            {#if ev.standings[0].points > ev.standings[1].points}<Icon name="trophy" size={20} /> Zápas vyhrál(a) {ev.standings[0].name}{:else}Zápas skončil nerozhodně 🤝{/if}
           </p>
         {/if}
       </div>
@@ -223,7 +223,7 @@
               {#each ev.status === 'open' ? ev.players.map((p) => ({ ...p, points: 0, sb: 0 })) : ev.standings as s, i (s.id)}
                 {@const first = ev.status === 'finished' && ((s as { rank?: number }).rank ?? i + 1) === 1}
                 <tr class:me={s.id === me?.id} class:winner={first}>
-                  <td class="rank">{first ? '🏆' : ev.status === 'open' ? i + 1 : rankLabel(ev.standings, i)}</td>
+                  <td class="rank">{#if first}<Icon name="trophy" size={18} label="vítěz" />{:else}{ev.status === 'open' ? i + 1 : rankLabel(ev.standings, i)}{/if}</td>
                   <td class="name">{s.name}</td>
                   {#if ev.status !== 'open'}
                     {#each ev.standings as o}<td class="c">{cell(s.id, o.id)}</td>{/each}

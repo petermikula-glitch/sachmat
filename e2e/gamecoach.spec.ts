@@ -969,10 +969,10 @@ test('vyskakovací upozornění „Pozor, dívej se!“ má tlačítko „Co hro
   const pop = page.locator('.coach-pop');
   await expect(pop.locator('h3')).toContainText('Pozor, dívej se!', { timeout: 45_000 });
   await expect(pop).toHaveClass(/info/);
-  await pop.getByRole('button', { name: '⚠️ Co hrozí?' }).click();
+  await pop.getByRole('button', { name: 'Co hrozí?' }).click();
   await expect(pop.locator('h3')).toContainText('Co hrozí');
   await expect(pop).toHaveClass(/warn/);
-  await expect(pop.getByRole('button', { name: '⚠️ Co hrozí?' })).toHaveCount(0);
+  await expect(pop.getByRole('button', { name: 'Co hrozí?' })).toHaveCount(0);
   await expect(pop.locator('.count')).toHaveCount(0);
   await expect.poll(() => arrows(page)).toEqual([{ orig: 'g8', dest: 'f7', brush: 'red' }]);
   await pop.getByRole('button', { name: 'Rozumím' }).click();

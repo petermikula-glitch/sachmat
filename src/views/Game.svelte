@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { shareWithImage, APP_URL } from '../lib/shareImage';
   import Face from '../components/Face.svelte';
   import { opponentFace, opponentFaceAlt } from '../lib/faces';
@@ -1603,7 +1604,7 @@
       </div>
     {/if}
     {#if critFlag}
-      <p class="crit-flag" role="status">⚑ Tady se rozhoduje – nespěchej</p>
+      <p class="crit-flag" role="status"><Icon name="flag" size={18} /> Tady se rozhoduje – nespěchej</p>
     {/if}
     {#if pc}
       <PrecheckPanel
@@ -1688,7 +1689,7 @@
       <details class="more" data-testid="game-more">
         <summary>Další možnosti: AI trenér, sdílení a stažení partie</summary>
         {#if iWon}
-          <p><button data-testid="share-win" onclick={shareWin}>🏆 Pochlubit se výhrou</button>{#if winNote}{' '}<span class="muted small">{winNote}</span>{/if}</p>
+          <p><button data-testid="share-win" onclick={shareWin}><Icon name="trophy" size={18} /> Pochlubit se výhrou</button>{#if winNote}{' '}<span class="muted small">{winNote}</span>{/if}</p>
         {/if}
         <GameExtras {game} {ply} {fen} {viewReview} {live} {gameNo} />
       </details>
@@ -1719,7 +1720,7 @@
       showing={popupView}
       onshow={popup.ply ? togglePopupView : undefined}
       onclose={nextPopup}
-      actionLabel={popup.action === 'threat' ? '⚠️ Co hrozí?' : undefined}
+      actionLabel={popup.action === 'threat' ? 'Co hrozí?' : undefined}
       onaction={popup.action === 'threat' && myTurn && viewPly === null ? showThreat : undefined}
     />
   {/key}

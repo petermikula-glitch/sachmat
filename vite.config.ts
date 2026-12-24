@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import type { OutputChunk } from 'rollup';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import netlify from '@netlify/vite-plugin';
@@ -13,6 +14,43 @@ const illustrationRevision = (name: string) => fileRevision(`public/ilustrace/${
 /** adresa testovacího serveru API (nastavuje playwright.config.ts) */
 const e2eApi = process.env.E2E_API;
 
+/**
+ * Rychlejší start: main.ts načítá další části aplikace postupně (data → přepočty → App → úvodní obrazovka),
+ * protože stav se čte až po načtení dat. Prohlížeč se tak o každém dalším souboru dozvěděl, až když doběhl ten předchozí.
+ * Tady jejich seznam zapíšeme do index.html jako modulepreload: stáhnou se hned a souběžně, spustí se až ve správný čas.
+ */
+const PRELOAD_ENTRIES = ['src/App.svelte', 'src/views/Home.svelte', 'src/lib/gameRatingFix.svelte.ts', 'src/lib/ratedLog.svelte.ts'];
+function preloadStartup(): Plugin {
+  return {
+    name: 'sachmat-preload-startup',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return html;
+        const chunks = Object.values(bundle).filter((c): c is OutputChunk => c.type === 'chunk');
+        const want = new Set<string>();
+        const add = (file: string) => {
+          if (want.has(file)) return;
+          const chunk = bundle[file];
+          if (!chunk || chunk.type !== 'chunk') return;
+          want.add(file);
+          chunk.imports.forEach(add);
+        };
+        for (const entry of PRELOAD_ENTRIES) {
+          const chunk = chunks.find((c) => c.facadeModuleId?.replace(/\\/g, '/').endsWith('/' + entry) || c.moduleIds.at(-1)?.replace(/\\/g, '/').endsWith('/' + entry));
+          if (chunk) add(chunk.fileName);
+        }
+        const tags = [...want]
+          .filter((file) => !html.includes(`/${file}"`))
+          .map((file) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` }, injectTo: 'head' as const }));
+        return { html, tags };
+      },
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -20,6 +58,7 @@ export default defineConfig({
   },
   plugins: [
     svelte(),
+    preloadStartup(),
     // ve vývoji spouští Netlify Functions a lokální databázi
     // projekt nemá edge funkce – jejich emulace (Deno) lokálně jen zdržuje start
     netlify({ edgeFunctions: { enabled: false } }),
