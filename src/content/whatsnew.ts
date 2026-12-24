@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.87',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Spouštěcí obrazovka',
+        text: 'Než se aplikace načte, ukáže koně pod lampou se jménem Šachmat a světlo lampy zvolna dýchá. Dřív byla chvíli vidět prázdná obrazovka. Do aplikace se rozplyne plynule.',
+        href: '#/',
+      },
+      {
+        title: 'Spouštěcí obrázek i na iPadu',
+        text: 'Aplikace přidaná na plochu iPadu teď při otevření ukáže stejný obrázek jako na iPhonu, na výšku i na šířku. Dřív tam byla bílá obrazovka.',
+      },
+      {
+        title: 'Plynulé navázání',
+        text: 'Obrázek, který ukazuje systém, a spouštěcí obrazovka aplikace mají motiv na stejném místě ve stejné velikosti, takže přechod mezi nimi není vidět.',
+      },
+    ],
+  },
+  {
     version: '0.86',
     date: 'prosinec 2026',
     items: [

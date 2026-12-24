@@ -29,6 +29,12 @@ await initialSync(reload);
 (await import('./lib/ratedLog.svelte')).initRatedLog();
 const { default: App } = await import('./App.svelte');
 mount(App, { target: document.getElementById('app')! });
+// spouštěcí obrazovka (index.html) se plynule rozplyne; kliknutí propouští hned
+const splash = document.getElementById('splash');
+if (splash) {
+  splash.classList.add('hide');
+  setTimeout(() => splash.remove(), 400);
+}
 startAutoSync(reload);
 // automatická záloha všech dat v zařízení (jednou týdně, poslední tři) – až po startu, ať nezdržuje
 setTimeout(() => void autoSnapshot(), 8000);

@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.87** (spouštěcí obrazovka):
+  - `#splash` v `index.html` (motiv `public/splash/motiv-*.webp`, jméno, dýchající světlo; `main.ts` ji po spuštění schová, pojistka po 12 s); `scripts/build-splash.mjs` nově vyrábí i obrázky pro iPad (9 velikostí × 2 natočení × 2 vzhledy) a motiv; strana motivu `min(šířka, výška, 520)` bodů stejně v obrázku i ve stránce; motiv je v precache.
 - **Novinky ve verzi 0.86** (rychlejší start):
   - `initialSync` čeká nejvýš `START_SYNC_BUDGET_MS` = 1000 ms od otevření stránky (dřív 1,8 s od spuštění synchronizace); `src/content/contentIndex.ts` (rejstřík kapitol, lekcí a úrovní strategických úloh pro start, hlídá `tests/contentIndex.test.ts`, přegenerování `npm run content-index`); `startGroups` ve `vite.config.ts` slučuje moduly startu do souborů `priprava` a `aplikace` po fázích startu (jádro a druhý krok přípravy zůstávají zvlášť kvůli pořadí spouštění); `e2e/startup.spec.ts`.
 - **Novinky ve verzi 0.85** (deník přehlédnutí na tabletu):

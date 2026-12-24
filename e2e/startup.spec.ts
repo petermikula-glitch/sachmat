@@ -37,3 +37,25 @@ test('přihlášený hráč: aplikace se ukáže, i když server neodpovídá', 
   await expect(page.locator('.card.plan')).toBeVisible({ timeout: 3500 });
   expect(answered).toBe(false);
 });
+
+test('spouštěcí obrazovka: je vidět, dokud se aplikace nenačte, pak zmizí a nepřekáží', async ({ page }) => {
+  await seed(page, { 'sachmat.settings': { onboarded: true } });
+  // aplikaci zdržíme, ať je spouštěcí obrazovka vidět
+  await page.route('**/assets/index-*.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  await page.goto('/#/', { waitUntil: 'commit' });
+  const splash = page.locator('#splash');
+  await expect(splash).toBeVisible();
+  await expect(splash).toContainText('Šachmat');
+  // motiv je čtverec uprostřed obrazovky (stejně jako na spouštěcím obrázku systému – navazují na sebe)
+  const view = page.viewportSize()!;
+  const motif = (await splash.locator('.motif').boundingBox())!;
+  expect(Math.abs(motif.width - Math.min(view.width, view.height, 520))).toBeLessThan(1);
+  expect(Math.abs(motif.x + motif.width / 2 - view.width / 2)).toBeLessThan(1);
+  expect(Math.abs(motif.y + motif.height / 2 - view.height / 2)).toBeLessThan(1);
+  // po načtení aplikace zmizí a obsah jde hned ovládat
+  await expect(page.locator('.card.plan')).toBeVisible();
+  await expect(splash).toHaveCount(0);
+});
