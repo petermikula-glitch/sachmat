@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.88** (oslava matu):
+  - `MateCelebration.svelte` (vrstva nad poli šachovnice v `Board.svelte`, prop `celebrate`): kruhy a záblesk na poli matovaného krále, 24 jisker při výhře, cedulka na opačné polovině desky; spouští se jen při matu vzniklém jedním tahem na živé pozici a jednou (`src/lib/mate.ts`: `mateInfo`, `oneMoveApart`, `squareXY`); zapojeno v `Game.svelte` a `OnlineGame.svelte`.
 - **Novinky ve verzi 0.87** (spouštěcí obrazovka):
   - `#splash` v `index.html` (motiv `public/splash/motiv-*.webp`, jméno, dýchající světlo; `src/lib/splash.ts` ji při prvním otevření nechá aspoň `SPLASH_MIN_MS` = 1,5 s od otevření stránky, pak ji schová; pojistka po 12 s); `scripts/build-splash.mjs` nově vyrábí i obrázky pro iPad (9 velikostí × 2 natočení × 2 vzhledy) a motiv; strana motivu `min(šířka, výška, 520)` bodů stejně v obrázku i ve stránce; motiv je v precache.
 - **Novinky ve verzi 0.86** (rychlejší start):

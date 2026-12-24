@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.88',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Mat je vidět',
+        text: 'Když v partii padne mat, z pole matovaného krále vyletí zlaté jiskry, rozběhnou se kolem něj kruhy a nad šachovnicí vyskočí cedulka „Mat! Vyhrál jsi“. Po třech vteřinách sama zmizí a nic neblokuje.',
+        href: '#/online',
+      },
+      {
+        title: 'Klidnější verze při prohře',
+        text: 'Když dostaneš mat ty, jiskry nelétají: kolem tvého krále proběhnou červené kruhy a cedulka řekne, že tentokrát vyhrál soupeř.',
+      },
+      {
+        title: 'V partii s počítačem i online',
+        text: 'Oslava funguje v obou. Spustí se jen ve chvíli, kdy mat opravdu padne – při otevření dohrané partie ani při procházení tahů se neopakuje. Divák online partie uvidí, kdo vyhrál.',
+      },
+    ],
+  },
+  {
     version: '0.87',
     date: 'prosinec 2026',
     items: [

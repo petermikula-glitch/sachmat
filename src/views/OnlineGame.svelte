@@ -850,6 +850,7 @@
       lastMove={positions.lasts[ply] ?? null}
       {shapes}
       marked={arrowFrom ? [arrowFrom] : []}
+      celebrate={{ myColor: game?.myColor === 'w' || game?.myColor === 'b' ? game.myColor : null, active: viewPly === null && !!game }}
       onmove={onMove}
       onswipe={step}
       onselect={selectSquare}
