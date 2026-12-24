@@ -221,6 +221,12 @@ test('deník přehlédnutí: otázka k chybě na úvodní obrazovce, odpověď s
   await expect(ask).toContainText('Co se tu stalo?');
   await expect(ask).toContainText('Zahrál jsi Jf6, lepší bylo g6');
   await expect(ask.locator('.opts button[data-cause]')).toHaveCount(5);
+  await expect(ask).toContainText('Lichess proti Karlovi. Zahrál jsi');
+  // na telefonu je šachovnice přes celou šířku karty (ne úzký sloupec vedle odpovědí) a odpovědi jsou pod ní
+  const board = (await ask.locator('cg-board').boundingBox())!;
+  const first = (await ask.locator('.opts button[data-cause]').first().boundingBox())!;
+  expect(board.width).toBeGreaterThan(280);
+  expect(first.y).toBeGreaterThan(board.y + board.height - 1);
   // pozice se šipkami: zahraný tah a lepší tah
   await expect(ask.locator('svg.cg-shapes g line')).toHaveCount(2);
   await ask.locator('button[data-cause="hrozba"]').click();
