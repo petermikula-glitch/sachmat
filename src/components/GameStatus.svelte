@@ -74,13 +74,16 @@
     {/if}
   {/if}
   {#if score}
-    <EvalChip {score} {myColor} {trail} compact={!!result} />
+    <!-- bez grafu, když je v řádku výsledek partie nebo hodnocení posledního tahu – jinak by se nevešel -->
+    <EvalChip {score} {myColor} {trail} compact={!!result || (!!lastVerdict && lastVerdict.cls !== 'ok' && !live && viewPly === null)} />
   {/if}
   {#if opening}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
 </div>
 
 <style>
   .status {
+    /* nic v řádku nesmí roztáhnout stránku do strany */
+    overflow-x: clip;
     min-width: 0;
     min-height: 2rem;
     display: flex;
@@ -162,7 +165,8 @@
     color: var(--muted);
     margin-left: auto;
     /* dlouhý název zahájení se zkrátí „…“ a nikdy nerozšíří řádek */
-    flex: 0 1 auto;
+    /* název zahájení ustupuje jako první: stav partie a hodnocení jsou důležitější */
+    flex: 0 60 auto;
     min-width: 0;
     max-width: 55%;
     overflow: hidden;

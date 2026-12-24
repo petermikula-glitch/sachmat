@@ -66,13 +66,15 @@ test('průběžné hodnocení partie: číslo a slovo z pohledu hráče, v tmav�
   await boardReady(page);
   const chip = page.getByTestId('eval-chip');
   await expect(chip).toBeVisible();
-  // šance bílého 74 % ≈ +2,9 pěšce pro bílého → pro černého záporné číslo a „stojíš hůř“
+  // šance bílého 74 % ≈ +2,9 pěšce pro bílého → pro černého záporné číslo a „horší“
   await expect(chip).toContainText('−');
-  await expect(chip).toContainText('stojíš hůř');
+  await expect(chip).toContainText('horší');
   await expect(chip).toHaveClass(/bad/);
   // stavový řádek zůstává na jednom řádku i s výsledkem partie
   const status = (await page.locator('.status').boundingBox())!;
   expect(status.height).toBeLessThan(44);
+  // a stránka kvůli němu nepřeteče do strany
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   // tmavý vzhled: přes pole šachovnice je průsvitná vrstva (figury jsou nad ní)
   const overlay = await page.locator('cg-board').evaluate((el) => getComputedStyle(el, '::after').backgroundColor);
   expect(overlay).toMatch(/rgba\(24, 17, 6, 0\.2\)/);

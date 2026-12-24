@@ -11,11 +11,12 @@ describe('hodnocení pozice slovy', () => {
     expect(evalWord({ cp: 30 }, 'w').word).toBe('vyrovnané');
     expect(evalWord({ cp: -40 }, 'w')).toMatchObject({ word: 'vyrovnané', tone: 'even', num: '−0,4' });
     expect(evalWord({ cp: 0 }, 'w').num).toBe('0,0');
-    expect(evalWord({ cp: 250 }, 'w').word).toBe('stojíš lépe');
-    expect(evalWord({ cp: -250 }, 'w').word).toBe('stojíš hůř');
+    expect(evalWord({ cp: 250 }, 'w').word).toBe('lepší');
+    expect(evalWord({ cp: -250 }, 'w').word).toBe('horší');
     expect(evalWord({ cp: 500 }, 'w').word).toBe('o hodně lepší');
-    expect(evalWord({ cp: -900 }, 'w').word).toBe('prohraná pozice');
-    expect(evalWord({ cp: 900 }, 'b').word).toBe('prohraná pozice');
+    expect(evalWord({ cp: -900 }, 'w').word).toBe('prohrané');
+    expect(evalWord({ cp: 900 }, 'b').word).toBe('prohrané');
+    expect(evalWord({ cp: 900 }, 'w').word).toBe('vyhrané');
   });
   it('mat', () => {
     expect(evalWord({ mate: 3 }, 'w')).toEqual({ num: 'M3', word: 'mat do 3 tahů', tone: 'good' });

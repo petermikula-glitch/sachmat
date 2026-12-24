@@ -9,12 +9,13 @@ export interface EvalWord {
   tone: 'good' | 'bad' | 'even';
 }
 
-/** hranice v pěšcích: do 0,5 vyrovnané, do 1,5 mírně, do 3,5 lépe/hůř, do 7 o hodně, dál rozhodnuto */
+/** hranice v pěšcích: do 0,5 vyrovnané, do 1,5 mírně, do 3,5 lepší/horší, do 7 o hodně, dál rozhodnuto.
+ *  Slova jsou krátká schválně: stojí ve stavovém řádku telefonu vedle stavu partie a hodnocení posledního tahu. */
 const STEPS: [number, string, string][] = [
   [1.5, 'mírně lepší', 'mírně horší'],
-  [3.5, 'stojíš lépe', 'stojíš hůř'],
+  [3.5, 'lepší', 'horší'],
   [7, 'o hodně lepší', 'o hodně horší'],
-  [Infinity, 'vyhraná pozice', 'prohraná pozice'],
+  [Infinity, 'vyhrané', 'prohrané'],
 ];
 
 /** Hodnocení pozice z pohledu hráče (motor ho udává z pohledu bílého). */

@@ -18,7 +18,7 @@
     compact?: boolean;
   } = $props();
 
-  const W = 60;
+  const W = 44;
   const H = 20;
   const w = $derived(evalWord(score, myColor));
   const raw = $derived(trailPoints(trail, myColor));
@@ -44,8 +44,12 @@
 </span>
 
 <style>
+  /* Chip se smí zúžit: stavový řádek telefonu je úzký a vedle hodnocení bývá stav partie i hodnocení tahu.
+     Číslo zůstává vždy, slovo se zkrátí „…“ – řádek nikdy nepřeteče přes okraj obrazovky. */
   .eval {
-    flex: none;
+    flex: 0 1 auto;
+    /* nejmíň číslo s okrajem – slovo se smí zkrátit až do nuly */
+    min-width: min-content;
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -65,10 +69,15 @@
     --tone: var(--bad);
   }
   strong {
+    flex: none;
     font-variant-numeric: tabular-nums;
     color: var(--text);
   }
   .word {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--tone);
     font-weight: 600;
   }
