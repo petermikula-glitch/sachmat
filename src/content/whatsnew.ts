@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.86',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Rychlejší start pro přihlášené',
+        text: 'Aplikace při spuštění čekala na data z účtu až 1,8 vteřiny – a když server po pauze spal, dívali jste se tu dobu na prázdnou obrazovku. Teď čeká nejvýš vteřinu od otevření a pak ukáže, co je v zařízení. Data z účtu se doplní hned, jak dorazí.',
+        href: '#/',
+      },
+      {
+        title: 'Menší první stažení',
+        text: 'Plné texty knížky, kurzu a strategických úloh se stahují až s obrazovkou, která je ukazuje. Úvodní obrazovka si vystačí s jejich názvy.',
+      },
+      {
+        title: 'Méně souborů při startu',
+        text: 'Start stahoval kolem 90 drobných souborů, teď necelých 30. Pomůže to hlavně při první návštěvě na pomalém připojení.',
+      },
+    ],
+  },
+  {
     version: '0.85',
     date: 'prosinec 2026',
     items: [

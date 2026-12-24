@@ -7,7 +7,7 @@
   import { archive, hydrate } from '../lib/archive.svelte';
   import { course } from '../lib/course.svelte';
   import { currentLesson } from '../lib/courseutil';
-  import { LESSONS } from '../content/curriculum';
+  import { LESSON_INDEX } from '../content/contentIndex';
   import { KIND_INFO } from '../lib/coach';
   import { prevWeek, weekRange, weekStats, goalLines, type WeekGoal } from '../lib/week';
   import { buildWeekContext, weekHasActivity, WEEK_QUESTION, type WeekMoment } from '../lib/weekReport';
@@ -102,7 +102,7 @@
     error = '';
     draft = '';
     try {
-      const lesson = currentLesson(LESSONS, course);
+      const lesson = currentLesson(LESSON_INDEX, course);
       const context = buildWeekContext({
         from: week.from,
         to: week.to,

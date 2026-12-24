@@ -1028,10 +1028,24 @@ export function startAutoSync(onRemoteChange: () => void) {
 }
 
 /**
- * Úvodní synchronizace před načtením aplikace. Když nestihne doběhnout do limitu, aplikace se spustí
+ * Jak dlouho od otevření stránky smí start čekat na data z účtu. Podle provozu (prosinec 2026, 620 synchronizací za týden)
+ * trvá polovina synchronizací do 0,5 s, tři čtvrtiny do 1,05 s a desetina přes 3 s (první dotaz po pauze budí server i databázi).
+ * Vteřina od otevření stačí většině probuzených odpovědí; na spící server se dřív čekalo až 1,8 s s prázdnou obrazovkou.
+ * Limit se počítá od otevření stránky, takže čas, který zabralo načtení aplikace, se nečeká podruhé.
+ * Kratší limit by start dál zrychlil, ale častěji by data z jiného zařízení dorazila pozdě a stránka by se po zobrazení obnovila.
+ */
+export const START_SYNC_BUDGET_MS = 1000;
+
+/** kolik z limitu ještě zbývá, když už od otevření stránky uběhlo `elapsedMs` */
+export function startSyncWait(elapsedMs: number, budgetMs = START_SYNC_BUDGET_MS): number {
+  return Math.max(0, Math.round(budgetMs - elapsedMs));
+}
+
+/**
+ * Úvodní synchronizace před načtením aplikace. Když nestihne doběhnout do limitu, aplikace se spustí s daty ze zařízení
  * a po jejím dokončení se případně znovu načte (aby nepřepsala novější data starými).
  */
-export async function initialSync(onLateChange: () => void, timeoutMs = 1800): Promise<void> {
+export async function initialSync(onLateChange: () => void, timeoutMs = startSyncWait(typeof performance === 'undefined' ? 0 : performance.now())): Promise<void> {
   if (!syncEnabled()) return;
   let done = false;
   const p = syncNow()
