@@ -1,0 +1,39 @@
+// Start aplikace: sloučené soubory se nesmí spouštět dřív, než jsou načtená data, a start nesmí čekat na spící server.
+import { readFileSync } from 'node:fs';
+import { test, expect, seed } from './helpers';
+
+test('sestavení: vstupní soubor sloučené části startu jen přednačítá, nespouští je', () => {
+  const html = readFileSync('dist/index.html', 'utf8');
+  const entry = html.match(/<script type="module"[^>]*src="\/(assets\/[^"]+)"/)![1];
+  const code = readFileSync(`dist/${entry}`, 'utf8');
+  const statics = [...code.matchAll(/(?:from|import)\s*"\.\/([^"]+)"/g)].map((m) => m[1]);
+  // Stav aplikace se čte při načtení modulů – smí se spustit až po datech ze zařízení a z účtu (src/main.ts).
+  // Kdyby vstupní soubor skupiny importoval staticky, spustily by se s prázdným stavem.
+  expect(statics.filter((f) => /^(priprava|aplikace)-/.test(f))).toEqual([]);
+  // v index.html jsou jako modulepreload: stáhnou se hned a souběžně, spustí se až ve správný čas
+  const preloads = [...html.matchAll(/rel="modulepreload"[^>]*href="\/assets\/([^"]+)"/g)].map((m) => m[1]);
+  expect(preloads.some((f) => f.startsWith('priprava-'))).toBe(true);
+  expect(preloads.some((f) => f.startsWith('aplikace-'))).toBe(true);
+  // start nemá stahovat desítky drobných souborů (před sloučením jich bylo přes 90)
+  expect(preloads.length).toBeLessThan(40);
+  // plné texty knížky, kurzu a strategických úloh se při startu nestahují
+  expect(preloads.filter((f) => /^(book|curriculum|plans)-/.test(f))).toEqual([]);
+});
+
+test('přihlášený hráč: aplikace se ukáže, i když server neodpovídá', async ({ page }) => {
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.online': { id: 'start-test', name: 'Start', token: 'a'.repeat(64) },
+    'sachmat.sync': { enabled: true },
+  });
+  let answered = false;
+  await page.route('**/api/**', async (route) => {
+    // spící server: odpověď přijde až za 4 vteřiny
+    await new Promise((r) => setTimeout(r, 4000));
+    answered = true;
+    await route.abort().catch(() => {});
+  });
+  await page.goto('/#/');
+  await expect(page.locator('.card.plan')).toBeVisible({ timeout: 3500 });
+  expect(answered).toBe(false);
+});

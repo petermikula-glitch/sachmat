@@ -12,7 +12,7 @@
   import { retestDue, DIAG_MINUTES } from '../lib/courseutil';
   import { unseenWeekReport } from '../lib/weekReportState';
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
-  import { BOOK } from '../content/book';
+  import { BOOK_INDEX } from '../content/contentIndex';
   import { planProgress, PLAN_LENGTHS, type PlanLength } from '../lib/plan';
   import { todayPlan, startSession, session } from '../lib/todayPlan.svelte';
   import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
@@ -44,7 +44,7 @@
   });
 
   const day = $derived(stats.days[today()] ?? { puzzles: 0, games: 0 });
-  const nextChapter = $derived(BOOK.find((c) => !stats.chaptersRead.includes(c.id)));
+  const nextChapter = $derived(BOOK_INDEX.find((c) => !stats.chaptersRead.includes(c.id)));
   const avgAcc = $derived(stats.accuracyGames ? Math.round(stats.accuracySum / stats.accuracyGames) : null);
   const hasGame = (() => {
     try {

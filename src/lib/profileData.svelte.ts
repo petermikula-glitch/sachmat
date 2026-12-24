@@ -5,7 +5,7 @@ import { history, themeStats, drill, endgameProgress, addDays } from './training
 import { evalStats, techniqueStats } from './drills.svelte';
 import { thinking, openingMemory } from './memory.svelte';
 import { course, courseProgress } from './course.svelte';
-import { LESSONS } from '../content/curriculum';
+import { LESSON_INDEX, PLAN_PUZZLE_LEVELS } from '../content/contentIndex';
 import { ENDGAMES } from '../content/endgames';
 import { REPERTOIRES } from '../content/repertoire';
 import { readStore } from './repcustom';
@@ -13,7 +13,6 @@ import { estimateRating, weekKey, type LevelInput, type Snapshot, sourceSet } fr
 import { skillEstimates, weakestSkill, planDifficulty, PLAN_LEVEL_RATING, type SkillEst } from './skills';
 import { readPlanStats } from './planStats';
 import { readPlanFirst } from './planFirst';
-import { PLAN_PUZZLES } from '../content/plans';
 import { rated } from './ratedLog.svelte';
 import { importState } from './importCheck.svelte';
 
@@ -59,7 +58,7 @@ export function levelInput(now = today()): LevelInput {
     openingMistakes: Object.values(openingMemory).reduce((a, l) => a + l.length, 0),
     endgames: { mastered: ENDGAMES.filter((e) => (endgameProgress[e.id]?.solved ?? 0) > 0).length, total: ENDGAMES.length },
     technique: { ok: techniqueStats.win.ok + techniqueStats.hold.ok, tries: techniqueStats.win.tries + techniqueStats.hold.tries },
-    course: courseProgress(LESSONS, course),
+    course: courseProgress(LESSON_INDEX, course),
   };
 }
 
@@ -68,7 +67,10 @@ function planFirstItems(): { r: number; ok: 0 | 1 }[] {
   const first = readPlanFirst();
   // obtížnost: výchozí podle úrovně úlohy, upravená změřenými součty prvních pokusů (lib/planStats)
   const measured = readPlanStats().stats;
-  return PLAN_PUZZLES.filter((p) => first[p.id]).map((p) => ({ r: planDifficulty(PLAN_LEVEL_RATING[p.level] ?? 1500, measured[p.id]), ok: first[p.id].ok }));
+  // pořadí jako v obsahu úloh (rejstřík ho zachovává)
+  return Object.entries(PLAN_PUZZLE_LEVELS)
+    .filter(([id]) => first[id])
+    .map(([id, level]) => ({ r: planDifficulty(PLAN_LEVEL_RATING[level] ?? 1500, measured[id]), ok: first[id].ok }));
 }
 
 /** Šest dovedností z měřených výkonů (lib/skills). Volej uvnitř $derived. */

@@ -51,6 +51,50 @@ function preloadStartup(): Plugin {
   };
 }
 
+/**
+ * Méně souborů při startu. Automatické dělení dávalo skoro každému sdílenému modulu vlastní soubor – start jich stahoval kolem 90,
+ * z toho třetinu menší než 1,5 kB. Moduly se proto slučují po fázích startu, a jen v rámci jedné fáze, takže se pořadí
+ * spouštění nemění (stav aplikace se smí číst až po načtení dat ze zařízení a z účtu – viz src/main.ts):
+ *   jádro    – co potřebuje main.ts hned (ukládání, synchronizace, hlášení chyb); to zůstává rozdělené jako dřív,
+ *   priprava – jednorázový přepočet po načtení dat (gameRatingFix) a to, co k němu patří,
+ *   aplikace – App.svelte, úvodní obrazovka a Trénink.
+ * Obrazovky načítané až při otevření zůstávají každá ve svém souboru.
+ */
+const prepModules = new Set<string>();
+const appModules = new Set<string>();
+function startGroups(): Plugin {
+  return {
+    name: 'sachmat-start-groups',
+    apply: 'build',
+    buildEnd() {
+      const norm = (id: string) => id.replace(/\\/g, '/');
+      const collect = (entries: string[], into: Set<string>, skip?: Set<string>) => {
+        const visit = (id: string) => {
+          if (into.has(id) || skip?.has(id)) return;
+          const info = this.getModuleInfo(id);
+          if (!info || info.isExternal) return;
+          into.add(id);
+          info.importedIds.forEach(visit);
+        };
+        for (const id of this.getModuleIds()) if (entries.some((e) => norm(id).endsWith('/' + e))) visit(id);
+      };
+      prepModules.clear();
+      appModules.clear();
+      // jádro = vše, co staticky potřebuje main.ts; do skupin nesmí (spouští se dřív, než jsou načtená data)
+      const core = new Set<string>();
+      collect(['src/main.ts'], core);
+      // 1. krok přípravy: přepočet ratingu z partií
+      collect(['src/lib/gameRatingFix.svelte.ts'], prepModules, core);
+      // 2. krok přípravy (ratedLog) se neslučuje: jeho stav se zakládá ze statistik až po 1. kroku,
+      // v jednom souboru s ním by se založil dřív. Do skupiny aplikace ale taky nesmí – spustil by se pozdě.
+      const second = new Set<string>();
+      collect(['src/lib/ratedLog.svelte.ts'], second, new Set([...core, ...prepModules]));
+      collect(['src/App.svelte'], appModules, new Set([...core, ...prepModules, ...second]));
+      this.info(`skupiny startu: jádro ${core.size} modulů, příprava ${prepModules.size}, druhý krok ${second.size}, aplikace ${appModules.size}`);
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -58,6 +102,7 @@ export default defineConfig({
   },
   plugins: [
     svelte(),
+    startGroups(),
     preloadStartup(),
     // ve vývoji spouští Netlify Functions a lokální databázi
     // projekt nemá edge funkce – jejich emulace (Deno) lokálně jen zdržuje start
@@ -150,7 +195,24 @@ export default defineConfig({
       },
     }),
   ],
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // jen to, co je v nasbíraných množinách – jinak by skupina přibrala i moduly jádra a spustila se s ním
+          includeDependenciesRecursively: false,
+          groups: [
+            // Jádro (co main.ts potřebuje hned) se neslučuje: main.ts čeká na data (top-level await) a později načítané
+            // soubory jádro potřebují – kdyby byly v jednom souboru s ním, čekaly by na sebe navzájem a start by se zasekl.
+            // Moduly jádra do těchto skupin nepatří: nasbírané množiny je neobsahují (viz startGroups).
+            { name: 'priprava', test: (id: string) => prepModules.has(id), priority: 2 },
+            { name: 'aplikace', test: (id: string) => appModules.has(id), priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   // stejné hlavičky jako na Netlify (vícevláknový engine)
   server: {
     headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },

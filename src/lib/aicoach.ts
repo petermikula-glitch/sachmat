@@ -12,12 +12,12 @@ import { history, kindTotals, themeStats } from './training.svelte';
 import { thinking, journal, openingMemory } from './memory.svelte';
 import { evalStats } from './drills.svelte';
 import { course, currentLesson, courseProgress } from './course.svelte';
-import { LESSONS } from '../content/curriculum';
+import { LESSON_INDEX } from '../content/contentIndex';
 
 /** Dlouhodobý profil hráče pro AI trenéra (lze vypnout v Nastavení). */
 export function currentProfile(): string {
   if (!settings.aiProfile) return '';
-  const cp = courseProgress(LESSONS, course);
+  const cp = courseProgress(LESSON_INDEX, course);
   return buildProfile({
     puzzleRating: stats.puzzleRating,
     history,
@@ -29,7 +29,7 @@ export function currentProfile(): string {
     thinking,
     journal,
     openings: openingMemory,
-    course: { rating: course.diagnosis?.rating, lesson: course.diagnosis ? currentLesson(LESSONS, course)?.title : undefined, ...cp },
+    course: { rating: course.diagnosis?.rating, lesson: course.diagnosis ? currentLesson(LESSON_INDEX, course)?.title : undefined, ...cp },
   });
 }
 

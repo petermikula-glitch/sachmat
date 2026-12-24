@@ -14,7 +14,7 @@
   import { JETU_ROUNDS } from '../lib/tacticornot';
   import { FULLLINE_ROUNDS } from '../lib/fullline';
   import { course, currentLesson, courseProgress } from '../lib/course.svelte';
-  import { LESSONS } from '../content/curriculum';
+  import { LESSON_INDEX } from '../content/contentIndex';
   import { weakestTheme } from '../lib/plan';
   import { provenWeak } from '../lib/themePerf';
   import { recommendFocus } from '../lib/level';
@@ -37,8 +37,8 @@
 
   const due = $derived(mistakes.filter((m) => m.due <= today()).length);
   const drillToday = $derived(drill.days[today()]);
-  const curLesson = $derived(currentLesson(LESSONS, course));
-  const coursePassed = $derived(courseProgress(LESSONS, course).passed);
+  const curLesson = $derived(currentLesson(LESSON_INDEX, course));
+  const coursePassed = $derived(courseProgress(LESSON_INDEX, course).passed);
   const egSolved = $derived(ENDGAMES.filter((e) => endgameProgress[e.id]?.solved).length);
   // slabina změřená proti průměru (lib/themePerf) má přednost před nejnižší úspěšností
   const weak = $derived.by(() => {
@@ -124,7 +124,7 @@
           href: '#/kurz',
           icon: 'cap',
           title: 'Kurz',
-          sub: !course.diagnosis ? 'začni vstupním testem' : curLesson ? `lekce ${coursePassed + 1} z ${LESSONS.length}` : `${coursePassed} / ${LESSONS.length} lekcí`,
+          sub: !course.diagnosis ? 'začni vstupním testem' : curLesson ? `lekce ${coursePassed + 1} z ${LESSON_INDEX.length}` : `${coursePassed} / ${LESSON_INDEX.length} lekcí`,
         },
         { href: '#/trenink/plany', icon: 'list', title: 'Vyber plán', sub: 'strategické úlohy' },
         { href: '#/trenink/najdi-plan', icon: 'map', title: 'Plány mistrů', sub: 'z mistrovských partií' },

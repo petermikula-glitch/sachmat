@@ -7,12 +7,11 @@ import { estimateRating } from './level';
 import { provenWeak } from './themePerf';
 import { rated } from './ratedLog.svelte';
 import { stats, today, settings } from './store.svelte';
-import { BOOK } from '../content/book';
+import { BOOK_INDEX, LESSON_INDEX } from '../content/contentIndex';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { provenHaste } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
 import { course, currentLesson, awaitingConfirm } from './course.svelte';
-import { LESSONS } from '../content/curriculum';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
 import { helpfulForPlan } from './coachProgress.svelte';
@@ -24,17 +23,17 @@ export { sessionView, type SessionView } from './sessionView';
 
 /** Lekce k zopakování: první na řadě, nebo ta, která se dnes už opakovala. */
 function lessonReviewInput(t: string) {
-  const title = (id: string) => LESSONS.find((x) => x.id === id)?.title ?? id;
+  const title = (id: string) => LESSON_INDEX.find((x) => x.id === id)?.title ?? id;
   for (const [id, s] of Object.entries(course.lessons)) if (s.reviews?.includes(t) || s.reviewFail === t) return { id, title: title(id), done: true };
-  const due = dueReviews(course.lessons, t).find((d) => LESSONS.some((x) => x.id === d.id));
+  const due = dueReviews(course.lessons, t).find((d) => LESSON_INDEX.some((x) => x.id === d.id));
   return due ? { id: due.id, title: title(due.id), done: false } : undefined;
 }
 
 /** Lekce, kterou jde dnes potvrdit druhým úspěšným testem (nebo byla dnes potvrzena). */
 function lessonConfirmInput(t: string) {
-  const title = (id: string) => LESSONS.find((x) => x.id === id)?.title ?? id;
+  const title = (id: string) => LESSON_INDEX.find((x) => x.id === id)?.title ?? id;
   for (const [id, s] of Object.entries(course.lessons)) if (s.passedAt === t && s.firstOk && s.firstOk < t) return { id, title: title(id), done: true };
-  const due = awaitingConfirm(LESSONS, course, t)[0];
+  const due = awaitingConfirm(LESSON_INDEX, course, t)[0];
   return due ? { id: due.id, title: due.title, done: false } : undefined;
 }
 
@@ -122,7 +121,7 @@ export function todayPlan(): DailyPlan {
   const day = stats.days[t] ?? { puzzles: 0, games: 0 };
   const g = drill.days[t];
   const doneToday = course.active === t;
-  const l = currentLesson(LESSONS, course);
+  const l = currentLesson(LESSON_INDEX, course);
   const lesson = !course.diagnosis ? { id: 'test', title: 'Vstupní test', doneToday, diagnostic: true } : l ? { id: l.id, title: l.title, doneToday } : undefined;
   const gameMin = gameMinutes(history);
   const budget = todayBudget();
@@ -138,7 +137,7 @@ export function todayPlan(): DailyPlan {
       guard: g ? g.ok + g.fail : 0,
       mistakesDone: day.mistakes ?? 0,
     },
-    nextChapter: BOOK.find((c) => !stats.chaptersRead.includes(c.id)),
+    nextChapter: BOOK_INDEX.find((c) => !stats.chaptersRead.includes(c.id)),
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
     strength: strengthNow(),

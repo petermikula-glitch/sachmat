@@ -3,7 +3,7 @@
   import { mistakes } from '../lib/training.svelte';
   import { course, awaitingConfirm } from '../lib/course.svelte';
   import { dueReviews } from '../lib/teacher';
-  import { LESSONS } from '../content/curriculum';
+  import { LESSON_INDEX } from '../content/contentIndex';
   import { today } from '../lib/store.svelte';
   import { kv } from '../lib/kv';
   import { openingsDue, puzzlesDue, queueTotal, reviewQueue } from '../lib/reviewQueue';
@@ -17,14 +17,14 @@
     }
   }
   const t = today();
-  const title = (id: string) => LESSONS.find((l) => l.id === id)?.title ?? id;
+  const title = (id: string) => LESSON_INDEX.find((l) => l.id === id)?.title ?? id;
   const items = $derived(
     reviewQueue({
       mistakesDue: mistakes.filter((m) => m.due <= t).length,
       lessonReviews: dueReviews(course.lessons, t)
-        .filter((d) => LESSONS.some((l) => l.id === d.id))
+        .filter((d) => LESSON_INDEX.some((l) => l.id === d.id))
         .map((d) => ({ id: d.id, title: title(d.id) })),
-      lessonConfirms: awaitingConfirm(LESSONS, course, t).map((l) => ({ id: l.id, title: l.title })),
+      lessonConfirms: awaitingConfirm(LESSON_INDEX, course, t).map((l) => ({ id: l.id, title: l.title })),
       openingsDue: openingsDue(read<Record<string, { due?: string }>>('sachmat.rep', {}), t),
       puzzlesDue: puzzlesDue(read<Record<string, { fail?: number; due?: number }>>('sachmat.puzzles', {}), Number(read<number>('sachmat.puzzleCounter', 0)) || 0),
     }),
