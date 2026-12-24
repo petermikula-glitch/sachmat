@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon, { type IconName } from './Icon.svelte';
   import { dock } from '../lib/dock';
   import { onMount } from 'svelte';
   import CoachText from './CoachText.svelte';
@@ -88,12 +89,12 @@
     };
   });
 
-  const ICON: Record<string, string> = { warn: '⚠️', tip: '💡', good: '✅', coach: '🎓', info: 'ℹ️' };
+  const ICON: Record<string, IconName> = { warn: 'alert', tip: 'bulb', good: 'check', coach: 'cap', info: 'info' };
 </script>
 
 <div class="coach-pop {kind}" class:docked bind:this={node} role="dialog" aria-modal="false" aria-labelledby="coach-pop-title" {style}>
   <div class="head">
-    <h3 id="coach-pop-title"><span aria-hidden="true">{ICON[kind]}</span> {title ?? 'Trenér'}</h3>
+    <h3 id="coach-pop-title"><Icon name={ICON[kind] ?? 'cap'} size={20} /> {title ?? 'Trenér'}</h3>
     {#if total > 1}<span class="count">{index}/{total}</span>{/if}
   </div>
   <div class="body">

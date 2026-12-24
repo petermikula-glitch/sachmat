@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { Chess, type Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
@@ -130,17 +131,17 @@
         onswipe={(d) => go(ply + d)}
       />
       <div class="nav">
-        <button onclick={() => go(0)} aria-label="Na začátek">⏮</button>
+        <button onclick={() => go(0)} aria-label="Na začátek"><Icon name="skipStart" size={18} /></button>
         <button onclick={() => go(ply - 1)} aria-label="Předchozí tah">◀</button>
         <span class="pos">{moveLabel}</span>
         <button class="primary" onclick={() => go(ply + 1)} disabled={!!stop || ply >= game.moves.length} aria-label="Další tah">▶</button>
-        <button onclick={() => go(game.moves.length)} disabled={!!stop} aria-label="Na konec">⏭</button>
+        <button onclick={() => go(game.moves.length)} disabled={!!stop} aria-label="Na konec"><Icon name="skipEnd" size={18} /></button>
       </div>
     </div>
     <div class="side">
       <a class="back" href="#/knizka/partie">← Slavné partie</a>
       <h1>{game.title}</h1>
-      <p class="muted">{game.white} – {game.black} · {game.event} {game.year} · <a href="#/trenink/hadej/{game.id}">🎯 Hádej tah</a></p>
+      <p class="muted">{game.white} – {game.black} · {game.event} {game.year} · <a href="#/trenink/hadej/{game.id}"><Icon name="target" size={18} /> Hádej tah</a></p>
       {#if game.theme}<p class="theme">Téma: {GAME_THEMES[game.theme]}</p>{/if}
       {#if ply === 0}
         <div class="card"><CoachText text={game.lead} /></div>
@@ -152,7 +153,7 @@
           {#if stopState === 'wrong'}<p class="bad">Tohle v partii nepřišlo – zkus to ještě jednou.</p>{/if}
           {#if stopState === 'hint' && stop.hint}<p class="muted"><CoachText tag="span" text={stop.hint} /></p>{/if}
           <div class="row">
-            {#if stop.hint && stopState !== 'hint'}<button onclick={() => (stopState = 'hint')}>💡 Nápověda</button>{/if}
+            {#if stop.hint && stopState !== 'hint'}<button onclick={() => (stopState = 'hint')}><Icon name="bulb" size={18} /> Nápověda</button>{/if}
             <button onclick={reveal}>Ukázat tah</button>
           </div>
         </div>

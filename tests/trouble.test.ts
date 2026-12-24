@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clockBefore, lichessClockBefore, chesscomClockBefore } from '../src/lib/clocktimes';
-import { troubleLimit, troubleRisk, troubleStats, troubleText, TROUBLE_MIN_MS } from '../src/lib/tempo';
+import { troubleLimit, troubleRisk, troubleStats, troubleText, troubleParts, hasteRisk, hasteRiskParts, TROUBLE_MIN_MS } from '../src/lib/tempo';
 
 const ok = { cls: 'good' };
 const bad = { cls: 'blunder' };
@@ -70,3 +70,30 @@ describe('časová tíseň', () => {
     expect(troubleText(few)).toContain('zatím nemám dost tahů');
   });
 });
+
+describe('krátký závěr a čísla zvlášť (karta Pozornost)', () => {
+  const base = { games: 10, troubleGames: 8, low: 0.3, calmFast: 0.25, calmSlow: 0.05 };
+  it('závěr je jedna až dvě věty bez čísel, čísla jsou vedle', () => {
+    const both = troubleParts({ ...base, hasteVerdict: true, troubleVerdict: true } as never);
+    expect(both.lead).toMatch(/^Spěcháš zbytečně a k tomu se dostáváš do tísně\./);
+    expect(both.lead).not.toMatch(/\d/);
+    expect(both.nums).toContain('v 8 z 10 partií');
+    expect(both.nums).toContain('Tahy v tísni: chyba v 30 % případů');
+    expect(both.nums).toContain('Rychlé tahy s dostatkem času: chyba v 25 % případů');
+    expect(troubleParts({ ...base, hasteVerdict: false, troubleVerdict: true } as never).lead).toMatch(/^Dostáváš se do tísně\./);
+    expect(troubleParts({ ...base, hasteVerdict: true, troubleVerdict: false } as never).lead).toMatch(/^Spěcháš zbytečně/);
+    expect(troubleParts({ ...base, hasteVerdict: false, troubleVerdict: false } as never).lead).toContain('prokazatelně nepřidávají');
+  });
+  it('bez dat to řekne a čísla o tahách vynechá', () => {
+    const few = troubleParts({ games: 3, troubleGames: 1, low: null, calmFast: null, calmSlow: 0, hasteVerdict: false, troubleVerdict: false } as never);
+    expect(few.lead).toContain('zatím nemám dost tahů');
+    expect(few.nums).toBe('V tísni (pod desetinou času, u krátkých partií pod 20 vteřin) jsi skončil v 1 z 3 partií.');
+  });
+  it('spěch bez hodin: závěr podle verdiktu, čísla zvlášť', () => {
+    const h = { fast: 0.12, slow: 0.04, ratio: 3, verdict: 1 } as unknown as NonNullable<ReturnType<typeof hasteRisk>>;
+    expect(hasteRiskParts(h)).toEqual({ lead: 'Spěch ti chyby zhruba zdvojnásobuje – před tahem šachy, braní, hrozby.', nums: 'Rychlé tahy (do 5 s): chyba v 12 % případů, pomalé: 4 %.' });
+    expect(hasteRiskParts({ ...h, verdict: 0 }).lead).toBe('Spěch jako příčina chyb prokázaný není.');
+    expect(hasteRiskParts({ ...h, verdict: -1 }).lead).toContain('nepřidávají');
+  });
+});
+

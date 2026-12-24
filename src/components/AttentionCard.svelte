@@ -1,4 +1,5 @@
 <script lang="ts">
+  import More from './More.svelte';
   import { whyLog } from '../lib/whyLog.svelte';
   import { whySummary, whyText } from '../lib/whyLog';
   import Illustration from './Illustration.svelte';
@@ -7,7 +8,7 @@
   import { history, mistakes } from '../lib/training.svelte';
   import { today } from '../lib/store.svelte';
   import { attentionTrend, oversightProfile, oversightText, trendText, OVERSIGHT } from '../lib/attention';
-  import { hasteRisk, hasteRiskText, troubleRisk, troubleText } from '../lib/tempo';
+  import { hasteRisk, hasteRiskParts, troubleRisk, troubleParts } from '../lib/tempo';
 
   const trend = $derived(attentionTrend(history));
   const profile = $derived(oversightProfile(mistakes, today()));
@@ -50,15 +51,17 @@
     {/if}
     {#if trouble}
       <!-- se stavem hodin jde rozlišit spěch bez důvodu od časové tísně -->
-      <p class="muted small withicon" data-testid="attention-trouble">
+      {@const t = troubleParts(trouble)}
+      <div class="small withicon" data-testid="attention-trouble">
         {#if trouble.troubleVerdict}<Illustration name="pozornost-tisen" size={52} decorative />{:else if trouble.hasteVerdict}<Illustration name="pozornost-spech" size={52} decorative />{/if}
-        <span>{troubleText(trouble)}</span>
-      </p>
+        <div>{t.lead}<More label="Čísla">{t.nums}</More></div>
+      </div>
     {:else if haste}
-      <p class="muted small withicon" data-testid="attention-haste">
+      {@const h = hasteRiskParts(haste)}
+      <div class="small withicon" data-testid="attention-haste">
         {#if haste.verdict === 1}<Illustration name="pozornost-spech" size={52} decorative />{/if}
-        <span>{hasteRiskText(haste)}</span>
-      </p>
+        <div>{h.lead}<More label="Čísla">{h.nums}</More></div>
+      </div>
     {:else}
       <p class="muted small">Souvislost s časem na tah ukážu, až budu mít dost partií se změřeným časem (z Lichess, Chess.com nebo online).</p>
     {/if}

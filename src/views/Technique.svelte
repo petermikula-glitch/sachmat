@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
@@ -197,12 +198,12 @@
     </p>
     <div class="modes">
       <button class="card mode" disabled={loading} onclick={() => start('win')}>
-        <strong>♔ Dotáhni výhru</strong>
+        <strong><Icon name="crown" size={18} /> Dotáhni výhru</strong>
         <span class="muted small">Stojíš lépe o několik pěšců. Zvyš výhodu na rozhodující (+9) nebo dej mat do {RULES.win.limit} tahů.</span>
         {#if techniqueStats.win.tries}<span class="small">Úspěšně {techniqueStats.win.ok} z {techniqueStats.win.tries}</span>{/if}
       </button>
       <button class="card mode" disabled={loading} onclick={() => start('hold')}>
-        <strong>🛡 Udrž remízu</strong>
+        <strong><Icon name="shield" size={18} /> Udrž remízu</strong>
         <span class="muted small">Stojíš o něco hůř. Vydrž {RULES.hold.limit} tahů, aniž by se pozice zhoršila pod −2.</span>
         {#if techniqueStats.hold.tries}<span class="small">Úspěšně {techniqueStats.hold.ok} z {techniqueStats.hold.tries}</span>{/if}
       </button>

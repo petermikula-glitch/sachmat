@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { recordUse } from '../lib/usage.svelte';
   // „Plány mistrů“: pozice z mistrovské partie, výběr ze tří plánů a přehrání skutečného pokračování.
   import { untrack } from 'svelte';
@@ -125,11 +126,11 @@
     <Board fen={line.fens[step]} {orientation} lastMove={line.lasts[step]} onswipe={(d) => stepTo(step + d)} />
     {#if solved}
       <div class="nav">
-        <button onclick={() => stepTo(0)} disabled={step === 0} aria-label="Na začátek">⏮</button>
+        <button onclick={() => stepTo(0)} disabled={step === 0} aria-label="Na začátek"><Icon name="skipStart" size={18} /></button>
         <button onclick={() => stepTo(step - 1)} disabled={step === 0} aria-label="Předchozí tah">◀</button>
         <span class="pos">{step ? moveLabel(ex.ply + step - 1, cz(line.sans[step - 1])) : 'Pozice z úlohy'}</span>
         <button class="primary" onclick={() => stepTo(step + 1)} disabled={step >= line.sans.length} aria-label="Další tah">▶</button>
-        <button onclick={() => stepTo(line.sans.length)} disabled={step >= line.sans.length} aria-label="Na konec">⏭</button>
+        <button onclick={() => stepTo(line.sans.length)} disabled={step >= line.sans.length} aria-label="Na konec"><Icon name="skipEnd" size={18} /></button>
       </div>
       {#if note}
         <div class="note"><CoachText text={note} /></div>

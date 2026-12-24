@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Znovupoužitelné řešení jedné úlohy (Woodpecker, lekce kurzu, vstupní test).
   // Rodič dostane výsledek přes onresult (jen jednou za úlohu) a sám rozhodne, co dál.
   import { Chess, type Square } from 'chess.js';
@@ -262,7 +263,7 @@
         {:else if oneTry}
           <button class="link" onclick={giveUp} disabled={status === 'intro'}>Nevím – přeskočit</button>
         {:else}
-          {#if hints && !marked.length}<button onclick={startHint} disabled={status === 'intro'}>💡 Nápověda</button>{/if}
+          {#if hints && !marked.length}<button onclick={startHint} disabled={status === 'intro'}><Icon name="bulb" size={18} /> Nápověda</button>{/if}
           <button class="link" onclick={showSolution} disabled={status === 'intro' || revealing}>{revealing ? 'Přehrávám řešení…' : hints ? 'Ukaž řešení' : 'Nevím – ukaž řešení a pokračuj'}</button>
         {/if}
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
   import { pushState, enablePush, disablePush, testPush, setReminder, type PushState } from '../lib/online';
   import { settings, saveSettings } from '../lib/store.svelte';
@@ -58,7 +59,7 @@
 
 {#if status !== 'loading' && status !== 'unsupported'}
   <div class="card push" class:on={status === 'on'}>
-    <h2>🔔 {reminders ? 'Upozornění' : 'Upozornění na tah'}</h2>
+    <h2><Icon name="bell" size={18} /> {reminders ? 'Upozornění' : 'Upozornění na tah'}</h2>
     {#if status === 'on'}
       <p>Upozornění jsou zapnutá na tomto zařízení. Dáme ti vědět, když soupeř táhne, přijme pozvánku nebo nabídne remízu.</p>
       <div class="row">
@@ -67,7 +68,7 @@
       </div>
       {#if reminders}
         <label class="remind">
-          <span>⏰ Denní připomínka tréninku</span>
+          <span><Icon name="clock" size={18} /> Denní připomínka tréninku</span>
           <select value={settings.remindHour === null ? '' : String(settings.remindHour)} onchange={changeReminder}>
             <option value="">Vypnuto</option>
             {#each HOURS as h}<option value={String(h)}>v {h}:00</option>{/each}

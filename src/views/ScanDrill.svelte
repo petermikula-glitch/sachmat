@@ -314,6 +314,10 @@
     box-shadow: inset 0 0 0 1px var(--accent);
     background: color-mix(in srgb, var(--accent) 20%, var(--panel));
   }
+  /* na zvýrazněném podkladu je šedý popisek málo čitelný */
+  button.on .muted {
+    color: var(--text);
+  }
   .wide {
     width: 100%;
     min-height: 48px;

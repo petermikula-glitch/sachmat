@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // „Kontrola před tahem“: panel pod šachovnicí (šachovnici nezakrývá). Hráč nejdřív za soupeře zahraje jeho
   // nejlepší odpověď na zvažovaný tah (nebo řekne „Nic nebezpečného“), trenér to posoudí a hráč pak tah
   // zahraje, nebo vybere jiný. Stav i logiku drží obrazovka partie (lib/precheck.ts).
@@ -36,7 +37,7 @@
 </script>
 
 <section class="precheck {step === 'result' && !failed ? tone : ''}" aria-labelledby="precheck-title" aria-live="polite">
-  <h2 id="precheck-title">🔍 Kontrola před tahem: <span class="san">{san}</span></h2>
+  <h2 id="precheck-title"><Icon name="search" size={18} /> Kontrola před tahem: <span class="san">{san}</span></h2>
   {#if step === 'guess'}
     <p><strong>Co tvůj tah dovolí soupeři? Ukaž jeho nejlepší odpověď.</strong></p>
     <p class="muted small">Táhni za soupeře na šachovnici.</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { dumpAll, replaceAll, autoSnapshot, listSnapshots, restoreSnapshot, storageEstimate, type Snapshot } from '../lib/kv';
   import { checkAiCode } from '../lib/aicoach';
   import SyncCard from '../components/SyncCard.svelte';
@@ -213,8 +214,8 @@
     <div class="field">
       <span id="mode-label">Jak hrát novou partii</span>
       <div class="chips" role="radiogroup" aria-labelledby="mode-label">
-        <button role="radio" aria-checked={settings.gameMode !== 'real'} class:on={settings.gameMode !== 'real'} onclick={() => ((settings.gameMode = 'coach'), saveSettings())}>🎓 S trenérem</button>
-        <button role="radio" aria-checked={settings.gameMode === 'real'} class:on={settings.gameMode === 'real'} onclick={() => ((settings.gameMode = 'real'), saveSettings())}>⚔️ Naostro</button>
+        <button role="radio" aria-checked={settings.gameMode !== 'real'} class:on={settings.gameMode !== 'real'} onclick={() => ((settings.gameMode = 'coach'), saveSettings())}><Icon name="cap" size={18} /> S trenérem</button>
+        <button role="radio" aria-checked={settings.gameMode === 'real'} class:on={settings.gameMode === 'real'} onclick={() => ((settings.gameMode = 'real'), saveSettings())}><Icon name="swords" size={18} /> Naostro</button>
       </div>
       <span class="muted small">Naostro: žádné rady ani vracení tahů, hodnocení a průchod partií až po jejím konci. Jednu partii jde zahrát i jinak – výchozí volba se tím nezmění.</span>
     </div>

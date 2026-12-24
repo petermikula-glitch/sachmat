@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { plural, count, partie } from '../lib/plural';
   import { importState, rememberAccount, saveImportState, fetchRating } from '../lib/importCheck.svelte';
@@ -241,7 +242,7 @@
             Přesnost <strong>{summary.acc} %</strong> · hrubé chyby {summary.blund} · chyby {summary.mist} · nepřesnosti
             {summary.inacc}
           </p>
-          {#if tempoText}<p class="small">⏱ {tempoText}</p>{/if}
+          {#if tempoText}<p class="small"><Icon name="clock" size={18} /> {tempoText}</p>{/if}
           {#if savedCount}<p class="good-text small">{savedCount} {plural(savedCount, 'pozice se uložila', 'pozice se uložily', 'pozic se uložilo')} do Mých chyb.</p>{/if}
           {#if stored}<p class="small"><a href="#/partie/{archiveId(selected)}">Projít celou partii s trenérem</a> <span class="muted">(je uložená v Mých partiích)</span></p>{/if}
         {/if}

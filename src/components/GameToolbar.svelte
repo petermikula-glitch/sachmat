@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Lišta pod šachovnicí v partii s počítačem: nápověda, „Co hrozí?“, vrácení tahu (jen s trenérem),
   // otočení šachovnice a listování tahy. Na úzkém displeji (kontejner „game“) je v jednom řádku.
   let {
@@ -33,8 +34,8 @@
 
 <div class="toolbar" class:real>
   {#if !real}
-  <button onclick={() => onhint()} disabled={!canAsk} title="Nápověda (H)"><span class="ti" aria-hidden="true">💡</span><span class="tl">{hintShown ? 'Ukaž tah' : 'Nápověda'}</span></button>
-  <button onclick={() => onthreat()} disabled={!canAsk} class:pulse={threatPulse} title="Co hrozí? (T)"><span class="ti" aria-hidden="true">⚠️</span><span class="tl">Co hrozí?</span></button>
+  <button onclick={() => onhint()} disabled={!canAsk} title="Nápověda (H)"><span class="ti" aria-hidden="true"><Icon name="bulb" size={18} /></span><span class="tl">{hintShown ? 'Ukaž tah' : 'Nápověda'}</span></button>
+  <button onclick={() => onthreat()} disabled={!canAsk} class:pulse={threatPulse} title="Co hrozí? (T)"><span class="ti" aria-hidden="true"><Icon name="alert" size={18} /></span><span class="tl">Co hrozí?</span></button>
   <button onclick={() => onundo()} disabled={!canUndo} title="Vrátit tah (U)"><span class="ti" aria-hidden="true">↶</span><span class="tl">Zpět</span></button>
   {/if}
   <button onclick={() => onflip()} title="Otočit šachovnici (F)"><span class="ti" aria-hidden="true">⇅</span><span class="tl">Otočit</span></button>

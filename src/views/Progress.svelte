@@ -87,7 +87,7 @@
   const extraTiles = $derived(
     [
       stats.puzzlesSolved + stats.puzzlesFailed > 0 && { label: 'Rating úloh', value: String(stats.puzzleRating), sub: `${stats.puzzlesSolved} vyřešeno` },
-      streak() > 0 && { label: 'Série', value: `${streak()} 🔥`, sub: `${dny(streak())} v řadě` },
+      streak() > 0 && { label: 'Série', value: `${streak()}`, sub: `${dny(streak())} v řadě` },
       (stats.blundersSaved > 0 || stats.blundersPlayed > 0) && {
         label: 'Zachráněné hrubé chyby',
         value: String(stats.blundersSaved),
@@ -220,7 +220,7 @@
         </table>
       {/if}
       {#if evalMiss.length}
-        <p class="small tip">💡 Při hodnocení pozice nejčastěji přehlížíš: {evalMiss.map(([f]) => FACTORS.find((x) => x.id === f)?.label.toLowerCase()).join(', ')}.</p>
+        <p class="small tip"><Icon name="bulb" size={18} /> Při hodnocení pozice nejčastěji přehlížíš: {evalMiss.map(([f]) => FACTORS.find((x) => x.id === f)?.label.toLowerCase()).join(', ')}.</p>
       {/if}
       {#if wpDone.length}
         <p class="small">Woodpecker: {wpDone.map((c, i) => `${i + 1}. cyklus ${formatMs(c.ms)}`).join(' → ')}</p>
@@ -252,7 +252,7 @@
           </li>
         {/each}
       </ul>
-      <p class="small tip">💡 {KIND_INFO[kinds[0].kind].tip}</p>
+      <p class="small tip"><Icon name="bulb" size={18} /> {KIND_INFO[kinds[0].kind].tip}</p>
       {#if months.length > 1}
         <table>
           <thead><tr><th>Měsíc</th><th>Chyb</th><th>Nejčastěji</th></tr></thead>

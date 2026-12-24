@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Návod k instalaci na iPhonu a iPadu (Safari nemá tlačítko „Nainstalovat“).
   import { isIOS, isStandalone } from '../lib/device';
 
@@ -14,7 +15,7 @@
 {#if !hidden}
   <!-- sbalené do jednoho řádku: celý návod dřív odsunul dnešní plán pod okraj obrazovky -->
   <details class="card install" data-testid="install-card">
-    <summary><strong id="install-title">📲 Nainstaluj si Šachmat na plochu</strong> <span class="muted small">– jak na to</span></summary>
+    <summary><strong id="install-title"><Icon name="phone" size={18} /> Nainstaluj si Šachmat na plochu</strong> <span class="muted small">– jak na to</span></summary>
     <p class="muted small">
       Z plochy se aplikace otevře přes celou obrazovku, funguje offline, umí upozornění na tah a Safari její data nemaže.
     </p>

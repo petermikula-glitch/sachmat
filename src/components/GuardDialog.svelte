@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Strážce pozornosti: zastaví hráče u (hrubé) chyby dřív, než tah platí – může ho vrátit, nebo zahrát přesto.
   // Není to okno přes šachovnici: na širokém displeji je panel ve sloupci vedle ní, na telefonu pruh u spodního
   // okraje bez ztmavení. Šachovnice tak zůstává celá vidět a po „ukaž proč“ na ní Game.svelte nakreslí šipky
@@ -31,7 +32,7 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && ontakeback()} />
 
 <div class="guard" role="dialog" aria-modal="false" aria-labelledby="guard-title" data-testid="guard" use:arrive>
-  <h2 id="guard-title">✋ Zastav se!</h2>
+  <h2 id="guard-title"><Icon name="stop" size={18} /> Zastav se!</h2>
   <p>Tah <strong>{review.san}</strong> je {review.cls === 'blunder' ? 'hrubá chyba' : 'chyba'}.</p>
   {#if step === 0}
     <p>Podívej se na pozici očima soupeře: jaký má šach, braní nebo hrozbu?</p>

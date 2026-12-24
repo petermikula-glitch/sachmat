@@ -16,6 +16,37 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.84',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Jednotné ikony místo barevných obrázků',
+        text: 'Tlačítka a nadpisy měly vedle sebe tenké čárové ikony a barevné emoji. Teď mají všude stejné čárové ikony, které se řídí světlým i tmavým vzhledem. Emoji zůstaly jen u gratulací a reakcí v online partii.',
+        href: '#/online',
+      },
+      {
+        title: 'Kratší texty v kartách',
+        text: 'Karta Pozornost, uspěchané chyby, „Co ti pomáhá“ a žebříček teď řeknou závěr jednou větou. Čísla, ze kterých vychází, jsou pod odkazem „Čísla“ nebo „Podrobnosti“.',
+      },
+      {
+        title: 'Počítač: karty bez děr',
+        text: 'Na širokém displeji se karty skládají do sloupců těsně pod sebe. Dřív zůstávalo pod kratší kartou prázdné místo.',
+      },
+      {
+        title: 'Tmavý vzhled: čitelnější popisky',
+        text: 'Prošel jsem všech 42 obrazovek v tmavém vzhledu. Popisek zamčené lekce v Mé cestě a vybraná volba v Rychlém skenu měly slabý kontrast – opraveno.',
+      },
+      {
+        title: 'Blokování není po ruce',
+        text: '„Blokovat“ u kamaráda je schované pod „⋯“, ať se nedá zmáčknout omylem místo „Vyzvat“. U předběžného ratingu s otazníkem je vysvětlení přímo na místě.',
+      },
+      {
+        title: 'Jemnější pohyb a rychlejší start',
+        text: 'Obrazovky a rozbalený obsah se objeví plynule (kdo má v systému omezený pohyb, nedostane nic). Soubory potřebné pro start se stahují souběžně, ne jeden po druhém.',
+      },
+    ],
+  },
+  {
     version: '0.83',
     date: 'prosinec 2026',
     items: [

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Karta „Účet“ v Nastavení: založení účtu, přihlášení a správa (heslo, záchranný kód, odhlášení).
   import { onMount } from 'svelte';
   import { kvFlush } from '../lib/kv';
@@ -190,7 +191,7 @@
 </script>
 
 <div class="card account" id="ucet">
-  <h2>👤 Účet</h2>
+  <h2><Icon name="user" size={18} /> Účet</h2>
   {#if account.login}
     <p>Jsi přihlášený jako <strong class="login">{account.login}</strong>.</p>
     <p class="muted small">

@@ -164,6 +164,15 @@ export function hasteRiskText(h: HasteRisk): string {
   return `${nums}. Rozdíl se nedá odlišit od náhody – spěch jako příčina chyb prokázaný není.`;
 }
 
+/** Totéž nadvakrát: jedna věta se závěrem pro kartu a čísla, ze kterých vychází (ta jsou v kartě pod „Čísla“). */
+export function hasteRiskParts(h: HasteRisk): { lead: string; nums: string } {
+  const pct = (v: number) => `${Math.round(v * 100)} %`;
+  const nums = `Rychlé tahy (do ${FAST_MS / 1000} s): chyba v ${pct(h.fast)} případů, pomalé: ${pct(h.slow)}.`;
+  if (h.verdict === 1) return { lead: `Spěch ti chyby ${h.ratio !== null && h.ratio >= 1.8 ? 'zhruba zdvojnásobuje' : 'přidává'} – před tahem šachy, braní, hrozby.`, nums };
+  if (h.verdict === -1) return { lead: 'Rychlé tahy ti chyby nepřidávají – chybuješ spíš tam, kde dlouho počítáš.', nums };
+  return { lead: 'Spěch jako příčina chyb prokázaný není.', nums: `${nums} Rozdíl se nedá odlišit od náhody.` };
+}
+
 /** nejvýš tolikrát za partii trenér řekne „zpomal“ */
 export const HASTY_MAX = 3;
 /** tah zahraný rychleji než za tuto dobu je „bez rozmyslu“ (přísnější než FAST_MS – jde o upozornění během hry) */
@@ -293,6 +302,20 @@ export function troubleRisk(recs: TroubleRec[]): TroubleRisk | null {
 }
 
 /** Věta pro kartu Pozornost: spěch bez důvodu, tíseň, obojí, nebo nic z toho. */
+/** Krátký závěr o tísni a spěchu pro kartu + čísla zvlášť (v kartě pod „Čísla“). */
+export function troubleParts(t: TroubleRisk): { lead: string; nums: string } {
+  const pct = (v: number) => `${Math.round(v * 100)} %`;
+  const parts = [`V tísni (pod desetinou času, u krátkých partií pod 20 vteřin) jsi skončil v ${t.troubleGames} z ${t.games} partií.`];
+  if (t.low !== null) parts.push(`Tahy v tísni: chyba v ${pct(t.low)} případů, rozmyšlené mimo tíseň: ${pct(t.calmSlow)}.`);
+  if (t.calmFast !== null) parts.push(`Rychlé tahy s dostatkem času: chyba v ${pct(t.calmFast)} případů, rozmyšlené: ${pct(t.calmSlow)}.`);
+  const nums = parts.join(' ');
+  if (t.hasteVerdict && t.troubleVerdict) return { lead: 'Spěcháš zbytečně a k tomu se dostáváš do tísně. Před každým tahem zkontroluj šachy, braní a hrozby – i když máš času dost.', nums };
+  if (t.hasteVerdict) return { lead: 'Spěcháš zbytečně – čas na hodinách jsi měl. Zpomal tam, kde na to čas máš.', nums };
+  if (t.troubleVerdict) return { lead: 'Dostáváš se do tísně. Hospodař s časem dřív – v zahájení a v klidných pozicích hraj svižněji.', nums };
+  if (t.low === null && t.calmFast === null) return { lead: 'Na porovnání chyb v tísni a mimo ni zatím nemám dost tahů.', nums };
+  return { lead: 'Ani tíseň, ani rychlé tahy ti chyby prokazatelně nepřidávají.', nums };
+}
+
 export function troubleText(t: TroubleRisk): string {
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const share = `V tísni (pod desetinou času, u krátkých partií pod 20 vteřin) jsi skončil v ${t.troubleGames} z ${t.games} partií`;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import type { IllustrationName } from '../content/illustrations';
   import Illustration from '../components/Illustration.svelte';
   // Cesta: čtyři stupně od „nepřehlížej“ po strategii a techniku, poskládané z lekcí kurzu, kapitol knížky
@@ -99,7 +100,7 @@
           {@const done = itemDone(it, state)}
           <li>
             <a href={href(it)} class:done class:locked={locked(it)}>
-              <span class="mark" aria-hidden="true">{done ? '✓' : locked(it) ? '🔒' : '○'}</span>
+              <span class="mark" aria-hidden="true">{#if done}✓{:else if locked(it)}<Icon name="lock" size={16} />{:else}○{/if}</span>
               <span class="t">{title(it)}</span>
               <span class="muted small kind">{KIND[it.kind]}{locked(it) ? ' · zatím zamčená' : ''}</span>
             </a>
@@ -188,7 +189,8 @@
     color: var(--good);
     font-weight: 700;
   }
-  .items a.locked {
+  /* zamčená lekce je utlumená, ale popisek „zatím zamčená“ musí zůstat čitelný (v tmavém vzhledu měl kontrast 3,2) */
+  .items a.locked > :not(.kind) {
     opacity: 0.6;
   }
   .kind {

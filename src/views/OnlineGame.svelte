@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { shareWithImage, APP_URL } from '../lib/shareImage';
   import Face from '../components/Face.svelte';
   import { avatarImage } from '../lib/faces';
@@ -88,12 +89,12 @@
     const ev = game?.event;
     if (!ev) return '';
     const e = eventInfo;
-    if (!e) return `🏆 ${ev.round ? `${ev.round}. partie` : 'Partie'} – tabulka →`;
+    if (!e) return `${ev.round ? `${ev.round}. partie` : 'Partie'} – tabulka →`;
     if (e.kind === 'match') {
       const score = e.standings.map((s) => `${s.name} ${points(s.points)}`).join(' : ');
-      return `🥊 ${ev.round ?? '?'}. partie z ${e.gamesCount} · ${score} →`;
+      return `${ev.round ?? '?'}. partie z ${e.gamesCount} · ${score} →`;
     }
-    return `🏆 ${e.name} · ${ev.round ?? '?'}. kolo – tabulka →`;
+    return `${e.name} · ${ev.round ?? '?'}. kolo – tabulka →`;
   });
   // ---- společný rozbor po partii ----
   type Shape = { orig: string; dest?: string; brush: string };
@@ -818,14 +819,14 @@
     <span class="taken" aria-label="Sebrané figury">{material.taken[color]}{#if lead > 0}<span class="lead">+{lead}</span>{/if}</span>
     {#if !top && game?.myColor && game.status !== 'waiting'}
       <span class="react">
-        <button class="react-btn" aria-label="Poslat reakci" aria-expanded={showReactions} onclick={() => (showReactions = !showReactions)}>😊</button>
+        <button class="react-btn" aria-label="Poslat reakci" aria-expanded={showReactions} onclick={() => (showReactions = !showReactions)}><Icon name="smile" size={18} /></button>
         {#if showReactions}
           <span class="react-pick" role="group" aria-label="Reakce">
             <span class="emojis">
               {#each REACTIONS as e}<button onclick={() => react(e)} aria-label="Reakce {e}">{e}</button>{/each}
             </span>
             {#each QUICK_MESSAGES as m}<button class="msg" onclick={() => react(m)}>{m}</button>{/each}
-            <button class="msg mute" aria-pressed={muted} onclick={toggleMute}>{muted ? '🔔 Zase ukazovat reakce soupeře' : '🔕 Ztlumit reakce soupeře'}</button>
+            <button class="msg mute" aria-pressed={muted} onclick={toggleMute}><Icon name={muted ? 'bell' : 'bellOff'} size={16} /> {muted ? 'Zase ukazovat reakce soupeře' : 'Ztlumit reakce soupeře'}</button>
           </span>
         {/if}
       </span>
@@ -896,7 +897,7 @@
         <p>Pošli mu odkaz, nebo ať v aplikaci v části <em>Online</em> zadá kód:</p>
         <p class="code" aria-label="Kód partie">{game.id}</p>
         <div class="row">
-          <button class="primary" onclick={share}>📤 Poslat pozvánku</button>
+          <button class="primary" onclick={share}><Icon name="share" size={18} /> Poslat pozvánku</button>
           <button onclick={cancel}>Zrušit partii</button>
         </div>
         {#if copied}<p class="muted small">Odkaz zkopírován do schránky.</p>{/if}
@@ -914,18 +915,18 @@
         {:else if game.myColor}
           <span class="dotpulse"></span> Táhne {opponent?.name ?? 'soupeř'}…
         {:else}
-          <span class="spect">👁 Sleduješ partii{#if game.status === 'active'}{' '}naživo{/if}.</span>
+          <span class="spect"><Icon name="eye" size={18} /> Sleduješ partii{#if game.status === 'active'}{' '}naživo{/if}.</span>
           <span class="muted small">Tahy se ukazují průběžně, šipkami nebo přejetím po šachovnici procházíš zápis.</span>
         {/if}
         {#if sending}<span class="muted small">odesílám…</span>{/if}
         {#if game.event}
           <a class="limit small" href="#/online/z/{game.event.id}">
-            {eventLabel}
+            <Icon name={eventInfo?.kind === 'match' ? 'swords' : 'trophy'} size={16} /> {eventLabel}
           </a>
         {/if}
         {#if game.clock && game.status === 'active'}
           <span class="limit small muted">
-            ⏱ {clockLabel(game.clock)}{#if !game.clock.running}{' · '}hodiny se spustí po prvním tahu obou hráčů{/if}
+            <Icon name="clock" size={18} /> {clockLabel(game.clock)}{#if !game.clock.running}{' · '}hodiny se spustí po prvním tahu obou hráčů{/if}
           </span>
         {/if}
         {#if firstLeft !== null && game.myColor}
@@ -947,7 +948,7 @@
         {/if}
         {#if game.status === 'active' && deadlineLeft !== null}
           <span class="limit small" class:urgent={deadlineLeft < 3 * 3600_000}>
-            ⏱ {#if deadlineLeft <= 0}{myTurn(game) ? 'Tvůj čas na tah vypršel – zahraj co nejdřív' : 'Soupeři vypršel čas na tah'}{:else}{myTurn(game) ? 'Na tvůj tah zbývá' : 'Soupeři na tah zbývá'} {formatLeft(deadlineLeft)}{/if}
+            <Icon name="clock" size={18} /> {#if deadlineLeft <= 0}{myTurn(game) ? 'Tvůj čas na tah vypršel – zahraj co nejdřív' : 'Soupeři vypršel čas na tah'}{:else}{myTurn(game) ? 'Na tvůj tah zbývá' : 'Soupeři na tah zbývá'} {formatLeft(deadlineLeft)}{/if}
             <span class="muted">(limit {MOVE_LIMITS.find((l) => l.hours === game!.moveLimitHours)?.label ?? `${game.moveLimitHours} h`})</span>
           </span>
         {/if}
@@ -958,7 +959,7 @@
         <div class="card offer">
           <p>{opponent?.name ?? 'Soupeř'} {notStarted ? 'nezačal hrát včas' : 'nestihl táhnout v časovém limitu'}.</p>
           <div class="row">
-            <button class="primary" onclick={claim} disabled={sending}>🏆 Ukončit a vzít si výhru</button>
+            <button class="primary" onclick={claim} disabled={sending}><Icon name="trophy" size={18} /> Ukončit a vzít si výhru</button>
           </div>
           <p class="muted small">Nebo počkej – jakmile soupeř zahraje, partie normálně pokračuje.</p>
         </div>
@@ -1032,12 +1033,12 @@
           {#if notStarted}
             <!-- partie ještě nezačala: místo remízy a vzdání ji jde zrušit (v zápase jen jednou, pak zbývá vzdát) -->
             {#if game.canAbort !== false}<button onclick={abort} disabled={sending}>✕ Zrušit partii</button>{/if}
-            {#if game.event || game.canAbort === false}<button onclick={resign} disabled={sending}>🏳 Vzdát</button>{/if}
+            {#if game.event || game.canAbort === false}<button onclick={resign} disabled={sending}><Icon name="flag" size={18} /> Vzdát</button>{/if}
           {:else}
             <button onclick={() => act(() => api.draw(gameId, 'offer'))} disabled={sending || game.drawOffer === game.myColor}>
               {game.drawOffer === game.myColor ? 'Remíza nabídnuta' : '½ Nabídnout remízu'}
             </button>
-            <button onclick={resign} disabled={sending}>🏳 Vzdát</button>
+            <button onclick={resign} disabled={sending}><Icon name="flag" size={18} /> Vzdát</button>
           {/if}
         </div>
         {#if notStarted && game.canAbort !== false}
@@ -1052,7 +1053,7 @@
       {#if game.status === 'finished'}
         <div class="card">
           {#if wonOnline}
-            <p><button data-testid="share-win" onclick={shareWin}>🏆 Pochlubit se výhrou</button>{#if winNote}{' '}<span class="muted small">{winNote}</span>{/if}</p>
+            <p><button data-testid="share-win" onclick={shareWin}><Icon name="trophy" size={18} /> Pochlubit se výhrou</button>{#if winNote}{' '}<span class="muted small">{winNote}</span>{/if}</p>
           {/if}
           {#if summary && reviews}
             {#if !walk}<GameReport rulesActive={history.find((h) => h.key === `online-${game?.id}`)?.rules} {reviews} times={onlineTimes(game.id)} outcome={game.result === '1/2-1/2' ? 'draw' : (game.result === '1-0') === (game.myColor === 'w') ? 'win' : 'loss'} onTime={game.reason === 'flag' || game.reason === 'timeout'} onwalk={() => ((walk = true), (viewPly = 0))} onpick={showMove} />{/if}
@@ -1065,7 +1066,7 @@
           {:else if reviewProgress}
             <GameReport reviews={[]} progress={reviewProgress} />
           {:else if game.myColor && game.moves.length >= 2}
-            <button class="primary" onclick={runReview}>🔍 Rozebrat partii s trenérem</button>
+            <button class="primary" onclick={runReview}><Icon name="search" size={18} /> Rozebrat partii s trenérem</button>
           {/if}
           {#if !game.event && game.myColor && rematchInfo?.status === 'waiting' && rematchInfo.mine}
             <!-- moje nabídka: nová partie začne, až ji soupeř přijme -->
@@ -1091,13 +1092,13 @@
             {:else if rematchInfo}
               <button class="primary" onclick={() => go(`/online/${rematchInfo!.id}`)}>{rematchInfo.status === 'active' ? 'Odveta se hraje →' : 'Odveta →'}</button>
             {:else if game.myColor}
-              <button onclick={offerRematch} disabled={sending}>🔁 {aborted ? 'Nabídnout novou partii' : 'Nabídnout odvetu (barvy se prohodí)'}</button>
+              <button onclick={offerRematch} disabled={sending}><Icon name="repeat" size={18} /> {aborted ? 'Nabídnout novou partii' : 'Nabídnout odvetu (barvy se prohodí)'}</button>
             {/if}
           </div>
         </div>
         {#if game.myColor && !aborted}
           <div class="card together" class:on={together}>
-            <h2>👥 Společný rozbor</h2>
+            <h2><Icon name="users" size={18} /> Společný rozbor</h2>
             {#if !together}
               <p class="muted small">
                 Projděte partii spolu: oba uvidíte stejnou pozici a šipky. Domluvte se třeba po telefonu, co jste v partii viděli.

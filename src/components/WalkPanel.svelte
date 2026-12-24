@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import CoachText from './CoachText.svelte';
   import HumanShare from './HumanShare.svelte';
   import { sansToUci } from '../lib/humanShare';
@@ -110,8 +111,8 @@
     <button class="primary" onclick={() => onply(Math.min(total, ply + 1))} disabled={ply >= total}>Další tah ▶</button>
   </div>
   <div class="nav jumps">
-    <button onclick={() => onply(prevError + 1)} disabled={prevError < 0}>⏮ Předchozí chyba</button>
-    <button onclick={() => onply(nextError + 1)} disabled={nextError < 0}>Další chyba ⏭</button>
+    <button onclick={() => onply(prevError + 1)} disabled={prevError < 0}><Icon name="skipStart" size={18} /> Předchozí chyba</button>
+    <button onclick={() => onply(nextError + 1)} disabled={nextError < 0}>Další chyba <Icon name="skipEnd" size={18} /></button>
   </div>
   {#if onplayhere && ply > 0 && ply < total}
     <button class="link" onclick={onplayhere}>Zahrát si tuto pozici znovu</button>

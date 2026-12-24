@@ -269,6 +269,7 @@ test('blokování: zablokovaný přítel zůstane v seznamu k odblokování a ne
   await anna.reload();
   const row = anna.locator('.friends li', { hasText: 'Bára' });
   // potvrzovací dialog se přijme sám (pomocník testů)
+  await row.locator('.fmenu summary').click();
   await row.getByRole('button', { name: 'Blokovat hráče Bára' }).click();
   await expect(row).toContainText('zablokován');
   await expect(row.getByRole('button', { name: /Vyzvat/ })).toHaveCount(0);

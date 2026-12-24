@@ -346,7 +346,7 @@ export function reviewMove(ply: number, fenBefore: string, uci: string, before: 
   const only = cls === 'best' && !!sBefore && !!l2 && wBefore - winPct(l2, me) >= 15 && wBefore < 97;
   if (only && !played.chess.isCheckmate()) lines[0] = 'Skvělý tah! Tady byl jen jeden dobrý tah a ty jsi ho našel.';
   const kind = cls === 'mistake' || cls === 'blunder' ? mistakeKind(fenBefore, uci, bestUci, after, sBefore, sAfter) : undefined;
-  if (kind && kind !== 'pozicni') lines.push(`💡 ${KIND_INFO[kind].tip}`);
+  if (kind && kind !== 'pozicni') lines.push(`Tip: ${KIND_INFO[kind].tip}`);
   const crit = isCritical(fenBefore, before, prev);
 
   return {

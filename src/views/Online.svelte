@@ -1,4 +1,5 @@
 <script lang="ts">
+  import More from '../components/More.svelte';
   import Face from '../components/Face.svelte';
   import { AVATARS, avatarImage, themeImage } from '../lib/faces';
   import { estimateRating } from '../lib/level';
@@ -234,7 +235,7 @@
   function ratingText(p: Rated): string {
     const slow = `${p.rating}${p.ratedGames < 10 ? '?' : ''}`;
     if (!p.ratedClockGames) return slow;
-    const clock = `⏱ ${p.ratingClock}${p.ratedClockGames < 10 ? '?' : ''}`;
+    const clock = `⏱\uFE0E ${p.ratingClock}${p.ratedClockGames < 10 ? '?' : ''}`;
     return p.ratedGames ? `${slow} · ${clock}` : clock;
   }
   // avatar: z odpovědi serveru; po výběru se ukáže hned a při chybě se vrátí původní
@@ -336,7 +337,7 @@
       <span>
         Hraješ jako <strong>{me.name}</strong>
         <button class="link" onclick={() => (editName = true)}>změnit</button>
-        {#if meRating}· rating {ratingText(meRating)}{/if}
+        {#if meRating}· rating {ratingText(meRating)}{#if ratingText(meRating).includes('?')}{' '}<span class="muted small">(předběžný)</span>{/if}{/if}
       </span>
     </p>
     {#if pickAvatar}
@@ -366,7 +367,7 @@
       </div>
     {/if}
     {#if tiltNote}
-      <p class="muted small tilt-note" role="note">☕ {TILT_ONLINE_NOTE} <a href="#/trenink/chyby">Moje chyby →</a></p>
+      <p class="muted small tilt-note" role="note"><Icon name="coffee" size={18} /> {TILT_ONLINE_NOTE} <a href="#/trenink/chyby">Moje chyby →</a></p>
     {/if}
 
     {#each incoming as g (g.id)}
@@ -404,7 +405,11 @@
                 <button class="small-btn" onclick={() => setBlocked(f, false)}>Odblokovat</button>
               {:else}
                 <button class="small-btn" onclick={() => challenge(f)}><Icon name="bolt" size={16} /> Vyzvat</button>
-                <button class="link small" onclick={() => setBlocked(f, true)} aria-label="Blokovat hráče {f.name}">Blokovat</button>
+                <!-- blokování je schované pod „⋯“: hned vedle „Vyzvat“ se dalo zmáčknout omylem -->
+                <details class="fmenu">
+                  <summary aria-label="Další možnosti pro hráče {f.name}">⋯</summary>
+                  <button class="small-btn" onclick={() => setBlocked(f, true)} aria-label="Blokovat hráče {f.name}">Blokovat</button>
+                </details>
               {/if}
             </li>
           {/each}
@@ -428,10 +433,11 @@
             </li>
           {/each}
         </ol>
-        <p class="muted small">
+        <p class="muted small">Otazník u ratingu = předběžný, zatím méně než 10 hodnocených partií.</p>
+        <More label="Jak se rating počítá">
           Partie na hodiny a partie bez spěchu mají každá svůj rating. Rating (Elo) i skóre se počítají z partií, které mají aspoň 10 tahů, nebo skončí matem, patem či na čas. Se stejným
-          soupeřem se hodnotí nejvýš 5 partií denně. Otazník = zatím málo partií.
-        </p>
+          soupeřem se hodnotí nejvýš 5 partií denně.
+        </More>
       </div>
     {:else if !offline && !loading}
       <!-- prázdný stav: přátelé = hráči, se kterými už byla odehraná online partie -->
@@ -456,8 +462,8 @@
         <legend class="muted">Formát</legend>
         <div class="seg">
           <label><input type="radio" bind:group={newKind} value="game" /> Jedna partie</label>
-          <label><input type="radio" bind:group={newKind} value="match" /> 🥊 Zápas</label>
-          <label><input type="radio" bind:group={newKind} value="tournament" disabled={!!challengeName} /> 🏆 Turnaj</label>
+          <label><input type="radio" bind:group={newKind} value="match" /> <Icon name="swords" size={18} /> Zápas</label>
+          <label><input type="radio" bind:group={newKind} value="tournament" disabled={!!challengeName} /> <Icon name="trophy" size={18} /> Turnaj</label>
         </div>
       </fieldset>
       {#if newKind === 'game'}
@@ -515,8 +521,8 @@
         <fieldset>
           <legend class="muted">Tempo partie</legend>
           <div class="seg">
-            <label><input type="radio" bind:group={newMode} value="corr" /> 📬 Bez spěchu</label>
-            <label><input type="radio" bind:group={newMode} value="clock" /> ⏱ Na hodiny</label>
+            <label><input type="radio" bind:group={newMode} value="corr" /> <Icon name="mail" size={18} /> Bez spěchu</label>
+            <label><input type="radio" bind:group={newMode} value="clock" /> <Icon name="clock" size={18} /> Na hodiny</label>
           </div>
         </fieldset>
       {/if}
@@ -559,7 +565,7 @@
 
     <a class="card duel-link" href="#/online/s">
       <span class="grow">
-        <strong>🧩 Souboj v úlohách</strong>
+        <strong><Icon name="puzzle" size={18} /> Souboj v úlohách</strong>
         <span class="muted small">Stejných deset úloh pro tebe i kamaráda. Kdo jich vyřeší víc?</span>
       </span>
       <span aria-hidden="true">→</span>
@@ -599,7 +605,7 @@
             <li>
               <a href="#/online/z/{e.id}" class:mine={e.status === 'open' && !e.joined}>
                 <span class="vs">
-                  <strong>{e.kind === 'match' ? '🥊' : '🏆'} {e.name}</strong>
+                  <strong><Icon name={e.kind === 'match' ? 'swords' : 'trophy'} size={18} /> {e.name}</strong>
                   <span class="muted small">{eventLine(e)}</span>
                 </span>
                 <span class="chip" class:turn={e.status === 'open' && !e.joined}>{e.status === 'open' && !e.joined ? 'pozvánka' : EV_STATUS[e.status]}</span>
@@ -639,7 +645,7 @@
                 <span class="vs">
                   <strong>{opponent(g)}</strong>
                   <span class="muted small">
-                    {g.myColor === 'w' ? 'hraješ bílými' : g.myColor === 'b' ? 'hraješ černými' : ''} · {g.moves.length} půltahů{#if g.clock}{' · '}⏱ {clockLabel(g.clock)}{/if}
+                    {g.myColor === 'w' ? 'hraješ bílými' : g.myColor === 'b' ? 'hraješ černými' : ''} · {g.moves.length} půltahů{#if g.clock}{' · '}<Icon name="clock" size={16} /> {clockLabel(g.clock)}{/if}
                   </span>
                 </span>
                 <span class="state">
@@ -874,6 +880,37 @@
     padding: 0.4rem 0.5rem;
     border-radius: 8px;
     background: var(--panel-2);
+  }
+  .fmenu {
+    position: relative;
+    /* úzké, ať se vejde na řádek vedle „Vyzvat“; když se při velkém písmu přece zalomí, zůstane u pravého okraje */
+    margin-inline-start: auto;
+    flex: none;
+  }
+  .fmenu summary {
+    list-style: none;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    inline-size: 1.9rem;
+    min-block-size: 40px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .fmenu summary::-webkit-details-marker {
+    display: none;
+  }
+  .fmenu[open] summary {
+    background: var(--panel);
+  }
+  .fmenu > button {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: 100%;
+    z-index: 5;
+    white-space: nowrap;
+    box-shadow: var(--shadow, 0 4px 14px rgb(0 0 0 / 0.25));
   }
   .fname {
     display: grid;

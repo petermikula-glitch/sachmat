@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import Face from '../components/Face.svelte';
   import { faceFromOpponent } from '../lib/faces';
   // Moje partie: archiv posledních dohraných partií. Seznam (filtr, hledání, po stránkách) + prohlížení partie s rozborem.
@@ -241,10 +242,10 @@
       <Board fen={h.fens[ply]} {orientation} lastMove={h.lasts[ply]} {shapes} onswipe={(d) => setPly(ply + d)} />
       <div class="toolbar">
         <button onclick={() => (flipped = !flipped)}>⇅ Otočit</button>
-        <button onclick={() => setPly(0)} aria-label="Na začátek">⏮</button>
+        <button onclick={() => setPly(0)} aria-label="Na začátek"><Icon name="skipStart" size={18} /></button>
         <button onclick={() => setPly(ply - 1)} aria-label="Tah zpět">◀</button>
         <button onclick={() => setPly(ply + 1)} aria-label="Tah vpřed">▶</button>
-        <button onclick={() => setPly(h.sans.length)} aria-label="Na konec">⏭</button>
+        <button onclick={() => setPly(h.sans.length)} aria-label="Na konec"><Icon name="skipEnd" size={18} /></button>
       </div>
       <div class="moves" role="list" aria-label="Zápis partie">
         {#each pairs as pair}
@@ -316,7 +317,7 @@
         />
         {#if game.startFen === START && game.moves.length >= 4}
           <a class="button" href={editorLink({ uci: game.moves.slice(0, 24), side: game.myColor, len: openingCut(game.myColor, game.moves.length), from: 'partie' })}>
-            📖 Uložit zahájení do repertoáru
+            <Icon name="book" size={18} /> Uložit zahájení do repertoáru
           </a>
         {/if}
         <button class="link danger" onclick={remove}>Odstranit z archivu</button>

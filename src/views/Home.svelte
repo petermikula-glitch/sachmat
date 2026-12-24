@@ -538,6 +538,10 @@
     gap: 0.1rem;
     min-width: 0;
   }
+  /* dlouhý název kroku se na telefonu zalomí na dva vyrovnané řádky, ne na řádek a osamocené slovo */
+  .txt strong {
+    text-wrap: balance;
+  }
   .steps li.done strong {
     color: var(--muted);
     text-decoration: line-through;

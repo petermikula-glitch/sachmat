@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { onDestroy } from 'svelte';
   import { Chess, validateFen } from 'chess.js';
   import type { Square } from 'chess.js';
@@ -184,8 +185,8 @@
       onselect={onSelect}
     />
     <div class="tools">
-      <button class:on={tool === null} onclick={() => (tool = null)}>✋ Přesouvat</button>
-      <button class:on={tool === 'x'} onclick={() => (tool = 'x')}>🧽 Guma</button>
+      <button class:on={tool === null} onclick={() => (tool = null)}><Icon name="move" size={18} /> Přesouvat</button>
+      <button class:on={tool === 'x'} onclick={() => (tool = 'x')}><Icon name="eraser" size={18} /> Guma</button>
       <span class="muted small">
         {tool && tool !== 'x' ? 'Ťukni na pole, kam figuru postavit.' : tool === 'x' ? 'Ťukni na figuru, kterou smazat.' : 'Figury přetahuj; tažením mimo desku je smažeš.'}
       </span>

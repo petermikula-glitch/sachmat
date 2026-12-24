@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   // Profil hráče: na jaké úrovni je, jak se vyvíjí a které dovednosti má silné a slabé.
   import LevelChart from '../components/LevelChart.svelte';
   import { dny, vyhry, remizy, prohry } from '../lib/plural';
@@ -12,7 +13,8 @@
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { history, mistakes } from '../lib/training.svelte';
   import { course } from '../lib/course.svelte';
-  import { fastShare, hasteRisk, hasteRiskText, FAST_MS, HASTE_MIN_ERRORS } from '../lib/tempo';
+  import { fastShare, hasteRisk, hasteRiskParts, FAST_MS, HASTE_MIN_ERRORS } from '../lib/tempo';
+  import More from '../components/More.svelte';
   import { critSummary, critSummaryText } from '../lib/critical';
   import { precheckSummary } from '../lib/precheck';
   import { tiltSummary } from '../lib/tilt';
@@ -113,7 +115,7 @@
       {/if}
       <p class="muted small">
         {#if since}Trénuješ od {fmt(since)} {since.slice(0, 4)} · {daysTrained} {dny(daysTrained)} tréninku{:else}Začni první úlohou nebo partií.{/if}
-        {#if streak()} · série {streak()} 🔥{/if}
+        {#if streak()} · série {streak()} <Icon name="flame" size={18} />{/if}
       </p>
     </div>
   </header>
@@ -283,38 +285,47 @@
       <p class="muted small">Partie: posledních 30 dní proti předchozím 30. Ratingy: proti stavu {old ? `z ${fmt(old.date).replace(/\.$/, '')}` : 'před měsícem'}.</p>
     {/if}
     {#if haste}
-      <p class="haste">
+      <div class="haste">
         <KindIcon kind="spech" size={32} />
-        <span>
-          <strong>Uspěchané chyby: {haste.pct} %</strong> – {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
+        <div>
+          <strong>Uspěchané chyby: {haste.pct} %</strong>
           {#if risk}
-            <span data-testid="haste-risk">{hasteRiskText(risk)}</span>
+            {@const r = hasteRiskParts(risk)}
+            <div data-testid="haste-risk">
+              {r.lead}
+              <More label="Čísla">{haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin. {r.nums}</More>
+            </div>
           {:else}
-            Kolik chyb spěch opravdu přidává, řeknu, až budu mít aspoň {HASTE_MIN_ERRORS} chyb z partií se změřeným časem – samotný podíl klame (v rychlé
-            partii je do {FAST_MS / 1000} vteřin většina tahů).
+            <div>
+              {haste.fast} z {haste.errors} chyb v posledních {haste.games} partiích jsi zahrál do {FAST_MS / 1000} vteřin.
+              <More label="Co to znamená">
+                Kolik chyb spěch opravdu přidává, řeknu, až budu mít aspoň {HASTE_MIN_ERRORS} chyb z partií se změřeným časem – samotný podíl klame (v rychlé partii je do
+                {FAST_MS / 1000} vteřin většina tahů).
+              </More>
+            </div>
           {/if}
-        </span>
-      </p>
+        </div>
+      </div>
     {/if}
     {#if history.some((h) => typeof h.critN === 'number')}
       <!-- rozhodující chvíle: chyby a čas v nich za posledních (nejvýš 20) partií, které je znají -->
       {@const cs = critSummary(history.filter((h) => typeof h.critN === 'number').slice(-20))}
       {#if cs}
         <p class="haste crit">
-          <span aria-hidden="true">⚑</span>
+          <span aria-hidden="true"><Icon name="flag" size={18} /></span>
           <span><strong>Rozhodující chvíle.</strong> {critSummaryText(cs)}</span>
         </p>
       {/if}
     {/if}
     {#if precheckSummary(precheckStats)}
       <p class="haste precheck">
-        <span aria-hidden="true">🔍</span>
+        <span aria-hidden="true"><Icon name="search" size={18} /></span>
         <span><strong>Kontrola před tahem.</strong> {precheckSummary(precheckStats)}</span>
       </p>
     {/if}
     {#if tiltSummary(tiltStats)}
       <p class="haste tilt">
-        <span aria-hidden="true">☕</span>
+        <span aria-hidden="true"><Icon name="coffee" size={18} /></span>
         <span><strong>Krátký rozbor po prohře.</strong> {tiltSummary(tiltStats)}</span>
       </p>
     {/if}
@@ -327,7 +338,7 @@
     {/if}
     {#if defendStats.tries}
       <p class="haste defend">
-        <span aria-hidden="true">🛡</span>
+        <span aria-hidden="true"><Icon name="shield" size={18} /></span>
         <span><strong>Obrana horších pozic:</strong> {defendSummary(defendStats)}. <a href="#/trenink/obrana">Trénovat</a></span>
       </p>
     {/if}
