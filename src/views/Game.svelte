@@ -1588,6 +1588,7 @@
           lastMove={boardLast}
           shapes={pc ? (pc.step === 'result' ? (pc.arrows ?? []) : []) : tasks.task ? tasks.shapes : shapes}
           marked={tasks.task ? tasks.picked : marked}
+          celebrate={{ myColor: game.myColor, active: viewPly === null && !pc }}
           onmove={onUserMove}
           onselect={(sq) => tasks.tap(sq)}
           onswipe={(d) => step(d)}

@@ -11,6 +11,7 @@
   import '../board-themes.css';
   import { settings } from '../lib/store.svelte';
   import { boardFocus } from '../lib/boardFocus.svelte';
+  import MateCelebration from './MateCelebration.svelte';
 
   interface Props {
     fen: string;
@@ -27,6 +28,8 @@
     editable?: boolean;
     /** skrýt figury (cvičení „naslepo“) */
     hidePieces?: boolean;
+    /** partie: když padne mat, oslaví se nad šachovnicí (myColor = barva hráče, null = divák) */
+    celebrate?: { myColor: 'w' | 'b' | null; active: boolean };
     onmove?: (from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') => void;
     /** švihnutí prstem po desce: -1 = zpět (doprava), 1 = vpřed (doleva) */
     onswipe?: (dir: -1 | 1) => void;
@@ -49,6 +52,7 @@
     premove = false,
     editable = false,
     hidePieces = false,
+    celebrate,
     onmove,
     onswipe,
     onselect,
@@ -249,6 +253,10 @@
   ontouchend={onTouchEnd}
 >
   <div class="cg-wrap" bind:this={el}></div>
+  {#if celebrate}
+    <!-- vrstva přesně nad poli šachovnice (souřadnice kolem desky do ní nepatří) -->
+    <div class="over"><MateCelebration {fen} {orientation} myColor={celebrate.myColor} active={celebrate.active} /></div>
+  {/if}
   {#if promo}
     <div class="promo" role="dialog" aria-label="Proměna pěšce">
       <p>Proměnit pěšce na:</p>
@@ -271,6 +279,15 @@
     width: 100%;
     aspect-ratio: 1;
     container-type: inline-size;
+  }
+  .over {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    container-type: inline-size;
+  }
+  .board-wrap.coords-out > .over {
+    inset: 0 0 var(--cpad) var(--cpad);
   }
   /* Souřadnice vně šachovnice: vlevo čísla řad, dole písmena sloupců.
      Nepřekrývají figury a jsou čitelné na všech barvách šachovnice. */
