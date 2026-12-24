@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.85** (deník přehlédnutí na tabletu):
+  - `WhyAsk.svelte`: rozložení přes kontejnerový dotaz (karta ≥ 25 rem: šachovnice vedle odpovědí v poměru 1,25 : 1, nejvýš 24 rem, odpovědi `--fs-sm`; užší karta: šachovnice nahoře).
 - **Novinky ve verzi 0.84** (ladění vzhledu: ikony, texty, sloupce, tmavý vzhled, pohyb, start):
   - `Icon.svelte` +20 čárových ikon, emoji v ovládání nahrazeny (zůstaly u gratulací a reakcí); `More.svelte` (závěr + rozbalovací čísla) v kartě Pozornost, uspěchaných chybách, HelpsCard a žebříčku; `troubleParts`/`hasteRiskParts`; `.cols` jako sloupce textu místo mřížky (bez děr pod kratší kartou); kontrast v Path a ScanDrill; „Blokovat“ pod `details.fmenu`; animace `appear` u obrazovek a rozbaleného obsahu; `preloadStartup` ve `vite.config.ts` (modulepreload souborů pro start).
 - **Novinky ve verzi 0.83** (deník přehlédnutí na telefonu):

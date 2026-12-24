@@ -64,50 +64,63 @@
     margin: 0 0 0.2rem;
     font-size: var(--fs-md);
   }
+  /* Rozložení se řídí šířkou karty, ne displeje: na tabletu je karta v polovině obrazovky a je užší než na telefonu na šířku.
+     Úzká karta (telefon): šachovnice nahoře přes celou šířku, odpovědi pod ní ve dvou sloupcích.
+     Širší karta (tablet, počítač): šachovnice vlevo zabírá větší díl, odpovědi vedle ní menším písmem. */
+  .why {
+    container-type: inline-size;
+  }
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr);
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
     align-items: start;
     margin-top: 0.5rem;
   }
   .mini {
     pointer-events: none;
+    inline-size: 100%;
+    max-inline-size: 21rem;
+    margin-inline: auto;
   }
   .opts {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.35rem;
   }
   .opts button:not(.link) {
-    text-align: left;
-    min-block-size: 40px;
+    padding-inline: 0.55rem;
+    font-size: var(--fs-sm);
+    min-block-size: 44px;
+    text-align: center;
   }
-  /* Telefon: šachovnice nahoře přes celou šířku karty (vedle odpovědí byla tak malá, že na ní nebylo nic vidět),
-     odpovědi pod ní ve dvou sloupcích, ať karta nezabere celou obrazovku. */
-  @media (max-width: 520px) {
+  /* pátá odpověď a „přeskočit“ přes obě políčka */
+  .opts button:nth-child(5),
+  .opts .link {
+    grid-column: 1 / -1;
+  }
+  @container (min-width: 25rem) {
     .row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.6rem;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 0.75rem;
     }
     .mini {
-      inline-size: 100%;
-      max-inline-size: 21rem;
-      margin-inline: auto;
+      max-inline-size: 24rem;
+      margin-inline: 0;
     }
     .opts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
     }
     .opts button:not(.link) {
-      padding-inline: 0.55rem;
-      font-size: var(--fs-sm);
-      min-block-size: 44px;
-      text-align: center;
+      text-align: left;
+      justify-content: flex-start;
+      min-block-size: 40px;
+      padding-block: 0.3rem;
+      line-height: 1.25;
     }
-    /* pátá odpověď a „přeskočit“ přes obě políčka */
     .opts button:nth-child(5),
     .opts .link {
-      grid-column: 1 / -1;
+      grid-column: auto;
     }
   }
 </style>

@@ -227,6 +227,15 @@ test('deník přehlédnutí: otázka k chybě na úvodní obrazovce, odpověď s
   const first = (await ask.locator('.opts button[data-cause]').first().boundingBox())!;
   expect(board.width).toBeGreaterThan(280);
   expect(first.y).toBeGreaterThan(board.y + board.height - 1);
+  // tablet na šířku (iPad Air 1180 × 820): karta je v polovině obrazovky – šachovnice vedle odpovědí, ale zabírá větší díl karty
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect.poll(async () => (await ask.locator('cg-board').boundingBox())!.width).toBeGreaterThan(220);
+  const wide = (await ask.locator('cg-board').boundingBox())!;
+  const beside = (await ask.locator('.opts button[data-cause]').first().boundingBox())!;
+  expect(beside.x).toBeGreaterThan(wide.x + wide.width - 1);
+  expect(wide.width).toBeGreaterThan(beside.width);
+  await page.setViewportSize({ width: 402, height: 874 });
+  await expect.poll(async () => (await ask.locator('cg-board').boundingBox())!.width).toBeGreaterThan(280);
   // pozice se šipkami: zahraný tah a lepší tah
   await expect(ask.locator('svg.cg-shapes g line')).toHaveCount(2);
   await ask.locator('button[data-cause="hrozba"]').click();
