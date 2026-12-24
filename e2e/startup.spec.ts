@@ -72,8 +72,9 @@ test('spouštěcí obrazovka: při prvním otevření zůstane chvíli vidět, p
   // aplikace je pod ní načtená dřív, než spouštěcí obrazovka zmizí
   await expect(page.locator('.card.plan')).toBeAttached();
   await expect(splash).toBeVisible();
-  await expect(splash).toHaveCount(0, { timeout: 5000 });
-  expect(Date.now() - t0).toBeGreaterThan(1400);
+  await expect(splash).toHaveCount(0, { timeout: 7000 });
+  // animace doběhne (2,1 s) a hotový obrázek ještě chvíli stojí
+  expect(Date.now() - t0).toBeGreaterThan(2600);
   // obnovení stránky za běhu (data z účtu, aktualizace): bez čekání
   const t1 = Date.now();
   await page.reload();

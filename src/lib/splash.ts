@@ -3,9 +3,10 @@
 /**
  * Nejkratší doba od otevření stránky, po kterou je spouštěcí obrazovka vidět při prvním otevření aplikace.
  * Aplikace se mezitím načítá pod ní, takže se nečeká „navíc“ celá tahle doba – jen zbytek do ní.
- * Délka odpovídá animaci v index.html: lampa zvedne hlavu (do 1 s), rozsvítí se, kůň pokývne a vyjede jméno (do 2 s).
+ * Délka odpovídá animaci v index.html: lampa zvedne hlavu (do 1 s), rozsvítí se, kůň pokývne a vyjede jméno (do 2,1 s);
+ * pak hotový obrázek zůstane necelou vteřinu stát, než se rozplyne.
  */
-export const SPLASH_MIN_MS = 2100;
+export const SPLASH_MIN_MS = 3000;
 
 /**
  * Kolik ještě počkat, než se spouštěcí obrazovka schová.
