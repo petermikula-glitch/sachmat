@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.85',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Deník přehlédnutí: větší šachovnice na tabletu',
+        text: 'Na tabletu byla šachovnice u otázky „Co se tu stalo?“ malá a odpovědi vedle ní zbytečně velké. Teď zabírá šachovnice větší díl karty a odpovědi mají menší písmo.',
+        href: '#/',
+      },
+      {
+        title: 'Rozložení podle šířky karty',
+        text: 'Karta se řídí vlastní šířkou, ne šířkou displeje. V úzké kartě je šachovnice nahoře a odpovědi pod ní, v širší vedle sebe.',
+      },
+      {
+        title: 'Zarovnané odpovědi',
+        text: 'Odpovědi vedle šachovnice jsou všechny zarovnané vlevo, i ty jednořádkové.',
+      },
+    ],
+  },
+  {
     version: '0.84',
     date: 'prosinec 2026',
     items: [
