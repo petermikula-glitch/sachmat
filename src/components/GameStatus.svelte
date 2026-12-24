@@ -2,7 +2,7 @@
   // Stavový řádek pod šachovnicí v partii s počítačem: výsledek, kdo je na tahu, co se právě počítá,
   // poslední hodnocený tah, hodnocení pozice a název zahájení.
   import { CLASS_ICON, type MoveReview } from '../lib/coach';
-  import { formatScore } from '../lib/chessutil';
+  import EvalChip from './EvalChip.svelte';
   import type { Score } from '../lib/engine';
   import type { Opening } from '../lib/openings';
 
@@ -16,6 +16,7 @@
     live,
     reviews,
     score,
+    trail,
     opening,
     onlive,
     onshow,
@@ -33,6 +34,8 @@
     reviews: (MoveReview | null)[];
     /** hodnocení pozice (jen když je zapnutý ukazatel) */
     score: Score | undefined;
+    /** šance bílého po každém půltahu až po zobrazenou pozici – malý graf průběhu u hodnocení */
+    trail?: (number | null)[];
     opening: Opening | null;
     /** zpět do aktuální pozice */
     onlive: () => void;
@@ -52,7 +55,7 @@
 
 <div class="status" aria-live="polite">
   {#if result}
-    <strong>{result}</strong>
+    <strong class="result">{result}</strong>
   {:else if viewPly !== null}
     Prohlížíš tah {viewPly}. <button class="link" onclick={onlive}>Zpět do hry</button>
   {:else if answering}
@@ -71,7 +74,7 @@
     {/if}
   {/if}
   {#if score}
-    <span class="score">{formatScore(score, myColor)}</span>
+    <EvalChip {score} {myColor} {trail} compact={!!result} />
   {/if}
   {#if opening}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
 </div>
@@ -85,10 +88,13 @@
     gap: 0.5rem;
     padding: 0.25rem 0.25rem 0;
   }
-  .score {
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
+  /* dlouhý výsledek se vedle hodnocení zkrátí, nezalomí řádek */
+  .result {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     width: 0.6rem;

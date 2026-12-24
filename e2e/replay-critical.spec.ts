@@ -107,7 +107,7 @@ const saved = (extra: Record<string, unknown> = {}) => ({
 });
 const FLAG = '.crit-flag';
 /** hodnocení pozice pod šachovnicí: trenér pozici před tahem rozebral (signál se počítá ze stejného rozboru) */
-const analysed = (page: import('@playwright/test').Page) => expect(page.locator('.status .score')).toBeVisible({ timeout: 30_000 });
+const analysed = (page: import('@playwright/test').Page) => expect(page.getByTestId('eval-chip')).toBeVisible({ timeout: 30_000 });
 
 test('signál „Tady se rozhoduje“: svítí v rozhodující pozici partie s trenérem', async ({ page }) => {
   await seed(page, { 'sachmat.settings': QUIET, 'sachmat.game': saved() });

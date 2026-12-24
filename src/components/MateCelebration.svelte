@@ -8,13 +8,14 @@
   // Spouští se jen ve chvíli, kdy mat padne jedním tahem před očima hráče – ne při otevření dohrané partie.
   // Nic neblokuje: celá vrstva propouští dotyky a po třech vteřinách zmizí.
   import Icon from './Icon.svelte';
-  import { mateInfo, oneMoveApart, squareXY } from '../lib/mate';
+  import { mateInfo, oneMoveApart, squareXY, type EndBanner } from '../lib/mate';
 
   let {
     fen,
     orientation,
     myColor,
     active,
+    ending,
   }: {
     fen: string;
     orientation: 'white' | 'black';
@@ -22,9 +23,14 @@
     myColor: 'w' | 'b' | null;
     /** je vidět živá pozice partie (ne starší tah při procházení ani zkoušený tah) */
     active: boolean;
+    /**
+     * Konec partie, který není mat (remíza, čas, vzdání): null = partie běží, undefined = neví se (načítá se).
+     * Cedulka se ukáže jen při přechodu z běžící partie do skončené – ne při otevření dohrané.
+     */
+    ending?: EndBanner | null;
   } = $props();
 
-  type Show = { x: number; y: number; tone: 'win' | 'loss' | 'neutral'; title: string; sub: string };
+  type Show = { x: number; y: number; burst: boolean; tone: EndBanner['tone']; title: string; sub: string };
   let show = $state<Show | null>(null);
   /** poslední pozice, která nebyla mat – z ní musí mat vzniknout jedním tahem */
   let other: string | null = null;
@@ -56,10 +62,28 @@
     show = {
       x,
       y,
+      burst: true,
       tone,
       title: tone === 'loss' ? 'Mat' : 'Mat!',
       sub: tone === 'win' ? 'Vyhrál jsi' : tone === 'loss' ? 'Tentokrát vyhrál soupeř' : m.loser === 'w' ? 'Vyhrál černý' : 'Vyhrál bílý',
     };
+    clearTimeout(timer);
+    timer = setTimeout(() => (show = null), 3400);
+  });
+
+  // ostatní konce partie: jen cedulka, bez kruhů a jisker
+  let sawRunning = false;
+  $effect(() => {
+    const e = ending;
+    if (e === null) {
+      sawRunning = true;
+      return;
+    }
+    if (e === undefined || !sawRunning || !active) return;
+    sawRunning = false;
+    // mat má vlastní oslavu výš
+    if (mateInfo(fen)) return;
+    show = { x: 0, y: 7, burst: false, tone: e.tone, title: e.title, sub: e.sub };
     clearTimeout(timer);
     timer = setTimeout(() => (show = null), 3400);
   });
@@ -70,20 +94,22 @@
 {#if show}
   <!-- čtečce obrazovky výsledek oznamuje stav partie pod šachovnicí -->
   <div class="mate {show.tone}" aria-hidden="true" data-testid="mate-celebration">
+    {#if show.burst}
     <div class="at" style="left: {(show.x + 0.5) * 12.5}%; top: {(show.y + 0.5) * 12.5}%">
-      <span class="flash"></span>
-      <span class="ring"></span>
-      <span class="ring two"></span>
-      {#if show.tone !== 'loss'}
-        {#each SPARKS as s, i (i)}
-          <span class="spark k{s.kind}" style="--a: {s.a}deg; --d: {s.d}cqw; --delay: {s.delay}ms"></span>
-        {/each}
-      {/if}
-    </div>
+        <span class="flash"></span>
+        <span class="ring"></span>
+        <span class="ring two"></span>
+        {#if show.tone !== 'loss'}
+          {#each SPARKS as s, i (i)}
+            <span class="spark k{s.kind}" style="--a: {s.a}deg; --d: {s.d}cqw; --delay: {s.delay}ms"></span>
+          {/each}
+        {/if}
+      </div>
+    {/if}
     <!-- cedulka je na opačné polovině, než stojí matovaný král – matová pozice zůstává vidět -->
     <div class="banner" class:low={show.y < 4} data-testid="mate-banner">
-      <span class="ic"><Icon name="crown" size={26} /></span>
-      <span class="txt"><strong>{show.title}</strong><span>{show.sub}</span></span>
+      <span class="ic"><Icon name={show.tone === 'draw' ? 'scale' : show.tone === 'loss' && !show.burst ? 'flag' : 'crown'} size={26} /></span>
+      <span class="txt"><strong>{show.title}</strong>{#if show.sub}<span>{show.sub}</span>{/if}</span>
     </div>
   </div>
 {/if}
@@ -167,7 +193,7 @@
     gap: 0.6rem;
     padding: 0.55rem 1.1rem 0.6rem 0.9rem;
     border-radius: 999px;
-    white-space: nowrap;
+    max-inline-size: 92%;
     box-shadow:
       0 10px 30px rgb(0 0 0 / 0.35),
       0 0 0 1px rgb(0 0 0 / 0.12);
@@ -181,7 +207,8 @@
     background: linear-gradient(180deg, #f3d08c, #d9a648);
     color: #2a1d05;
   }
-  .loss .banner {
+  .loss .banner,
+  .draw .banner {
     background: var(--panel);
     color: var(--text);
     box-shadow:
@@ -193,7 +220,8 @@
   .ic {
     display: grid;
   }
-  .loss .ic {
+  .loss .ic,
+  .draw .ic {
     color: var(--muted);
   }
   .txt {
@@ -201,6 +229,7 @@
     line-height: 1.1;
   }
   .txt strong {
+    white-space: nowrap;
     font-family: var(--font-display);
     font-size: clamp(1.35rem, 7cqw, 1.9rem);
     font-weight: 700;

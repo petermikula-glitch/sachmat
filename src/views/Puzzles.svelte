@@ -623,7 +623,13 @@
         <h2 class="bad">To není ono</h2>
         <p>Zkus to znovu. Co tvůj tah dovolí soupeři? Neexistuje něco silnějšího – šach, braní, hrozba?</p>
       {:else}
-        <h2 class={status === 'solved' ? 'ok' : ''}>{status === 'solved' ? 'Vyřešeno! 🎉' : 'Hotovo'}</h2>
+        <h2 class={status === 'solved' ? 'ok' : ''}>
+          {#if status === 'solved'}
+            <!-- zatržítko se „nakreslí“ – malá odměna za vyřešenou úlohu -->
+            <svg class="tick" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="10.5" /><path d="M7 12.5 10.5 16 17 8.5" /></svg>
+            Vyřešeno! 🎉
+          {:else}Hotovo{/if}
+        </h2>
         {#if locked}
           <div class="calc" class:hit={verdict?.ok} class:miss={verdict && !verdict.ok} aria-live="polite">
             {#if !verdictMsg}
@@ -827,6 +833,55 @@
   .down {
     color: var(--bad);
     margin-left: 0.3rem;
+  }
+  /* změna ratingu po úloze krátce poskočí, ať si jí hráč všimne */
+  .up,
+  .down {
+    display: inline-block;
+    font-weight: 700;
+    animation: delta-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+  @keyframes delta-pop {
+    0% {
+      opacity: 0;
+      transform: translateY(0.4rem) scale(0.6);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .tick {
+    vertical-align: -0.3em;
+    margin-inline-end: 0.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tick circle {
+    stroke-dasharray: 66;
+    stroke-dashoffset: 66;
+    opacity: 0.45;
+    animation: tick-draw 0.45s ease-out forwards;
+  }
+  .tick path {
+    stroke-dasharray: 16;
+    stroke-dashoffset: 16;
+    animation: tick-draw 0.3s 0.35s ease-out forwards;
+  }
+  @keyframes tick-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  /* bez animací (omezený pohyb) musí být zatržítko rovnou vidět */
+  @media (prefers-reduced-motion: reduce) {
+    .tick circle,
+    .tick path {
+      stroke-dashoffset: 0;
+    }
   }
   h2 {
     margin: 0.6rem 0 0.3rem;

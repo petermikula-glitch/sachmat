@@ -36,3 +36,47 @@ test('když hráč dá mat, oslava se ukáže nad šachovnicí, nic neblokuje a 
   await page.waitForTimeout(600);
   await expect(page.getByTestId('mate-celebration')).toHaveCount(0);
 });
+
+test('jiný konec partie než mat: cedulka nad šachovnicí bez jisker (vzdání)', async ({ page }) => {
+  await seed(page, {
+    'sachmat.settings': { onboarded: true, coachPopup: false, threatPrompt: false, guard: 'off', gameMode: 'real' },
+    'sachmat.game': { startFen: START, moves: MOVES, myColor: 'w', level: 2, reviews: MOVES.map(() => null), result: null, tips: [], counted: false, mode: 'real', style: 'engine', at: Date.now() },
+  });
+  await open(page, 'hra');
+  await boardReady(page);
+  await page.getByRole('button', { name: 'Vzdát' }).click();
+  const banner = page.getByTestId('mate-banner');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Prohra');
+  await expect(banner).toContainText('vzdal ses');
+  // jiskry a kruhy patří jen k matu
+  await expect(page.locator('[data-testid=mate-celebration] .spark')).toHaveCount(0);
+  await expect(page.locator('[data-testid=mate-celebration] .ring')).toHaveCount(0);
+  await expect(page.getByTestId('mate-celebration')).toHaveCount(0, { timeout: 6000 });
+});
+
+test('průběžné hodnocení partie: číslo a slovo z pohledu hráče, v tmavém vzhledu ztlumená šachovnice', async ({ page }) => {
+  // bílý stojí podle uložených hodnot čím dál líp; hráč hraje černými, takže pro něj je to „horší“
+  const evals = [50, 55, 58, 62, 66, 70, 74];
+  await seed(page, {
+    'sachmat.settings': { onboarded: true, coachPopup: false, threatPrompt: false, guard: 'off', evalBar: true, appTheme: 'dark' },
+    'sachmat.game': { startFen: START, moves: MOVES, myColor: 'b', level: 2, reviews: MOVES.map(() => null), evals, result: 'Vzdal ses.', outcome: 'loss', tips: [], counted: true, mode: 'coach', style: 'engine', at: Date.now() },
+  });
+  await open(page, 'hra');
+  await boardReady(page);
+  const chip = page.getByTestId('eval-chip');
+  await expect(chip).toBeVisible();
+  // šance bílého 74 % ≈ +2,9 pěšce pro bílého → pro černého záporné číslo a „stojíš hůř“
+  await expect(chip).toContainText('−');
+  await expect(chip).toContainText('stojíš hůř');
+  await expect(chip).toHaveClass(/bad/);
+  // stavový řádek zůstává na jednom řádku i s výsledkem partie
+  const status = (await page.locator('.status').boundingBox())!;
+  expect(status.height).toBeLessThan(44);
+  // tmavý vzhled: přes pole šachovnice je průsvitná vrstva (figury jsou nad ní)
+  const overlay = await page.locator('cg-board').evaluate((el) => getComputedStyle(el, '::after').backgroundColor);
+  expect(overlay).toMatch(/rgba\(24, 17, 6, 0\.2\)/);
+  // poslední tah je zvýrazněný jantarově, ne výchozí žlutozelenou
+  const last = await page.locator('cg-board square.last-move').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(last).toMatch(/rgba\(236, 172, 58/);
+});

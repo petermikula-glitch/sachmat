@@ -16,6 +16,37 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.89',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Průběžné hodnocení partie je čitelnější',
+        text: 'Vedle čísla z motoru teď stojí slovo – vyrovnané, mírně lepší, stojíš hůř, vyhraná pozice – a malý graf posledních tahů. Všechno je z tvého pohledu, ne z pohledu bílého. Proužek nad šachovnicí je silnější, má rysku uprostřed a zlatou linku na hranici.',
+        href: '#/nastaveni',
+      },
+      {
+        title: 'Každý konec partie je vidět',
+        text: 'Cedulka nad šachovnicí se objeví i při remíze, výhře nebo prohře na čas a při vzdání – klidnější než u matu, bez jisker.',
+      },
+      {
+        title: 'Šachovnice v tmavém vzhledu méně svítí',
+        text: 'Pole jsou lehce ztlumená, figury zůstávají v plné barvě. Večer už šachovnice není nejjasnější věc na obrazovce.',
+      },
+      {
+        title: 'Zvýraznění v barvách aplikace',
+        text: 'Poslední tah, vybraná figura a pole, kam lze táhnout, jsou jantarové místo žlutozelené.',
+      },
+      {
+        title: 'Odměna za vyřešenou úlohu a splněný krok',
+        text: 'U vyřešené úlohy se nakreslí zatržítko a změna ratingu poskočí. Kolečko denního plánu se po otevření doplní a čerstvě splněný krok se rozsvítí.',
+      },
+      {
+        title: 'Plynulé načítání',
+        text: 'Místo textu „Načítám…“ se při otevření obrazovky ukáže obrys obsahu, takže stránka po načtení nepřeskočí.',
+      },
+    ],
+  },
+  {
     version: '0.88',
     date: 'prosinec 2026',
     items: [

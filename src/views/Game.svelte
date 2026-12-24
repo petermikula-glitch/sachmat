@@ -21,6 +21,7 @@
   import { GameClock, MoveTimer } from '../lib/gameClock.svelte';
   import ReflectDialog, { type Reflection } from '../components/ReflectDialog.svelte';
   import CoachPopup from '../components/CoachPopup.svelte';
+  import { endBanner } from '../lib/mate';
   import EvalBar from '../components/EvalBar.svelte';
   import { engine, LEVELS, ENGINE_UNAVAILABLE, type Analysis } from '../lib/engine';
   import { opponentMove, preloadMaia } from '../lib/opponent';
@@ -1509,6 +1510,14 @@
     return w === null || w === undefined ? undefined : { cp: cpFromWin(w) };
   });
 
+  /** průběh hodnocení až po zobrazenou pozici (šance bílého) – malý graf u hodnocení ve stavovém řádku */
+  const evalTrail = $derived.by(() => {
+    if (live || !settings.evalBar) return [];
+    const ev = seedEvals(positions.fens.length, game.evals, game.reviews).slice(0, ply + 1);
+    if (scoreForBar && ev.length) ev[ev.length - 1] = winPct(scoreForBar, 'w');
+    return ev;
+  });
+
   // během tréninku nezhasínat displej
   $effect(() => keepAwake());
 
@@ -1588,7 +1597,7 @@
           lastMove={boardLast}
           shapes={pc ? (pc.step === 'result' ? (pc.arrows ?? []) : []) : tasks.task ? tasks.shapes : shapes}
           marked={tasks.task ? tasks.picked : marked}
-          celebrate={{ myColor: game.myColor, active: viewPly === null && !pc }}
+          celebrate={{ myColor: game.myColor, active: viewPly === null && !pc, ending: game.result ? endBanner(game.result, game.outcome ?? 'draw') : null }}
           onmove={onUserMove}
           onselect={(sq) => tasks.tap(sq)}
           onswipe={(d) => step(d)}
@@ -1632,6 +1641,7 @@
       {live}
       reviews={game.reviews}
       score={settings.evalBar ? scoreForBar : undefined}
+      trail={settings.evalBar ? evalTrail : undefined}
       opening={live ? null : opening}
       onlive={() => (viewPly = null)}
       onshow={selectPly}

@@ -84,6 +84,37 @@
     if (href) location.hash = href.slice(1);
   }
   const progress = $derived(planProgress(steps));
+  // kolečko plánu se po otevření plynule doplní od nuly (a dál sleduje skutečný stav)
+  let ringShown = $state(0);
+  $effect(() => {
+    const p = progress;
+    const id = requestAnimationFrame(() => (ringShown = p));
+    return () => cancelAnimationFrame(id);
+  });
+  // Kroky splněné od poslední návštěvy úvodní obrazovky: jejich zatržítko poskočí (jednou – pamatuje si to jen tato relace).
+  const SEEN_DONE = 'sachmat.planDoneSeen';
+  let freshDone = $state<string[]>([]);
+  $effect(() => {
+    const day = today();
+    const done = steps.filter((x) => x.done >= x.goal).map((x) => x.id);
+    let seen: string[] = [];
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(SEEN_DONE) ?? 'null') as { day: string; ids: string[] } | null;
+      if (raw?.day === day && Array.isArray(raw.ids)) seen = raw.ids;
+      // první otevření v relaci nic neslaví – jen si zapamatuje výchozí stav
+      else {
+        sessionStorage.setItem(SEEN_DONE, JSON.stringify({ day, ids: done }));
+        return;
+      }
+      const fresh = done.filter((id) => !seen.includes(id));
+      if (fresh.length) {
+        freshDone = fresh;
+        sessionStorage.setItem(SEEN_DONE, JSON.stringify({ day, ids: done }));
+      }
+    } catch {
+      /* bez úložiště relace se nic neanimuje */
+    }
+  });
   /** krok plánu, který je právě na řadě (jen u něj se ukazuje zdůvodnění) */
   const nextStepId = $derived(steps.find((x) => x.done < x.goal)?.id);
   /** nejvýš jedno upozornění najednou – podle důležitosti */
@@ -153,7 +184,7 @@
           class="fill"
           class:full={progress >= 1}
           class:empty={progress <= 0}
-          stroke-dasharray="{CIRC * progress} {CIRC}"
+          stroke-dasharray="{CIRC * ringShown} {CIRC}"
           transform="rotate(-90 40 40)"
         />
         <text x="40" y="45" text-anchor="middle">{Math.round(progress * 100)}%</text>
@@ -214,7 +245,7 @@
     {/if}
     <ol class="steps">
       {#each steps as s (s.id)}
-        <li class:done={s.done >= s.goal}>
+        <li class:done={s.done >= s.goal} class:fresh={freshDone.includes(s.id)}>
           <a href={s.href}>
             <span class="check">{s.done >= s.goal ? '✓' : ''}</span>
             <span class="txt">
@@ -541,6 +572,23 @@
   /* dlouhý název kroku se na telefonu zalomí na dva vyrovnané řádky, ne na řádek a osamocené slovo */
   .txt strong {
     text-wrap: balance;
+  }
+  /* čerstvě splněný krok: zatržítko poskočí a zezelená */
+  .steps li.fresh .check {
+    animation: step-done 0.6s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+  }
+  @keyframes step-done {
+    0% {
+      transform: scale(0.5);
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 60%, transparent);
+    }
+    60% {
+      box-shadow: 0 0 0 0.6rem color-mix(in srgb, var(--good) 0%, transparent);
+    }
+    100% {
+      transform: none;
+      box-shadow: 0 0 0 0 transparent;
+    }
   }
   .steps li.done strong {
     color: var(--muted);
