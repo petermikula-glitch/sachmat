@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.92** (delší spouštěcí obrazovka):
+  - `SPLASH_MIN_MS` = 3 s (animace doběhne za 2,1 s a hotový obrázek zůstane stát).
 - **Novinky ve verzi 0.91** (animovaná spouštěcí obrazovka z dílů, písmo figurek, kolečka u medailí):
   - `#splash` v `index.html` skládá scénu z dílů `public/splash/{kun,stojan,stinitko,paprsky}.webp` (zdroj `design/ilustrace/start-dily.png`) a hýbe jimi; `scripts/build-splash.mjs` díly vyřízne a spouštěcí obrázky systému vyfotí jako první snímek animace; `SPLASH_MIN_MS` = 2,1 s; písmo `public/fonts/sachmat-figurky.woff2` (výřez DejaVu Sans, U+2654–265F, `@font-face` v `app.css`); `ratio` u milníků a kolečko v `MilestonesCard`.
 - **Novinky ve verzi 0.90** (figurky v zápisu, sebraný materiál, kolečko přesnosti, sjednocené grafy):

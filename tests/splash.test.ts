@@ -20,8 +20,9 @@ describe('spouštěcí obrazovka: jak dlouho zůstane', () => {
   it('test si čekání umí vynutit', () => {
     expect(splashWait(100, { ...normal, automated: true, forced: true })).toBe(SPLASH_MIN_MS - 100);
   });
-  it('nejkratší doba je rozumná: je co vidět, ale start nezdržuje o vteřiny', () => {
-    expect(SPLASH_MIN_MS).toBeGreaterThanOrEqual(1000);
-    expect(SPLASH_MIN_MS).toBeLessThanOrEqual(2500);
+  it('nejkratší doba: animace (do 2,1 s) doběhne a hotový obrázek chvíli zůstane, ale start se nezdržuje zbytečně', () => {
+    // poslední pohyb animace v index.html končí 2,05 s po zobrazení (jméno: zpoždění 1,45 s + 0,6 s)
+    expect(SPLASH_MIN_MS).toBeGreaterThanOrEqual(2050 + 500);
+    expect(SPLASH_MIN_MS).toBeLessThanOrEqual(3500);
   });
 });

@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.92',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Spouštěcí obrazovka zůstane o chvilku déle',
+        text: 'Animace s lampou teď vždy doběhne celá a hotový obrázek se jménem zůstane necelou vteřinu stát, než se rozplyne do aplikace. Celkem asi tři vteřiny, jen při prvním otevření.',
+        href: '#/',
+      },
+      {
+        title: 'Obnovení stránky nezdržuje',
+        text: 'Když se stránka obnoví za běhu (nová data z účtu, aktualizace), spouštěcí obrazovka zmizí hned jako dřív.',
+      },
+      {
+        title: 'Omezený pohyb',
+        text: 'Kdo má v systému zapnuté omezení pohybu, animaci nevidí a nečeká na ni.',
+      },
+    ],
+  },
+  {
     version: '0.91',
     date: 'prosinec 2026',
     items: [
