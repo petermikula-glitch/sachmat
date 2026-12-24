@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.83',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Větší šachovnice v deníku přehlédnutí',
+        text: 'Na telefonu byla šachovnice u otázky „Co se tu stalo?“ vmáčknutá vedle odpovědí a nebylo na ní nic vidět. Teď je nahoře přes celou šířku karty a odpovědi jsou pod ní.',
+        href: '#/',
+      },
+      {
+        title: 'Odpovědi ve dvou sloupcích',
+        text: 'Pět odpovědí je pod šachovnicí ve dvou sloupcích, takže karta nezabere celou obrazovku.',
+      },
+      {
+        title: 'Oprava popisku',
+        text: 'U chyby z partie s trenérem už nestojí „Partie partie s trenérem“.',
+      },
+    ],
+  },
+  {
     version: '0.82',
     date: 'prosinec 2026',
     items: [

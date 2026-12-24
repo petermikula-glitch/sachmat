@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.83** (deník přehlédnutí na telefonu):
+  - `WhyAsk.svelte`: pod 520 px šachovnice přes celou šířku karty (nejvýš 21 rem), odpovědi pod ní ve dvou sloupcích; popisek původu chyby bez zdvojeného slova.
 - **Novinky ve verzi 0.82** (menší první stažení a méně dotazů na server):
   - Service worker neukládá předem `engine/*.wasm` (precache 7,6 → 4,1 MB); `lib/prefetchEngine.ts` po spuštění uloží do mezipaměti `motor-v1` variantu motoru, kterou zařízení použije. Long-poll partie bez hodin se na serveru ptá databáze po 2,5 s (dřív 1,2 s); klient u takové partie po 3 / 15 minutách klidu čeká mezi dotazy 15 / 60 s (`quietPause`); přehled Online bez rozehraných partií se obnovuje po 3 minutách. CI: prohlížečové testy ve třech souběžných skupinách (`e2e-shard`), souhrnná kontrola `e2e`. Rozpis a tabulka turnaje vyčleněny do `netlify/lib/tournament.mts`.
 - **Novinky ve verzi 0.81** (deník přehlédnutí):

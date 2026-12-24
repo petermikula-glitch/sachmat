@@ -28,6 +28,9 @@
   });
   const orientation = $derived<'white' | 'black'>(m && m.fen.split(' ')[1] === 'b' ? 'black' : 'white');
 
+  /** odkud chyba je: „Partie s trenérem.“, „Lichess proti Karlovi.“ – popisek už slovo „partie“ často obsahuje */
+  const origin = $derived(m?.from ? `${m.from.charAt(0).toLocaleUpperCase('cs')}${m.from.slice(1)}. ` : '');
+
   function answer(c: Parameters<typeof answerWhy>[1]) {
     if (!m) return;
     answerWhy(m.id, c);
@@ -40,7 +43,7 @@
   <div class="card why" data-testid="why-ask">
     <h2>Co se tu stalo?</h2>
     <p class="muted small">
-      {m.from ? `Partie ${m.from}. ` : ''}Zahrál jsi <strong>{m.playedSan}</strong>{m.bestSan ? `, lepší bylo ${m.bestSan}` : ''}. Trenér ví, co jsi přehlédl – proč, víš jen ty.
+      {origin}Zahrál jsi <strong>{m.playedSan}</strong>{m.bestSan ? `, lepší bylo ${m.bestSan}` : ''}. Trenér ví, co jsi přehlédl – proč, víš jen ty.
     </p>
     <div class="row">
       <div class="mini"><Board fen={m.fen} {orientation} movable="none" shapes={arrows} /></div>
@@ -80,16 +83,31 @@
     text-align: left;
     min-block-size: 40px;
   }
-  /* telefon: šachovnice menší a odpovědi vedle ní – karta je na úvodní obrazovce, nesmí zabrat celou výšku */
+  /* Telefon: šachovnice nahoře přes celou šířku karty (vedle odpovědí byla tak malá, že na ní nebylo nic vidět),
+     odpovědi pod ní ve dvou sloupcích, ať karta nezabere celou obrazovku. */
   @media (max-width: 520px) {
     .row {
-      grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr);
-      gap: 0.5rem;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem;
+    }
+    .mini {
+      inline-size: 100%;
+      max-inline-size: 21rem;
+      margin-inline: auto;
+    }
+    .opts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .opts button:not(.link) {
       padding-inline: 0.55rem;
       font-size: var(--fs-sm);
-      min-block-size: 36px;
+      min-block-size: 44px;
+      text-align: center;
+    }
+    /* pátá odpověď a „přeskočit“ přes obě políčka */
+    .opts button:nth-child(5),
+    .opts .link {
+      grid-column: 1 / -1;
     }
   }
 </style>
