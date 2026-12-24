@@ -883,14 +883,17 @@
   }
   .fmenu {
     position: relative;
+    /* úzké, ať se vejde na řádek vedle „Vyzvat“; když se při velkém písmu přece zalomí, zůstane u pravého okraje */
+    margin-inline-start: auto;
+    flex: none;
   }
   .fmenu summary {
     list-style: none;
     cursor: pointer;
     display: grid;
     place-items: center;
-    min-inline-size: var(--target-size);
-    min-block-size: var(--target-size);
+    inline-size: 1.9rem;
+    min-block-size: 40px;
     border-radius: 8px;
     color: var(--muted);
     font-weight: 700;
