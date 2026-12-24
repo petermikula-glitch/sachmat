@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onlineEndBanner } from '../lib/mate';
   import Icon from '../components/Icon.svelte';
   import { shareWithImage, APP_URL } from '../lib/shareImage';
   import Face from '../components/Face.svelte';
@@ -850,7 +851,11 @@
       lastMove={positions.lasts[ply] ?? null}
       {shapes}
       marked={arrowFrom ? [arrowFrom] : []}
-      celebrate={{ myColor: game?.myColor === 'w' || game?.myColor === 'b' ? game.myColor : null, active: viewPly === null && !!game }}
+      celebrate={{
+        myColor: game?.myColor === 'w' || game?.myColor === 'b' ? game.myColor : null,
+        active: viewPly === null && !!game,
+        ending: !game ? undefined : game.status === 'finished' ? onlineEndBanner(resultText(game), game.result, game.myColor === 'w' || game.myColor === 'b' ? game.myColor : null) : game.status === 'active' ? null : undefined,
+      }}
       onmove={onMove}
       onswipe={step}
       onselect={selectSquare}

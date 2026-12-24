@@ -52,3 +52,36 @@ export function squareXY(square: string, orientation: 'white' | 'black'): { x: n
   const rank = Number(square[1]) - 1;
   return orientation === 'white' ? { x: file, y: 7 - rank } : { x: 7 - file, y: rank };
 }
+
+// ---------- ostatní konce partie (cedulka nad šachovnicí bez jisker) ----------
+
+export interface EndBanner {
+  tone: 'win' | 'loss' | 'draw' | 'neutral';
+  title: string;
+  sub: string;
+}
+
+/**
+ * Cedulka pro konec partie s počítačem, který není mat: remíza (pat, opakování…), prohra na čas, vzdání.
+ * `result` je věta ze stavového řádku („Remíza – pat.“, „Prohrál jsi na čas.“, „Vzdal ses.“).
+ */
+export function endBanner(result: string, outcome: 'win' | 'loss' | 'draw'): EndBanner {
+  const text = result.trim().replace(/\.$/, '');
+  if (outcome === 'draw') return { tone: 'draw', title: 'Remíza', sub: text.replace(/^Remíza\s*[–-]\s*/, '') };
+  const sub = /na čas/.test(text) ? 'na čas' : /^Vzdal/.test(text) ? 'vzdal ses' : /opuštěna/.test(text) ? 'partie opuštěna' : text;
+  return outcome === 'win' ? { tone: 'win', title: 'Výhra', sub } : { tone: 'loss', title: 'Prohra', sub };
+}
+
+/**
+ * Cedulka pro konec online partie z věty `resultText` („Vyhrál jsi (na čas)“, „Remíza (dohodou)“, „Vyhrál bílý (vzdání)“).
+ * Zrušená partie (bez výsledku) cedulku nemá.
+ */
+export function onlineEndBanner(text: string, result: string | null | undefined, myColor: 'w' | 'b' | null): EndBanner | undefined {
+  if (!result) return undefined;
+  const why = text.match(/\(([^)]+)\)\s*$/)?.[1] ?? '';
+  if (result === '1/2-1/2') return { tone: 'draw', title: 'Remíza', sub: why };
+  const winner = result === '1-0' ? 'w' : 'b';
+  if (!myColor) return { tone: 'neutral', title: winner === 'w' ? 'Vyhrál bílý' : 'Vyhrál černý', sub: why };
+  return winner === myColor ? { tone: 'win', title: 'Výhra', sub: why } : { tone: 'loss', title: 'Prohra', sub: why };
+}
+

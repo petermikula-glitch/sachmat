@@ -12,6 +12,7 @@
   import { settings } from '../lib/store.svelte';
   import { boardFocus } from '../lib/boardFocus.svelte';
   import MateCelebration from './MateCelebration.svelte';
+  import type { EndBanner } from '../lib/mate';
 
   interface Props {
     fen: string;
@@ -29,7 +30,7 @@
     /** skrýt figury (cvičení „naslepo“) */
     hidePieces?: boolean;
     /** partie: když padne mat, oslaví se nad šachovnicí (myColor = barva hráče, null = divák) */
-    celebrate?: { myColor: 'w' | 'b' | null; active: boolean };
+    celebrate?: { myColor: 'w' | 'b' | null; active: boolean; ending?: EndBanner | null };
     onmove?: (from: Square, to: Square, promotion?: 'q' | 'r' | 'b' | 'n') => void;
     /** švihnutí prstem po desce: -1 = zpět (doprava), 1 = vpřed (doleva) */
     onswipe?: (dir: -1 | 1) => void;
@@ -255,7 +256,7 @@
   <div class="cg-wrap" bind:this={el}></div>
   {#if celebrate}
     <!-- vrstva přesně nad poli šachovnice (souřadnice kolem desky do ní nepatří) -->
-    <div class="over"><MateCelebration {fen} {orientation} myColor={celebrate.myColor} active={celebrate.active} /></div>
+    <div class="over"><MateCelebration {fen} {orientation} myColor={celebrate.myColor} active={celebrate.active} ending={celebrate.ending} /></div>
   {/if}
   {#if promo}
     <div class="promo" role="dialog" aria-label="Proměna pěšce">
@@ -355,6 +356,32 @@
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+  }
+  /* Zvýraznění v barvách aplikace: výchozí žlutozelená (poslední tah) a zelená (vybrané pole, kam lze táhnout)
+     se k teplé paletě nehodily. Jantarová drží pohromadě s označenými poli i se zlatými prvky rozhraní. */
+  .board-wrap :global(cg-board square.last-move) {
+    background-color: rgb(236 172 58 / 0.44);
+  }
+  .board-wrap :global(cg-board square.selected) {
+    background-color: rgb(196 122 22 / 0.52);
+  }
+  .board-wrap :global(cg-board square.move-dest) {
+    background: radial-gradient(rgb(74 46 10 / 0.42) 22%, rgb(0 0 0 / 0) 0);
+  }
+  .board-wrap :global(cg-board square.oc.move-dest) {
+    background: radial-gradient(transparent 0%, transparent 79%, rgb(74 46 10 / 0.4) 80%);
+  }
+  .board-wrap :global(cg-board square.move-dest:hover) {
+    background: rgb(196 122 22 / 0.3);
+  }
+  /* Tmavý vzhled: světlá šachovnice byla zdaleka nejjasnější věc na obrazovce. Průsvitná vrstva ztlumí pole
+     (i jejich zvýraznění), figury zůstávají nad ní v plné barvě. */
+  :global(:root[data-theme='dark']) .board-wrap :global(cg-board)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(24 17 6 / 0.2);
+    pointer-events: none;
   }
   :global(cg-board square.marked) {
     background: radial-gradient(circle, rgba(255, 200, 0, 0.55) 0%, rgba(255, 200, 0, 0.25) 60%, transparent 70%);

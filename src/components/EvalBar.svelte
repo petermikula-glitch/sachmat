@@ -20,12 +20,15 @@
 </div>
 
 <style>
+  /* Proužek hodnocení: světlá část = bílý, tmavá = černý. Uprostřed je ryska (vyrovnaná pozice),
+     na hranici obou částí zlatá linka – i malá změna je tak vidět. */
   .bar {
-    width: 12px;
-    border-radius: 4px;
-    background: #403d39;
+    position: relative;
+    width: 14px;
+    border-radius: 6px;
+    background: #2b2722;
     /* obrys: bílá část proužku jinak na světlém pozadí splývá */
-    border: 1px solid #7d776d;
+    border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
     overflow: hidden;
     display: flex;
     flex-direction: column-reverse;
@@ -34,18 +37,34 @@
     flex-direction: column;
   }
   .white {
-    background: #f1efe9;
+    background: #f4efe4;
     height: var(--p);
+    border-block-start: 2px solid var(--accent);
+    box-sizing: border-box;
     transition:
-      height 0.4s ease,
-      width 0.4s ease;
+      height 0.5s cubic-bezier(0.3, 0.9, 0.3, 1),
+      width 0.5s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  .bar.flip .white {
+    border-block-start: 0;
+    border-block-end: 2px solid var(--accent);
+  }
+  /* ryska vyrovnané pozice */
+  .bar::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(50% - 1px);
+    block-size: 2px;
+    background: color-mix(in srgb, #8c8272 80%, transparent);
+    pointer-events: none;
   }
   /* telefon na výšku: vodorovný proužek nad šachovnicí (bílý zleva, při otočení zprava),
      aby šachovnice mohla stát přesně uprostřed */
   @media (max-width: 899px) and (orientation: portrait) {
     .bar {
       width: auto;
-      height: 8px;
+      height: 12px;
       flex-direction: row;
     }
     .bar.flip {
@@ -54,6 +73,20 @@
     .white {
       height: auto;
       width: var(--p);
+      border-block: 0;
+      border-inline-end: 2px solid var(--accent);
+    }
+    .bar.flip .white {
+      border-block: 0;
+      border-inline-end: 0;
+      border-inline-start: 2px solid var(--accent);
+    }
+    .bar::after {
+      inset-inline: auto;
+      inset-block: 0;
+      inset-inline-start: calc(50% - 1px);
+      inline-size: 2px;
+      block-size: auto;
     }
   }
 </style>

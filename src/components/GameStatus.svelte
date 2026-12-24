@@ -2,7 +2,7 @@
   // Stavový řádek pod šachovnicí v partii s počítačem: výsledek, kdo je na tahu, co se právě počítá,
   // poslední hodnocený tah, hodnocení pozice a název zahájení.
   import { CLASS_ICON, type MoveReview } from '../lib/coach';
-  import { formatScore } from '../lib/chessutil';
+  import EvalChip from './EvalChip.svelte';
   import type { Score } from '../lib/engine';
   import type { Opening } from '../lib/openings';
 
@@ -16,6 +16,7 @@
     live,
     reviews,
     score,
+    trail,
     opening,
     onlive,
     onshow,
@@ -33,6 +34,8 @@
     reviews: (MoveReview | null)[];
     /** hodnocení pozice (jen když je zapnutý ukazatel) */
     score: Score | undefined;
+    /** šance bílého po každém půltahu až po zobrazenou pozici – malý graf průběhu u hodnocení */
+    trail?: (number | null)[];
     opening: Opening | null;
     /** zpět do aktuální pozice */
     onlive: () => void;
@@ -52,7 +55,7 @@
 
 <div class="status" aria-live="polite">
   {#if result}
-    <strong>{result}</strong>
+    <strong class="result">{result}</strong>
   {:else if viewPly !== null}
     Prohlížíš tah {viewPly}. <button class="link" onclick={onlive}>Zpět do hry</button>
   {:else if answering}
@@ -71,13 +74,16 @@
     {/if}
   {/if}
   {#if score}
-    <span class="score">{formatScore(score, myColor)}</span>
+    <!-- bez grafu, když je v řádku výsledek partie nebo hodnocení posledního tahu – jinak by se nevešel -->
+    <EvalChip {score} {myColor} {trail} compact={!!result || (!!lastVerdict && lastVerdict.cls !== 'ok' && !live && viewPly === null)} />
   {/if}
   {#if opening}<span class="opening" title="{opening.eco} {opening.name}">{opening.name}</span>{/if}
 </div>
 
 <style>
   .status {
+    /* nic v řádku nesmí roztáhnout stránku do strany */
+    overflow-x: clip;
     min-width: 0;
     min-height: 2rem;
     display: flex;
@@ -85,10 +91,13 @@
     gap: 0.5rem;
     padding: 0.25rem 0.25rem 0;
   }
-  .score {
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
+  /* dlouhý výsledek se vedle hodnocení zkrátí, nezalomí řádek */
+  .result {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     width: 0.6rem;
@@ -156,7 +165,8 @@
     color: var(--muted);
     margin-left: auto;
     /* dlouhý název zahájení se zkrátí „…“ a nikdy nerozšíří řádek */
-    flex: 0 1 auto;
+    /* název zahájení ustupuje jako první: stav partie a hodnocení jsou důležitější */
+    flex: 0 60 auto;
     min-width: 0;
     max-width: 55%;
     overflow: hidden;
