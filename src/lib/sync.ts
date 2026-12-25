@@ -11,6 +11,7 @@ import { mergeGate, type GateState } from './tilt';
 import { mergeResults as mergeMasterPlans } from './masterPlanResults';
 import { mergeDefend } from './defend';
 import { mergeSeen as mergeMilestonesSeen } from './milestones';
+import { mergePlanDay } from './planDay';
 import { isSignedOut, noteResponse, clearSignedOut } from './signedOut';
 
 const META = 'sachmat.sync';
@@ -648,6 +649,9 @@ function mergeParsed(key: string, a: Json, b: Json, base?: Json): Json {
     case 'sachmat.replays':
       // „Přehraj si zlom znovu“: pokusy u každého momentu se sečtou (viz replay.ts)
       return mergeReplays(a, b, base);
+    case 'sachmat.planDay':
+      // plán dne: pozdější den; ve stejný den plán sestavený dřív a vyšší počty (viz planDay.ts)
+      return mergePlanDay(a, b) as unknown as Json;
     default:
       // nastavení apod.: platí novější změna z jiného zařízení
       return undefined;

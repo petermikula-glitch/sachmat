@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 0.93** (denní plán: pevný na celý den, jmenovité plnění kroků):
+  - `src/lib/planDay.ts` + `planDay.svelte.ts` (klíč `sachmat.planDay`: plán sestavený jednou za den a délku, jmenovité počty `ulohy:<výběr>`, `propocet:<typ>`, `lekce:<id>`; sloučení ze dvou zařízení v `sync.ts`); `Track` a `stepProgress` v `plan.ts` (čím se krok plní); `todayPlan()` už plán nesestavuje při každém volání; zapisovače v `Puzzles`, `Drills`, `Course`.
 - **Novinky ve verzi 0.92** (delší spouštěcí obrazovka):
   - `SPLASH_MIN_MS` = 3 s (animace doběhne za 2,1 s a hotový obrázek zůstane stát).
 - **Novinky ve verzi 0.91** (animovaná spouštěcí obrazovka z dílů, písmo figurek, kolečka u medailí):

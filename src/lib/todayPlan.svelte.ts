@@ -10,7 +10,8 @@ import { stats, today, settings } from './store.svelte';
 import { BOOK_INDEX, LESSON_INDEX } from '../content/contentIndex';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { provenHaste } from './tempo';
-import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, type DailyPlan, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
+import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, stepProgress, type DailyPlan, type DayCounters, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
+import { planForToday, countsToday } from './planDay.svelte';
 import { course, currentLesson, awaitingConfirm } from './course.svelte';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
@@ -115,7 +116,47 @@ function daysSinceRated(): number | null {
   return daysSince(rated.log.games.at(-1)?.at);
 }
 
+/** Dnešní stav, ze kterého se počítá splnění kroků. Volej uvnitř $derived – čte reaktivní úložiště. */
+function dayCounters(t: string): DayCounters {
+  const day = stats.days[t];
+  const g = drill.days[t];
+  const reviewed: string[] = [];
+  const confirmed: string[] = [];
+  for (const [id, s] of Object.entries(course.lessons)) {
+    if (s.reviews?.includes(t) || s.reviewFail === t) reviewed.push(id);
+    if (s.passedAt === t && s.firstOk && s.firstOk < t) confirmed.push(id);
+  }
+  const from = new Date(t + 'T00:00:00').getTime();
+  return {
+    counts: countsToday(),
+    used: { ...(usage[t] ?? {}) },
+    guard: g ? g.ok + g.fail : 0,
+    mistakes: day?.mistakes ?? 0,
+    games: day?.games ?? 0,
+    ratedGames: rated.log.games.filter((x) => x.at >= from && x.at < from + 86_400_000).length,
+    diagToday: course.diagnosis?.date === t,
+    reviewed,
+    confirmed,
+    chaptersRead: stats.chaptersRead,
+    firstSteps: firstStepsProgress(),
+  };
+}
+
+/**
+ * Dnešní plán. Sestaví se jednou za den (a znovu jen po změně délky plánu) a uloží – přes den se nemění, ať hráč
+ * plní to, co ráno viděl. Při každém volání se jen přepočítá, kolik je z kterého kroku hotovo.
+ * Volej uvnitř $derived – čte reaktivní úložiště.
+ */
 export function todayPlan(): DailyPlan {
+  const t = today();
+  const plan = planForToday(String(settings.planMinutes ?? 'auto'), composePlan);
+  const c = dayCounters(t);
+  const fill = (s: PlanStep): PlanStep => ({ ...s, done: stepProgress(s, c) });
+  return { ...plan, steps: plan.steps.map(fill), extra: plan.extra ? fill(plan.extra) : undefined };
+}
+
+/** Sestaví plán z aktuálního stavu (jednou za den – viz `todayPlan`). */
+function composePlan(): DailyPlan {
   void kindLog;
   const t = today();
   const day = stats.days[t] ?? { puzzles: 0, games: 0 };

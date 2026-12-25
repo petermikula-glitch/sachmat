@@ -431,6 +431,82 @@ export function measuredDue(r: PlanInput['rated']): boolean {
   return r.daysSince === null ? r.games >= 2 : r.daysSince >= MEASURED_EVERY_DAYS;
 }
 
+/**
+ * Čím se krok plní. Plán se sestaví jednou za den a pak se u každého kroku jen přepočítává, kolik z něj je hotovo –
+ * podle toho, co do kroku opravdu patří (úlohy v daném výběru, konkrétní cvičení, konkrétní lekce nebo kapitola),
+ * ne podle obecného „dnes jsem něco dělal“.
+ */
+export type Track =
+  /** jmenovitý počet dne (./planDay): úlohy ve výběru `ulohy:<filtr>`, cvičení propočtu `propocet:<typ>`, test lekce `lekce:<id>` */
+  | { by: 'count'; key: string }
+  /** dokončená kola / úlohy cvičení podle záznamu použití (./usage) */
+  | { by: 'use'; ex: string }
+  /** rozhodnutí ve Strážci */
+  | { by: 'guard' }
+  /** zopakované vlastní chyby */
+  | { by: 'mistakes' }
+  /** dokončený vstupní test kurzu */
+  | { by: 'diag' }
+  /** opakování splněné lekce / potvrzení lekce druhým testem */
+  | { by: 'review'; id: string }
+  | { by: 'confirm'; id: string }
+  /** přečtená kapitola knížky */
+  | { by: 'chapter'; id: string }
+  /** dohraná partie; `rated` = musí být měřená (naostro) */
+  | { by: 'game'; rated?: boolean }
+  /** splněná úloha Prvních kroků */
+  | { by: 'first'; id: string };
+
+/** Dnešní stav, ze kterého se počítá splnění kroků (viz `stepProgress`). */
+export interface DayCounters {
+  /** jmenovité počty dne (úlohy podle výběru, typy cvičení propočtu, testy lekcí) */
+  counts: Record<string, number>;
+  /** dnešní použití cvičení (./usage) */
+  used: Record<string, number>;
+  guard: number;
+  mistakes: number;
+  games: number;
+  ratedGames: number;
+  diagToday: boolean;
+  /** lekce dnes zopakované (úspěšně i neúspěšně) a dnes potvrzené druhým testem */
+  reviewed: string[];
+  confirmed: string[];
+  chaptersRead: string[];
+  /** splněné úlohy Prvních kroků (id → počet) */
+  firstSteps: Record<string, number>;
+}
+
+/** Kolik je z kroku hotovo (nejvýš `goal`). Krok bez údaje `track` (starší uložený plán) si nechá, co měl. */
+export function stepProgress(step: PlanStep, c: DayCounters): number {
+  const t = step.track;
+  if (!t) return Math.min(step.goal, step.done);
+  const n = (() => {
+    switch (t.by) {
+      case 'count':
+        return c.counts[t.key] ?? 0;
+      case 'use':
+        return c.used[t.ex] ?? 0;
+      case 'guard':
+        return c.guard;
+      case 'mistakes':
+        return c.mistakes;
+      case 'diag':
+        return c.diagToday ? 1 : 0;
+      case 'review':
+        return c.reviewed.includes(t.id) ? 1 : 0;
+      case 'confirm':
+        return c.confirmed.includes(t.id) ? 1 : 0;
+      case 'chapter':
+        return c.chaptersRead.includes(t.id) ? 1 : 0;
+      case 'game':
+        return t.rated ? c.ratedGames : c.games;
+      case 'first':
+        return (c.firstSteps[t.id] ?? 0) > 0 ? 1 : 0;
+    }
+  })();
+  return Math.max(0, Math.min(step.goal, n));
+}
+
 export interface PlanStep {
   id: string;
   label: string;
@@ -443,6 +519,8 @@ export interface PlanStep {
   pillar?: Pillar;
   /** id cvičení v záznamu použití (./usage), podle kterého se krok plní ('partie', 'cteni' – dny s partií, čtením) */
   ex?: string;
+  /** čím se krok plní (viz `Track`) */
+  track?: Track;
 }
 
 export interface DailyPlan {
@@ -648,7 +726,9 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const drillStep = (key: string, id: string, pillar: Pillar, why?: string): Cand => {
     const d = DRILLS[key];
     const done = key === 'strazce' ? p.today.guard : p.used ? count(d.ex) : Math.min(1, p.today.drills);
-    return { ex: d.ex, step: { id, label: d.label, why: why ?? d.why, minutes: d.minutes, href: d.href, done: Math.min(d.goal, done), goal: d.goal, pillar } };
+    // cvičení propočtu sdílejí jeden záznam použití – krok se plní jen svým typem (Šachy a braní ≠ Spočítej a ohodnoť)
+    const track: Track = key === 'strazce' ? { by: 'guard' } : d.ex === 'propocet' ? { by: 'count', key: `propocet:${key}` } : { by: 'use', ex: d.ex };
+    return { ex: d.ex, step: { id, label: d.label, why: why ?? d.why, minutes: d.minutes, href: d.href, done: Math.min(d.goal, done), goal: d.goal, pillar, track } };
   };
   /** cvičení, které hráč za týden dělal nejméně (pak nejdávněji); při shodě v pořadí seznamu */
   const pickFrom = (keys: string[], prefer: string[] = []): string | undefined => {
@@ -707,6 +787,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         done: Math.min(goal, p.today.puzzles),
         goal,
         pillar,
+        // jen úlohy z tohoto výběru – Bouřka, Woodpecker, úlohy v kurzu ani jiná témata se sem nepočítají
+        track: { by: 'count', key: `ulohy:${filterId}` },
       },
     };
   };
@@ -732,6 +814,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
           done: p.helpful.done ? 1 : 0,
           goal: 1,
           pillar: EXERCISE_PILLAR[p.helpful.id] ?? 'pozornost',
+          track: { by: 'use', ex: p.helpful.id },
         },
       };
     if (topKind?.kind === 'sach' && !exIn.has('propocet')) return drillStep('sachy', 'cviceni', 'pozornost');
@@ -771,6 +854,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         done: p.lesson!.doneToday ? 1 : 0,
         goal: 1,
         pillar: 'teorie',
+        track: { by: 'diag' },
       },
     });
   } else if (p.dueMistakes > 0 || p.today.mistakesDone > 0) {
@@ -787,6 +871,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         done: Math.min(goal, p.today.mistakesDone),
         goal,
         pillar: 'pozornost',
+        track: { by: 'mistakes' },
       },
     });
   } else {
@@ -808,6 +893,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         done: Math.min(1, p.today.drills),
         goal: 1,
         pillar: 'teorie',
+        track: { by: 'first', id: p.firstSteps.id },
       },
     });
   // opakování splněné lekce (3, 10 a 30 dní po splnění) – krátké a má svůj den
@@ -823,6 +909,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         done: p.lessonReview.done ? 1 : 0,
         goal: 1,
         pillar: 'teorie',
+        track: { by: 'review', id: p.lessonReview.id },
       },
     });
   // potvrzení lekce druhým úspěšným testem (první byl jiný den) – když dnes není opakování jiné lekce
@@ -838,6 +925,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         done: p.lessonConfirm.done ? 1 : 0,
         goal: 1,
         pillar: 'teorie',
+        track: { by: 'confirm', id: p.lessonConfirm.id },
       },
     });
   const start = plan.length;
@@ -912,6 +1000,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
           done: p.lesson!.doneToday ? 1 : 0,
           goal: 1,
           pillar: 'teorie',
+          // test této lekce (ne opakování jiné lekce ani jedna úloha z procvičování)
+          track: { by: 'count', key: `lekce:${p.lesson!.id}` },
         };
   } else if (p.nextChapter && !diag) theory = readingStep(p);
   // den na teorii: v kurzu vždy, jinak když se tři dny nečetlo (nebo je času dost)
@@ -941,6 +1031,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
             done: Math.min(1, p.today.games),
             goal: 1,
             pillar: 'partie',
+            track: { by: 'game' },
           }
         : measuredDue(p.rated)
           ? {
@@ -953,6 +1044,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
               done: Math.min(1, p.today.games),
               goal: 1,
               pillar: 'partie',
+              // měřená partie: partie s trenérem ji nesplní
+              track: { by: 'game', rated: true },
             }
           : {
             id: 'partie',
@@ -965,6 +1058,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
             done: Math.min(1, p.today.games),
             goal: 1,
             pillar: 'partie',
+            track: { by: 'game' },
           },
     });
   } else if (gameDay && B <= 15 && !exIn.has('strazce') && fits(3)) {
@@ -1021,6 +1115,8 @@ function readingStep(p: PlanInput): PlanStep {
     done: Math.min(1, p.today.reading),
     goal: 1,
     pillar: 'teorie',
+    // právě tahle kapitola (slavná partie ani jiná kapitola krok nesplní)
+    track: { by: 'chapter', id: p.nextChapter!.id },
   };
 }
 

@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.93',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Plán dne se přes den nemění',
+        text: 'Plán se sestaví ráno jednou a zůstane stejný až do půlnoci. Dřív se přepisoval při každém zobrazení: po první vyřešené úloze se krok „hodnocené úlohy: mix“ změnil na jiné téma a splněná lekce nesla název lekce další.',
+        href: '#/',
+      },
+      {
+        title: 'Kroky se plní jen tím, co do nich patří',
+        text: 'Krok s úlohami počítá jen úlohy ze svého výběru – ne Bouřku, Woodpecker ani úlohy z kurzu. Opakování jedné lekce už neodškrtne krok „Lekce“ jiné lekce. Měřenou partii nesplní partie s trenérem a krok „Číst“ jen ta kapitola, která v něm je.',
+      },
+      {
+        title: 'Krok „Lekce“ až po testu',
+        text: 'Lekce v plánu je splněná dokončeným testem té lekce, ať dopadne jakkoli. Jedna úloha z procvičování ji už neodškrtne.',
+      },
+      {
+        title: 'Stejný plán na telefonu i tabletu',
+        text: 'Plán dne se přenáší přes účet, takže na obou zařízeních vidíš tytéž kroky a stejný stav.',
+      },
+    ],
+  },
+  {
     version: '0.92',
     date: 'prosinec 2026',
     items: [
