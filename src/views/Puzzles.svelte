@@ -10,6 +10,7 @@
   import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
+  import { notePlan } from '../lib/planDay.svelte';
   import { recordRatedPuzzle, rated } from '../lib/ratedLog.svelte';
   import { themePerformance, weakestProven } from '../lib/themePerf';
 
@@ -428,6 +429,8 @@
     if (dayCounted || noRecord) return;
     dayCounted = true;
     bumpDay('puzzles');
+    // do kroku plánu „N úloh: <výběr>“ patří jen úlohy z toho výběru; denní taktika a „Zapiš variantu“ mají vlastní kroky
+    if (!isDaily && !lineMode) notePlan(`ulohy:${filterId}`);
   }
 
   /** „Ukaž řešení“ stojí body – první ťuknutí se jen zeptá */

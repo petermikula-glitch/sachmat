@@ -35,6 +35,7 @@
   import { today } from '../lib/store.svelte';
   import { seeded, evalStats } from '../lib/drills.svelte';
   import { bumpDay } from '../lib/store.svelte';
+  import { notePlan } from '../lib/planDay.svelte';
   import { recordThemes } from '../lib/training.svelte';
   import { getResume, setResume, clearResume, agoText } from '../lib/resume.svelte';
 
@@ -329,6 +330,8 @@
     if (!lesson) return;
     clearResume(rkey);
     outcome = recordTest(lesson.id, score, lesson.test.pass);
+    // krok plánu „Lekce: …“ je splněný dokončeným testem této lekce (ať dopadl jakkoli)
+    notePlan(`lekce:${lesson.id}`);
     passed = outcome !== 'fail';
     bumpDay('drills');
     recordUse('kurz');

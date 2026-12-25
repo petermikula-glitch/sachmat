@@ -9,6 +9,7 @@
   import { engine } from '../lib/engine';
   import { winPct } from '../lib/chessutil';
   import { stats, saveStats, bumpDay } from '../lib/store.svelte';
+  import { notePlan } from '../lib/planDay.svelte';
   import { tryMove, cz, NAME } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { haptic } from '../lib/device';
@@ -140,6 +141,8 @@
       saveStats();
       bumpDay('drills');
       recordUse('propocet');
+      // krok plánu se plní jen svým typem cvičení (Šachy a braní, Kandidátní tahy, Spočítej a ohodnoť…)
+      if (type) notePlan(`propocet:${type}`);
       return;
     }
     startRound();
