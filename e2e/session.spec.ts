@@ -95,3 +95,40 @@ test('dnešní trénink: přeskočení vede na následující krok, splněný kr
   await expect(bar).toHaveCount(0);
   expect(await text(page)).not.toBe('');
 });
+
+test('plán dne: krok s úlohami nevyplní Bouřka ani úlohy odjinud a plán se přes den nepřepíše', async ({ page }) => {
+  const day = new Date();
+  const t = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  // hráč dnes odehrál Bouřku úloh (15 vyřešených) a devět úloh Woodpeckeru – nic z kroku „hodnocené úlohy“
+  await seed(page, {
+    'sachmat.settings': { onboarded: true },
+    'sachmat.stats': { puzzleRating: 1200, puzzlesSolved: 24, puzzlesFailed: 0, days: { [t]: { puzzles: 24, games: 0, drills: 1 } } },
+    'sachmat.usage': { [t]: { bourka: 1, datel: 9 } },
+  });
+  await open(page);
+  const step = page.locator('.steps li', { hasText: 'hodnocených úloh' });
+  await expect(step).toBeVisible();
+  // dřív by byl krok rovnou splněný (počítal každou úlohu dne)
+  await expect(step).toContainText('0/5');
+  await expect(step).not.toHaveClass(/done/);
+  // plán je uložený na celý den: po novém načtení jsou kroky stejné, i když se mezitím změnil stav
+  const labels = await page.locator('.steps li strong').allTextContents();
+  const stored = await ls(page, 'sachmat.planDay');
+  expect(stored.day).toBe(t);
+  expect(stored.plan.steps.map((s: { label: string }) => s.label)).toEqual(labels);
+  // jmenovitý počet z výběru „mix“ krok plní
+  await page.evaluate(
+    ([k, d]) => {
+      const pd = JSON.parse(localStorage.getItem(k)!);
+      pd.counts = { 'ulohy:vse': 2, 'ulohy:vidlicka': 9 };
+      localStorage.setItem(k, JSON.stringify(pd));
+      // stav, který by dřív plán přepsal: hodnocená úloha vyřešená dnes
+      localStorage.setItem('sachmat.ratedLog', JSON.stringify({ v: 1, gb: { r: 1000, n: 0, at: -1 }, pb: { r: 1200, n: 0, at: 0 }, games: [], puzzles: [{ at: Date.now(), id: 'x', r: 1200, w: 1, t: [] }] }));
+      void d;
+    },
+    ['sachmat.planDay', t],
+  );
+  await page.reload();
+  await expect(page.locator('.steps li strong')).toHaveText(labels);
+  await expect(step).toContainText('2/5');
+});
