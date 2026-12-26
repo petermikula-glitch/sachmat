@@ -36,7 +36,7 @@
   import SharedReviewCard from '../components/SharedReviewCard.svelte';
   import GameReport from '../components/GameReport.svelte';
   import WalkPanel from '../components/WalkPanel.svelte';
-  import { go, settings, bumpDay, persist } from '../lib/store.svelte';
+  import { go, settings, saveSettings, bumpDay, persist } from '../lib/store.svelte';
   import { sound } from '../lib/sound';
   import { haptic, keepAwake, isTyping } from '../lib/device';
   import { addMistakes, addGameRecord, history } from '../lib/training.svelte';
@@ -353,8 +353,55 @@
     return n - whole >= 0.5 ? (whole ? `${whole}½` : '½') : String(whole);
   }
 
+  // ---- vrácení tahu se souhlasem soupeře ----
+  /** krátká zpráva o výsledku mé žádosti (do příští změny partie) */
+  let takebackNote = $state('');
+  const takebackMine = $derived(!!game?.takeback && game.takeback.by === game.myColor);
+  const takebackTheirs = $derived(!!game?.takeback && !!game.myColor && game.takeback.by !== game.myColor);
+  /** požádat jde, když partie běží, mám co vracet, není to zápas ani turnaj a žádost ještě nevisí */
+  const canAskTakeback = $derived(
+    !!game && game.status === 'active' && !!game.myColor && !game.event && !game.takeback && (game.takebacksLeft ?? 0) > 0 && game.moves.length >= (myTurn(game) ? 2 : 1),
+  );
+
+  // ---- chat s soupeřem ----
+  let chatText = $state('');
+  let chatError = $state('');
+  let chatBusy = $state(false);
+  let chatBox = $state<HTMLElement | null>(null);
+  const chatOn = $derived(settings.onlineChat !== false);
+  async function sendChat() {
+    const text = chatText.trim();
+    if (!text || chatBusy) return;
+    chatBusy = true;
+    chatError = '';
+    try {
+      const res = await api.chat(gameId, text);
+      if (!game || res.version >= game.version) game = res;
+      chatText = '';
+      ctrl?.abort();
+    } catch (e) {
+      chatError = (e as Error).message;
+    }
+    chatBusy = false;
+  }
+  // nová zpráva → seznam sjede dolů
+  $effect(() => {
+    void game?.chat?.length;
+    if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+  });
+  const clock2 = (iso: string) => new Date(iso).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+
   function apply(g: OnlineGame) {
     const prev = game;
+    // výsledek mé žádosti o vrácení tahu: partie se zkrátila = povoleno, žádost zmizela = odmítnuto
+    if (prev && prev.id === g.id && prev.takeback && prev.takeback.by === prev.myColor && !g.takeback) {
+      if (g.moves.length < prev.moves.length) {
+        takebackNote = 'Soupeř ti povolil vrátit tah.';
+        viewPly = null;
+      } else if (g.moves.length === prev.moves.length && g.status === 'active') takebackNote = 'Soupeř vrácení tahu nepovolil – partie pokračuje.';
+    } else if (prev && g.moves.length !== prev.moves.length) takebackNote = '';
+    // soupeř napsal zprávu
+    if (prev && prev.id === g.id && (g.chat?.length ?? 0) > (prev.chat?.length ?? 0) && g.chat!.at(-1)!.c !== g.myColor && chatOn) sound.move();
     checkReactions(prev, g);
     game = g;
     applied++;
@@ -963,6 +1010,23 @@
         </div>
       {/if}
 
+      {#if game.status === 'active' && takebackTheirs}
+        <div class="card offer" data-testid="takeback-ask">
+          <p><strong>{opponent?.name}</strong> se spletl(a) a žádá o vrácení {game.takeback!.plies === 2 ? 'svého posledního tahu (i s tvou odpovědí)' : 'svého posledního tahu'}.</p>
+          <div class="row">
+            <button class="primary" disabled={sending} onclick={() => act(() => api.takeback(gameId, 'accept'))}>Povolit</button>
+            <button disabled={sending} onclick={() => act(() => api.takeback(gameId, 'decline'))}>Nepovolit</button>
+          </div>
+        </div>
+      {:else if game.status === 'active' && takebackMine}
+        <div class="card offer" data-testid="takeback-wait">
+          <p>Čekám, jestli ti <strong>{opponent?.name}</strong> povolí vrátit tah. Když nepovolí, partie pokračuje.</p>
+          <div class="row"><button disabled={sending} onclick={() => act(() => api.takeback(gameId, 'decline'))}>Stáhnout žádost</button></div>
+        </div>
+      {:else if takebackNote && game.status === 'active'}
+        <p class="muted small" role="status" data-testid="takeback-note">{takebackNote}</p>
+      {/if}
+
       {#if game.status === 'active' && game.drawOffer && game.myColor && game.drawOffer !== game.myColor}
         <div class="card offer">
           <p><strong>{opponent?.name}</strong> nabízí remízu.</p>
@@ -1026,6 +1090,39 @@
         </article>
       {/if}
 
+      {#if game.myColor}
+        <div class="card chat" data-testid="chat">
+          <div class="chat-head">
+            <h3><Icon name="mail" size={18} /> Chat se soupeřem</h3>
+            <button class="link small" onclick={() => ((settings.onlineChat = !chatOn), saveSettings())}>{chatOn ? 'skrýt' : 'zobrazit'}</button>
+          </div>
+          {#if chatOn}
+            {#if game.chat?.length}
+              <ul class="chat-list" bind:this={chatBox} aria-live="polite">
+                {#each game.chat as m (m.id)}
+                  <li class:mine={m.c === game.myColor}><span class="bubble-msg">{m.t}</span><span class="muted when">{clock2(m.at)}</span></li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="muted small">Zatím žádné zprávy. Vidíte je jen vy dva.</p>
+            {/if}
+            <form
+              class="chat-form"
+              onsubmit={(e) => {
+                e.preventDefault();
+                void sendChat();
+              }}
+            >
+              <input bind:value={chatText} maxlength="200" placeholder="Napiš zprávu…" aria-label="Zpráva soupeři" enterkeyhint="send" autocomplete="off" />
+              <button class="primary" disabled={chatBusy || !chatText.trim()} aria-label="Odeslat zprávu"><Icon name="play" size={18} /></button>
+            </form>
+            {#if chatError}<p class="err small">{chatError}</p>{/if}
+          {:else}
+            <p class="muted small">Chat je skrytý{game.chat?.length ? ` (${game.chat.length} zpráv)` : ''}.</p>
+          {/if}
+        </div>
+      {/if}
+
       {#if game.status === 'active' && game.myColor}
         <div class="row">
           {#if notStarted}
@@ -1037,6 +1134,9 @@
               {game.drawOffer === game.myColor ? 'Remíza nabídnuta' : '½ Nabídnout remízu'}
             </button>
             <button onclick={resign} disabled={sending}><Icon name="flag" size={18} /> Vzdát</button>
+            {#if canAskTakeback}
+              <button onclick={() => act(() => api.takeback(gameId, 'ask'))} disabled={sending} data-testid="takeback-btn"><Icon name="skipStart" size={18} /> Požádat o vrácení tahu</button>
+            {/if}
           {/if}
         </div>
         {#if notStarted && game.canAbort !== false}
@@ -1379,6 +1479,59 @@
   }
   .turn {
     color: var(--accent);
+  }
+  .chat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .chat-head h3 {
+    margin: 0;
+    font-size: var(--fs-md, 1rem);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .chat-list {
+    list-style: none;
+    margin: 0.5rem 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+    max-height: 11rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .chat-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  .chat-list li.mine {
+    flex-direction: row-reverse;
+  }
+  .bubble-msg {
+    max-width: 80%;
+    padding: 0.3rem 0.6rem;
+    border-radius: 12px;
+    background: var(--panel-2);
+    overflow-wrap: anywhere;
+  }
+  .chat-list li.mine .bubble-msg {
+    background: color-mix(in srgb, var(--accent) 22%, var(--panel-2));
+  }
+  .when {
+    font-size: var(--fs-xs, 0.75rem);
+    flex: none;
+  }
+  .chat-form {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .chat-form input {
+    flex: 1;
+    min-width: 0;
   }
   .offer {
     border: 1px solid var(--accent);

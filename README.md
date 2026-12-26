@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 1.1** (vrácení tahu se souhlasem soupeře a chat v online partii):
+  - migrace `20270108090000_takeback_chat` (sloupce `games.takeback_*`, tabulka `game_chat`); akce `POST /api/games/:id/takeback {ask|accept|decline}` a `POST /api/games/:id/chat {text}`; `takeback`, `takebacksLeft` a `chat` v odpovědi partie (chat jen hráčům); karty žádosti a chatu v `OnlineGame.svelte`, volba `settings.onlineChat`.
 - **Novinky ve verzi 1.0** (strategie pro pokročilé, pozvánka kamaráda, míchání možností, měření startu):
   - dvě strategické lekce části 4 testované úlohami z partií (`src/lib/planLike.ts`, `test.structures`); pozvánky (`invites`, `GET /api/invite/:id`, `POST /api/invite/:id/accept`, trasa `#/online/p/<id>`); `shuffleOptions` v `planPick.ts`; `src/lib/startTimes.ts` + bod „Rychlost spouštění“ ve Zkoušce zařízení.
 - **Novinky ve verzi 0.99** (upozornění podle přítomnosti na serveru, doměření úrovní 9–10, úklid prázdných přezdívek):

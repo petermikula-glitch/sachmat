@@ -29,6 +29,14 @@ export interface Duel {
   winner: 1 | 0 | -1 | null;
 }
 
+/** zpráva v chatu partie: kdo ji napsal (barva), text a čas */
+export interface ChatMessage {
+  id: number;
+  c: 'w' | 'b';
+  t: string;
+  at: string;
+}
+
 export interface Friend {
   id: string;
   name: string;
@@ -86,6 +94,12 @@ export interface OnlineGame {
   serverTime?: string;
   /** poslední reakce každé strany ve tvaru „emoji|čas“ */
   reactions?: { w: string | null; b: string | null };
+  /** žádost o vrácení tahu, která čeká na odpověď (kdo žádá a kolik půltahů se vrátí) */
+  takeback?: { by: 'w' | 'b'; plies: number } | null;
+  /** kolikrát ještě smím v této partii o vrácení požádat */
+  takebacksLeft?: number;
+  /** zprávy mezi hráči (jen hráčům partie), od nejstarší */
+  chat?: ChatMessage[];
   /** hodiny u partie na čas (null = bez hodin) */
   clock?: GameClock | null;
   /** vzájemné skóre z dokončených partií proti tomuto soupeři */
@@ -400,6 +414,11 @@ export const api = {
   react: (id: string, emoji: string) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/react`, { method: 'POST', body: JSON.stringify({ emoji }) }),
   resign: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/resign`, { method: 'POST' }),
+  /** vrácení tahu se souhlasem soupeře: požádat, povolit, odmítnout (nebo stáhnout vlastní žádost) */
+  takeback: (id: string, action: 'ask' | 'accept' | 'decline') =>
+    call<OnlineGame>(`games/${encodeURIComponent(id)}/takeback`, { method: 'POST', body: JSON.stringify({ action }) }),
+  /** zpráva soupeři v partii */
+  chat: (id: string, text: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/chat`, { method: 'POST', body: JSON.stringify({ text }) }),
   draw: (id: string, action: 'offer' | 'accept' | 'decline') =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/draw`, { method: 'POST', body: JSON.stringify({ action }) }),
   cancel: (id: string) => call<{ deleted: boolean }>(`games/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),

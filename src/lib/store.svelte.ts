@@ -61,6 +61,8 @@ export interface Settings {
   adaptive: boolean;
   /** předtahy v online partiích na hodiny */
   premove: boolean;
+  /** chat se soupeřem v online partii (false = skrytý; výchozí zapnuto) */
+  onlineChat?: boolean;
   /** úvodní průvodce už proběhl */
   onboarded: boolean;
   /** styl soupeře v partii s trenérem ('maia' = zkušební neuronová síť, viz lib/maia.ts) */

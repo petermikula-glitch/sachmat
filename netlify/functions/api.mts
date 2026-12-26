@@ -68,6 +68,12 @@ interface GameRow {
   analysis?: string | null;
   /** kdo partii zrušil před začátkem (zrušená partie: status 'finished', result null) */
   aborted_by?: 'w' | 'b' | null;
+  /** žádost o vrácení tahu: kdo žádá, kolik půltahů a při jakém počtu půltahů partie byla podána */
+  takeback_by?: 'w' | 'b' | null;
+  takeback_plies?: number | null;
+  takeback_ply?: number | null;
+  takeback_n_w?: number | null;
+  takeback_n_b?: number | null;
   /** limit na první tah v partii na hodiny (null = bez limitu – partie založené před zavedením) */
   first_move_ms?: number | null;
   /** počítá se do vzájemného skóre / do ratingu (null = dohráno před zavedením pravidla) */
@@ -233,6 +239,9 @@ function view(g: GameRow, me: Player) {
     rated: g.status === 'finished' ? (g.rated ?? null) : null,
     serverTime: new Date().toISOString(),
     reactions: { w: g.reaction_w, b: g.reaction_b },
+    // žádost o vrácení tahu (platí jen pro pozici, ve které byla podána) a kolik žádostí hráči ještě zbývá
+    takeback: g.status === 'active' && g.takeback_by && g.takeback_ply === pliesOf(g) ? { by: g.takeback_by, plies: g.takeback_plies ?? 1 } : null,
+    takebacksLeft: myColor ? Math.max(0, TAKEBACKS_PER_GAME - ((myColor === 'w' ? g.takeback_n_w : g.takeback_n_b) ?? 0)) : 0,
     event: g.event_id ? { id: g.event_id, round: g.event_round ?? null } : null,
     analysis: parseAnalysis(g.analysis),
     // čas na každý půltah (ms; -1 = neznámý) – pro shrnutí „kde kdo přemýšlel a kde spěchal“
@@ -445,12 +454,29 @@ async function abortedBefore(g: GameRow, color: 'w' | 'b'): Promise<boolean> {
 }
 
 /** Údaje k partii, které se dopočítávají dotazem (jen pro její hráče): skóre, denní limit, možnost zrušení. */
+/** kolikrát smí hráč v jedné partii požádat o vrácení tahu */
+const TAKEBACKS_PER_GAME = 3;
+/** nejdelší zpráva v chatu partie a kolik jich partie ukazuje */
+const CHAT_MAX_CHARS = 200;
+const CHAT_SHOWN = 60;
+/** kolik zpráv smí jeden hráč v jedné partii poslat */
+const CHAT_PER_PLAYER = 300;
+
+/** Posledních pár zpráv partie, od nejstarší. */
+async function chatOf(gameId: string): Promise<{ id: number; c: 'w' | 'b'; t: string; at: string }[]> {
+  const rows = await db.sql<{ id: string | number; color: 'w' | 'b'; body: string; created_at: Date | string }>`
+    SELECT id, color, body, created_at FROM game_chat WHERE game_id = ${gameId} ORDER BY id DESC LIMIT ${CHAT_SHOWN}`;
+  return rows.reverse().map((r) => ({ id: Number(r.id), c: r.color, t: r.body, at: new Date(r.created_at).toISOString() }));
+}
+
 async function extras(g: GameRow, me: Player) {
   const pair = await pairStats(g, me);
   const myColor = g.white_id === me.id ? 'w' : g.black_id === me.id ? 'b' : null;
   const out: Record<string, unknown> = { h2h: pair?.h2h ?? null, ratedToday: pair?.ratedToday ?? null, ratedCap: RATED_PER_DAY, countPlies: COUNT_PLIES };
   // v zápase a turnaji smí každý hráč tutéž partii zrušit jen jednou
   if (myColor && g.event_id && notStarted(g) && (await abortedBefore(g, myColor))) out.canAbort = false;
+  // chat vidí jen oba hráči partie (ne diváci)
+  if (myColor) out.chat = await chatOf(g.id);
   return out;
 }
 
@@ -1096,6 +1122,15 @@ function notifyOpponent(context: Context, g: GameRow, actor: Player, kind: strin
       break;
     case 'draw-offer':
       body = `${n} nabízí remízu.`;
+      break;
+    case 'takeback-ask':
+      body = `${n} žádá o vrácení tahu.`;
+      break;
+    case 'takeback-accept':
+      body = `${n} ti povolil(a) vrátit tah. Jsi na tahu.`;
+      break;
+    case 'takeback-decline':
+      body = `${n} vrácení tahu nepovolil(a). Partie pokračuje.`;
       break;
     case 'draw-accept':
       title = 'Remíza';
@@ -3020,6 +3055,75 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
         }));
       const value = JSON.stringify({ ply, shapes, by: me.id, at: Date.now() });
       await db.sql`UPDATE games SET analysis = ${value}, version = version + 1 WHERE id = ${g.id}`;
+      break;
+    }
+    case 'takeback': {
+      // Vrácení tahu se souhlasem soupeře: 'ask' požádá, 'accept' povolí (tah se vrátí), 'decline' odmítne nebo stáhne.
+      if (!myColor || g.status !== 'active') throw new HttpError(409, 'Partie neběží.');
+      const opp = myColor === 'w' ? 'b' : 'w';
+      const plies = pliesOf(g);
+      const pending = g.takeback_by && g.takeback_ply === plies ? g.takeback_by : null;
+      const what = body.action;
+      if (what === 'ask') {
+        if (g.event_id) throw new HttpError(409, 'V zápase a turnaji se tahy nevracejí.');
+        if (pending === myColor) break;
+        if (pending) throw new HttpError(409, 'O vrácení tahu už žádá soupeř – nejdřív mu odpověz.');
+        // na tahu je soupeř → vrací se jen můj poslední tah; jsem na tahu já → můj tah i soupeřova odpověď
+        const back = replay(g).turn() === myColor ? 2 : 1;
+        if (plies < back) throw new HttpError(409, 'Ještě jsi netáhl(a) – není co vracet.');
+        const used = (myColor === 'w' ? g.takeback_n_w : g.takeback_n_b) ?? 0;
+        if (used >= TAKEBACKS_PER_GAME) throw new HttpError(429, `O vrácení tahu jde v jedné partii požádat nejvýš ${TAKEBACKS_PER_GAME}×.`);
+        const set = await db.sql`
+          UPDATE games SET takeback_by = ${myColor}, takeback_plies = ${back}, takeback_ply = ${plies},
+            takeback_n_w = takeback_n_w + ${myColor === 'w' ? 1 : 0}, takeback_n_b = takeback_n_b + ${myColor === 'b' ? 1 : 0},
+            version = version + 1
+          WHERE id = ${g.id} AND moves = ${g.moves} AND status = 'active' RETURNING id`;
+        if (!set.length) throw new HttpError(409, 'Partie se mezitím změnila, načítám znovu.');
+        notifyOpponent(context, g, me, 'takeback-ask');
+      } else if (what === 'accept') {
+        if (pending !== opp) throw new HttpError(409, 'Žádná žádost o vrácení tahu.');
+        const back = Math.min(plies, g.takeback_plies ?? 1);
+        const kept = g.moves.split(' ').slice(0, plies - back);
+        const c = new Chess(g.start_fen);
+        for (const u of kept) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+        // hodiny zůstávají, jak jsou (spotřebovaný čas se nevrací); hráči na tahu začíná běžet nový tah
+        await saveIfVersion(g, { moves: kept.join(' '), fen: c.fen(), draw_offer: null }, { resetClock: true });
+        await db.sql`
+          UPDATE games SET takeback_by = NULL, takeback_plies = NULL, takeback_ply = NULL,
+            move_ms = ${(g.move_ms ? g.move_ms.split(' ') : []).slice(0, kept.length).join(' ') || null}
+          WHERE id = ${g.id}`;
+        notifyOpponent(context, g, me, 'takeback-accept');
+      } else if (what === 'decline') {
+        if (!pending) break;
+        await db.sql`UPDATE games SET takeback_by = NULL, takeback_plies = NULL, takeback_ply = NULL, version = version + 1 WHERE id = ${g.id}`;
+        // odmítnutí se soupeři oznámí; stažení vlastní žádosti ne
+        if (pending === opp) notifyOpponent(context, g, me, 'takeback-decline');
+      } else throw new HttpError(400, 'Neznámá akce.');
+      break;
+    }
+    case 'chat': {
+      // Zpráva soupeři. Jen hráči partie; zablokovaný hráč psát nemůže. Text se ukládá tak, jak přišel (bez řídicích
+      // znaků) – aplikace ho vypisuje jako prostý text.
+      if (!myColor) throw new HttpError(403, 'V této partii nehraješ.');
+      if (g.status === 'waiting') throw new HttpError(409, 'Soupeř se ještě nepřipojil.');
+      const oppId = myColor === 'w' ? g.black_id : g.white_id;
+      if (oppId) {
+        const blocked = await db.sql`
+          SELECT 1 FROM blocks WHERE (player_id = ${oppId} AND blocked_id = ${me.id}) OR (player_id = ${me.id} AND blocked_id = ${oppId}) LIMIT 1`;
+        if (blocked.length) throw new HttpError(403, 'Tomuto hráči teď psát nejde.');
+      }
+      const text = String(body.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_CHARS);
+      if (!text) throw new HttpError(400, 'Prázdná zpráva.');
+      const [mine] = await db.sql<{ n: number; last: Date | null }>`
+        SELECT COUNT(*)::int AS n, MAX(created_at) AS last FROM game_chat WHERE game_id = ${g.id} AND color = ${myColor}`;
+      if (mine.n >= CHAT_PER_PLAYER) throw new HttpError(429, 'V téhle partii už jsi napsal(a) hodně zpráv.');
+      if (mine.last && Date.now() - new Date(mine.last).getTime() < 1000) throw new HttpError(429, 'Pomaleji se zprávami 🙂');
+      await db.sql`INSERT INTO game_chat (game_id, color, body) VALUES (${g.id}, ${myColor}, ${text})`;
+      // zpráva partii nemění, jen zvýší verzi, aby se soupeři hned ukázala
+      await db.sql`UPDATE games SET version = version + 1 WHERE id = ${g.id}`;
+      // upozornění nejvýš jednou za dvě minuty (soupeři u partie se neposílá vůbec – lib/push isPresent)
+      if (oppId && (!mine.last || Date.now() - new Date(mine.last).getTime() > 120_000))
+        context.waitUntil(notify(oppId, { title: `Šachmat – ${me.name}`, body: text.length > 80 ? `${text.slice(0, 79)}…` : text, gameId: g.id }).catch((e) => console.error(e)));
       break;
     }
     case 'react': {
