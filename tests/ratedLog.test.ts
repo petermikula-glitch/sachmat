@@ -20,7 +20,10 @@ describe('záznam měřených výkonů', () => {
   });
 
   it('síla soupeře je změřená zvlášť pro každý styl: stejná úroveň, jiná změna ratingu', () => {
-    for (const st of ['engine', 'human', 'maia'] as const) expect(OPPONENT_STRENGTH[st]).toHaveLength(8);
+    // „Počítač“ a „Jako člověk“ mají od 0.98 deset úrovní, Maia osm
+    expect(OPPONENT_STRENGTH.engine).toHaveLength(10);
+    expect(OPPONENT_STRENGTH.human).toHaveLength(10);
+    expect(OPPONENT_STRENGTH.maia).toHaveLength(8);
     // Maia na úrovni 6 je o stovky bodů slabší než „Počítač“ na úrovni 6 – výhra nad ní dá míň
     const vs = (st: 'engine' | 'human' | 'maia') => addGame(emptyLog({ r: 1500, n: 20 }), { at: 1, lvl: 5, st, o: 'w', n: 60 }).delta;
     expect(vs('maia')).toBeLessThan(vs('human'));

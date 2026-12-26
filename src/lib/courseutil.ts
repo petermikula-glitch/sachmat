@@ -4,10 +4,13 @@ import type { Puzzle } from '../content/puzzles';
 
 export type Area = 'pozornost' | 'dvojity' | 'mat' | 'kombinace' | 'propocet' | 'koncovka';
 
+/** od této síly (na stupnici ratingu úloh) začíná hráč částí 4 kurzu – pro pokročilé (0.98) */
+export const LEVEL_4 = 2000;
+
 export interface Diagnosis {
   date: string;
   rating: number;
-  level: 1 | 2 | 3;
+  level: 1 | 2 | 3 | 4;
   areas: Partial<Record<Area, { ok: number; n: number }>>;
   eval: { ok: number; n: number };
   /**
@@ -157,7 +160,7 @@ export function compareDiagnoses(prev: Diagnosis, cur: Diagnosis, labels: { id: 
 
 export interface LessonLike {
   id: string;
-  level: 1 | 2 | 3;
+  level: 1 | 2 | 3 | 4;
 }
 
 /** Index první lekce, od které hráč podle diagnostiky začíná (lekce před ní jsou přeskočené). */
@@ -167,12 +170,17 @@ export function startIndex(lessons: LessonLike[], s: CourseState): number {
   return i < 0 ? 0 : i;
 }
 
-/** Lekce je otevřená: první, přeskočená diagnostikou, už rozpracovaná, nebo je předchozí splněná. */
+/** část kurzu pro pokročilé: samostatná témata, otevřená komukoli bez ohledu na postup částmi 1–3 */
+export const OPEN_LEVEL = 4;
+
+/** Lekce je otevřená: první, přeskočená diagnostikou, už rozpracovaná, předchozí je splněná, nebo patří do části 4. */
 export function isUnlocked(lessons: LessonLike[], id: string, s: CourseState): boolean {
   const i = lessons.findIndex((l) => l.id === id);
   if (i < 0) return false;
   if (i <= startIndex(lessons, s)) return true;
   if (s.lessons[id]) return true;
+  // pokročilý hráč nemusí projít 24 lekcí pro začínající, aby se dostal k těžké látce
+  if (lessons[i].level === OPEN_LEVEL) return true;
   const prev = s.lessons[lessons[i - 1].id];
   // dál se smí už po prvním úspěšném testu (potvrzení přijde jindy) – hráč nemá čekat den na další lekci
   return prev?.status === 'passed' || !!prev?.firstOk;
@@ -316,7 +324,7 @@ export function diagnose(results: { area: Area; rating: number; ok: boolean }[],
   const share = results.filter((r) => r.ok).length / n;
   const evalBonus = evalN ? (evalOk / evalN - 0.5) * 100 : 0;
   const rating = Math.round(Math.max(600, Math.min(2200, avg + 800 * (share - 0.5) + evalBonus)) / 10) * 10;
-  const level: 1 | 2 | 3 = rating < 1150 ? 1 : rating < 1550 ? 2 : 3;
+  const level: 1 | 2 | 3 | 4 = rating < 1150 ? 1 : rating < 1550 ? 2 : rating < LEVEL_4 ? 3 : 4;
   return { date, rating, level, areas, eval: { ok: evalOk, n: evalN } };
 }
 

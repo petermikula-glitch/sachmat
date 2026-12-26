@@ -3,7 +3,7 @@
 // obtížnost další úlohy řídí dosavadními odpověďmi a výsledek je odhad s rozsahem.
 // Čistá logika: výběr další úlohy, odhad síly a kdy skončit. Obrazovka je views/Diagnostic.svelte.
 import type { Puzzle } from '../content/puzzles';
-import { AREAS, type Area, type Diagnosis } from './courseutil';
+import { AREAS, LEVEL_4, type Area, type Diagnosis } from './courseutil';
 import { seeded } from './drillutil';
 
 export interface TestAnswer {
@@ -128,6 +128,6 @@ export function diagnoseAdaptive(answers: TestAnswer[], start: number, evalOk: n
     if (r.ok) a.ok++;
   }
   const res = testResult(answers, start);
-  const level: 1 | 2 | 3 = res.rating < LEVEL_2 ? 1 : res.rating < LEVEL_3 ? 2 : 3;
+  const level: 1 | 2 | 3 | 4 = res.rating < LEVEL_2 ? 1 : res.rating < LEVEL_3 ? 2 : res.rating < LEVEL_4 ? 3 : 4;
   return { date, rating: res.rating, level, areas, eval: { ok: evalOk, n: evalN }, se: res.se, lo: res.lo, hi: res.hi };
 }

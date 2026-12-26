@@ -6,8 +6,8 @@ import { LEVELS, playCommands } from '../src/lib/engine';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('úrovně soupeře', () => {
-  it('všech osm úrovní používá stejný mechanismus: Skill Level, strop hloubky a časovou pojistku', () => {
-    expect(LEVELS).toHaveLength(8);
+  it('všech deset úrovní používá stejný mechanismus: Skill Level, strop hloubky a časovou pojistku', () => {
+    expect(LEVELS).toHaveLength(10);
     for (const l of LEVELS) {
       expect(Object.keys(l.strength).sort(), l.label).toEqual(['depth', 'movetime', 'skill']);
       expect(Number.isInteger(l.strength.skill) && l.strength.skill >= 0 && l.strength.skill <= 20, l.label).toBe(true);
@@ -18,7 +18,9 @@ describe('úrovně soupeře', () => {
 
   it('Skill Level, hloubka i vnitřní rating s úrovní rostou; nejvyšší úroveň hraje bez záměrných chyb', () => {
     for (let i = 1; i < LEVELS.length; i++) {
-      expect(LEVELS[i].strength.skill, LEVELS[i].label).toBeGreaterThan(LEVELS[i - 1].strength.skill);
+      // úrovně 9–10 hrají plnou silou jako osmá; liší se hloubkou
+      if (i < 8) expect(LEVELS[i].strength.skill, LEVELS[i].label).toBeGreaterThan(LEVELS[i - 1].strength.skill);
+      else expect(LEVELS[i].strength.skill, LEVELS[i].label).toBe(20);
       expect(LEVELS[i].strength.depth, LEVELS[i].label).toBeGreaterThan(LEVELS[i - 1].strength.depth);
       expect(LEVELS[i].strength.movetime, LEVELS[i].label).toBeGreaterThanOrEqual(LEVELS[i - 1].strength.movetime);
       expect(LEVELS[i].rating, LEVELS[i].label).toBeGreaterThan(LEVELS[i - 1].rating);

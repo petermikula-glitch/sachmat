@@ -1,5 +1,6 @@
 import type { PlanTheme } from './plans';
-// Učební osnova (kurz) – původní texty psané pro tuto aplikaci. Kurz má 3 úrovně po 8 lekcích
+// Učební osnova (kurz) – původní texty psané pro tuto aplikaci. Kurz má 4 úrovně po 8 lekcích (čtvrtá, pro
+// pokročilé, přibyla v 0.98; její ukázky jsou z otevřené databáze úloh Lichess, CC0, a prošly stejnou kontrolou)
 // po vzoru postupných učebnic (krok za krokem): výklad, ukázka, procvičení a test, který odemkne další lekci.
 // Ukázkové pozice jsou původní a každou jsme prověřili Stockfishem (hloubka 18): u taktických lekcí
 // je první tah jasně nejlepší, u matů jde o vynucený mat, u strategických lekcí tahy nezhoršují hodnocení.
@@ -7,7 +8,7 @@ import type { PlanTheme } from './plans';
 
 export interface Lesson {
   id: string;
-  level: 1 | 2 | 3;
+  level: 1 | 2 | 3 | 4;
   title: string;
   goal: string;
   text: string;
@@ -32,7 +33,7 @@ export interface Lesson {
   rating: [number, number];
 }
 
-export const LEVELS: { level: 1 | 2 | 3; title: string; desc: string; rating: [number, number] }[] = [
+export const LEVELS: { level: 1 | 2 | 3 | 4; title: string; desc: string; rating: [number, number] }[] = [
   {
     level: 1,
     title: 'Pozornost a základní taktika',
@@ -50,6 +51,12 @@ export const LEVELS: { level: 1 | 2 | 3; title: string; desc: string; rating: [n
     title: 'Strategie a technika',
     desc: 'Pěšcová struktura, plán, útok na krále, realizace výhody, obrana a základní koncovky. Jak hrát, když žádná taktika není.',
     rating: [1500, 2000],
+  },
+  {
+    level: 4,
+    title: 'Pro pokročilé: těžká taktika a koncovky',
+    desc: 'Motivy, které se v lehkých úlohách neobjevují: přerušení a uvolnění, oběť za útok, dlouhé kombinace, jediná obrana, matové obrazce mistrů, volní pěšci, koncovky figur a zugzwang.',
+    rating: [1900, 2400],
   },
 ];
 
@@ -685,4 +692,238 @@ export const LESSONS: Lesson[] = [
     test: { kind: 'puzzles', themes: ['mateIn3', 'sacrifice'], count: 8, pass: 6 },
     rating: [1600, 2000],
   },
+  // ---------- část 4 (0.98): pro pokročilé ----------
+  {
+    id: 'preruseni-a-uvolneni',
+    level: 4,
+    title: 'Přerušení a uvolnění',
+    goal: 'Po lekci budeš umět přerušit soupeřovu obrannou linii a uvolnit pole nebo linii pro vlastní figuru.',
+    text:
+      'Dva motivy, které se v lehkých úlohách skoro neobjevují, protože nic neberou a neohrožují přímo – jen mění **geometrii** pozice.\n\n' +
+      '**Přerušení.** Soupeřova figura kryje důležité pole nebo figuru po linii (sloupci, řadě, diagonále). Když na tu linii dostaneš jakoukoli figuru – svou obětí, nebo tím, že soupeře donutíš postavit tam vlastní – kryt přestane platit. Hledej proto dvojice „obránce – bráněný“, mezi kterými je volné pole.\n\n' +
+      '**Uvolnění.** Tvoje vlastní figura stojí na poli nebo linii, kterou potřebuje jiná tvoje figura. Odejdi s ní **s tempem** – šachem, braním nebo hrozbou – a soupeř nestihne zareagovat na to, co se za ní otevřelo.\n\n' +
+      'Oba motivy se hledají obráceně než vidlička: nejdřív si představ tah, který bys chtěl zahrát, kdyby na šachovnici „něco nepřekáželo“ nebo „něco nekrylo“. Teprve pak hledej, jak tu překážku odstranit.\n\n' +
+      'Typická chyba: zamítnout dobrý nápad, protože „to pole je kryté“. Zeptej se, **po které linii** je kryté a jestli se dá přerušit.',
+    steps: [
+      'Který tah bych chtěl zahrát, kdyby mu nic nebránilo?',
+      'Co mu brání: obránce po linii, nebo moje vlastní figura?',
+      'Dá se linie obránce přerušit – nejlépe šachem, na který musí soupeř odpovědět?',
+      'Dá se moje překážející figura odklidit s tempem?',
+    ],
+    example: {
+      fen: 'r4rk1/2p2pbp/3pb1p1/3P4/1q1B4/5P2/PP1QB1PP/1K1R3R b - - 0 17',
+      moves: ['Bf5+', 'Bd3', 'Qxd4'],
+      caption:
+        'Střelce d4 napadá dáma i střelec g7, ale kryje ho dáma z d2. Šach Bf5+ nutí bílého krýt: po Bd3 stojí jeho vlastní střelec přesně mezi dámou a polem d4, kryt je přerušený a Dxd4 vyhrává figuru. Utéct králem je ještě horší – po Ka1 přijde Vxa2+ a mat dámou na a4, po Kc1 rozhodne Vxa2.',
+      orientation: 'black',
+    },
+    read: { chapter: 'taktika', label: 'Kapitola: Taktika' },
+    practice: { kind: 'puzzles', themes: ['interference', 'clearance'], count: 8 },
+    test: { kind: 'puzzles', themes: ['interference', 'clearance'], count: 6, pass: 4 },
+    rating: [1900, 2300],
+  },
+  {
+    id: 'obet-za-utok',
+    level: 4,
+    title: 'Oběť za útok',
+    goal: 'Po lekci budeš umět posoudit, kdy se vyplatí dát materiál za otevřeného krále a čas.',
+    text:
+      'V části 3 jsi obětoval, když jsi mat dopočítal do konce. Silní hráči obětují i tehdy, když vidí „jen“ tři věci: **král bez obránců**, **víc vlastních figur v útoku než soupeřových v obraně** a **čas** – soupeř nestihne přivést pomoc.\n\n' +
+      '**Spočítej útočníky a obránce.** Počítají se jen figury, které se k dění dostanou do dvou tahů. Věž na a8 za zavřeným středem králi nepomůže.\n\n' +
+      '**Oběť otevírá linie.** Nejčastější cíle jsou pěšci před králem (h7, g7, f7) a obránce, který drží klíčové pole. Po oběti musí mít každý tvůj další tah hrozbu – tichý tah si můžeš dovolit, jen když soupeř nemá užitečnou odpověď.\n\n' +
+      '**Kdy neobětovat.** Když soupeř může vrátit materiál a přejít do lepší koncovky, nebo když má protihru na tvého krále. Před obětí se proto vždy podívej i na **svého** krále.\n\n' +
+      'V úlohách této lekce hledej oběť, která otevře krále nebo odstraní jeho posledního obránce, a dopočítej, čím útok končí: matem, ziskem dámy, nebo vrácením materiálu s úrokem.',
+    steps: [
+      'Kolik mých figur útočí a kolik soupeřových brání?',
+      'Kterou linii ke králi potřebuju otevřít a co na ní stojí?',
+      'Má po oběti každý můj tah hrozbu?',
+      'Co když soupeř oběť nepřijme nebo materiál vrátí?',
+    ],
+    example: {
+      fen: 'r5k1/1p1nrp1p/pn4p1/3pB2Q/2qP4/2N3R1/PP3PPP/R5K1 w - - 0 20',
+      moves: ['Qxh7+', 'Kxh7', 'Rh3+', 'Kg8', 'Rh8#'],
+      caption:
+        'Černé figury stojí na dámském křídle, u krále zbyli jen pěšci. Dáma se obětuje na h7 a otevře sloupec h: po Kxh7 dá věž šach z h3 a mat na h8, kde ji kryje střelec e5. Ten zároveň bere králi pole g7 – proto se oběť vyplatí.',
+    },
+    read: { chapter: 'utok-na-krale', label: 'Kapitola: Útok na krále' },
+    practice: { kind: 'puzzles', themes: ['sacrifice'], count: 8 },
+    test: { kind: 'puzzles', themes: ['sacrifice'], count: 8, pass: 6 },
+    rating: [1900, 2300],
+  },
+  {
+    id: 'dlouha-kombinace',
+    level: 4,
+    title: 'Dlouhá kombinace',
+    goal: 'Po lekci budeš umět udržet v hlavě variantu na pět a více půltahů a nezastavit propočet o tah dřív.',
+    text:
+      'Těžké úlohy nebývají těžké proto, že je první tah skrytý. Jsou těžké, protože pointa přijde až **třetím nebo čtvrtým tahem** a cestou je potřeba najít soupeřovu nejlepší obranu.\n\n' +
+      '**Počítej po vynucených tazích.** Šach, braní, hrozba, na kterou je jediná odpověď. Dokud jsou odpovědi vynucené, strom se nevětví a dá se dojít daleko.\n\n' +
+      '**Na konci varianty se zastav a rozhlédni.** Většina chyb vzniká tím, že skončíš o tah dřív: „vyhraju figuru“ – a přehlédneš, že soupeř má mezitah nebo že pronásledovaná figura má ještě jedno pole. Polož si otázku: **co hraje soupeř teď?**\n\n' +
+      '**Drž si obraz pozice.** Po každém půltahu si v duchu řekni, kde stojí figury, které se pohnuly, a co se otevřelo. Pomáhá cvičení „Celá varianta zpaměti“ a režim „Zapiš variantu“ u úloh.\n\n' +
+      '**Pronásledování.** Častý vzor dlouhých kombinací: napadáš tutéž figuru znovu a znovu, dokud jí nedojdou pole, ze kterých ještě plní svůj úkol.',
+    steps: [
+      'Vypiš si vynucené tahy: šachy, braní, hrozby s jedinou odpovědí.',
+      'Ke každému najdi nejlepší odpověď soupeře, ne tu, která se ti hodí.',
+      'Na konci se zeptej: co hraje soupeř teď? Má mezitah?',
+      'Než zahraješ první tah, přehraj si celou variantu v hlavě ještě jednou.',
+    ],
+    example: {
+      fen: 'r1b2rk1/p4ppp/4p3/q2p4/N7/2bB1P2/P5PP/1R1Q1R1K w - - 2 17',
+      moves: ['Rb5', 'Qc7', 'Rc5', 'Qd6', 'Rxc3'],
+      caption:
+        'Střelce c3 kryje jen dáma z a5. Věž ji napadne z b5, dáma ustoupí na c7, odkud střelce kryje dál. Druhý úder Vc5 ji ale vyžene i odtud – a teď už nemá pole, ze kterého by na c3 viděla. Až třetím tahem padne figura.',
+    },
+    read: { chapter: 'propocet', label: 'Kapitola: Propočet' },
+    practice: { kind: 'drill', href: '#/trenink/propocet/varianta', label: 'Celá varianta zpaměti', note: 'Spočítej celou variantu v hlavě a zahraj ji naráz.' },
+    test: { kind: 'puzzles', themes: ['long'], count: 8, pass: 6 },
+    rating: [1900, 2300],
+  },
+  {
+    id: 'jedina-obrana',
+    level: 4,
+    title: 'Jediná obrana',
+    goal: 'Po lekci budeš umět v ohrožené pozici najít jediný tah, který drží, místo abys hrál první, co „vypadá bezpečně“.',
+    text:
+      'Když soupeř hrozí, většina hráčů sáhne po nejpřirozenější odpovědi – ustoupí, pokryje, vezme. Ve vyhrocených pozicích ale často drží **jediný tah** a ten přirozený prohrává.\n\n' +
+      '**Nejdřív pojmenuj hrozbu.** Co přesně by soupeř zahrál, kdybys byl na tahu dvakrát on? Dokud to nevíš, bráníš se naslepo.\n\n' +
+      '**Obrana s tempem.** Nejsilnější obranné tahy samy něco dělají: berou se šachem, napadají útočící figuru, nutí soupeře odpovědět. Šach, po kterém si figura sedne na lepší pole, je často celé řešení.\n\n' +
+      '**Protiútok místo krytí.** Místo abys visící figuru kryl, podívej se, jestli nemůžeš vzít něco většího nebo vytvořit hrozbu, kterou soupeř musí řešit dřív.\n\n' +
+      '**Vrať materiál.** Kdo má navíc, může část vrátit a útok tím ukončit. Držet se každého pěšce je nejčastější důvod, proč vyhrané pozice končí matem.\n\n' +
+      'V úlohách této lekce je tvůj první tah obranný: hledej ten jediný, po kterém hrozba mizí a výhoda zůstává.',
+    steps: [
+      'Co přesně soupeř hrozí? Řekni si tah.',
+      'Mám šach nebo braní, které hrozbu odvrátí s tempem?',
+      'Jde odpovědět protiútokem na cennější figuru?',
+      'Zkontroluj „přirozený“ tah: neprohrává po něm něco jiného?',
+    ],
+    example: {
+      fen: 'r1b1k2r/ppp1qpQp/2n5/8/4B3/5N2/PPP2PPP/R3K2R b KQkq - 0 11',
+      moves: ['Qxe4+', 'Kf1', 'Qc4+', 'Kg1', 'Rf8'],
+      caption:
+        'Bílá dáma napadá věž h8 a prostý ústup věže na f8 prohrává. Černý nejdřív vezme střelce se šachem. Ani teď ještě věží neuhne: po Vf8 by věž z e1 přivázala dámu ke králi. Druhým šachem z c4 proto dámu ze sloupce e odvede – a teprve pak věž ustoupí. Černému zůstane figura navíc.',
+      orientation: 'black',
+    },
+    read: { chapter: 'prakticka-hra', label: 'Kapitola: Praktická hra' },
+    practice: { kind: 'puzzles', themes: ['defensiveMove'], count: 8 },
+    test: { kind: 'puzzles', themes: ['defensiveMove'], count: 8, pass: 6 },
+    rating: [1900, 2300],
+  },
+  {
+    id: 'matove-obrazce',
+    level: 4,
+    title: 'Matové obrazce mistrů',
+    goal: 'Po lekci poznáš matové obrazce, které mají jméno, a uvidíš je dřív, než vzniknou.',
+    text:
+      'Silný hráč mat nepočítá tah po tahu – **pozná obrazec** a jen ověří, že vychází. Tyhle se vyplatí znát jménem:\n\n' +
+      '**Epoletový mat.** Král má po obou stranách vlastní figury („epolety“), které mu berou únik. Stačí šach z pole před ním.\n\n' +
+      '**Mat věží a střelcem (operní).** Věž matuje na poslední řadě a střelec ji kryje po diagonále. Vznikl v nejslavnější partii Paula Morphyho.\n\n' +
+      '**Pillsburyho a Morphyho mat.** Věž nebo střelec dává šach po otevřeném sloupci g, druhá figura bere králi roh.\n\n' +
+      '**Hákový mat.** Věž u krále krytá jezdcem, kterého kryje pěšec – tři figury v řetězu.\n\n' +
+      '**Vlaštovčí ocas.** Dáma dává šach z těsné blízkosti a dvě vlastní figury krále za ním uzavírají diagonálně.\n\n' +
+      'Společné mají jedno: králi berou pole **jeho vlastní figury**. Když vidíš krále obklopeného svými, hledej šach, na který nemá kam uhnout – a oběť, která poslední volné pole zavře.',
+    steps: [
+      'Která pole má král? Která mu berou jeho vlastní figury?',
+      'Připomíná pozice obrazec, který znám?',
+      'Co chybí k matu: zavřít jedno pole, nebo odlákat obránce?',
+      'Ověř každou soupeřovu odpověď – i zaclonění.',
+    ],
+    example: {
+      fen: 'r1b4r/pp3Rpp/3p1b2/2kp4/Q7/4P3/PqP3PP/3R2K1 w - - 4 19',
+      moves: ['Qa5+', 'Qb5', 'Rc7#'],
+      caption:
+        'Černý král vyšel na c5 mezi vlastní pěšce. Po Da5+ už mat neodvrátí, ať ustoupí, nebo se zacloní. V hlavní variantě zacloní dámou na b5 – ta je teď ve vazbě a králi jen bere pole. Vc7 je mat: b4 a b6 hlídá dáma, d4 věž d1, sloupec c věž a pěšci d5 a d6 stojí králi v cestě jako epolety.',
+    },
+    read: { chapter: 'utok-na-krale', label: 'Kapitola: Útok na krále' },
+    practice: { kind: 'puzzles', themes: ['epauletteMate', 'operaMate', 'pillsburysMate', 'morphysMate', 'hookMate', 'swallowstailMate', 'cornerMate'], count: 8 },
+    test: { kind: 'puzzles', themes: ['epauletteMate', 'operaMate', 'pillsburysMate', 'morphysMate', 'hookMate', 'swallowstailMate', 'cornerMate'], count: 6, pass: 4 },
+    rating: [1800, 2300],
+  },
+  {
+    id: 'volny-pesec',
+    level: 4,
+    title: 'Volný pěšec a proměna',
+    goal: 'Po lekci budeš umět využít daleko postoupeného pěšce jako taktickou zbraň ve střední hře i v koncovce.',
+    text:
+      'Pěšec na šesté a sedmé řadě má cenu figury – ne proto, co je, ale proto, čím se stane. Kolem takového pěšce vznikají kombinace, které jinde nenajdeš.\n\n' +
+      '**Odlákání blokéra.** Proměně brání jedna figura. Oběť, která ji odláká nebo vymění, se vyplatí, i když stojí věž.\n\n' +
+      '**Dva spojení pěšci na šesté řadě** porazí věž i bez pomoci krále: jeden se obětuje, druhý projde.\n\n' +
+      '**Výměna dam.** S volným pěšcem je koncovka tvůj přítel – čím méně figur, tím hůř se pěšec zastavuje. Nabídka výměny dam bývá nejsilnější tah.\n\n' +
+      '**Proměna s tempem.** Počítej, jestli se pěšec promění se šachem nebo s napadením figury. O výsledku často rozhodne jediné tempo.\n\n' +
+      '**Slabší proměna.** Výjimečně je lepší jezdec (vidlička, šach) nebo věž (aby nebyl pat). Než sáhneš po dámě, podívej se.\n\n' +
+      'Typická chyba: bránit materiál, místo abys pěšce postrčil. Postouplý pěšec je hrozba, na kterou soupeř musí odpovědět hned.',
+    steps: [
+      'Která figura pěšci brání v proměně? Jde odlákat nebo vyměnit?',
+      'Pomůže mi výměna dam nebo věží?',
+      'Promění se pěšec s tempem (šach, napadení)?',
+      'Neproměnit raději na jezdce nebo věž?',
+    ],
+    example: {
+      fen: '4r3/1p2P1k1/p2P1pp1/8/3q4/5b2/PPnQ1K1P/5R2 w - - 2 41',
+      moves: ['Qxd4', 'Nxd4', 'd7', 'Rxe7', 'd8=Q'],
+      caption:
+        'Bílý má o dvě figury méně, ale dva spojené pěšce na šesté a sedmé řadě. Nejdřív vymění dámy, pak postoupí d7: věž je napadená a pěšec e7 hrozí proměnou. Po Vxe7 se promění druhý pěšec – a nová dáma s věží si poradí se třemi rozházenými figurami.',
+    },
+    read: { chapter: 'koncovky', label: 'Kapitola: Koncovky' },
+    practice: { kind: 'puzzles', themes: ['advancedPawn', 'promotion'], count: 8 },
+    test: { kind: 'puzzles', themes: ['advancedPawn', 'promotion'], count: 8, pass: 6 },
+    rating: [1900, 2300],
+  },
+  {
+    id: 'koncovky-figur',
+    level: 4,
+    title: 'Koncovky střelců, jezdců a dam',
+    goal: 'Po lekci budeš znát hlavní pravidla koncovek lehkých figur a dam a jejich typické taktické obraty.',
+    text:
+      'Věžové a pěšcové koncovky znáš z části 3. Tady jsou ty ostatní – každá má vlastní zákony.\n\n' +
+      '**Střelec.** Je silný na dálku a slabý, když mu **vlastní pěšci stojí na jeho barvě** a cloní mu. Stejnobarevní střelci: rozhoduje, čí pěšci jsou terčem. Různobarevní střelci: i dva pěšci navíc často nestačí, protože obránce drží pole, na která útočníkův střelec nevidí.\n\n' +
+      '**Jezdec.** Je pomalý: volného pěšce na kraji nedohoní a jeden tah ho může odříznout od celého dění. Nemůže ztratit tempo, takže v zugzwangu trpí víc než střelec.\n\n' +
+      '**Dáma.** Dámskou koncovku vyhrává, kdo má bezpečnějšího krále a dál postouplého pěšce – počet pěšců je druhotný. Obránce hledá věčný šach, útočník úkryt pro krále a výměnu dam.\n\n' +
+      '**Oběť figury za pěšce.** Ve všech těchto koncovkách stojí figura přesně tolik, kolik pěšců zastaví. Když tvůj pěšec projde, figuru klidně odevzdej.',
+    steps: [
+      'Stojí pěšci na barvě střelce, nebo mimo ni?',
+      'Dohoní figura volného pěšce? Spočítej tahy.',
+      'V dámské koncovce: má obránce věčný šach?',
+      'Vyplatí se obětovat figuru, aby pěšec prošel?',
+    ],
+    example: {
+      fen: '8/8/5k2/1K3Bp1/1b2P1P1/2p5/P7/8 b - - 0 60',
+      moves: ['Ke5', 'Kxb4', 'c2', 'Kc3', 'c1=Q+'],
+      caption:
+        'Černý střelec visí, a černý ho přesto nechá být. Po Ke5 bílý střelec na c2 nedosáhne – diagonálu z f5 mu cloní vlastní pěšec e4, na kterého teď král útočí. Král sám od b4 pěšce nedohoní, takže se c-pěšec promění. Figura měla cenu jednoho tempa.',
+      orientation: 'black',
+    },
+    read: { chapter: 'koncovky', label: 'Kapitola: Koncovky' },
+    practice: { kind: 'puzzles', themes: ['bishopEndgame', 'knightEndgame', 'queenEndgame'], count: 8 },
+    test: { kind: 'puzzles', themes: ['bishopEndgame', 'knightEndgame', 'queenEndgame'], count: 6, pass: 4 },
+    rating: [1800, 2300],
+  },
+  {
+    id: 'zugzwang',
+    level: 4,
+    title: 'Zugzwang a boj o tempo',
+    goal: 'Po lekci budeš umět poznat pozici, ve které prohrává ten, kdo je na tahu, a dostat do ní soupeře.',
+    text:
+      'Zugzwang je pozice, ve které by bylo nejlepší netáhnout – jenže šachy to nedovolují. Každý tah pozici zhorší. V koncovkách je to nejčastější způsob, jak vyhrát vyrovnaně vypadající pozici.\n\n' +
+      '**Vzájemný zugzwang.** Prohrává ten, kdo je na tahu, ať je to kdokoli. Nejde tedy o to dojít na správné pole, ale dojít tam **ve správnou chvíli** – když je na tahu soupeř.\n\n' +
+      '**Ztráta tempa.** Král umí přijít na totéž pole o tah později (trojúhelník), střelec a věž mají čekací tahy. Jezdec tempo ztratit neumí. Pěšec, který se ještě nepohnul, má v zásobě volbu mezi jedním a dvěma poli – tyhle rezervní tahy si šetři.\n\n' +
+      '**Jak ho poznat.** Soupeřovy figury mají málo tahů a každý z nich něco pouští: kryté pole, pěšce, opozici. Zeptej se: **co by soupeř zahrál, kdyby byl na tahu?** Když je odpověď „nic dobrého“, hledej čekací tah.\n\n' +
+      'Typická chyba: sebrat pěšce o tah dřív a zjistit, že v zugzwangu jsi ty.',
+    steps: [
+      'Co by soupeř zahrál, kdyby byl na tahu? Zhorší si tím pozici?',
+      'Je zugzwang vzájemný? Kdo má být na tahu?',
+      'Jak ztratím tempo: trojúhelník králem, čekací tah, rezervní tah pěšcem?',
+      'Spočítej tempa do konce, než vezmeš prvního pěšce.',
+    ],
+    example: {
+      fen: '8/8/8/3p1K2/1k1P4/8/8/8 w - - 1 68',
+      moves: ['Ke6', 'Kc4', 'Ke5', 'Kc3', 'Kxd5'],
+      caption:
+        'Oba králové míří na soupeřova pěšce, a kdo na něj zaútočí první, prohraje. Po zbrklém Ke5 by přišlo Kc4 a bílý musí táhnout – ustoupí a o pěšce přijde sám. Správně je Ke6: na Kc4 teprve teď Ke5, v zugzwangu je černý a pěšec d5 padne.',
+    },
+    read: { chapter: 'koncovky', label: 'Kapitola: Koncovky' },
+    practice: { kind: 'puzzles', themes: ['zugzwang'], count: 8 },
+    test: { kind: 'puzzles', themes: ['zugzwang'], count: 6, pass: 4 },
+    rating: [1700, 2300],
+  },
 ];
+

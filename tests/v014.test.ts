@@ -32,7 +32,8 @@ describe('nová témata úloh', () => {
   type Raw = [string, string, string, number, string];
   const base = JSON.parse(readFileSync('public/data/lichess-puzzles.json', 'utf8')) as Raw[];
   it('každé téma bez vlastní sady má dost úloh v základním výběru a ve svých sadách', () => {
-    const extra = FILTERS.filter((f) => f.sets);
+    // (těžká sada pro pokročilé má vlastní soubor a vybírá podle obtížnosti – tests/advanced.test.ts)
+    const extra = FILTERS.filter((f) => f.sets && !f.minRating);
     expect(extra.map((f) => f.id)).toEqual(['zakladni-rada', 'utok-na-krale', 'promena', 'vezovky', 'pescovky', 'zugzwang']);
     for (const f of extra) {
       for (const s of f.sets!) expect(CHUNKED, `${f.id}: sada ${s}`).toContain(s);

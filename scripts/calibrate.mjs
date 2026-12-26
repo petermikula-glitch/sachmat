@@ -36,7 +36,7 @@ import { Engine } from './engine-node.mjs';
 import { expected, fitRatings, readGames } from './calibrate-fit.mjs';
 
 const { LEVELS, playCommands } = await import('../src/lib/engine.ts');
-const { bookBand, bookMove, chooseHumanMove } = await import('../src/lib/human.ts');
+const { bookBand, bookMove, chooseHumanMove, humanDepth } = await import('../src/lib/human.ts');
 const codec = await import('../src/lib/maiaCodec.ts');
 
 const root = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
@@ -208,8 +208,8 @@ async function move(e, id, fen, moves) {
     const m = bookMove(loadBook(bookBand(rating)), DEFAULT_POSITION, moves);
     if (m) return { uci: m, book: true };
   }
-  const depth = rating >= 2000 ? 14 : 10;
-  const a = await analyse(e, fen, { depth, movetime: Math.round(700 * TIME_X), multipv: 6 });
+  const depth = humanDepth(rating);
+  const a = await analyse(e, fen, { depth, movetime: Math.round((depth >= 16 ? 4500 : 700) * TIME_X), multipv: 6 });
   const reached = a.lines[0]?.depth ?? 0;
   const timed = reached < depth && a.lines[0]?.score.mate === undefined;
   const uci = chooseHumanMove(fen, a.lines, fen.split(' ')[1], rating, moves.at(-1)?.slice(2, 4)) ?? a.bestmove;

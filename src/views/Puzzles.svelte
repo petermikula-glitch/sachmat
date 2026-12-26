@@ -7,7 +7,7 @@
   import Board from '../components/Board.svelte';
   import CoachText from '../components/CoachText.svelte';
   import LineEntry from '../components/LineEntry.svelte';
-  import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
+  import { OWN_PUZZLES, loadPuzzles, loadChunk, dailyPuzzle, CHUNKED, HARD_SET, HARD_SET_FROM, PUZZLE_TOTAL_TEXT, type Puzzle } from '../content/puzzles';
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
   import { notePlan } from '../lib/planDay.svelte';
@@ -69,6 +69,8 @@
 
   function pool(): Puzzle[] {
     const f = FILTERS.find((x) => x.id === filterId) ?? FILTERS[0];
+    // výběr podle obtížnosti (těžké úlohy pro pokročilé)
+    if (f.minRating) return all.filter((p) => p.rating >= f.minRating!);
     if (!f.themes.length) {
       // mix: zhruba každá třetí úloha z tématu, ve kterém chybuješ nejvíc
       const wf = weak ? FILTERS.find((x) => x.id === weak.id) : null;
@@ -84,6 +86,8 @@
   /** Mix bere ze všech sad: rozšířené sady se donačítají na pozadí (nejdřív slabé téma). */
   async function loadMixInBackground() {
     const order = [...CHUNKED].sort((a, b) => (a === weak?.id ? -1 : b === weak?.id ? 1 : Math.random() - 0.5));
+    // silnému řešiteli by základní sady (do 2500) brzy došly – těžká sada jde napřed
+    if (stats.puzzleRating >= HARD_SET_FROM) order.unshift(HARD_SET);
     for (const id of order) {
       await loadChunk(id);
       if (filterId !== 'vse') return;
@@ -102,8 +106,10 @@
     const fresh = list.filter((p) => !progress[p.id]);
     const src = fresh.length ? fresh : list;
     // náhodně z okna ±150 kolem ratingu; když je prázdné, okno rozšíříme
+    // (těžká sada začíná na 2300: kdo má rating níž, dostává její lehčí konec, ne náhodně i úlohy přes 2800)
+    const target = Math.max(stats.puzzleRating, (FILTERS.find((x) => x.id === filterId)?.minRating ?? 0) + 100);
     for (const w of [150, 300, 600, 5000]) {
-      const near = src.filter((p) => Math.abs(p.rating - stats.puzzleRating) <= w);
+      const near = src.filter((p) => Math.abs(p.rating - target) <= w);
       if (near.length) return near[Math.floor(Math.random() * near.length)];
     }
     return src[0] ?? OWN_PUZZLES[0];
@@ -526,7 +532,9 @@
    * ukázané řešení i přeskočení počítají jako nevyřešená (pravidlo Lichess) – jinak by si hráč do ratingu
    * vybíral jen úlohy, kterými si je jistý. U zvoleného tématu hráč předem ví, co hledat, proto se nehodnotí.
    */
-  const rateable = $derived(firstSeen && !noRecord && !practiceNow && (isDaily || filterId === 'vse'));
+  /** výběr, ve kterém hráč téma úlohy předem nezná (mix a těžké úlohy) – jen ten se hodnotí */
+  const blind = $derived(filterId === 'vse' || !!FILTERS.find((x) => x.id === filterId)?.minRating);
+  const rateable = $derived(firstSeen && !noRecord && !practiceNow && (isDaily || blind));
   /** nápověda / přeskočení v této úloze stojí body (ještě není započítaná) */
   const costly = $derived(rateable && !failedOnce && !done);
 
@@ -545,7 +553,7 @@
     all = await loadPuzzles(filterId);
     loading = false;
     // když hráč ještě nezačal řešit, vybereme úlohu z celé sady
-    if (step === 0 && !failedOnce && (filterId !== 'vse' || progress[puzzle.id])) load(nextPuzzle());
+    if (step === 0 && !failedOnce && (!blind || progress[puzzle.id])) load(nextPuzzle());
     if (filterId === 'vse') void loadMixInBackground();
   });
 
@@ -681,7 +689,7 @@
         <button class:primary={done && !stepDone} class:ask={askSkip} onclick={next}>{askSkip ? 'Přeskočit? Počítá se jako nevyřešená' : 'Další úloha →'}</button>
       </div>
     </div>
-    {#if isDaily || filterId === 'vse'}
+    {#if isDaily || blind}
       <label class="switch">
         <input type="checkbox" bind:checked={practice} onchange={togglePractice} />
         <span>Procvičování bez hodnocení <span class="muted small">– rating se nemění, nápověda a přeskočení nic nestojí{practice !== practiceNow ? '; platí od další úlohy' : ''}</span></span>

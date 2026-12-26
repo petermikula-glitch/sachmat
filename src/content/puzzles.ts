@@ -193,6 +193,11 @@ async function fetchJson(url: string): Promise<Raw[]> {
 /** Témata, pro která existuje rozšířená sada úloh (public/data/puzzles/<id>.json). */
 export const CHUNKED = ['mat1', 'mat2', 'mat3', 'odtazeni', 'vazba', 'vidlicka', 'mezitah', 'kombinace', 'pozornost', 'koncovka'];
 
+/** Sada těžkých úloh pro pokročilé (2300–2900). Není v CHUNKED: do mixu se donačítá jen hráči s vysokým ratingem úloh. */
+export const HARD_SET = 'mistr';
+/** od jakého ratingu úloh se těžká sada přidává do mixu */
+export const HARD_SET_FROM = 2150;
+
 /** Počet úloh v aplikaci celkem (základní výběr + rozšířené sady), pro texty. */
 export const PUZZLE_TOTAL_TEXT = 'přes 40 000';
 
@@ -239,7 +244,7 @@ export async function loadPuzzles(filter?: string): Promise<Puzzle[]> {
   if (filter && CHUNKED.includes(filter)) await loadChunk(filter);
   // témata bez vlastní sady berou úlohy ze sad, kde je jich nejvíc
   const extra = filter ? FILTERS.find((f) => f.id === filter)?.sets : undefined;
-  if (extra) await Promise.all(extra.filter((c) => CHUNKED.includes(c)).map((c) => loadChunk(c)));
+  if (extra) await Promise.all(extra.filter((c) => CHUNKED.includes(c) || c === HARD_SET).map((c) => loadChunk(c)));
   for (const list of chunks.values()) out.push(...list);
   return out;
 }

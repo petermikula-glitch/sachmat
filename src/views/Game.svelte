@@ -37,6 +37,7 @@
   import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending, route } from '../lib/store.svelte';
   import { recordRatedGame } from '../lib/ratedLog.svelte';
+  import { styleMaxLevel } from '../lib/ratedLog';
   import { clampLevel, measuredClock, playerBotRating, proposeLevel, weakerStyle } from '../lib/measured';
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
@@ -1343,7 +1344,7 @@
     const mode = fromPosition ? 'coach' : newMode;
     // měřená partie: barvu losuje aplikace, hraje se na čas a soupeř je nejvýš o úroveň vedle navrženého
     const measured = !fromPosition && mode === 'real' && newMeasured;
-    const level = measured ? clampLevel(newLevel, proposal) : newLevel;
+    const level = measured ? clampLevel(newLevel, proposal, newStyle) : Math.min(newLevel, styleMaxLevel(newStyle));
     const clockId = measured ? measuredClock(newClock) : newClock;
     engine.newGame();
     const color = fromPosition ? (fenStart.split(' ')[1] as 'w' | 'b') : measured || newColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : newColor;
