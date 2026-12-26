@@ -94,7 +94,12 @@ describe('online API', () => {
   });
 
   it('výzva příteli: cizí se nepřipojí, vyzvaný ano', async () => {
-    // Cyril je v seznamu „Všichni hráči“ (výchozí) – Anna ho vidí, i když spolu nehráli
+    // bez registrovaného účtu (jen přezdívka) v seznamu „Všichni hráči“ není a cizí hráč ho nevyzve
+    const [, anon] = await call('friends', a.token);
+    expect(anon.others.map((x: Json) => x.id)).not.toContain(c.id);
+    expect((await call('games', a.token, { color: 'w', opponent: c.id }))[0]).toBe(400);
+    await pg.query("UPDATE players SET login = 'cyril' WHERE id = $1", [c.id]);
+    // Cyril s účtem je v seznamu (výchozí) – Anna ho vidí, i když spolu nehráli
     const [, seen] = await call('friends', a.token);
     expect(seen.me.listed).toBe(true);
     expect(seen.others.map((x: Json) => x.id)).toContain(c.id);

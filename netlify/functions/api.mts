@@ -639,12 +639,13 @@ async function friends(me: Player) {
     LIMIT 50`;
   const [self] = await db.sql<{ rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null; listed: boolean }>`
     SELECT rating, rated_games, rating_clock, rated_clock, avatar, listed FROM players WHERE id = ${me.id}`;
-  // Všichni hráči: kdo se nechal v seznamu (výchozí), není mezi přáteli výš a nezablokoval mě. Online napřed.
+  // Všichni hráči: jen kdo má registrovaný účet (ne jednorázové přezdívky bez účtu), nechal se v seznamu (výchozí),
+  // není mezi přáteli výš a nezablokoval mě. Naposledy aktivní napřed.
   const known = rows.map((r) => r.id);
   const others = await db.sql<{ id: string; name: string; rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null; last_seen: string | Date }>`
     SELECT p.id, p.name, p.rating, p.rated_games, p.rating_clock, p.rated_clock, p.avatar, p.last_seen
     FROM players p
-    WHERE p.id <> ${me.id} AND p.deleted_at IS NULL AND p.listed AND p.name <> ''
+    WHERE p.id <> ${me.id} AND p.deleted_at IS NULL AND p.listed AND p.login IS NOT NULL AND p.name <> ''
       AND NOT (p.id = ANY(${known}::uuid[]))
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.player_id = p.id AND b.blocked_id = ${me.id})
     ORDER BY p.last_seen DESC NULLS LAST
@@ -689,11 +690,11 @@ async function friends(me: Player) {
  * Smím tohoto hráče vyzvat? Když mě zablokoval, výzva neprojde (a nic se mu neposílá); zpráva neříká proč –
  * blokovaný se nemá dozvědět, že je blokovaný. Když jsem ho zablokoval já, řeknu to rovnou.
  */
-/** Vyzvat jde přítele (už jsme spolu hráli) nebo hráče, který se nechal v seznamu „Všichni hráči“. */
+/** Vyzvat jde přítele (už jsme spolu hráli) nebo hráče ze seznamu „Všichni hráči“ (má účet a nechal se v něm). */
 async function assertChallengeable(me: Player, opp: string) {
   const known = await db.sql`
     SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
-  const [p] = await db.sql<{ listed: boolean }>`SELECT listed FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
+  const [p] = await db.sql<{ listed: boolean }>`SELECT (listed AND login IS NOT NULL) AS listed FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
   if (!p) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
   if (!known.length && !p.listed) throw new HttpError(400, 'Tento hráč výzvy od neznámých hráčů nepřijímá.');
 }

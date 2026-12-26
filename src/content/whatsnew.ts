@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.97',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'V seznamu jen hráči s účtem',
+        text: 'Seznam „Všichni hráči“ ukazuje už jen ty, kdo mají registrovaný účet. Jednorázové přezdívky bez účtu z něj zmizely.',
+        href: '#/online',
+      },
+      {
+        title: 'Výzva cizímu hráči jen s účtem',
+        text: 'Hráče, se kterým jsi ještě nehrál, vyzveš jen tehdy, když má účet a nechal se v seznamu. Přátelé z dřívějších partií fungují jako dřív.',
+      },
+      {
+        title: 'Úhlednější řádky seznamu',
+        text: 'Tlačítko „Vyzvat“ a nabídka „⋯“ drží na jednom řádku i u hráče s avatarem a dvěma ratingy.',
+      },
+    ],
+  },
+  {
     version: '0.96',
     date: 'prosinec 2026',
     items: [
