@@ -14,6 +14,7 @@
   import { prefetchEngine } from './lib/prefetchEngine';
   import { onStorageProblem, type StorageProblem } from './lib/kv';
   import { setBadgePart } from './lib/badge';
+  import { sayAway } from './lib/online';
   import { dueMistakes } from './lib/training.svelte';
 
   // číslo na ikoně: kolik chyb čeká na zopakování (přepočítá se při startu a při odchodu z aplikace)
@@ -22,6 +23,19 @@
     upd();
     document.addEventListener('visibilitychange', upd);
     return () => document.removeEventListener('visibilitychange', upd);
+  });
+
+  // odchod z aplikace: server zase smí posílat upozornění (dokud je hráč u online partie, neposílá je)
+  $effect(() => {
+    const away = () => {
+      if (document.visibilityState === 'hidden') sayAway();
+    };
+    document.addEventListener('visibilitychange', away);
+    window.addEventListener('pagehide', away);
+    return () => {
+      document.removeEventListener('visibilitychange', away);
+      window.removeEventListener('pagehide', away);
+    };
   });
 
   /** potíž s ukládáním (plné úložiště) – hráč ji musí vidět, jinak o postup přijde potichu */

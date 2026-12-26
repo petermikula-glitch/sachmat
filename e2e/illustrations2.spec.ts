@@ -18,9 +18,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     await open(page, 'kurz');
     const levels = page.locator('details.level summary');
-    // čtyři části; čtvrtá (pro pokročilé) zatím sdílí obálku se třetí
     await expect(levels).toHaveCount(4);
-    for (const n of [1, 2, 3]) await expect(levels.nth(n - 1).locator('img')).toHaveAttribute('src', new RegExp(`kurz-${n}-320\\.webp$`));
+    for (const n of [1, 2, 3, 4]) await expect(levels.nth(n - 1).locator('img')).toHaveAttribute('src', new RegExp(`kurz-${n}-320\\.webp$`));
     await expect(levels.first().locator('img')).toHaveAttribute('aria-hidden', 'true');
     await shot(page, `course-${theme}`);
 

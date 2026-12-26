@@ -26,6 +26,8 @@ test('partii jde zrušit, dokud oba neodehráli první tah – bez výsledku, ra
   const id = await createGame(anna, 'Bílé', { clock: true });
   const push = `https://fcm.googleapis.com/fcm/send/e2e-abort-${id}`;
   expect((await apiCall(anna, 'push/subscribe', { subscription: { endpoint: push, keys: { p256dh: 'x', auth: 'y' } } })).status).toBe(200);
+  // upozornění se neposílají hráči, který má aplikaci na očích – tenhle test hlídá jejich obsah, proto Annu označíme za nepřítomnou
+  await serverSql(anna, "UPDATE players SET away_at = NOW() + INTERVAL '1 day' WHERE id = (SELECT player_id FROM push_subscriptions WHERE endpoint = $1)", [push]);
   await joinByCode(bara, id);
   await expect(status(anna)).toContainText('Jsi na tahu');
 
@@ -353,4 +355,29 @@ test('zdržené potvrzení tahu neblokuje další tah: soupeř mezitím odpověd
   await anna.waitForTimeout(6000);
   await expect(moves(anna)).toHaveCount(3);
   expect((await serverSql(anna, 'SELECT moves FROM games WHERE id = $1', [id]))[0].moves).toBe('e2e4 e7e5 g1f3');
+});
+
+test('upozornění na tah: hráči u otevřené partie se neposílá, po odchodu z aplikace ano', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  const id = await createGame(anna, 'Bílé');
+  const push = `https://fcm.googleapis.com/fcm/send/e2e-present-${id}`;
+  expect((await apiCall(anna, 'push/subscribe', { subscription: { endpoint: push, keys: { p256dh: 'x', auth: 'y' } } })).status).toBe(200);
+  await joinByCode(bara, id);
+  // Anna má partii otevřenou: tah soupeře vidí sama, upozornění by jen rušilo (a Safari by ho muselo zahodit)
+  await play(anna, bara, 'e2', 'e4', 'e4');
+  await play(bara, anna, 'e7', 'e5', 'e5');
+  expect((await sentPushes(anna, push)).filter((p) => p.payload.gameId === id && /táhl|tahu/.test(p.payload.body ?? ''))).toHaveLength(0);
+  await play(anna, bara, 'g1', 'f3', 'Jf3');
+  // Anna zamkne telefon: aplikace to serveru ohlásí a další tah už upozornění pošle
+  const away = anna.waitForRequest((r) => r.url().endsWith('/api/away') && r.method() === 'POST');
+  await anna.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await away;
+  await expect.poll(async () => (await serverSql(anna, 'SELECT away_at > present_at AS away FROM players WHERE name = $1 ORDER BY created_at DESC LIMIT 1', ['Anna']))[0].away).toBe(true);
+  await boardInView(bara);
+  await clickMove(bara, 'b8', 'c6');
+  await expect(moves(bara)).toHaveCount(4);
+  await expect.poll(async () => (await sentPushes(anna, push)).map((p) => p.payload.gameId)).toContain(id);
 });

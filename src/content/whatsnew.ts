@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.99',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Upozornění jen mimo aplikaci – rozhoduje server',
+        text: 'Dokud máš otevřenou online partii, server ti upozornění vůbec nepošle. Když aplikaci schováš nebo zamkneš telefon, zase chodí. Telefon už je nemusí zahazovat, takže o povolení upozornění nepřijdeš.',
+        href: '#/online',
+      },
+      {
+        title: 'Doměření nejsilnějších soupeřů',
+        text: 'Úrovně 9 a 10 jsou změřené na 64 partiích, nově i „Jako člověk 10“. Návrh soupeře a přepočet úrovně u nejsilnějších hráčů sedí líp.',
+      },
+      {
+        title: 'Úklid nepoužívaných přezdívek',
+        text: 'Přezdívky bez účtu, které nic neodehrály, nemají uložená data a měsíc se neozvaly, server sám maže. Kdo má účet nebo cokoli odehrál, toho se to netýká.',
+      },
+      {
+        title: 'Vlastní obálka části 4 kurzu',
+        text: 'Čtvrtá část kurzu pro pokročilé má vlastní obrázek: šachové hodiny, obětovaná dáma a pěšec před proměnou.',
+      },
+    ],
+  },
+  {
     version: '0.98',
     date: 'prosinec 2026',
     items: [

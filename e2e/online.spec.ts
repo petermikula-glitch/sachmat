@@ -19,6 +19,8 @@ test('partie na hodiny: pozvání kódem, tahy naživo, odmítnutá remíza, vzd
   // (upozornění se z testovacího serveru neposílají – jen se zapisuje, co by Anně přišlo)
   const push = `https://fcm.googleapis.com/fcm/send/e2e-${id}`;
   expect((await apiCall(anna, 'push/subscribe', { subscription: { endpoint: push, keys: { p256dh: 'x', auth: 'y' } } })).status).toBe(200);
+  // upozornění se neposílají hráči, který má aplikaci na očích – tenhle test hlídá jejich obsah, proto Annu označíme za nepřítomnou
+  await serverSql(anna, "UPDATE players SET away_at = NOW() + INTERVAL '1 day' WHERE id = (SELECT player_id FROM push_subscriptions WHERE endpoint = $1)", [push]);
   await enter(bara, 'Bára');
   await joinByCode(bara, id);
 

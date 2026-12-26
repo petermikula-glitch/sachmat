@@ -88,10 +88,10 @@ export function emptyLog(game = { r: DEFAULT_GAME_RATING, n: 0 }, puzzle = { r: 
 export const OPPONENT_STRENGTH: Record<RatedStyle, number[]> = {
   // úrovně 9–10 (0.98) jsou změřené proti úrovním 7–8 a připojené k nezměněné stupnici rozdílem proti osmé: motory
   // plné síly spolu většinou remizují, proto jsou rozdíly malé, i když proti člověku je hlubší propočet znát víc
-  // (48 partií: Počítač 9 = osmá + 57, Počítač 10 = osmá + 73, Jako člověk 9 = osmá + 80; „Jako člověk 10“ změřená
-  // není – partie trvají přes deset minut – a je odhadnutá stejným odstupem jako u „Počítače“)
-  engine: [770, 890, 1100, 1330, 1550, 1890, 2030, 2240, 2300, 2310],
-  human: [950, 1110, 1280, 1370, 1490, 1690, 1990, 2130, 2210, 2230],
+  // (64 partií: Počítač 9 = osmá + 43, Počítač 10 = osmá + 66, Jako člověk 9 = osmá + 89, Jako člověk 10 = osmá + 158;
+  // nejistota kolem ± 100–140 bodů, docs/kalibrace/README.md)
+  engine: [770, 890, 1100, 1330, 1550, 1890, 2030, 2240, 2280, 2310],
+  human: [950, 1110, 1280, 1370, 1490, 1690, 1990, 2130, 2220, 2290],
   maia: [610, 830, 900, 1020, 1000, 1130, 1220, 1320],
 };
 
