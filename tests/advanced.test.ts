@@ -74,10 +74,13 @@ describe('plán pro pokročilé', () => {
 });
 
 describe('čtvrtá část kurzu', () => {
-  const l4 = LESSONS.filter((l) => l.level === 4);
+  const all4 = LESSONS.filter((l) => l.level === 4);
+  // osm lekcí taktiky a koncovek; dvě strategické (testované pozicemi z partií) jsou níž
+  const l4 = all4.filter((l) => l.test.kind === 'puzzles');
   it('osm lekcí pro sílu 1700–2300, všechny za třetí částí', () => {
     expect(l4).toHaveLength(8);
-    expect(LESSONS.slice(-8)).toEqual(l4);
+    expect(all4).toHaveLength(10);
+    expect(LESSONS.slice(-10)).toEqual(all4);
     for (const l of l4) {
       expect(l.rating[0], l.id).toBeGreaterThanOrEqual(1700);
       expect(l.text.length, l.id).toBeGreaterThan(600);
@@ -105,7 +108,7 @@ describe('čtvrtá část kurzu', () => {
   });
   it('lekce čtvrté části jsou otevřené komukoli; plán ale dál vede kurzem popořadě', () => {
     const fresh = { lessons: {} } as CourseState;
-    for (const l of l4) expect(isUnlocked(LESSONS, l.id, fresh), l.id).toBe(true);
+    for (const l of all4) expect(isUnlocked(LESSONS, l.id, fresh), l.id).toBe(true);
     // části 1–3 se dál odemykají postupně
     expect(isUnlocked(LESSONS, LESSONS[1].id, fresh)).toBe(false);
     expect(isUnlocked(LESSONS, LESSONS[23].id, fresh)).toBe(false);
@@ -169,5 +172,43 @@ describe('zařízení a přezdívka, kterou server už nezná', () => {
     expect(forgetsIdentity(401, { ...anon, login: 'ucet' }, { ...anon, login: 'ucet' })).toBe(false);
     expect(forgetsIdentity(401, anon, { ...anon, token: 't2' })).toBe(false);
     expect(forgetsIdentity(401, null, null)).toBe(false);
+  });
+});
+
+describe('strategie pro pokročilé: pozice z velmistrovských partií', () => {
+  it('úloha z partie se převede na strategickou úlohu: platná pozice, jeden správný plán, šipka prvního tahu', async () => {
+    const { MASTER_PLANS } = await import('../src/content/masterPlans');
+    const { masterAsPlan, masterPlansFor, planById, MASTER_PREFIX } = await import('../src/lib/planLike');
+    for (const ex of MASTER_PLANS) {
+      const p = masterAsPlan(ex);
+      expect(p.id).toBe(MASTER_PREFIX + ex.id);
+      expect(() => new Chess(p.fen), ex.id).not.toThrow();
+      expect(p.fen.split(' ')[1]).toBe(p.side);
+      expect(p.options.filter((o) => o.correct), ex.id).toHaveLength(1);
+      expect(p.arrows, ex.id).toHaveLength(1);
+      expect(planById(p.id)?.fen).toBe(p.fen);
+    }
+    expect(planById('mistr:neexistuje')).toBeUndefined();
+    expect(masterPlansFor(['iqp']).every((p) => p.id.startsWith(MASTER_PREFIX))).toBe(true);
+  });
+  it('obě strategické lekce mají dost pozic na dva různé pokusy', async () => {
+    const { masterPlansFor } = await import('../src/lib/planLike');
+    for (const id of ['plan-podle-struktury', 'zavreny-stred']) {
+      const l = LESSONS.find((x) => x.id === id)!;
+      expect(l.test.kind).toBe('plans');
+      if (l.test.kind !== 'plans') continue;
+      expect(masterPlansFor(l.test.structures!).length, id).toBeGreaterThanOrEqual(l.test.count * 2);
+    }
+  });
+  it('správný plán není vždy první: pořadí možností se míchá podle úlohy a při opakování se nemění', async () => {
+    const { PLAN_PUZZLES } = await import('../src/content/plans');
+    const { shuffleOptions } = await import('../src/lib/planPick');
+    // v datech je správný plán první – tak se do 0.99 i ukazoval
+    expect(PLAN_PUZZLES.every((p) => p.options[0].correct)).toBe(true);
+    const at = PLAN_PUZZLES.map((p) => shuffleOptions(p).options.findIndex((o) => o.correct));
+    for (const i of [0, 1, 2]) expect(at.filter((x) => x === i).length, `pozice ${i}`).toBeGreaterThanOrEqual(8);
+    const p = PLAN_PUZZLES[0];
+    expect(shuffleOptions(p).options).toEqual(shuffleOptions(p).options);
+    expect([...shuffleOptions(p).options].sort((a, b) => a.text.localeCompare(b.text))).toEqual([...p.options].sort((a, b) => a.text.localeCompare(b.text)));
   });
 });

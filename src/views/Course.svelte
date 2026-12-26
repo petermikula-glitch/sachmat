@@ -10,6 +10,8 @@
   import { DEFEND_TASKS, type DefendTask } from '../content/defendTest';
   import PlanQuiz from '../components/PlanQuiz.svelte';
   import { PLAN_PUZZLES, type PlanPuzzle } from '../content/plans';
+  import { masterPlansFor, planById } from '../lib/planLike';
+  import type { StructureId } from '../lib/structures';
   import Icon from '../components/Icon.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { LESSONS, LEVELS, type Lesson } from '../content/curriculum';
@@ -117,7 +119,7 @@
       evals = [];
       plans = [];
     } else if (sv.plans?.length) {
-      plans = sv.plans.map((id) => PLAN_PUZZLES.find((x) => x.id === id)).filter((x): x is PlanPuzzle => !!x);
+      plans = sv.plans.map((id) => planById(id)).filter((x): x is PlanPuzzle => !!x);
       if (plans.length !== sv.plans.length) {
         clearResume(rkey);
         return;
@@ -168,7 +170,7 @@
    * Strategické úlohy na témata lekce: nejdřív ty, které hráč ještě neřešil (cvičení „Vyber plán“ si výsledky
    * pamatuje), pak ostatní; pořadí podle semínka – další pokus dostane jiné.
    */
-  function pickPlans(themes: string[], count: number, seed: number): PlanPuzzle[] {
+  function pickPlans(themes: string[], count: number, seed: number, structures?: StructureId[]): PlanPuzzle[] {
     let done: Record<string, boolean> = {};
     try {
       done = JSON.parse(localStorage.getItem('sachmat.plans') ?? '{}');
@@ -176,7 +178,9 @@
       /* bez výsledků */
     }
     const rnd = seeded(seed);
-    const pool = PLAN_PUZZLES.filter((x) => x.theme && themes.includes(x.theme))
+    // strategické lekce části 4 se zkoušejí na pozicích z velmistrovských partií (podle pěšcové struktury)
+    const source = structures?.length ? masterPlansFor(structures) : PLAN_PUZZLES.filter((x) => x.theme && themes.includes(x.theme));
+    const pool = source
       .map((x) => ({ x, r: rnd() }))
       .sort((a, b) => Number(a.x.id in done) - Number(b.x.id in done) || a.r - b.r);
     return pool.slice(0, count).map((o) => o.x);
@@ -193,7 +197,7 @@
       const [lo, hi] = lesson.rating;
       puzzles = selectPuzzles(all, lesson.test.themes, [Math.round((lo + hi) / 2) - 50, hi + 50], lesson.test.count, seed);
     } else if (lesson.test.kind === 'plans') {
-      plans = pickPlans(lesson.test.themes, lesson.test.count, seed);
+      plans = pickPlans(lesson.test.themes, lesson.test.count, seed, lesson.test.structures);
     } else if (lesson.test.kind === 'defend') {
       // pořadí podle semínka – další pokus dostane jiné pozice; půl střední hra, půl koncovka
       const rnd = seeded(seed);

@@ -19,7 +19,7 @@ describe('cesta: obsah', () => {
         seen.add(`${it.kind}:${it.id}`);
       }
   });
-  it('na cestě je všech 32 lekcí kurzu ve stejném pořadí jako v kurzu', () => {
+  it('na cestě je všech 34 lekcí kurzu ve stejném pořadí jako v kurzu', () => {
     const onPath = PATH.flatMap((st) => st.items.filter((it) => it.kind === 'lesson').map((it) => it.id));
     expect(onPath).toEqual(LESSONS.map((l) => l.id));
   });
@@ -110,14 +110,14 @@ describe('cesta: stupeň 5 – mistrovská třída', () => {
     const L4 = LESSONS.filter((l) => l.level === 4).map((l) => l.id);
     const done = (g: Record<string, number>, eg = false, lessons = false): PathState => ({ ...empty(), goals: g, endgamesSolved: new Set(eg ? ['mat-dvema-strelci'] : []), lessonsPassed: new Set(lessons ? L4 : []) });
     const st5 = (s: PathState) => pathProgress(s).find((p) => p.stage.n === 5)!;
-    expect(st5(done({}))).toMatchObject({ done: 0, total: 13, complete: false, next: { kind: 'lesson', id: 'preruseni-a-uvolneni' } });
+    expect(st5(done({}))).toMatchObject({ done: 0, total: 15, complete: false, next: { kind: 'lesson', id: 'preruseni-a-uvolneni' } });
     // těsně pod počtem se cíl nepočítá
     expect(st5(done({ 'najdi-plan': PATH_GOALS['najdi-plan'].need - 1 })).done).toBe(0);
     const full = Object.fromEntries(Object.entries(PATH_GOALS).map(([id, g]) => [id, g.need]));
     // bez lekcí části 4 stupeň hotový není, ani když jsou cíle splněné
     expect(st5(done(full))).toMatchObject({ done: 4, complete: false });
-    expect(st5(done(full, false, true))).toMatchObject({ done: 12, complete: true });
-    expect(st5(done(full, true, true)).done).toBe(13);
+    expect(st5(done(full, false, true))).toMatchObject({ done: 14, complete: true });
+    expect(st5(done(full, true, true)).done).toBe(15);
     for (const g of Object.values(PATH_GOALS)) expect(g.href.startsWith('#/')).toBe(true);
   });
 });

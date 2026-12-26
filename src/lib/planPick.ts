@@ -74,3 +74,14 @@ export function planProgress(puzzles: PlanPuzzle[], done: PlanDone): Record<Plan
   }
   return out;
 }
+
+/**
+ * Možnosti úlohy v pořadí, ve kterém se ukážou. V datech je správný plán vždy první (píše se tak nejsnáz);
+ * do 0.99 se tak i zobrazoval a správná odpověď byla pokaždé ta horní. Pořadí je pevné pro danou úlohu
+ * (podle jejího id), takže se při opakování nemění, ale mezi úlohami se správná odpověď střídá.
+ */
+export function shuffleOptions<T extends { id: string; options: unknown[] }>(p: T): T {
+  const rnd = seeded('moznosti:' + p.id);
+  const keyed = p.options.map((o) => ({ o, r: rnd() })).sort((a, b) => a.r - b.r);
+  return { ...p, options: keyed.map((k) => k.o) };
+}

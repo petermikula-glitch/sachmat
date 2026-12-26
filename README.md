@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 1.0** (strategie pro pokročilé, pozvánka kamaráda, míchání možností, měření startu):
+  - dvě strategické lekce části 4 testované úlohami z partií (`src/lib/planLike.ts`, `test.structures`); pozvánky (`invites`, `GET /api/invite/:id`, `POST /api/invite/:id/accept`, trasa `#/online/p/<id>`); `shuffleOptions` v `planPick.ts`; `src/lib/startTimes.ts` + bod „Rychlost spouštění“ ve Zkoušce zařízení.
 - **Novinky ve verzi 0.99** (upozornění podle přítomnosti na serveru, doměření úrovní 9–10, úklid prázdných přezdívek):
   - migrace `20270106090000_away` (`players.present_at`, `away_at`); hlavička `x-present` z viditelné online části, `POST /api/away` při skrytí (`sayAway`), `isPresent` + `notify(…, {force})` v `netlify/lib/push.mts`; krok `emptyPlayers` nočního úklidu v `remind.mts` a `forgetsIdentity` v klientu; `OPPONENT_STRENGTH` 9–10 z 64 partií; `docs/zadani-ilustraci-6.md`.
 - **Novinky ve verzi 0.98** (obsah pro pokročilé + oprava zamrzlých figurek online):

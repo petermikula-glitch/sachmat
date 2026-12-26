@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '1.0',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Strategie pro pokročilé: dvě nové lekce',
+        text: 'Část 4 kurzu má lekce „Plán podle pěšcové struktury“ a „Zavřený střed: kam míří řetěz“. Zkouší se na pozicích z velmistrovských partií – vybíráš plán, který v partii zvolil mistr.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Pozvi kamaráda odkazem',
+        text: 'V Online u seznamu hráčů je tlačítko „Pozvat kamaráda“. Kdo odkaz otevře a přijme, uvidíte se navzájem a můžete se vyzývat – i když nemá účet a ještě jste spolu nehráli.',
+      },
+      {
+        title: 'Správný plán už není vždy první',
+        text: 'Ve cvičení „Vyber plán“ a v testech strategických lekcí byla správná odpověď pokaždé ta horní. Teď se pořadí možností u každé úlohy míchá.',
+      },
+      {
+        title: 'Rychlost spouštění ve Zkoušce zařízení',
+        text: 'Aplikace si při každém startu změří, jak dlouho trval a čím. Zkouška zařízení v Nastavení ukáže poslední start i obvyklý čas a výsledek jde poslat.',
+      },
+    ],
+  },
+  {
     version: '0.99',
     date: 'prosinec 2026',
     items: [

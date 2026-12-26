@@ -1,6 +1,7 @@
 import type { PlanTheme } from './plans';
-// Učební osnova (kurz) – původní texty psané pro tuto aplikaci. Kurz má 4 úrovně po 8 lekcích (čtvrtá, pro
-// pokročilé, přibyla v 0.98; její ukázky jsou z otevřené databáze úloh Lichess, CC0, a prošly stejnou kontrolou)
+import type { StructureId } from '../lib/structures';
+// Učební osnova (kurz) – původní texty psané pro tuto aplikaci. Kurz má 3 úrovně po 8 lekcích a čtvrtou, pro
+// pokročilé, s deseti (přibyla v 0.98, dvě strategické lekce v 1.00; její ukázky jsou z otevřené databáze úloh Lichess, CC0, a prošly stejnou kontrolou)
 // po vzoru postupných učebnic (krok za krokem): výklad, ukázka, procvičení a test, který odemkne další lekci.
 // Ukázkové pozice jsou původní a každou jsme prověřili Stockfishem (hloubka 18): u taktických lekcí
 // je první tah jasně nejlepší, u matů jde o vynucený mat, u strategických lekcí tahy nezhoršují hodnocení.
@@ -27,7 +28,7 @@ export interface Lesson {
     | { kind: 'puzzles'; themes: string[]; count: number; pass: number }
     | { kind: 'eval'; count: number; pass: number }
     /** strategické úlohy „Vyber nejlepší plán“ na témata lekce (content/plans) */
-    | { kind: 'plans'; themes: PlanTheme[]; count: number; pass: number }
+    | { kind: 'plans'; themes: PlanTheme[]; count: number; pass: number; /** místo témat: úlohy z velmistrovských partií na tyto pěšcové struktury (content/masterPlans) */ structures?: StructureId[] }
     /** horší pozice, ve kterých má hráč najít tah, který je drží (content/defendTest) */
     | { kind: 'defend'; count: number; pass: number };
   rating: [number, number];
@@ -55,7 +56,7 @@ export const LEVELS: { level: 1 | 2 | 3 | 4; title: string; desc: string; rating
   {
     level: 4,
     title: 'Pro pokročilé: těžká taktika a koncovky',
-    desc: 'Motivy, které se v lehkých úlohách neobjevují: přerušení a uvolnění, oběť za útok, dlouhé kombinace, jediná obrana, matové obrazce mistrů, volní pěšci, koncovky figur a zugzwang.',
+    desc: 'Motivy, které se v lehkých úlohách neobjevují: přerušení a uvolnění, oběť za útok, dlouhé kombinace, jediná obrana, matové obrazce mistrů, volní pěšci, koncovky figur a zugzwang. K tomu dvě lekce strategie na pozicích z velmistrovských partií: plán podle pěšcové struktury a hra při zavřeném středu.',
     rating: [1900, 2400],
   },
 ];
@@ -925,5 +926,66 @@ export const LESSONS: Lesson[] = [
     test: { kind: 'puzzles', themes: ['zugzwang'], count: 6, pass: 4 },
     rating: [1700, 2300],
   },
+  // ---------- část 4: strategie na pozicích z velmistrovských partií (1.00) ----------
+  {
+    id: 'plan-podle-struktury',
+    level: 4,
+    title: 'Plán podle pěšcové struktury',
+    goal: 'Po lekci budeš umět z pěšcové struktury odvodit, na kterém křídle hrát a co je tvůj cíl.',
+    text:
+      'V části 3 ses naučil hledat plán z vlastností pozice. Mistři jdou o krok dál: většinu pozic **poznají podle pěšcové struktury** a plán si nevymýšlejí – vědí ho. Čtyři struktury vznikají znovu a znovu.\n\n' +
+      '**Izolovaný dámský pěšec.** Kdo ho má, hraje na útok: figury na e5 a c5, věže na otevřené sloupce, úder d4–d5 nebo postup pěšce f. Kdo proti němu stojí, pole před pěšcem **blokuje** a figury mění – v koncovce je pěšec jen slabý.\n\n' +
+      '**Karlovarská struktura** (bílí pěšci d4, e3 proti c6, d5). Bílý vede **minoritní útok**: dva pěšci a, b jdou proti třem, po b4–b5 a výměně zůstane černému slabina na c6. Černý hledá protihru na královském křídle nebo skok jezdcem na e4.\n\n' +
+      '**Visící pěšci** (c a d vedle sebe, bez sousedů). Dokud stojí vedle sebe, kryjí důležitá pole a dávají prostor. Jakmile jeden postoupí, druhý zeslábne a pole před ním patří soupeři. Majitel proto chystá průlom, soupeř je nutí k postupu.\n\n' +
+      '**Maróczyho výstavba** (pěšci c4 a e4 proti d6). Kdo ji má, má prostor a brání úderům …b5 a …d5. Kdo proti ní stojí, mění lehké figury a čeká na chvíli pro …b5.\n\n' +
+      'Typická chyba: hrát podle zvyku ze včerejší partie. Jiná struktura, jiný plán – nejdřív se podívej na pěšce.',
+    steps: [
+      'Jakou strukturu vidím? Kde mají pěšci převahu, kde slabinu?',
+      'Na kterém křídle mám víc prostoru nebo víc pěšců v pohybu?',
+      'Který pěšcový tah otevře hru v můj prospěch – a je připravený?',
+      'Co chce soupeř ve stejné struktuře? Jde tomu předejít?',
+    ],
+    example: {
+      fen: 'r1bqrnk1/pp2bppp/2p2n2/3p2B1/3P4/2NBPN2/PPQ2PPP/R4RK1 w - - 8 11',
+      moves: ['Rab1', 'Ng6', 'b4', 'Bd6', 'b5', 'Bd7', 'bxc6', 'Bxc6', 'Qb3'],
+      caption:
+        'Karlovarská struktura z partie Smyslov – Keres. Bílý nehledá taktiku: postaví věž za pěšce b a pošle ho na b5. Po výměně na c6 má věž otevřený sloupec a dáma z b3 míří na pěšce b7 i d5. Černý se od teď jen brání – přesně to struktura slibuje.',
+    },
+    read: { chapter: 'strategie', label: 'Kapitola: Strategie' },
+    practice: { kind: 'drill', href: '#/trenink/najdi-plan', label: 'Plány mistrů', note: 'Z pěšcové struktury odvoď plán a porovnej ho s velmistrem.' },
+    test: { kind: 'plans', themes: [], structures: ['iqp', 'carlsbad', 'hanging', 'maroczy'], count: 5, pass: 4 },
+    rating: [1800, 2300],
+  },
+  {
+    id: 'zavreny-stred',
+    level: 4,
+    title: 'Zavřený střed: kam míří řetěz',
+    goal: 'Po lekci budeš umět při zavřeném středu poznat, na kterém křídle útočit, a nepřestat hrát na tom druhém.',
+    text:
+      'Když se pěšci ve středu zaklesnou do sebe, hra se rozdělí na dvě křídla a o výsledku rozhodne, kdo svůj útok dotáhne dřív.\n\n' +
+      '**Řetěz ukazuje směr.** Útoč na tom křídle, kam míří tvoji pěšci – tam máš víc prostoru a figury se tam dostanou snáz. Bílý řetěz d5–e4 míří na dámské křídlo (úder c4–c5), černý d6–e5 na královské (…f5–f4, …g5–g4).\n\n' +
+      '**Řetěz se láme u základny.** Útok na hlavu řetězu ho jen zpevní; cílem je pěšec, který ostatní drží. Proto černý ve francouzské hraje …c5 proti d4 a bílý v královské indické c5 proti d6.\n\n' +
+      '**Závod.** Na cizím křídle se nebrání víc, než je nutné – každý obranný tah je tempo, které chybí vlastnímu útoku. Výjimka je profylaxe, která soupeři plán opravdu vezme.\n\n' +
+      '**Druhá fronta.** Když je jedno křídlo zablokované, vyhrává ten, kdo otevře hru na druhém: soupeřovy figury se zavřeným středem nestihnou přeběhnout.\n\n' +
+      '**Otevření středu** je odpověď na útok z křídla – ale jen když na to máš figury. Otevřít střed proti lépe vyvinutému soupeři je nejrychlejší cesta k prohře.',
+    steps: [
+      'Kam míří můj pěšcový řetěz? Tam je moje křídlo.',
+      'Kde je základna soupeřova řetězu a kterým pěšcem na ni udeřím?',
+      'Kdo je v závodě napřed? Musím bránit, nebo stačí útočit rychleji?',
+      'Jde otevřít druhá fronta, kam soupeřovy figury nedoběhnou?',
+    ],
+    example: {
+      fen: 'r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2N1B3/PP2BPPP/R2QNRK1 b - - 4 10',
+      moves: ['f5', 'f3', 'f4', 'Bf2', 'g5'],
+      caption:
+        'Královská indická z partie Tajmanov – Najdorf. Střed je zavřený a černý řetěz d6–e5 míří ke králi bílého. Černý proto nehraje na dámském křídle, kde je silnější bílý: postupem f5–f4 získá prostor s tempem na střelce a žene pěšce g. Bílý mezitím chystá úder c5 na druhé straně – začíná závod.',
+      orientation: 'black',
+    },
+    read: { chapter: 'strategie', label: 'Kapitola: Strategie' },
+    practice: { kind: 'drill', href: '#/trenink/najdi-plan', label: 'Plány mistrů', note: 'Zavřené struktury: královská indická, francouzská, stonewall.' },
+    test: { kind: 'plans', themes: [], structures: ['kid', 'french', 'stonewall', 'small-center'], count: 5, pass: 4 },
+    rating: [1800, 2300],
+  },
 ];
+
 

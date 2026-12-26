@@ -243,3 +243,27 @@ test('„Co se změnilo?“: celé kolo skončí souhrnem a uloží výsledek', 
   expect(saved).toMatchObject({ sessions: 1, total: 16 });
   expect(await text(page, '.side .card')).toContain('Dokončené série: 1');
 });
+
+test('část 4: strategická lekce se zkouší na pozicích z velmistrovských partií', async ({ page }) => {
+  // část 4 je otevřená komukoli – i bez vstupního testu a bez splněných lekcí
+  await seed(page);
+  await open(page, 'kurz/plan-podle-struktury');
+  await expect(page.locator('main h1')).toHaveText('Plán podle pěšcové struktury');
+  await page.getByRole('button', { name: /Test \(5 plánů, splnit 4\)/ }).click();
+  const caption = page.getByTestId('plan-test');
+  const seen = new Set<string>();
+  for (let k = 1; k <= 5; k++) {
+    await expect(caption).toContainText(`Test · ${k} / 5`);
+    const opts = page.locator('.planquiz .opt');
+    await expect(opts).toHaveCount(3);
+    seen.add(await page.locator('.planquiz h2').first().innerText());
+    await opts.nth(k % 3).click();
+    // po odpovědi zdůvodnění všech tří plánů a poučení z partie
+    await expect(page.locator('.planquiz .opt .why')).toHaveCount(3);
+    await expect(page.locator('.planquiz .idea')).toBeVisible();
+    await page.locator('.planquiz button.primary').click();
+  }
+  // pět různých pozic
+  expect(seen.size).toBe(5);
+  await expect(page.locator('.result')).toContainText(/Správně \d z 5 \(potřeba 4\)/);
+});
