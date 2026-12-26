@@ -153,21 +153,29 @@ Měřeno pevnými dvojicemi proti úrovním 7–8, osm partií na dvojici:
 PAIRS=e9-e8,e9-e7,e10-e9,e10-e8,h9-h8,h9-e8,h9-e9,h10-h9,h10-e9,h10-e10 GAMES=8 ENGINES=3 BUDGET_MIN=45 node scripts/calibrate.mjs
 ```
 
-Běh jsem zastavil po 48 partiích: partie „Jako člověk 9“ trvaly 10–25 minut a „Jako člověk 10“ se nestihla ani jedna.
+První běh jsem zastavil po 48 partiích: partie „Jako člověk 9“ trvaly dlouho a „Jako člověk 10“ se nestihla ani jedna.
+Druhý běh (16 partií, 19 minut) ji doměřil:
 
-| Soupeř | Naměřeno | 95% interval | Partií | Rozdíl proti osmé úrovni téhož stylu |
-|---|---|---|---|---|
-| Počítač 9 | 2251 | 2151 až 2363 | 24 | +57 |
-| Počítač 10 | 2267 | 2154 až 2399 | 16 | +73 |
-| Jako člověk 9 | 2160 | 2032 až 2294 | 16 | +80 |
-| Jako člověk 10 | – | – | 0 | odhad +100 |
+```
+PAIRS=h10-h9,h10-h8,h10-e8,h9-e9 GAMES=4 ENGINES=3 node scripts/calibrate.mjs
+```
+
+Výsledek ze všech 64 nových partií:
+
+| Soupeř | Naměřeno | 95% interval | Partií | Rozdíl proti osmé úrovni téhož stylu | V aplikaci |
+|---|---|---|---|---|---|
+| Počítač 9 | 2221 | 2133 až 2336 | 28 | +43 | 2280 |
+| Počítač 10 | 2244 | 2136 až 2371 | 16 | +66 | 2310 |
+| Jako člověk 9 | 2157 | 2059 až 2276 | 24 | +89 | 2220 |
+| Jako člověk 10 | 2226 | 2096 až 2381 | 12 | +158 | 2290 |
 
 Co z toho plyne a co ne:
 
 - Motory plné síly spolu většinou remizují (Počítač 9 – Počítač 10: osm remíz z osmi), takže na téhle stupnici jsou
   úrovně 8–10 blízko sebe. Proti člověku je hlubší propočet znát víc, než čísla říkají; měřit to ale nejde bez lidí.
-- Nové partie posunuly i odhad starších úrovní (Počítač 8 vyšel 2194 místo 2259). Aplikace hodnoty úrovní 1–8 **nemění**
-  – stojí na nich ratingy hráčů – a nové úrovně připojuje rozdílem proti osmé: Počítač 2300 a 2310, Jako člověk 2210
-  a 2230. `ratings.json` je výstup nového výpočtu a od tabulky v aplikaci (`OPPONENT_STRENGTH`) se proto liší.
+- Nové partie posunuly i odhad starších úrovní (Počítač 8 vyšel 2178 místo 2259). Aplikace hodnoty úrovní 1–8 **nemění**
+  – stojí na nich ratingy hráčů – a nové úrovně připojuje rozdílem proti osmé (sloupec „V aplikaci“). `ratings.json`
+  je výstup nového výpočtu a od tabulky v aplikaci (`OPPONENT_STRENGTH`) se proto liší.
 - Kotva stupnice zůstala na prvních osmi úrovních „Počítač“ (`BASE_LEVELS` v `calibrate-fit.mjs`).
-- „Jako člověk 10“ je odhad, ne měření.
+- Vzorky jsou malé (12–28 partií na úroveň), intervaly mají šířku přes 200 bodů. „Jako člověk 10“ u 13 % tahů
+  nestihla dopočítat do hloubky 18 – na pomalejším zařízení bude o něco slabší.
