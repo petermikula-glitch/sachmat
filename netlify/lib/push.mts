@@ -53,9 +53,38 @@ async function pendingCount(playerId: string): Promise<number> {
   return rows.filter((g) => (turnOf(g) === 'w' ? g.white_id : g.black_id) === playerId).length;
 }
 
-/** Pošle upozornění na všechna zařízení hráče. Neplatné odběry smaže. */
-export async function notify(playerId: string | null, msg: { title: string; body: string; gameId: string; url?: string }) {
+/**
+ * Jak dlouho po posledním požadavku se hráč počítá za přítomného v aplikaci. Otevřená partie se ptá serveru bez
+ * přestávky (čekání na tah drží požadavek nejdéle 20 s), takže hráč u partie je „viděn“ pořád.
+ */
+export const PRESENT_SECONDS = 25;
+
+/**
+ * Je hráč právě v aplikaci? Online část aplikace, kterou má na očích, se ozvala v posledních vteřinách (hlavička
+ * x-present → players.present_at) a zařízení od té doby neohlásilo odchod
+ * (POST /api/away při skrytí aplikace). Takovému hráči se upozornění neposílá: dřív ho zahazoval až service worker
+ * v telefonu, a Safari webu za opakovaně nezobrazená upozornění odebírá povolení (docs/audit-2026-12/online.md A4).
+ */
+export async function isPresent(playerId: string): Promise<boolean> {
+  try {
+    const [r] = await db.sql<{ present: boolean }>`
+      SELECT COALESCE(present_at > NOW() - ${`${PRESENT_SECONDS} seconds`}::interval AND (away_at IS NULL OR away_at < present_at), FALSE) AS present
+      FROM players WHERE id = ${playerId}`;
+    return !!r?.present;
+  } catch (e) {
+    // když to nejde zjistit, raději upozornit
+    console.error('isPresent', e);
+    return false;
+  }
+}
+
+/**
+ * Pošle upozornění na všechna zařízení hráče. Neplatné odběry smaže. Hráči, který je právě v aplikaci, se
+ * neposílá (`force` = poslat vždy, např. zkušební upozornění z Nastavení).
+ */
+export async function notify(playerId: string | null, msg: { title: string; body: string; gameId: string; url?: string }, opts: { force?: boolean } = {}) {
   if (!playerId) return;
+  if (!opts.force && (await isPresent(playerId))) return;
   const subs = await db.sql<{ endpoint: string; p256dh: string; auth: string }>`
     SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE player_id = ${playerId}`;
   if (!subs.length) return;

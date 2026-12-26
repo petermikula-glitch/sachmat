@@ -136,11 +136,14 @@ async function auth(req: Request): Promise<Player> {
   const token = bearer(req);
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, 'Chybí přihlášení hráče.');
   const hash = await sha256(token);
+  // hráč má aplikaci na očích (online část se ptá serveru) – takovému se neposílají upozornění (lib/push isPresent)
+  const present = req.headers.get('x-present') === '1';
   // Token každého zařízení je v player_tokens. Jeden dotaz: najde zařízení a zapíše hráči „naposledy online“
   // (přátelé vidí, kdo je online – proto při každém požadavku, jako dřív).
   const find = () => db.sql<Player & { seen: Date | null; label: string }>`
     WITH t AS (SELECT player_id, last_seen_at, label FROM player_tokens WHERE token_hash = ${hash})
-    UPDATE players p SET last_seen = NOW() FROM t WHERE p.id = t.player_id AND p.deleted_at IS NULL
+    UPDATE players p SET last_seen = NOW(), present_at = CASE WHEN ${present} THEN NOW() ELSE p.present_at END
+    FROM t WHERE p.id = t.player_id AND p.deleted_at IS NULL
     RETURNING p.id, p.name, t.last_seen_at AS seen, t.label`;
   let rows = await find();
   // starší zařízení má token ještě u hráče (players.token_hash) → přestěhuje se a hledá se znovu
@@ -2431,6 +2434,14 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     return Response.json({ avatar: raw || null });
   }
 
+  // POST /api/away – zařízení opouští aplikaci (skrytá karta, zamčený telefon): od teď zase posílat upozornění.
+  // Další požadavek z aplikace hráče sám vrátí mezi přítomné (auth zapisuje last_seen).
+  if (parts[0] === 'away' && method === 'POST') {
+    const me = await auth(req);
+    await db.sql`UPDATE players SET away_at = NOW() WHERE id = ${me.id}`;
+    return Response.json({ ok: true });
+  }
+
   // POST /api/player/listed {listed} – být vidět v seznamu „Všichni hráči“ (výchozí ano)
   if (parts[0] === 'player' && parts[1] === 'listed' && method === 'POST') {
     const me = await auth(req);
@@ -2562,7 +2573,7 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
       return Response.json({ ok: true });
     }
     if (parts[1] === 'test') {
-      await notify(me.id, { title: 'Šachmat', body: 'Upozornění fungují! ♞', gameId: '' });
+      await notify(me.id, { title: 'Šachmat', body: 'Upozornění fungují! ♞', gameId: '' }, { force: true });
       return Response.json({ ok: true });
     }
     throw new HttpError(404, 'Neznámá akce.');

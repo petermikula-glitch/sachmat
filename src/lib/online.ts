@@ -292,11 +292,38 @@ export class ApiError extends Error {
   }
 }
 
+/** kdy naposledy odešel požadavek jménem hráče (server podle něj pozná, že je hráč v aplikaci) */
+let lastCallAt = 0;
+/** stejné okno jako na serveru (netlify/lib/push.mts PRESENT_SECONDS) + rezerva na čekání na tah */
+const PRESENCE_MS = 60_000;
+
+/**
+ * Aplikace mizí z očí (skrytá karta, zamčený telefon): řekneme serveru, ať zase posílá upozornění. Jen když se
+ * s ním aplikace v poslední minutě bavila – jinak hráče za přítomného nepovažuje a není co hlásit. Požadavek je
+ * `keepalive`, aby doběhl, i když prohlížeč stránku hned uspí.
+ */
+export function sayAway(now = Date.now()): boolean {
+  const me = identity();
+  if (!me || !lastCallAt || now - lastCallAt > PRESENCE_MS) return false;
+  lastCallAt = 0;
+  try {
+    void fetch('/api/away', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${me.token}` }, body: '{}' }).catch(() => {});
+  } catch {
+    /* starší prohlížeč bez keepalive – upozornění přijde nejpozději s dalším tahem */
+  }
+  return true;
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const me = identity();
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (me) headers.authorization = `Bearer ${me.token}`;
   let res: Response;
+  // hráč má aplikaci na očích: server mu po tuto chvíli neposílá upozornění (viz sayAway)
+  if (me && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+    headers['x-present'] = '1';
+    lastCallAt = Date.now();
+  }
   try {
     res = await fetch(`/api/${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
   } catch (e) {
@@ -311,8 +338,16 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     if ((e as Error).name === 'AbortError') throw e;
     return {};
   });
+  // Přezdívka bez účtu, kterou server už nezná (prázdné nepoužívané přezdívky po měsíci maže): zařízení ji zapomene,
+  // ať si hráč v Online může založit novou – jinak by tu zůstala chyba „Neznámý hráč“ natrvalo.
+  if (forgetsIdentity(res.status, me, identity())) localStorage.removeItem(KEY);
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Chyba ${res.status}`);
   return data as T;
+}
+
+/** Má zařízení po této odpovědi zapomenout svou identitu? Jen 401, jen přezdívka bez účtu a jen pro token, který pořád používá. */
+export function forgetsIdentity(status: number, sent: Identity | null, now: Identity | null): boolean {
+  return status === 401 && !!sent && !sent.login && !!now && now.token === sent.token;
 }
 
 /** `strength` = odhad síly z aplikace; nový hráč podle něj dostane výchozí online rating (jinak 1200). */

@@ -157,3 +157,17 @@ describe('silnější soupeři', () => {
     expect(measuredRange(7, 'maia')).toEqual([6, 7]);
   });
 });
+
+describe('zařízení a přezdívka, kterou server už nezná', () => {
+  it('identitu zapomene jen přezdívka bez účtu po odpovědi 401 na svůj současný token', async () => {
+    const { forgetsIdentity } = await import('../src/lib/online');
+    const anon = { id: '1', name: 'Hráč', token: 't1' };
+    expect(forgetsIdentity(401, anon, anon)).toBe(true);
+    expect(forgetsIdentity(403, anon, anon)).toBe(false);
+    expect(forgetsIdentity(0, anon, anon)).toBe(false);
+    // účet řeší odhlášení jinak (signedOut.ts); požadavek pod starou identitou se nepočítá
+    expect(forgetsIdentity(401, { ...anon, login: 'ucet' }, { ...anon, login: 'ucet' })).toBe(false);
+    expect(forgetsIdentity(401, anon, { ...anon, token: 't2' })).toBe(false);
+    expect(forgetsIdentity(401, null, null)).toBe(false);
+  });
+});

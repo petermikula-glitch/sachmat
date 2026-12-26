@@ -99,6 +99,18 @@ export async function cleanup(): Promise<Record<string, number>> {
   // turnaje a zápasy, které se měsíc nerozběhly
   await step('openEvents', () => db.sql`
     DELETE FROM events WHERE status = 'open' AND created_at < NOW() - INTERVAL '30 days' RETURNING id`);
+  // Přezdívky bez účtu, které nikdy nic nedělaly: žádná partie, zápas, souboj, uložená data ani odběr upozornění
+  // a měsíc se neozvaly (zkoušky aplikace, náhledy). Hráč s účtem nebo s čímkoli vlastním se nemaže nikdy.
+  await step('emptyPlayers', () => db.sql`
+    DELETE FROM players p
+    WHERE p.login IS NULL AND p.deleted_at IS NULL AND p.last_seen < NOW() - INTERVAL '30 days'
+      AND NOT EXISTS (SELECT 1 FROM games g WHERE g.creator_id = p.id OR g.white_id = p.id OR g.black_id = p.id OR g.invited_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM events e WHERE e.creator_id = p.id OR e.invited_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM event_players ep WHERE ep.player_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM duels d WHERE d.creator_id = p.id OR d.opponent_id = p.id OR d.invited_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM player_data pd WHERE pd.player_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.player_id = p.id)
+    RETURNING p.id`);
   await step('linkCodes', () => db.sql`DELETE FROM link_codes WHERE expires_at < NOW() RETURNING code`);
   await step('aiUsage', () => db.sql`DELETE FROM ai_usage WHERE day < CURRENT_DATE - 30 RETURNING day`);
   await step('signups', () => db.sql`DELETE FROM signup_usage WHERE day < CURRENT_DATE - 7 RETURNING day`);

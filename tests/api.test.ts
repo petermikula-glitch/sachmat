@@ -488,6 +488,62 @@ describe('souboj v úlohách', () => {
   });
 });
 
+describe('upozornění jen hráči mimo aplikaci', () => {
+  it('kdo má aplikaci na očích, upozornění nedostane; po ohlášeném odchodu ano; zkušební upozornění vždy', async () => {
+    const { notify, isPresent, PRESENT_SECONDS } = await import('../netlify/lib/push.mts');
+    const { sent } = await import('./support/web-push');
+    const p = await player('Přítomný');
+    const endpoint = `https://push.example/present-${p.id}`;
+    await pg.query(`INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth) VALUES ($1, $2, 'k', 'a')`, [endpoint, p.id]);
+    const mine = () => sent.filter((s) => s.endpoint === endpoint).length;
+    const msg = { title: 'Jsi na tahu', body: 'x', gameId: '' };
+    const ask = (path: string, present: boolean, method = 'GET') =>
+      handler(new Request(`http://localhost/api/${path}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${p.token}`, ...(present ? { 'x-present': '1' } : {}) }, body: method === 'POST' ? '{}' : undefined }), { params: { '0': path }, waitUntil: () => {} });
+    // běžný požadavek bez hlavičky (synchronizace na pozadí) hráče za přítomného neoznačí
+    await ask('games', false);
+    expect(await isPresent(p.id)).toBe(false);
+    await notify(p.id, msg);
+    expect(mine()).toBe(1);
+    // online část aplikace na očích → přítomný, upozornění se neposílá
+    await ask('games', true);
+    expect(await isPresent(p.id)).toBe(true);
+    await notify(p.id, msg);
+    expect(mine()).toBe(1);
+    // zkušební upozornění z Nastavení projde vždy
+    await notify(p.id, msg, { force: true });
+    expect(mine()).toBe(2);
+    // ohlášený odchod → zase posílat
+    expect((await ask('away', false, 'POST')).status).toBe(200);
+    expect(await isPresent(p.id)).toBe(false);
+    await notify(p.id, msg);
+    expect(mine()).toBe(3);
+    // návrat do aplikace → zase přítomný; a kdo se dlouho neozval, přítomný není
+    await ask('games', true);
+    expect(await isPresent(p.id)).toBe(true);
+    await pg.query(`UPDATE players SET present_at = NOW() - ($1 || ' seconds')::interval WHERE id = $2`, [PRESENT_SECONDS + 5, p.id]);
+    expect(await isPresent(p.id)).toBe(false);
+  });
+  it('noční úklid smaže jen prázdné přezdívky bez účtu, které se měsíc neozvaly', async () => {
+    const { cleanup } = await import('../netlify/functions/remind.mts');
+    const old = await player('Stará zkouška');
+    const fresh = await player('Nová zkouška');
+    const withData = await player('Má data');
+    const withAccount = await player('Má účet');
+    const played = await player('Hrál');
+    const ago = `NOW() - INTERVAL '40 days'`;
+    for (const x of [old, withData, withAccount, played]) await pg.query(`UPDATE players SET last_seen = ${ago} WHERE id = $1`, [x.id]);
+    await pg.query(`INSERT INTO player_data (player_id, key, value) VALUES ($1, 'sachmat.stats', '{}')`, [withData.id]);
+    await pg.query(`UPDATE players SET login = 'ma-ucet-uklid' WHERE id = $1`, [withAccount.id]);
+    await call('games', played.token, { color: 'w' });
+    await pg.query(`UPDATE players SET last_seen = ${ago} WHERE id = $1`, [played.id]);
+    const out = await cleanup();
+    expect(out.emptyPlayers).toBeGreaterThanOrEqual(1);
+    const left = (await pg.query<{ id: string }>('SELECT id FROM players WHERE id = ANY($1)', [[old, fresh, withData, withAccount, played].map((x) => x.id)])).rows.map((r) => r.id);
+    expect(left).not.toContain(old.id);
+    for (const x of [fresh, withData, withAccount, played]) expect(left, x.name).toContain(x.id);
+  });
+});
+
 describe('připomínka tréninku při opakovaném spuštění', () => {
   it('tři souběžné běhy (plánovač opakuje při pomalé databázi) pošlou připomínku jen jednou', async () => {
     const remind = (await import('../netlify/functions/remind.mts')).default as () => Promise<void>;
