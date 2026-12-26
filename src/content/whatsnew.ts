@@ -16,6 +16,29 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '1.3',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Pestřejší denní plán',
+        text: 'Cvičení propočtu se v plánu konečně střídají – začátečník dostával totéž i přes padesát dní v řadě. Strážce je nově mezi rozcvičkami a vyjde několikrát týdně místo jednou za dva měsíce.',
+        href: '#/',
+      },
+      {
+        title: 'Měřená partie i pro pokročilé',
+        text: 'Kdo měl v plánu často strategii, dostával místo partie pořád jen „Partii z typické pozice“ a měřená partie nepřišla nikdy. Teď má měřená partie přednost a typická pozice vyjde nejvýš obden.',
+      },
+      {
+        title: 'Rating úloh jen z úloh tvé úrovně',
+        text: 'Úloha o víc než 400 bodů nad nebo pod tvým ratingem se do něj nepočítá. U příliš těžkých úloh totiž neúspěch nestál nic a úspěch dal plný zisk, takže rating šel jen nahoru.',
+      },
+      {
+        title: 'Kontrola všech 43 000 úloh',
+        text: 'Každé řešení jsem přehrál tah po tahu – žádné není chybné. Vzorek 408 úloh a všechny vlastní a strategické úlohy navíc prověřil šachový motor.',
+      },
+    ],
+  },
+  {
     version: '1.2',
     date: 'prosinec 2026',
     items: [

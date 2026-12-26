@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 1.3** (kontrola obsahu a logiky):
+  - `docs/kontrola-logiky-2026-12-26.md` (co a jak se kontrolovalo); v `plan.ts` střídání cvičení se společným záznamem použití podle dne, měřená partie před partií z typické pozice, Strážce mezi rozcvičkami; `RATED_PUZZLE_SPAN` / `puzzleInRatedSpan` v `ratedLog.ts`; další přijímaný tah u vlastní úlohy `obrana-mat`.
 - **Novinky ve verzi 1.2** (ladění čitelnosti (kontrola 48 obrazovek ve dvou vzhledech a třech šířkách)):
   - token `--on-accent` (písmo na ploše v barvě akcentu) místo pevné tmavé barvy v `MoveList`, `OnlineGame`, `Online`, `Duel`, `Diagram` a `app.css`; zamčené položky Cesty mají průhlednost 0,68; `role="img"` u ukazatelů sebraných figur.
 - **Novinky ve verzi 1.1** (vrácení tahu se souhlasem soupeře a chat v online partii):

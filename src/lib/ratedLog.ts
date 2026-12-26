@@ -121,6 +121,17 @@ export function opponentStrength(lvl: number, st: RatedStyle): number {
 
 const OUTCOME = { w: 'win', d: 'draw', l: 'loss' } as const;
 
+/**
+ * O kolik se smí obtížnost úlohy lišit od ratingu hráče, aby se úloha do ratingu počítala. Dál už Elo nic neměří:
+ * očekávaný výsledek je pod 9 % nebo nad 91 % a po zaokrouhlení stojí neúspěch 0–2 body, zatímco úspěch dá 18–30.
+ * Na těžké sadě (2300+) tak šlo s ratingem kolem 1600 rating jen zvedat – prohra nestála nic.
+ */
+export const RATED_PUZZLE_SPAN = 400;
+/** Počítá se úloha této obtížnosti hráči s tímto ratingem do ratingu úloh? */
+export function puzzleInRatedSpan(rating: number, puzzleRating: number): boolean {
+  return Math.abs(puzzleRating - rating) <= RATED_PUZZLE_SPAN;
+}
+
 /** Změna ratingu úloh. `n` = kolikátá hodnocená úloha to je (včetně této); prvních 29 se rating hýbe rychleji. */
 export function puzzleDelta(rating: number, puzzleRating: number, win: boolean, n: number): number {
   const k = n < 30 ? 32 : 20;

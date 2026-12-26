@@ -212,3 +212,86 @@ describe('strategie pro pokročilé: pozice z velmistrovských partií', () => {
     expect([...shuffleOptions(p).options].sort((a, b) => a.text.localeCompare(b.text))).toEqual([...p.options].sort((a, b) => a.text.localeCompare(b.text)));
   });
 });
+
+describe('logická kontrola 26. 12. 2026: plán a rating', () => {
+  const day = (i: number) => `2026-11-${String(1 + i).padStart(2, '0')}`;
+  const base = (over: Partial<PlanInput>): PlanInput => ({
+    dueMistakes: 0,
+    themeStats: {},
+    kinds: [{ kind: 'visici', n: 20 }],
+    today: { puzzles: 0, games: 0, drills: 0, reading: 0, guard: 0, mistakesDone: 0 },
+    puzzleRating: 900,
+    budget: 30,
+    used: {},
+    recent: {},
+    date: day(0),
+    strength: 800,
+    ratedPuzzles: { daysSince: 0 },
+    rated: { daysSince: 0, games: 9 },
+    ...over,
+  });
+  /** dvacet dní plánů; hráč všechno splní (záznam použití se plní jako v aplikaci) */
+  function run(over: Partial<PlanInput>, days = 20) {
+    const recent: Record<string, Record<string, number>> = {};
+    const out: string[][] = [];
+    for (let i = 0; i < days; i++) {
+      const plan = dailyPlan(base({ ...over, date: day(i), dayIndex: i, recent: { ...recent } }));
+      out.push(plan.steps.map((s) => s.href));
+      recent[day(i)] = {};
+      for (const s of plan.steps) {
+        if (s.ex) recent[day(i)][s.ex] = 1;
+        if (s.href === '#/trenink/typicke') recent[day(i)].typicke = 1;
+      }
+    }
+    return out;
+  }
+  const longestRun = (days: string[][], href: string) => {
+    let best = 0;
+    let cur = 0;
+    for (const d of days) {
+      cur = d.includes(href) ? cur + 1 : 0;
+      best = Math.max(best, cur);
+    }
+    return best;
+  };
+
+  it('začátečník nedostává totéž cvičení propočtu každý den (dřív „Spočítej a ohodnoť“ 53 dní v řadě)', () => {
+    const days = run({ strength: 800, budget: 10 });
+    const calc = days.flat().filter((h) => h.startsWith('#/trenink/propocet/'));
+    expect(new Set(calc).size).toBeGreaterThanOrEqual(2);
+    for (const h of new Set(calc)) expect(longestRun(days, h), h).toBeLessThanOrEqual(2);
+  });
+  it('Strážce je mezi rozcvičkami – hráč v kurzu ho dostane víckrát za týden, ne jednou za dva měsíce', () => {
+    const days = run({ strength: 1300, lesson: { id: 'vazba', title: 'Vazba', doneToday: false } });
+    expect(days.filter((d) => d.includes('#/trenink/strazce')).length).toBeGreaterThanOrEqual(4);
+  });
+  it('pokročilý: měřená partie má přednost před partií z typické pozice a ta není každý den', () => {
+    const strategic = { strength: 1700, kinds: [{ kind: 'pozicni' as const, n: 9 }] };
+    // je čas na měřenou partii → krok je měřená partie, i když je dnes na řadě strategie
+    const due = dailyPlan(base({ ...strategic, rated: { daysSince: 5, games: 30 } })).steps.find((s) => s.id === 'partie');
+    expect(due?.href).toBe('#/hra?rezim=naostro');
+    const days = run(strategic);
+    expect(longestRun(days, '#/trenink/typicke')).toBeLessThanOrEqual(1);
+    expect(days.filter((d) => d.includes('#/trenink/typicke')).length).toBeGreaterThanOrEqual(3);
+  });
+  it('mistrovská šablona střídá Strážce a „Taktika, nebo klid?“', () => {
+    const days = run({ strength: 2100, kinds: [{ kind: 'pozicni', n: 6 }] });
+    for (const h of ['#/trenink/strazce', '#/trenink/jetu']) {
+      expect(days.filter((d) => d.includes(h)).length, h).toBeGreaterThanOrEqual(5);
+      expect(longestRun(days, h), h).toBeLessThanOrEqual(2);
+    }
+  });
+  it('úloha daleko od ratingu hráče se do ratingu nepočítá – prohra by nestála nic a výhra dala plný zisk', async () => {
+    const { puzzleInRatedSpan, puzzleDelta, RATED_PUZZLE_SPAN } = await import('../src/lib/ratedLog');
+    expect(RATED_PUZZLE_SPAN).toBe(400);
+    expect(puzzleInRatedSpan(1600, 1750)).toBe(true);
+    expect(puzzleInRatedSpan(1600, 2000)).toBe(true);
+    expect(puzzleInRatedSpan(1600, 2400)).toBe(false);
+    expect(puzzleInRatedSpan(1600, 1100)).toBe(false);
+    // proč: u rozdílu 800 bodů je prohra zadarmo a výhra za plný počet
+    expect(puzzleDelta(1600, 2400, false, 50)).toBe(-0);
+    expect(puzzleDelta(1600, 2400, true, 50)).toBe(20);
+    // uvnitř pásma je to férové: prohra něco stojí
+    expect(puzzleDelta(1600, 2000, false, 50)).toBeLessThanOrEqual(-1);
+  });
+});

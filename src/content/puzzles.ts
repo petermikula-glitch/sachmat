@@ -86,7 +86,8 @@ export const OWN_PUZZLES: Puzzle[] = (
     id: 'obrana-mat',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
     moves: ['g7g6'],
-    accept: ['d8e7', 'd8f6'],
+    // i …Jh6 kryje f7 stejně dobře jako …Df6 (kontrola motorem 26. 12. 2026)
+    accept: ['d8e7', 'd8f6', 'g8h6'],
     rating: 900,
     tags: ['defensiveMove', 'opening', 'attackingF2F7'],
     title: 'Co hrozí? (školácký mat)',
