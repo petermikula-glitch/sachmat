@@ -72,7 +72,9 @@ test.describe('se serverem', () => {
     await seed(page);
     await open(page, 'zarizeni');
     await page.getByRole('button', { name: 'Spustit zkoušku' }).click();
-    await expect(page.locator('.checks li')).toHaveCount(8, { timeout: 90_000 });
+    await expect(page.locator('.checks li')).toHaveCount(9, { timeout: 90_000 });
+    // rychlost startu změřená přímo na tomto zařízení (při každém spuštění se uloží)
+    await expect(page.locator('.checks li', { hasText: 'Rychlost spouštění' })).toContainText(/Poslední start trval \d+,\d s: načtení dat/);
     await expect(page.locator('.checks li', { hasText: 'Šachový motor' })).toContainText('Rozbor výchozí pozice');
     await expect(page.locator('.checks li', { hasText: 'Soupeř Maia' })).toContainText('Nezkoušeno');
     await expect(page.locator('.checks li', { hasText: 'Server' })).toContainText('Odpověděl za');
