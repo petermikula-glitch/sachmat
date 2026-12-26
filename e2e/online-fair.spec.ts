@@ -381,3 +381,38 @@ test('upozornění na tah: hráči u otevřené partie se neposílá, po odchodu
   await expect(moves(bara)).toHaveCount(4);
   await expect.poll(async () => (await sentPushes(anna, push)).map((p) => p.payload.gameId)).toContain(id);
 });
+
+test('pozvánka kamaráda: odkaz spojí dva hráče bez účtu – vidí se v seznamu a mohou se vyzvat', async ({ page: anna, newDevice }) => {
+  await seed(anna);
+  await enter(anna, 'Anna');
+  await expect(anna.locator('main')).toContainText('Hraješ jako');
+  const annaId = await playerId(anna);
+  // Anna sdílí odkaz (v testu není systémové sdílení – odkaz jde do schránky nebo se ukáže)
+  await expect(anna.getByTestId('invite-share')).toBeVisible();
+
+  // Bára aplikaci ještě nikdy neotevřela: odkaz ji přivítá jménem toho, kdo zve
+  const bara = await newDevice();
+  await open(bara, `online/p/${annaId}`);
+  await expect(bara.getByTestId('invite-intro')).toContainText('Anna tě zve na partii');
+  await bara.getByLabel('Tvoje přezdívka').fill('Bára');
+  await bara.getByRole('button', { name: 'Pokračovat' }).click();
+  const card = bara.getByTestId('invite-card');
+  await expect(card).toContainText('Anna tě zve na partii');
+  // před přijetím Annu vyzvat nejde (nemá účet a nehrály spolu)
+  const baraId = await playerId(bara);
+  expect((await apiCall(bara, 'games', { color: 'w', opponent: annaId })).status).toBe(400);
+  await card.getByRole('button', { name: 'Přijmout pozvánku' }).click();
+  await expect(card).toContainText('Jste spojení: Anna');
+  // obě se vidí v seznamu hráčů, i když ani jedna nemá účet
+  await expect(bara.getByTestId('all-players').locator(`li[data-id="${annaId}"]`)).toContainText('Anna');
+  await anna.reload();
+  await expect(anna.getByTestId('all-players').locator(`li[data-id="${baraId}"]`)).toContainText('Bára');
+  // a výzva projde oběma směry
+  await card.getByRole('button', { name: /Vyzvat na partii/ }).click();
+  await expect(bara.locator('#nova-partie')).toContainText('Výzva pro Anna');
+  expect((await apiCall(anna, 'games', { color: 'w', opponent: baraId })).status).toBe(201);
+  // vlastní odkaz pozvánku nepřijme
+  await open(anna, `online/p/${annaId}`);
+  await expect(anna.getByTestId('invite-card')).toContainText('To je tvoje vlastní pozvánka');
+  expect((await apiCall(anna, `invite/${annaId}/accept`, {})).status).toBe(400);
+});

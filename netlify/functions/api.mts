@@ -604,6 +604,9 @@ async function updateRatings(g: GameRow) {
 }
 
 /** Přátelé = hráči, se kterými jsem hrál(a) (nebo mě vyzvali). Skóre jen z partií, které se počítají (gameCounts). */
+/** kolik pozvánek smí jeden hráč přijmout */
+const INVITES_PER_GUEST = 50;
+
 /** kolik hráčů nejvýš ukáže seznam „Všichni hráči“ (naposledy aktivní napřed) */
 const OTHERS_LIMIT = 100;
 
@@ -648,7 +651,8 @@ async function friends(me: Player) {
   const others = await db.sql<{ id: string; name: string; rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null; last_seen: string | Date }>`
     SELECT p.id, p.name, p.rating, p.rated_games, p.rating_clock, p.rated_clock, p.avatar, p.last_seen
     FROM players p
-    WHERE p.id <> ${me.id} AND p.deleted_at IS NULL AND p.listed AND p.login IS NOT NULL AND p.name <> ''
+    WHERE p.id <> ${me.id} AND p.deleted_at IS NULL AND p.name <> ''
+      AND ((p.listed AND p.login IS NOT NULL) OR EXISTS (SELECT 1 FROM invites i WHERE (i.inviter_id = p.id AND i.guest_id = ${me.id}) OR (i.inviter_id = ${me.id} AND i.guest_id = p.id)))
       AND NOT (p.id = ANY(${known}::uuid[]))
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.player_id = p.id AND b.blocked_id = ${me.id})
     ORDER BY p.last_seen DESC NULLS LAST
@@ -693,13 +697,17 @@ async function friends(me: Player) {
  * Smím tohoto hráče vyzvat? Když mě zablokoval, výzva neprojde (a nic se mu neposílá); zpráva neříká proč –
  * blokovaný se nemá dozvědět, že je blokovaný. Když jsem ho zablokoval já, řeknu to rovnou.
  */
-/** Vyzvat jde přítele (už jsme spolu hráli) nebo hráče ze seznamu „Všichni hráči“ (má účet a nechal se v něm). */
+/** Vyzvat jde přítele (už jsme spolu hráli), hráče ze seznamu „Všichni hráči“ (má účet a nechal se v něm) nebo toho, s kým mě spojila pozvánka. */
 async function assertChallengeable(me: Player, opp: string) {
   const known = await db.sql`
     SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
   const [p] = await db.sql<{ listed: boolean }>`SELECT (listed AND login IS NOT NULL) AS listed FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
   if (!p) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
-  if (!known.length && !p.listed) throw new HttpError(400, 'Tento hráč výzvy od neznámých hráčů nepřijímá.');
+  if (known.length || p.listed) return;
+  // spojení pozvánkou (jeden druhému poslal odkaz a ten ho potvrdil)
+  const invited = await db.sql`
+    SELECT 1 FROM invites WHERE (inviter_id = ${opp} AND guest_id = ${me.id}) OR (inviter_id = ${me.id} AND guest_id = ${opp}) LIMIT 1`;
+  if (!invited.length) throw new HttpError(400, 'Tento hráč výzvy od neznámých hráčů nepřijímá.');
 }
 
 async function assertCanInvite(me: Player, opp: string) {
@@ -2432,6 +2440,31 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     if (raw && !/^[a-z]{2,20}$/.test(raw)) throw new HttpError(400, 'Neznámý avatar.');
     await db.sql`UPDATE players SET avatar = ${raw || null} WHERE id = ${me.id}`;
     return Response.json({ avatar: raw || null });
+  }
+
+  // GET /api/invite/:id – kdo mě zve (veřejné: jen přezdívka a avatar toho, kdo svůj odkaz sám poslal)
+  if (parts[0] === 'invite' && parts[1] && !parts[2] && method === 'GET') {
+    if (!/^[0-9a-f-]{36}$/i.test(parts[1])) throw new HttpError(404, 'Pozvánka neplatí.');
+    const [p] = await db.sql<{ name: string; avatar: string | null }>`SELECT name, avatar FROM players WHERE id = ${parts[1]} AND deleted_at IS NULL`;
+    if (!p) throw new HttpError(404, 'Pozvánka neplatí.');
+    return Response.json({ id: parts[1], name: p.name, avatar: p.avatar });
+  }
+  // POST /api/invite/:id/accept – přijmout pozvánku: oba se uvidí v seznamu hráčů a mohou se vyzvat
+  if (parts[0] === 'invite' && parts[1] && parts[2] === 'accept' && method === 'POST') {
+    const me = await auth(req);
+    const inviter = parts[1];
+    if (!/^[0-9a-f-]{36}$/i.test(inviter)) throw new HttpError(404, 'Pozvánka neplatí.');
+    if (inviter === me.id) throw new HttpError(400, 'To je tvoje vlastní pozvánka – pošli ji kamarádovi.');
+    const [p] = await db.sql<{ name: string }>`SELECT name FROM players WHERE id = ${inviter} AND deleted_at IS NULL`;
+    if (!p) throw new HttpError(404, 'Pozvánka neplatí.');
+    await assertCanInvite(me, inviter);
+    // strop: jeden hráč nepřijme stovky pozvánek (seznam hráčů by tím šel zaplavit)
+    const [{ n }] = await db.sql<{ n: number }>`SELECT COUNT(*)::int AS n FROM invites WHERE guest_id = ${me.id}`;
+    if (n >= INVITES_PER_GUEST) throw new HttpError(429, 'Přijal(a) jsi už hodně pozvánek.');
+    const fresh = await db.sql`INSERT INTO invites (inviter_id, guest_id) VALUES (${inviter}, ${me.id}) ON CONFLICT DO NOTHING RETURNING inviter_id`;
+    if (fresh.length && (await invitePushAllowed(me.id, inviter)))
+      context.waitUntil(notify(inviter, { title: 'Šachmat – pozvánka přijata', body: `${me.name} přijal(a) tvou pozvánku. Vyzvi ho na partii!`, gameId: '', url: '/#/online' }).catch((e) => console.error(e)));
+    return Response.json({ id: inviter, name: p.name });
   }
 
   // POST /api/away – zařízení opouští aplikaci (skrytá karta, zamčený telefon): od teď zase posílat upozornění.

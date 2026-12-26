@@ -5,7 +5,7 @@
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
   import { THEMATIC, thematicFen } from '../content/thematic';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, isAborted, savedMoveLimit, rankLabel, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OtherPlayer, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
   import Illustration from '../components/Illustration.svelte';
@@ -18,7 +18,7 @@
 
   /** po prohře jen jemná poznámka – online partie s lidmi brána „nejdřív krátký rozbor“ nezdržuje (tilt.ts) */
   const tiltNote = $derived(settings.tiltGate !== false && !!tiltTrigger(history, Date.now(), gate.done));
-  let { id }: { id?: string } = $props();
+  let { id, invite }: { id?: string; /** id hráče z odkazu s pozvánkou (#/online/p/<id>) */ invite?: string } = $props();
 
   let me = $state(identity());
   let name = $state(identity()?.name ?? '');
@@ -88,6 +88,70 @@
       error = (e as Error).message;
     }
     busy = false;
+  }
+
+  // ---- pozvánka kamaráda: odkaz s mým id; kdo ho otevře a přijme, je se mnou spojený ----
+  let inviteFrom = $state<{ id: string; name: string; avatar: string | null } | null>(null);
+  let inviteState = $state<'none' | 'open' | 'accepted' | 'own' | 'bad'>('none');
+  let inviteError = $state('');
+  let inviteBusy = $state(false);
+  $effect(() => {
+    if (!invite) return;
+    untrack(() => {
+      inviteState = 'none';
+      if (me?.id === invite) {
+        inviteState = 'own';
+        return;
+      }
+      api
+        .inviteInfo(invite)
+        .then((p) => {
+          inviteFrom = p;
+          inviteState = 'open';
+        })
+        .catch(() => (inviteState = 'bad'));
+    });
+  });
+  async function acceptInvite() {
+    if (!inviteFrom || !me) return;
+    inviteBusy = true;
+    inviteError = '';
+    try {
+      await api.acceptInvite(inviteFrom.id);
+      inviteState = 'accepted';
+      lastRefresh = 0;
+      await refresh();
+    } catch (e) {
+      inviteError = (e as Error).message;
+    }
+    inviteBusy = false;
+  }
+  /** výzva hráči z pozvánky (v seznamu hráčů už je – pozvánka nás spojila) */
+  function challengeInviter() {
+    if (!inviteFrom) return;
+    challenge(inviteFrom);
+  }
+  let shareNote = $state('');
+  async function shareInvite() {
+    if (!me) return;
+    const url = `${location.origin}/#/online/p/${me.id}`;
+    const text = `Zahraj si se mnou šachy v aplikaci Šachmat. Otevři odkaz, zvol si přezdívku a můžeme hrát.`;
+    shareNote = '';
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Šachmat – pozvánka', text, url });
+        return;
+      }
+    } catch (e) {
+      // sdílení zavřené hráčem není chyba; jinak zkusíme schránku
+      if ((e as Error).name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      shareNote = 'Odkaz je zkopírovaný – pošli ho kamarádovi.';
+    } catch {
+      shareNote = url;
+    }
   }
 
   let lastRefresh = 0;
@@ -249,7 +313,9 @@
     document.getElementById('nova-partie')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  const challengeName = $derived((friends.find((f) => f.id === challengeTo) ?? others.find((f) => f.id === challengeTo))?.name ?? null);
+  const challengeName = $derived(
+    (friends.find((f) => f.id === challengeTo) ?? others.find((f) => f.id === challengeTo) ?? (inviteFrom?.id === challengeTo ? inviteFrom : undefined))?.name ?? null,
+  );
   const incoming = $derived(games.filter((g) => g.status === 'waiting' && g.invited?.me));
   type Rated = { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number };
   /** „1250“, „1250 · ⏱ 1310?“ nebo jen „⏱ 1180?“ – rating bez spěchu a na hodiny (otazník = méně než 10 partií) */
@@ -328,6 +394,9 @@
   <section class="narrow">
     <h1>Online hra s přáteli</h1>
     <div class="card">
+      {#if invite && inviteFrom && !me}
+        <p class="invite-line" data-testid="invite-intro"><strong>{inviteFrom.name}</strong> tě zve na partii. Zvol si přezdívku a můžete hrát.</p>
+      {/if}
       <p>Zahraj si s kamarády, kteří mají aplikaci taky. Nepotřebuješ účet – stačí přezdívka.</p>
       <form
         onsubmit={(e) => {
@@ -389,6 +458,32 @@
     {/if}
     {#if tiltNote}
       <p class="muted small tilt-note" role="note"><Icon name="coffee" size={18} /> {TILT_ONLINE_NOTE} <a href="#/trenink/chyby">Moje chyby →</a></p>
+    {/if}
+
+    {#if invite && inviteState !== 'none'}
+      <div class="card challenge-in" data-testid="invite-card">
+        {#if inviteState === 'own'}
+          <span><strong>To je tvoje vlastní pozvánka.</strong> <span class="muted small">Pošli odkaz kamarádovi – až ho otevře, uvidíte se v seznamu hráčů.</span></span>
+        {:else if inviteState === 'bad'}
+          <span><strong>Pozvánka už neplatí.</strong> <span class="muted small">Hráč, který ji poslal, tu už není.</span></span>
+        {:else if inviteFrom}
+          {#if avatarImage(inviteFrom.avatar)}<Face name={avatarImage(inviteFrom.avatar)!} size={40} />{/if}
+          {#if inviteState === 'accepted'}
+            <span><strong>Jste spojení: {inviteFrom.name}</strong><br /><span class="muted small">Najdeš ho v seznamu hráčů a můžete se vyzývat.</span></span>
+            <div class="row">
+              <button class="primary" onclick={challengeInviter}><Icon name="bolt" size={18} /> Vyzvat na partii</button>
+              <a class="button" href="#/online">Hotovo</a>
+            </div>
+          {:else}
+            <span><strong>{inviteFrom.name} tě zve na partii</strong><br /><span class="muted small">Po přijetí se uvidíte v seznamu hráčů a můžete se vyzývat.</span></span>
+            <div class="row">
+              <button class="primary" disabled={inviteBusy} onclick={acceptInvite}>Přijmout pozvánku</button>
+              <a class="button" href="#/online">Teď ne</a>
+            </div>
+          {/if}
+        {/if}
+        {#if inviteError}<p class="err small">{inviteError}</p>{/if}
+      </div>
     {/if}
 
     {#each incoming as g (g.id)}
@@ -466,7 +561,7 @@
         <Illustration name="prazdne-pratele" size={96} alt="Dvě židle u stolku s rozehranou šachovnicí" />
         <span>
           <strong>Zatím tu nikoho nemáš</strong>
-          <span class="muted small">Založ partii níž a pošli kamarádovi odkaz nebo kód. Kdo s tebou jednou odehraje partii, objeví se tu i se skóre a žebříčkem.</span>
+          <span class="muted small">Pozvi kamaráda odkazem níž, nebo založ partii a pošli mu její kód. Kdo s tebou jednou odehraje partii, objeví se tu i se skóre a žebříčkem.</span>
         </span>
       </div>
     {/if}
@@ -500,6 +595,10 @@
         {:else}
           <p class="muted small">Zatím tu není nikdo další. Objeví se tu každý, kdo si v aplikaci založí účet.</p>
         {/if}
+        <p class="invite-row">
+          <button onclick={shareInvite} data-testid="invite-share"><Icon name="share" size={18} /> Pozvat kamaráda</button>
+          <span class="muted small">{shareNote || 'Pošli mu odkaz. Až ho otevře a přijme, uvidíte se tady, i když nemá účet.'}</span>
+        </p>
         <label class="listed">
           <input type="checkbox" checked={visible} onchange={(e) => setListed(e.currentTarget.checked)} />
           <span>Ukazovat mě ostatním hráčům <span class="muted small">– přezdívku, rating a jestli jsem online. Vypnuto: vidí mě jen ti, se kterými jsem už hrál.</span></span>
@@ -938,6 +1037,22 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.4rem 0.5rem;
+    border-radius: 8px;
+    background: var(--panel-2);
+  }
+  .invite-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.6rem 0 0;
+  }
+  .invite-row .muted {
+    flex: 1 1 12rem;
+    overflow-wrap: anywhere;
+  }
+  .invite-line {
+    padding: 0.5rem 0.7rem;
     border-radius: 8px;
     background: var(--panel-2);
   }
