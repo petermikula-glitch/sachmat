@@ -284,9 +284,14 @@ test('blokování: zablokovaný přítel zůstane v seznamu k odblokování a ne
 
 test('všichni hráči: nový hráč je vidět a jde vyzvat, i když jsme spolu ještě nehráli; kdo se skryje, zmizí', async ({ page: anna, newDevice }) => {
   const { bara, ids } = await two(anna, newDevice);
-  // přehled se sám obnovuje jednou za 45 s – načteme ho znovu, ať je v něm i Bára
-  await anna.reload();
   const all = anna.getByTestId('all-players');
+  // jen s přezdívkou (bez registrovaného účtu) Bára v seznamu není
+  await anna.reload();
+  await expect(all).toBeVisible();
+  await expect(all.locator(`li[data-id="${ids[1]}"]`)).toHaveCount(0);
+  // obě si založí účet (zkratka přes databázi – registraci hlídají testy účtů)
+  await serverSql(anna, "UPDATE players SET login = 'e2e-' || id::text WHERE id IN ($1, $2)", ids);
+  await anna.reload();
   // (databáze testů je společná – hráče hledáme podle id, ne podle jména)
   const row = all.locator(`li[data-id="${ids[1]}"]`);
   await expect(row).toContainText('Bára');

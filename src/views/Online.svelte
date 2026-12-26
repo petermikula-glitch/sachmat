@@ -498,7 +498,7 @@
             {/each}
           </ul>
         {:else}
-          <p class="muted small">Zatím tu není nikdo další. Kdo si aplikaci otevře a založí si přezdívku, objeví se tu.</p>
+          <p class="muted small">Zatím tu není nikdo další. Objeví se tu každý, kdo si v aplikaci založí účet.</p>
         {/if}
         <label class="listed">
           <input type="checkbox" checked={visible} onchange={(e) => setListed(e.currentTarget.checked)} />
@@ -947,6 +947,13 @@
     align-items: flex-start;
     margin-top: 0.6rem;
     font-size: var(--fs-sm);
+  }
+  /* „Vyzvat“ a „⋯“ drží pohromadě u pravého okraje (s avatarem se jinak „⋯“ zalomilo na vlastní řádek) */
+  .others li {
+    flex-wrap: nowrap;
+  }
+  .others .fmenu {
+    margin-inline-start: 0;
   }
   .fmenu {
     position: relative;
