@@ -1,4 +1,4 @@
-// Obsah kurzu: 24 lekcí, platné příklady, témata úloh, odkazy do knížky a na cvičení.
+// Obsah kurzu: 32 lekcí (4 části po 8), platné příklady, témata úloh, odkazy do knížky a na cvičení.
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { readFileSync } from 'node:fs';
@@ -12,11 +12,11 @@ const base: Puzzle[] = raw.map(([id, fen, moves, rating, tags]) => ({ id, fen, m
 const ROUTES = ['#/trenink/propocet', '#/trenink/hodnoceni', '#/trenink/technika', '#/trenink/hadej', '#/trenink/datel', '#/trenink/strazce', '#/trenink/koncovky', '#/trenink/plany', '#/trenink/typicke', '#/trenink/bourka', '#/trenink/chyby', '#/ulohy', '#/hra'];
 
 describe('kurz', () => {
-  it('3 úrovně × 8 lekcí, unikátní id', () => {
-    expect(LEVELS.map((l) => l.level)).toEqual([1, 2, 3]);
-    expect(LESSONS).toHaveLength(24);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(24);
-    for (const lv of [1, 2, 3]) expect(LESSONS.filter((l) => l.level === lv)).toHaveLength(8);
+  it('4 úrovně × 8 lekcí, unikátní id', () => {
+    expect(LEVELS.map((l) => l.level)).toEqual([1, 2, 3, 4]);
+    expect(LESSONS).toHaveLength(32);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(32);
+    for (const lv of [1, 2, 3, 4]) expect(LESSONS.filter((l) => l.level === lv)).toHaveLength(8);
     // úrovně jdou po sobě
     const levels = LESSONS.map((l) => l.level);
     expect([...levels].sort()).toEqual(levels);

@@ -323,3 +323,34 @@ test('všichni hráči: nový hráč je vidět a jde vyzvat, i když jsme spolu 
   await expect(cizi.getByTestId('all-players').locator(`li[data-id="${ids[0]}"]`)).toContainText('Anna');
   await expect(cizi.getByTestId('all-players').locator(`li[data-id="${ids[1]}"]`)).toHaveCount(0);
 });
+
+test('zdržené potvrzení tahu neblokuje další tah: soupeř mezitím odpověděl a figurky reagují', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  const id = await createGame(anna, 'Bílé');
+  await joinByCode(bara, id);
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  // server tah přijme hned, ale odpověď se k Anně dostane až za 8 s (mobilní síť)
+  let held = 0;
+  await anna.route(`**/api/games/${id}/move`, async (route) => {
+    const res = await route.fetch();
+    if (held++ === 0) await new Promise((r) => setTimeout(r, 8000));
+    await route.fulfill({ response: res }).catch(() => {});
+  });
+  await boardInView(anna);
+  await clickMove(anna, 'e2', 'e4');
+  // Bára tah vidí a odpoví; Anna se o odpovědi dozví dotazováním, i když potvrzení svého tahu ještě nemá
+  await expect(moves(bara)).toHaveCount(1);
+  await boardInView(bara);
+  await clickMove(bara, 'e7', 'e5');
+  await expect(moves(anna)).toHaveCount(2, { timeout: 6000 });
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  // dřív figurky nereagovaly, dokud nedorazilo potvrzení prvního tahu
+  await boardInView(anna);
+  await clickMove(anna, 'g1', 'f3');
+  await expect(moves(bara)).toHaveCount(3, { timeout: 6000 });
+  await expect(moves(bara).last()).toHaveText('Jf3');
+  // opožděné potvrzení prvního tahu nesmí pozici vrátit zpátky
+  await anna.waitForTimeout(6000);
+  await expect(moves(anna)).toHaveCount(3);
+  expect((await serverSql(anna, 'SELECT moves FROM games WHERE id = $1', [id]))[0].moves).toBe('e2e4 e7e5 g1f3');
+});

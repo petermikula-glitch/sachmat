@@ -10,12 +10,13 @@
 // byl stejný jako průměr jejich vnitřních čísel v LEVELS (1475). Intervaly: bootstrap přes partie (2,5.–97,5. percentil).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { LEVELS } from '../src/lib/engine.ts';
+import { LEVELS, BASE_LEVELS } from '../src/lib/engine.ts';
 
 const K = Math.LN10 / 400;
 export const STYLES = { e: 'engine', h: 'human', m: 'maia' };
 export const STYLE_CS = { e: 'Počítač', h: 'Jako člověk', m: 'Maia' };
-export const ENGINE_MEAN = LEVELS.reduce((a, l) => a + l.rating, 0) / LEVELS.length;
+// kotva: průměr prvních osmi soupeřů „Počítač“ (úrovně 9–10 přibyly v 0.98 a stupnici neposouvají)
+export const ENGINE_MEAN = LEVELS.slice(0, BASE_LEVELS).reduce((a, l) => a + l.rating, 0) / BASE_LEVELS;
 
 export const expected = (ra, rb) => 1 / (1 + Math.exp(-K * (ra - rb)));
 
@@ -83,7 +84,7 @@ export function fitRatings(ids, rows, opt = {}) {
 
 /** Posun stupnice: průměr soupeřů „Počítač“ = průměr jejich čísel v LEVELS. */
 export function anchor(ids, r) {
-  const eng = ids.map((id, i) => (id[0] === 'e' ? r[i] : null)).filter((x) => x !== null);
+  const eng = ids.map((id, i) => (id[0] === 'e' && Number(id.slice(1)) <= BASE_LEVELS ? r[i] : null)).filter((x) => x !== null);
   if (!eng.length) return r;
   const shift = ENGINE_MEAN - eng.reduce((a, b) => a + b, 0) / eng.length;
   return r.map((x) => x + shift);

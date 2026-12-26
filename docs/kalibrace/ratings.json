@@ -1,176 +1,200 @@
 {
   "engine": [
     {
-      "rating": 768,
-      "lo": 668,
-      "hi": 856,
+      "rating": 793,
+      "lo": 690,
+      "hi": 875,
       "games": 100,
       "score": 0.35
     },
     {
-      "rating": 888,
-      "lo": 796,
-      "hi": 961,
+      "rating": 913,
+      "lo": 821,
+      "hi": 994,
       "games": 110,
       "score": 0.477
     },
     {
-      "rating": 1099,
-      "lo": 1013,
-      "hi": 1168,
+      "rating": 1123,
+      "lo": 1040,
+      "hi": 1191,
       "games": 124,
       "score": 0.512
     },
     {
-      "rating": 1331,
-      "lo": 1258,
-      "hi": 1397,
+      "rating": 1352,
+      "lo": 1283,
+      "hi": 1416,
       "games": 114,
       "score": 0.522
     },
     {
-      "rating": 1551,
-      "lo": 1478,
-      "hi": 1623,
+      "rating": 1565,
+      "lo": 1498,
+      "hi": 1637,
       "games": 104,
       "score": 0.62
     },
     {
-      "rating": 1892,
-      "lo": 1822,
-      "hi": 1974,
+      "rating": 1870,
+      "lo": 1808,
+      "hi": 1948,
       "games": 116,
       "score": 0.651
     },
     {
-      "rating": 2031,
-      "lo": 1954,
-      "hi": 2128,
-      "games": 78,
-      "score": 0.551
+      "rating": 1990,
+      "lo": 1922,
+      "hi": 2074,
+      "games": 86,
+      "score": 0.512
     },
     {
-      "rating": 2242,
-      "lo": 2153,
-      "hi": 2350,
-      "games": 60,
-      "score": 0.792
+      "rating": 2194,
+      "lo": 2117,
+      "hi": 2288,
+      "games": 84,
+      "score": 0.69
+    },
+    {
+      "rating": 2251,
+      "lo": 2151,
+      "hi": 2363,
+      "games": 24,
+      "score": 0.646
+    },
+    {
+      "rating": 2267,
+      "lo": 2154,
+      "hi": 2399,
+      "games": 16,
+      "score": 0.594
     }
   ],
   "human": [
     {
-      "rating": 952,
-      "lo": 848,
-      "hi": 1030,
+      "rating": 977,
+      "lo": 882,
+      "hi": 1058,
       "games": 122,
       "score": 0.533
     },
     {
-      "rating": 1106,
-      "lo": 1020,
-      "hi": 1178,
+      "rating": 1129,
+      "lo": 1052,
+      "hi": 1195,
       "games": 120,
       "score": 0.475
     },
     {
-      "rating": 1279,
-      "lo": 1201,
-      "hi": 1354,
+      "rating": 1300,
+      "lo": 1220,
+      "hi": 1374,
       "games": 106,
       "score": 0.467
     },
     {
-      "rating": 1367,
-      "lo": 1292,
-      "hi": 1437,
+      "rating": 1386,
+      "lo": 1310,
+      "hi": 1458,
       "games": 114,
       "score": 0.461
     },
     {
-      "rating": 1491,
-      "lo": 1417,
-      "hi": 1564,
+      "rating": 1508,
+      "lo": 1441,
+      "hi": 1579,
       "games": 102,
       "score": 0.574
     },
     {
-      "rating": 1688,
-      "lo": 1621,
-      "hi": 1767,
+      "rating": 1694,
+      "lo": 1636,
+      "hi": 1773,
       "games": 102,
       "score": 0.667
     },
     {
-      "rating": 1987,
-      "lo": 1890,
-      "hi": 2092,
+      "rating": 1949,
+      "lo": 1855,
+      "hi": 2048,
       "games": 60,
       "score": 0.417
     },
     {
-      "rating": 2128,
-      "lo": 2042,
-      "hi": 2237,
-      "games": 56,
-      "score": 0.607
-    }
+      "rating": 2080,
+      "lo": 1994,
+      "hi": 2175,
+      "games": 64,
+      "score": 0.57
+    },
+    {
+      "rating": 2160,
+      "lo": 2032,
+      "hi": 2294,
+      "games": 16,
+      "score": 0.563
+    },
+    null
   ],
   "maia": [
     {
-      "rating": 609,
-      "lo": 491,
-      "hi": 696,
+      "rating": 634,
+      "lo": 510,
+      "hi": 722,
       "games": 100,
       "score": 0.16
     },
     {
-      "rating": 832,
-      "lo": 724,
-      "hi": 919,
+      "rating": 857,
+      "lo": 754,
+      "hi": 939,
       "games": 102,
       "score": 0.431
     },
     {
-      "rating": 903,
-      "lo": 797,
-      "hi": 986,
+      "rating": 928,
+      "lo": 821,
+      "hi": 1013,
       "games": 104,
       "score": 0.514
     },
     {
-      "rating": 1024,
-      "lo": 937,
-      "hi": 1102,
+      "rating": 1049,
+      "lo": 964,
+      "hi": 1130,
       "games": 112,
       "score": 0.509
     },
     {
-      "rating": 1003,
-      "lo": 916,
-      "hi": 1081,
+      "rating": 1028,
+      "lo": 942,
+      "hi": 1100,
       "games": 112,
       "score": 0.491
     },
     {
-      "rating": 1132,
-      "lo": 1042,
-      "hi": 1207,
+      "rating": 1156,
+      "lo": 1078,
+      "hi": 1232,
       "games": 114,
       "score": 0.482
     },
     {
-      "rating": 1221,
-      "lo": 1137,
-      "hi": 1302,
+      "rating": 1243,
+      "lo": 1162,
+      "hi": 1320,
       "games": 106,
       "score": 0.429
     },
     {
-      "rating": 1317,
-      "lo": 1233,
-      "hi": 1391,
+      "rating": 1337,
+      "lo": 1264,
+      "hi": 1413,
       "games": 106,
       "score": 0.429
-    }
+    },
+    null,
+    null
   ]
 }

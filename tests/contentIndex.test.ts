@@ -17,7 +17,7 @@ export const BOOK_INDEX: { id: string; title: string; minutes: number }[] = [
 ${BOOK.map((c) => `  { id: ${q(c.id)}, title: ${q(c.title)}, minutes: ${c.minutes} },`).join('\n')}
 ];
 
-export const LESSON_INDEX: { id: string; level: 1 | 2 | 3; title: string }[] = [
+export const LESSON_INDEX: { id: string; level: 1 | 2 | 3 | 4; title: string }[] = [
 ${LESSONS.map((l) => `  { id: ${q(l.id)}, level: ${l.level}, title: ${q(l.title)} },`).join('\n')}
 ];
 

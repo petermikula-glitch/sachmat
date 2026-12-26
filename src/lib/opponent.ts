@@ -3,7 +3,7 @@
 //  - „jako člověk“: zahájení podle partií lidí té síly, pak lidský výběr z kandidátů enginu,
 //  - Maia (zkušební neuronová síť, lib/maia.ts); když hrát nemůže, zahraje tah „lidský“ soupeř.
 import { engine, LEVELS } from './engine';
-import { bookBand, bookMove, chooseHumanMove, loadBook } from './human';
+import { bookBand, bookMove, chooseHumanMove, humanDepth, loadBook } from './human';
 import type { SavedGame } from './game';
 
 // Maia se načte, až když je potřeba (model i kód jsou velké).
@@ -23,8 +23,8 @@ export function preloadMaia() {
  * rozborem maže paměť motoru, jinak by soupeř četl trenérův hlubší rozbor téže pozice.
  */
 export function humanSearch(rating: number, mode?: SavedGame['mode']): { depth: number; movetime: number; multipv: number; clearHash?: boolean } {
-  const deep = rating >= 2000;
-  return { depth: deep ? 14 : 10, movetime: deep ? 2500 : 1500, multipv: 6, ...(mode === 'real' ? {} : { clearHash: true }) };
+  const depth = humanDepth(rating);
+  return { depth, movetime: depth >= 16 ? 4500 : depth >= 14 ? 2500 : 1500, multipv: 6, ...(mode === 'real' ? {} : { clearHash: true }) };
 }
 
 /**

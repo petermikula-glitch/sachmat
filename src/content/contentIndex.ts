@@ -40,7 +40,11 @@ export const BOOK_INDEX: { id: string; title: string; minutes: number }[] = [
   },
 ];
 
-export const LESSON_INDEX: { id: string; level: 1 | 2 | 3; title: string }[] = [
+export const LESSON_INDEX: {
+  id: string;
+  level: 1 | 2 | 3 | 4;
+  title: string;
+}[] = [
   { id: "myslenkovy-postup", level: 1, title: "Myšlenkový postup před tahem" },
   { id: "visici-figury", level: 1, title: "Visící figury" },
   { id: "mat-jednim-tahem", level: 1, title: "Mat jedním tahem" },
@@ -69,6 +73,14 @@ export const LESSON_INDEX: { id: string; level: 1 | 2 | 3; title: string }[] = [
   { id: "pescove-koncovky", level: 3, title: "Pěšcové koncovky" },
   { id: "vezove-koncovky", level: 3, title: "Věžové koncovky" },
   { id: "obet-a-utok", level: 3, title: "Oběť a útok: mat třemi tahy" },
+  { id: "preruseni-a-uvolneni", level: 4, title: "Přerušení a uvolnění" },
+  { id: "obet-za-utok", level: 4, title: "Oběť za útok" },
+  { id: "dlouha-kombinace", level: 4, title: "Dlouhá kombinace" },
+  { id: "jedina-obrana", level: 4, title: "Jediná obrana" },
+  { id: "matove-obrazce", level: 4, title: "Matové obrazce mistrů" },
+  { id: "volny-pesec", level: 4, title: "Volný pěšec a proměna" },
+  { id: "koncovky-figur", level: 4, title: "Koncovky střelců, jezdců a dam" },
+  { id: "zugzwang", level: 4, title: "Zugzwang a boj o tempo" },
 ];
 
 /** úroveň strategické úlohy „Vyber nejlepší plán“ podle jejího id */

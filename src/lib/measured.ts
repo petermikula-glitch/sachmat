@@ -4,7 +4,7 @@
 // porážet, a neomezený čas. Tréninková partie naostro (cokoli jiného) se do úrovně nepočítá.
 import { LEVELS } from './engine';
 import { CLOCKS } from './game';
-import { opponentStrength, type RatedStyle } from './ratedLog';
+import { opponentStrength, styleMaxLevel, type RatedStyle } from './ratedLog';
 
 /** o kolik úrovní se smí hráč odchýlit od navrženého soupeře */
 export const MEASURED_SPREAD = 1;
@@ -46,17 +46,17 @@ export function weakerStyle(rating: number, style: RatedStyle): RatedStyle | nul
 /** Navržený soupeř: úroveň daného stylu, jejíž síla je hráči nejblíž. */
 export function proposeLevel(rating: number, style: RatedStyle): number {
   let best = 0;
-  for (let i = 1; i < LEVELS.length; i++) if (Math.abs(opponentStrength(i, style) - rating) < Math.abs(opponentStrength(best, style) - rating)) best = i;
+  for (let i = 1; i <= styleMaxLevel(style); i++) if (Math.abs(opponentStrength(i, style) - rating) < Math.abs(opponentStrength(best, style) - rating)) best = i;
   return best;
 }
 
 /** rozmezí úrovní, které měřená partie dovolí (indexy do LEVELS) */
-export function measuredRange(proposal: number): [number, number] {
-  return [Math.max(0, proposal - MEASURED_SPREAD), Math.min(LEVELS.length - 1, proposal + MEASURED_SPREAD)];
+export function measuredRange(proposal: number, style?: RatedStyle): [number, number] {
+  return [Math.max(0, proposal - MEASURED_SPREAD), Math.min(styleMaxLevel(style), proposal + MEASURED_SPREAD)];
 }
 
-export function clampLevel(level: number, proposal: number): number {
-  const [lo, hi] = measuredRange(proposal);
+export function clampLevel(level: number, proposal: number, style?: RatedStyle): number {
+  const [lo, hi] = measuredRange(proposal, style);
   return Math.max(lo, Math.min(hi, level));
 }
 

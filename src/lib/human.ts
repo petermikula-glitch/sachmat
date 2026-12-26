@@ -66,8 +66,13 @@ export function bookMove(book: Book, startFen: string, moves: string[], rnd = Ma
 
 /** „Teplota“ výběru: o kolik procent šance na výhru je člověk ochoten se splést. */
 export function temperature(rating: number): number {
-  // 600 → 12, 1200 → 6, 1800 → 2,5, 2400+ → 1
-  return Math.max(1, Math.min(12, 12 * Math.exp(-(rating - 600) / 850)));
+  // 600 → 12, 1200 → 6, 1800 → 2,5, 2500 → 1,3, 2700 → 1, 3000 → 0,7 (do 0.97 byl spodní strop 1; úrovní 1–8 se změna netýká)
+  return Math.max(0.5, Math.min(12, 12 * Math.exp(-(rating - 600) / 850)));
+}
+
+/** Do jaké hloubky se počítá rozbor, ze kterého „lidský“ soupeř vybírá (o jeho síle rozhoduje hlavně tohle). */
+export function humanDepth(rating: number): number {
+  return rating >= 2900 ? 18 : rating >= 2600 ? 16 : rating >= 2000 ? 14 : 10;
 }
 
 /**

@@ -19,6 +19,8 @@ export const ONBOARD_LEVELS: OnboardLevel[] = [
   { label: 'Hraju občas', sub: 'S kamarády, na internetu', level: 2, rating: 1100, puzzles: 1000 },
   { label: 'Hraju pravidelně', sub: 'Online rating kolem 1300–1500', level: 3, rating: 1400, puzzles: 1400 },
   { label: 'Jsem zkušený', sub: 'Turnaje, rating 1600+', level: 5, rating: 1700, puzzles: 1700 },
+  // 0.98: pro pokročilé – začíná rovnou u silných soupeřů a těžkých úloh
+  { label: 'Hraju závodně', sub: 'Klub a turnaje, rating 1900+', level: 6, rating: 2000, puzzles: 2000 },
 ];
 
 /** Volba pro toho, kdo ještě neumí táhnout figurami. */

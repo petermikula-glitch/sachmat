@@ -13,6 +13,7 @@
   import { rules } from '../lib/rules.svelte';
   import { ruleById } from '../lib/teacher';
   import { measuredRange, measuredClock, clampLevel, MEASURED_CLOCKS } from '../lib/measured';
+  import { styleMaxLevel } from '../lib/ratedLog';
 
   let {
     mode = $bindable(),
@@ -69,12 +70,13 @@
 
   /** platí pravidla měřené partie (los barvy, hodiny, soupeř kolem navrženého) */
   const strict = $derived(mode === 'real' && measured);
-  const range = $derived(strict ? measuredRange(proposal) : [0, LEVELS.length - 1]);
+  const range = $derived(strict ? measuredRange(proposal, style) : [0, styleMaxLevel(style)]);
   // přepnutí na měřenou partii (nebo jiný styl → jiný navržený soupeř) srovná volby do povolených mezí
   $effect(() => {
-    if (!strict) return;
-    const l = clampLevel(level, proposal);
+    // i mimo měřenou partii: styl s méně úrovněmi (Maia končí osmou) srovná sílu do svého stropu
+    const l = strict ? clampLevel(level, proposal, style) : Math.min(level, styleMaxLevel(style));
     if (l !== level) level = l;
+    if (!strict) return;
     const c = measuredClock(clock);
     if (c !== clock) clock = c;
   });

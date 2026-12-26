@@ -58,7 +58,12 @@ export const LEVELS: { label: string; rating: number; strength: PlayStrength }[]
   { label: 'Úroveň 6', rating: 1800, strength: { skill: 15, depth: 11, movetime: 1500 } },
   { label: 'Úroveň 7', rating: 2100, strength: { skill: 18, depth: 13, movetime: 2500 } },
   { label: 'Úroveň 8', rating: 2500, strength: { skill: 20, depth: 14, movetime: 2500 } },
+  // pro pokročilé (0.98): plná síla motoru, liší se jen hloubkou propočtu
+  { label: 'Úroveň 9', rating: 2700, strength: { skill: 20, depth: 16, movetime: 3500 } },
+  { label: 'Úroveň 10', rating: 3000, strength: { skill: 20, depth: 19, movetime: 5000 } },
 ];
+/** kolik úrovní měla aplikace do 0.97 – stupnice síly soupeřů je ukotvená na nich (scripts/calibrate-fit.mjs) */
+export const BASE_LEVELS = 8;
 
 /**
  * Příkazy UCI pro tah soupeře dané síly. Tabulka pozic (hash) se před každým tahem maže:

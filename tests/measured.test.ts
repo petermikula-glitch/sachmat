@@ -21,7 +21,8 @@ describe('měřená partie', () => {
     expect(proposeLevel(3000, 'human')).toBe(LEVELS.length - 1);
     expect(measuredRange(3)).toEqual([2, 4]);
     expect(measuredRange(0)).toEqual([0, 1]);
-    expect(measuredRange(7)).toEqual([6, 7]);
+    expect(measuredRange(7)).toEqual([6, 8]);
+    expect(measuredRange(9)).toEqual([8, 9]);
     expect(clampLevel(7, 3)).toBe(4);
     expect(clampLevel(0, 3)).toBe(2);
     expect(clampLevel(3, 3)).toBe(3);

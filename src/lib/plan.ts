@@ -199,25 +199,31 @@ export const BASE_WEIGHTS: Record<TrainPillar, number> = { pozornost: 0.34, takt
  * a začátečník dostával „Variantu naráz“ nebo „Plány mistrů“ stejně jako hráč s 1800 (algorithms.md F7.2).
  *  - základ (pod 1000): hlavně pozornost a jednoduchá taktika; bez cvičení na dlouhý propočet a strategii,
  *  - střed (1000–1500, i když síla není známá): dosavadní váhy,
- *  - pokročilý (od 1500): víc propočtu a strategie.
+ *  - pokročilý (od 1500): víc propočtu a strategie,
+ *  - mistrovský (od 1900, 0.98): hlavně propočet a strategie; bez rozcviček pozornosti pro začínající.
  */
-export type PlanTemplate = 'zaklad' | 'stred' | 'pokrocily';
+export type PlanTemplate = 'zaklad' | 'stred' | 'pokrocily' | 'mistr';
+/** od jaké síly platí mistrovská šablona */
+export const MASTER_FROM = 1900;
 export function planTemplate(strength: number | null | undefined): PlanTemplate {
   if (typeof strength !== 'number') return 'stred';
-  return strength < 1000 ? 'zaklad' : strength >= 1500 ? 'pokrocily' : 'stred';
+  return strength < 1000 ? 'zaklad' : strength >= MASTER_FROM ? 'mistr' : strength >= 1500 ? 'pokrocily' : 'stred';
 }
 export const TEMPLATE_WEIGHTS: Record<PlanTemplate, Record<TrainPillar, number>> = {
   zaklad: { pozornost: 0.46, taktika: 0.32, propocet: 0.14, strategie: 0.08 },
   stred: BASE_WEIGHTS,
   pokrocily: { pozornost: 0.22, taktika: 0.24, propocet: 0.3, strategie: 0.24 },
+  mistr: { pozornost: 0.14, taktika: 0.24, propocet: 0.34, strategie: 0.28 },
 };
 /** cvičení, která šablona do plánu nezařazuje (v Tréninku jsou dostupná dál) */
 export const TEMPLATE_SKIP: Record<PlanTemplate, string[]> = {
   zaklad: ['varianta', 'konec', 'zapis', 'obrana', 'najdi-plan', 'hodnoceni'],
   stred: [],
   pokrocily: [],
+  // rychlé rozcvičky očí jsou pro hráče, kteří figury ještě nechávají viset; Strážce a „Taktika, nebo klid?“ zůstávají
+  mistr: ['sken', 'zmena'],
 };
-export const TEMPLATE_LABEL: Record<PlanTemplate, string> = { zaklad: 'základy', stred: 'střední', pokrocily: 'pokročilý' };
+export const TEMPLATE_LABEL: Record<PlanTemplate, string> = { zaklad: 'základy', stred: 'střední', pokrocily: 'pokročilý', mistr: 'mistrovský' };
 
 /** typ přehlédnutí jako podstatné jméno do krátkých vět („6× nekrytá figura“) */
 const KIND_NOUN: Record<MistakeKind, string> = {
@@ -876,7 +882,9 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     });
   } else {
     // bez chyb na řadě: krátká rozcvička pozornosti (ne to, co je dnes cvičením, které pomáhá)
-    const k = pickFrom(['sken', 'zmena'].filter((x) => x !== p.helpful?.id)) ?? 'sken';
+    // (mistrovská šablona rychlé rozcvičky očí vynechává – místo nich „Taktika, nebo klid?“)
+    const warm = ['sken', 'zmena'].filter((x) => !skip.has(x));
+    const k = warm.length ? (pickFrom(warm.filter((x) => x !== p.helpful?.id)) ?? warm[0]) : 'jetu';
     add(drillStep(k, 'rozcvicka', 'pozornost', k === 'sken' ? 'Rozcvička: rychle najdi nekryté figury obou stran.' : undefined));
   }
 

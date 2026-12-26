@@ -60,8 +60,18 @@ export const THEME: Record<string, { name: string; tip?: string }> = {
 };
 
 /** Filtry, které si hráč může vybrat. */
-export const FILTERS: { id: string; label: string; themes: string[]; /** rozšířené sady, ve kterých je tématu nejvíc (když nemá vlastní) */ sets?: string[] }[] = [
+export const FILTERS: {
+  id: string;
+  label: string;
+  themes: string[];
+  /** rozšířené sady, ve kterých je tématu nejvíc (když nemá vlastní) */
+  sets?: string[];
+  /** výběr podle obtížnosti místo tématu: jen úlohy od tohoto ratingu (téma hráč předem nezná, úlohy se hodnotí) */
+  minRating?: number;
+}[] = [
   { id: 'vse', label: 'Mix podle mého ratingu', themes: [] },
+  // 0.98: sada těžkých úloh (public/data/puzzles/mistr.json, rating 2300–2900, i dlouhá řešení)
+  { id: 'mistr', label: 'Těžké úlohy pro pokročilé (2300+)', themes: [], minRating: 2300, sets: ['mistr'] },
   { id: 'pozornost', label: 'Pozornost: visící figury a obrana', themes: ['hangingPiece', 'defensiveMove', 'trappedPiece'] },
   { id: 'vidlicka', label: 'Vidličky a dvojí údery', themes: ['fork'] },
   { id: 'vazba', label: 'Vazby, obrácené vazby, rentgen', themes: ['pin', 'skewer', 'xRayAttack'] },
