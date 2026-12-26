@@ -856,7 +856,7 @@
     {#if avatarImage(p?.avatar)}<Face name={avatarImage(p?.avatar)!} size={24} eager />{/if}
     <span class="pname">{p?.name ?? '…'}{#if p?.rating}<span class="rating">{p.rating}</span>{/if}</span>
     {#if bubbles[color]}<span class="bubble" class:text={bubbles[color]!.length > 3} aria-live="polite">{bubbles[color]}</span>{/if}
-    <span class="taken" aria-label="Sebrané figury">{material.taken[color]}{#if lead > 0}<span class="lead">+{lead}</span>{/if}</span>
+    <span class="taken" role="img" aria-label="Sebrané figury{material.count[color] ? '' : ': žádné'}">{material.taken[color]}{#if lead > 0}<span class="lead">+{lead}</span>{/if}</span>
     {#if !top && game?.myColor && game.status !== 'waiting'}
       <span class="react">
         <button class="react-btn" aria-label="Poslat reakci" aria-expanded={showReactions} onclick={() => (showReactions = !showReactions)}><Icon name="smile" size={18} /></button>
@@ -1326,7 +1326,7 @@
   }
   .clock.running {
     background: var(--accent);
-    color: #1c1a17;
+    color: var(--on-accent);
   }
   .clock.low.running,
   .clock.out {
@@ -1581,7 +1581,7 @@
   }
   .mv.active {
     background: var(--accent);
-    color: #1c1a17;
+    color: var(--on-accent);
   }
   .mv sup {
     font-size: 0.7em;

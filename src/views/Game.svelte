@@ -1587,10 +1587,10 @@
       <span class="oppname">{archiveOpponent(game)}</span>
       <!-- sebraný materiál: vedle soupeře, co sebral on; vpravo, co jsi sebral ty, a kdo vede -->
       {#if material.count.w + material.count.b > 0}
-        <span class="taken" aria-label="Soupeř sebral {material.count[oppColor]} figur">{material.taken[oppColor]}</span>
+        <span class="taken" role="img" aria-label="Soupeř sebral {material.count[oppColor]} figur">{material.taken[oppColor]}</span>
         <span class="mine" data-testid="material">
           <span class="who">ty</span>
-          <span class="taken" aria-label="Ty jsi sebral {material.count[game.myColor]} figur">{material.taken[game.myColor]}</span>
+          <span class="taken" role="img" aria-label="Ty jsi sebral {material.count[game.myColor]} figur">{material.taken[game.myColor]}</span>
           {#if myLead !== 0}<strong class="lead" class:behind={myLead < 0} aria-label="Materiál: {myLead > 0 ? 'vedeš' : 'ztrácíš'} o {Math.abs(myLead)}">{myLead > 0 ? '+' : '−'}{Math.abs(myLead)}</strong>{/if}
         </span>
       {/if}

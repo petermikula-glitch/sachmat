@@ -352,6 +352,6 @@
   }
   .chip.todo {
     background: var(--accent);
-    color: #1c1a17;
+    color: var(--on-accent);
   }
 </style>

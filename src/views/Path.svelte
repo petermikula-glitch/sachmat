@@ -190,8 +190,9 @@
     font-weight: 700;
   }
   /* zamčená lekce je utlumená, ale popisek „zatím zamčená“ musí zůstat čitelný (v tmavém vzhledu měl kontrast 3,2) */
+  /* (ve světlém vzhledu dávalo 0,6 kontrast 4,3 – těsně pod hranicí) */
   .items a.locked > :not(.kind) {
-    opacity: 0.6;
+    opacity: 0.68;
   }
   .kind {
     text-align: right;

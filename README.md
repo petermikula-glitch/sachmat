@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 1.2** (ladění čitelnosti (kontrola 48 obrazovek ve dvou vzhledech a třech šířkách)):
+  - token `--on-accent` (písmo na ploše v barvě akcentu) místo pevné tmavé barvy v `MoveList`, `OnlineGame`, `Online`, `Duel`, `Diagram` a `app.css`; zamčené položky Cesty mají průhlednost 0,68; `role="img"` u ukazatelů sebraných figur.
 - **Novinky ve verzi 1.1** (vrácení tahu se souhlasem soupeře a chat v online partii):
   - migrace `20270108090000_takeback_chat` (sloupce `games.takeback_*`, tabulka `game_chat`); akce `POST /api/games/:id/takeback {ask|accept|decline}` a `POST /api/games/:id/chat {text}`; `takeback`, `takebacksLeft` a `chat` v odpovědi partie (chat jen hráčům); karty žádosti a chatu v `OnlineGame.svelte`, volba `settings.onlineChat`.
 - **Novinky ve verzi 1.0** (strategie pro pokročilé, pozvánka kamaráda, míchání možností, měření startu):

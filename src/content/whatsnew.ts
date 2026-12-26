@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '1.2',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Čitelnější světlý vzhled',
+        text: 'Právě vybraný tah v zápisu partie a štítky „Jsi na tahu“ v Online měly ve světlém vzhledu tmavé písmo na tmavém jantaru. Teď je písmo bílé a dobře čitelné – v partii s počítačem, online i v souboji úloh.',
+        href: '#/online',
+      },
+      {
+        title: 'Cesta: zamčené lekce jdou přečíst',
+        text: 'Názvy zamčených lekcí na Cestě byly ve světlém vzhledu příliš bledé. Jsou o něco výraznější, pořád ale jasně odlišené od otevřených.',
+      },
+      {
+        title: 'Sebrané figury pro čtečku obrazovky',
+        text: 'Ukazatel sebraných figur u jména hráče má popisek, který čtečka obrazovky přečte správně – i když zatím nikdo nic nesebral.',
+      },
+    ],
+  },
+  {
     version: '1.1',
     date: 'prosinec 2026',
     items: [
