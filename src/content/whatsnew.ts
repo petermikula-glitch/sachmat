@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.94',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Upozornění jen mimo aplikaci',
+        text: 'Když máš Šachmat otevřený a vidíš ho – partii, trénink nebo cokoli jiného – žádné upozornění nevyskočí. Tah soupeře se v partii objeví sám.',
+        href: '#/online',
+      },
+      {
+        title: 'Platí pro všechna upozornění',
+        text: 'Tahy v jiných partiích, výzvy, zápasy i připomínka tréninku. Dřív se schovalo jen upozornění na tah v partii, kterou jsi měl právě otevřenou.',
+      },
+      {
+        title: 'Mimo aplikaci beze změny',
+        text: 'Jakmile aplikaci zavřeš nebo přepneš jinam, upozornění chodí jako dřív. Odznak s počtem čekajících partií na ikoně se aktualizuje pořád.',
+      },
+    ],
+  },
+  {
     version: '0.93',
     date: 'prosinec 2026',
     items: [
