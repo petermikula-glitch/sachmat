@@ -344,8 +344,19 @@ export const api = {
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
   join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),
-  move: (id: string, uci: string, version: number, ply: number) =>
-    call<OnlineGame>(`games/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ uci, version, ply }) }),
+  /** `timeoutMs`: po této době se čekání vzdá (chyba „nejsi připojený“) – volající se pak zeptá na skutečný stav */
+  move: (id: string, uci: string, version: number, ply: number, timeoutMs?: number) => {
+    const init: RequestInit = { method: 'POST', body: JSON.stringify({ uci, version, ply }) };
+    if (!timeoutMs) return call<OnlineGame>(`games/${encodeURIComponent(id)}/move`, init);
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), timeoutMs);
+    return call<OnlineGame>(`games/${encodeURIComponent(id)}/move`, { ...init, signal: c.signal })
+      .catch((e) => {
+        if ((e as Error).name === 'AbortError') throw new ApiError(0, 'Server neodpověděl včas.');
+        throw e;
+      })
+      .finally(() => clearTimeout(t));
+  },
   claim: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/claim`, { method: 'POST' }),
   react: (id: string, emoji: string) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}/react`, { method: 'POST', body: JSON.stringify({ emoji }) }),

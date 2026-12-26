@@ -60,6 +60,8 @@
   /** kolikrát jsme převzali stav ze serveru (pozná se, že mezitím přišel novější) */
   let applied = 0;
   let sending = $state(false);
+  /** jak dlouho se čeká na potvrzení tahu, než se zeptáme serveru na skutečný stav (mobilní síť umí požadavek „spolknout“) */
+  const MOVE_TIMEOUT_MS = 12_000;
   let viewPly = $state<number | null>(null);
   let copied = $state(false);
   let reviews = $state<(MoveReview | null)[] | null>(null);
@@ -259,7 +261,14 @@
   const ply = $derived(viewPly ?? (game ? game.moves.length : 0));
   const fen = $derived(positions.fens[ply] ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const orientation = $derived<'white' | 'black'>(game?.myColor === 'b' ? 'black' : 'white');
-  const canMove = $derived(!!game && myTurn(game) && viewPly === null && !sending);
+  /**
+   * Počet tahů partie včetně mého tahu, který se právě odesílá (null = nic se neodesílá). Hrát znovu nejde jen do
+   * chvíle, než partie pokročí dál. Dřív blokoval tahy jakýkoli rozdělaný požadavek (`sending`): když se odpověď
+   * na můj tah zdržela nebo ztratila a soupeř mezitím odpověděl, figurky nereagovaly, i když mi už běžel čas.
+   * Stejně tak tahy nesmí blokovat odesílaná reakce nebo nabídka remízy.
+   */
+  let sentPly = $state<number | null>(null);
+  const canMove = $derived(!!game && myTurn(game) && viewPly === null && !(sentPly !== null && game.moves.length <= sentPly));
   // u partií na hodiny lze předtahovat (premove) – tah se zahraje hned po soupeřově
   const usePremove = $derived(!!game?.clock && settings.premove);
   const boardMovable = $derived<'white' | 'black' | 'none'>(
@@ -501,10 +510,14 @@
     }
     game = { ...game, moves: [...game.moves, uci], fen: r.chess.fen(), drawOffer: null, clock };
     const appliedAt = applied;
+    const mine = before.moves.length + 1;
     sending = true;
+    sentPly = mine;
     moveError = '';
     try {
-      game = await api.move(gameId, uci, version, before.moves.length);
+      const res = await api.move(gameId, uci, version, before.moves.length, MOVE_TIMEOUT_MS);
+      // odpověď, která přišla až po novějším stavu (soupeř mezitím táhl), ho nesmí přepsat starším
+      if (!game || res.version >= game.version) game = res;
       ctrl?.abort();
       error = '';
     } catch (e) {
@@ -531,13 +544,15 @@
         moveError = 'Tah se neodeslal – zkus to znovu.';
       }
     }
+    if (sentPly === mine) sentPly = null;
     sending = false;
   }
 
   async function act(fn: () => Promise<OnlineGame>) {
     sending = true;
     try {
-      game = await fn();
+      const res = await fn();
+      if (!game || res.version >= game.version) game = res;
       ctrl?.abort();
       error = '';
     } catch (e) {

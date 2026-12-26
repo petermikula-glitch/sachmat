@@ -16,6 +16,33 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.98',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Čtvrtá část kurzu pro pokročilé',
+        text: 'Osm nových lekcí pro sílu 1900 a víc: přerušení a uvolnění, oběť za útok, dlouhá kombinace, jediná obrana, matové obrazce mistrů, volný pěšec, koncovky figur a zugzwang. Část 4 je otevřená hned, bez procházení předchozích.',
+        href: '#/kurz',
+      },
+      {
+        title: 'Silnější soupeři: úrovně 9 a 10',
+        text: '„Počítač“ a „Jako člověk“ mají dvě nové úrovně nad dosavadní osmou – plná síla motoru s hlubším propočtem. Maia zůstává u osmi.',
+      },
+      {
+        title: 'Těžké úlohy 2300+',
+        text: 'V Úlohách je nový výběr „Těžké úlohy pro pokročilé“: přes 1 500 úloh s ratingem 2300–2900, i s dlouhým řešením. Počítají se do ratingu úloh a silnému řešiteli se přidávají i do mixu.',
+      },
+      {
+        title: 'Plán dne pro pokročilé',
+        text: 'Od síly 1900 plán vynechává rychlé rozcvičky očí a dává víc propočtu a strategie. Vstupní test od 2000 zařadí rovnou do části 4 a úvodní průvodce má volbu „Hraju závodně“.',
+      },
+      {
+        title: 'Online: figurky už nezamrznou',
+        text: 'Když se zdrželo potvrzení tvého tahu a soupeř mezitím odpověděl, nešlo táhnout, i když ti běžel čas. Teď táhneš hned a opožděná odpověď pozici nevrátí.',
+      },
+    ],
+  },
+  {
     version: '0.97',
     date: 'prosinec 2026',
     items: [

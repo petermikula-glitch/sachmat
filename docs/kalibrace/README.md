@@ -140,3 +140,34 @@ Stroj byl během měření sdílený s testy, takže časové pojistky motoru mo
 Změřený rozdíl mezi ratingem úloh a ratingem rapid na 2 773 hráčích Lichess: `ulohy-partie.md`
 (vzorek `puzzle-offset-sample.json`, skript `scripts/puzzle-offset-sample.mjs`).
 
+
+## Úrovně 9 a 10 (26. 12. 2026, verze 0.98)
+
+Pro pokročilé hráče přibyly dvě úrovně stylů „Počítač“ a „Jako člověk“ (Maia zůstává u osmi – síť nad vstupní rating
+2600 nejde). „Počítač“ hraje plnou silou jako osmá úroveň, liší se jen hloubkou (16 a 19 místo 14). „Jako člověk“
+vybírá z rozboru do hloubky 16 a 18 a chybuje o něco méně.
+
+Měřeno pevnými dvojicemi proti úrovním 7–8, osm partií na dvojici:
+
+```
+PAIRS=e9-e8,e9-e7,e10-e9,e10-e8,h9-h8,h9-e8,h9-e9,h10-h9,h10-e9,h10-e10 GAMES=8 ENGINES=3 BUDGET_MIN=45 node scripts/calibrate.mjs
+```
+
+Běh jsem zastavil po 48 partiích: partie „Jako člověk 9“ trvaly 10–25 minut a „Jako člověk 10“ se nestihla ani jedna.
+
+| Soupeř | Naměřeno | 95% interval | Partií | Rozdíl proti osmé úrovni téhož stylu |
+|---|---|---|---|---|
+| Počítač 9 | 2251 | 2151 až 2363 | 24 | +57 |
+| Počítač 10 | 2267 | 2154 až 2399 | 16 | +73 |
+| Jako člověk 9 | 2160 | 2032 až 2294 | 16 | +80 |
+| Jako člověk 10 | – | – | 0 | odhad +100 |
+
+Co z toho plyne a co ne:
+
+- Motory plné síly spolu většinou remizují (Počítač 9 – Počítač 10: osm remíz z osmi), takže na téhle stupnici jsou
+  úrovně 8–10 blízko sebe. Proti člověku je hlubší propočet znát víc, než čísla říkají; měřit to ale nejde bez lidí.
+- Nové partie posunuly i odhad starších úrovní (Počítač 8 vyšel 2194 místo 2259). Aplikace hodnoty úrovní 1–8 **nemění**
+  – stojí na nich ratingy hráčů – a nové úrovně připojuje rozdílem proti osmé: Počítač 2300 a 2310, Jako člověk 2210
+  a 2230. `ratings.json` je výstup nového výpočtu a od tabulky v aplikaci (`OPPONENT_STRENGTH`) se proto liší.
+- Kotva stupnice zůstala na prvních osmi úrovních „Počítač“ (`BASE_LEVELS` v `calibrate-fit.mjs`).
+- „Jako člověk 10“ je odhad, ne měření.
