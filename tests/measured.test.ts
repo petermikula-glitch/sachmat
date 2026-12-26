@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { clampLevel, measuredClock, measuredRange, playerBotRating, proposeLevel, MEASURED_CLOCKS } from '../src/lib/measured';
+import { clampLevel, measuredClock, measuredRange, playerBotRating, proposeLevel, weakerStyle, MEASURED_CLOCKS } from '../src/lib/measured';
 import { dailyPlan, measuredDue, needsProfile, planTemplate, ratedMixDue, TEMPLATE_SKIP, type PlanInput } from '../src/lib/plan';
 import { LEVELS } from '../src/lib/engine';
 
 describe('měřená partie', () => {
   it('síla hráče: rating z partií od tří partií, jinak odhad, jinak naposledy zvolená úroveň', () => {
     expect(playerBotRating({ gameRating: 1320, ratedGames: 3, estimate: 1100, level: 0 })).toBe(1320);
-    expect(playerBotRating({ gameRating: 1320, ratedGames: 2, estimate: 1100, level: 0 })).toBe(1100);
-    expect(playerBotRating({ gameRating: 1000, ratedGames: 0, estimate: null, level: 4 })).toBe(LEVELS[4].rating);
+    // nový hráč: opatrně – o 150 níž než odhad, a po první partii nejvýš rating z partií (prohra se projeví hned)
+    expect(playerBotRating({ gameRating: 1320, ratedGames: 2, estimate: 1100, level: 0 })).toBe(950);
+    expect(playerBotRating({ gameRating: 760, ratedGames: 1, estimate: 1100, level: 0 })).toBe(760);
+    expect(playerBotRating({ gameRating: 1000, ratedGames: 0, estimate: null, level: 4 })).toBe(LEVELS[4].rating - 150);
   });
 
   it('navržený soupeř je úroveň nejblíž síle hráče; hráč smí o úroveň vedle', () => {
@@ -137,3 +139,17 @@ describe('potvrzení lekce v denním plánu', () => {
   });
 });
 
+
+describe('začátečník a příliš silný soupeř', () => {
+  it('kdo si zvolil „Hraju občas“, nedostane hned soupeře své úrovně, ale o stupeň slabšího', () => {
+    const r = playerBotRating({ gameRating: 1100, ratedGames: 0, estimate: null, level: 2 });
+    expect(proposeLevel(r, 'human')).toBe(0);
+    expect(proposeLevel(r, 'engine')).toBe(1);
+  });
+  it('když je i nejslabší soupeř stylu nad síly hráče, nabídne se styl, který začíná níž', () => {
+    expect(weakerStyle(600, 'human')).toBe('maia');
+    expect(weakerStyle(600, 'engine')).toBe('maia');
+    expect(weakerStyle(600, 'maia')).toBeNull();
+    expect(weakerStyle(900, 'human')).toBeNull();
+  });
+});

@@ -604,7 +604,8 @@ test('jedna partie naostro nepřepíše výchozí režim; odkaz s ?rezim= ho v o
   await boardReady(page);
   expect(await game(page)).toMatchObject({ mode: 'real', moves: [] });
   // výchozí režim (Nastavení → „Jak hrát novou partii“) zůstává; hodiny, síla a styl si pamatují poslední volbu
-  expect(await state.settings(page)).toMatchObject({ gameMode: 'coach', realClock: '15+10', level: 2 });
+  // (síla: nový hráč dostane v měřené partii navrženého opatrně slabšího soupeře; přepnutí na „Naostro“ ji srovnalo do jeho mezí)
+  expect(await state.settings(page)).toMatchObject({ gameMode: 'coach', realClock: '15+10', level: 1 });
   await page.getByRole('button', { name: 'Nová partie' }).click();
   await expect(selected).toContainText('S trenérem');
   await dialog.getByRole('button', { name: 'Zrušit' }).click();
@@ -1072,4 +1073,19 @@ test('naostro: čas, kdy aplikace není vidět, se nepočítá – hodiny stojí
   expect(g.clock.me).toBeLessThan(300_000 + 3000);
   expect(g.clock.opp).toBeLessThan(300_000 + 3000);
   expect(g.clock.opp).toBeGreaterThanOrEqual(15_000 + 3000);
+});
+
+test('měřená partie nového hráče: opatrně slabší soupeř a nabídka stylu, který začíná níž', async ({ page }) => {
+  // začátečník bez jediné partie a úlohy, styl „Jako člověk“ (jeho nejslabší soupeř je znatelně nad začátečníkem)
+  await seed(page, { 'sachmat.settings': { ...QUIET, level: 0, opponentStyle: 'human' } });
+  await open(page, 'hra?rezim=naostro');
+  const dialog = page.getByRole('dialog', { name: 'Nová partie' });
+  await editOptions(page);
+  await expect(dialog).toContainText('Navrhuju Úroveň 1');
+  const tip = dialog.getByTestId('easier-style');
+  await expect(tip).toContainText('je na tebe zatím silný');
+  await tip.getByRole('button', { name: /Zkus styl „Maia“/ }).click();
+  await expect(dialog.locator('input[type=radio][value=maia]')).toBeChecked();
+  // Maia začíná nejníž – rada zmizí
+  await expect(tip).toHaveCount(0);
 });
