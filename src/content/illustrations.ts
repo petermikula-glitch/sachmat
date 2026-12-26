@@ -55,6 +55,7 @@ export const ILLUSTRATIONS = {
   'kurz-1': { ratio: 1.0776, widths: [320, 640] },
   'kurz-2': { ratio: 2.4784, widths: [320, 640] },
   'kurz-3': { ratio: 1.5193, widths: [320, 640] },
+  'kurz-4': { ratio: 1.5161, widths: [320, 640] },
   'milnik-mesicni-plan': { ratio: 1.0000, widths: [64, 128, 192] },
   'milnik-serie-100': { ratio: 1.0000, widths: [64, 128, 192] },
   'milnik-serie-30': { ratio: 1.0000, widths: [64, 128, 192] },

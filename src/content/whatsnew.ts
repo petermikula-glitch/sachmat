@@ -33,8 +33,8 @@ export const WHATS_NEW: NewsBlock[] = [
         text: 'Přezdívky bez účtu, které nic neodehrály, nemají uložená data a měsíc se neozvaly, server sám maže. Kdo má účet nebo cokoli odehrál, toho se to netýká.',
       },
       {
-        title: 'Zadání obálky pro část 4 kurzu',
-        text: 'Čtvrtá část kurzu zatím sdílí obálku se třetí. Zadání pro vlastní obrázek je připravené v dokumentaci.',
+        title: 'Vlastní obálka části 4 kurzu',
+        text: 'Čtvrtá část kurzu pro pokročilé má vlastní obrázek: šachové hodiny, obětovaná dáma a pěšec před proměnou.',
       },
     ],
   },

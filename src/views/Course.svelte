@@ -391,7 +391,7 @@
       <details class="level" open={lv.level === (cur?.level ?? 1)}>
       <summary>
         <!-- obálka úrovně jen doprovází nadpis (čtečka ji přeskočí) -->
-        <span class="lv-art"><Illustration name={`kurz-${Math.min(3, lv.level) as 1 | 2 | 3}`} size={72} decorative /></span>
+        <span class="lv-art"><Illustration name={`kurz-${lv.level}`} size={72} decorative /></span>
         <span class="lv-txt">
           <h2 class="sec">Část {lv.level}: {lv.title}</h2>
           <span class="muted small">{passedIn} / {inLevel.length} splněno · pro hráče se silou {lv.rating[0]}–{lv.rating[1]}</span>

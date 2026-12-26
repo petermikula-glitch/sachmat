@@ -28,6 +28,12 @@ Pravidla:
 Soubor pojmenuj kurz-4.png.
 ```
 
+## Stav
+
+Obrázek dodán 26. 12. 2026 a zapojen ve verzi 0.99 (`design/ilustrace/kurz-4.png`). Generátor kolem motivu nakreslil
+poloprůhlednou jantarovou záři; před zapojením jsem ji odstranil (alfa pod 170 → průhledná, strmý přechod do 235),
+jinak by na světlém podkladu dělala hnědý opar.
+
 ## Co s obrázkem udělám
 
 - Uložím ho jako `design/ilustrace/kurz-4.png`, sestavím zmenšeniny (`node scripts/build-illustrations.mjs`) a zapíšu do
