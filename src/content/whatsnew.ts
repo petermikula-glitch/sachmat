@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.95',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Slabší první soupeř v měřené partii',
+        text: 'Kdo začíná, dostane v měřené partii naostro navrženého soupeře o něco pod svým odhadem. Po výhrách se soupeř sám zvedne – první partie hýbou úrovní rychle.',
+        href: '#/profil',
+      },
+      {
+        title: 'Prohra se projeví hned',
+        text: 'Už po první měřené partii se návrh řídí i jejím výsledkem. Dřív zůstával první tři partie stejný, i když jsi všechny prohrál.',
+      },
+      {
+        title: 'Rada, když je i nejslabší soupeř silný',
+        text: 'Styly soupeřů nezačínají stejně vysoko. Když je i Úroveň 1 zvoleného stylu nad tvé síly, okno nové partie nabídne styl, který začíná níž.',
+      },
+    ],
+  },
+  {
     version: '0.94',
     date: 'prosinec 2026',
     items: [

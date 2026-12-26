@@ -22,6 +22,7 @@
     clock = $bindable(),
     measured = $bindable(true),
     proposal = 0,
+    easier = null,
     canCancel,
     gated = false,
     onstart,
@@ -38,6 +39,8 @@
     measured?: boolean;
     /** měřená partie: navržený soupeř (index do LEVELS) */
     proposal?: number;
+    /** měřená partie: styl se slabším nejslabším soupeřem, když je zvolený styl nad síly hráče */
+    easier?: OpponentStyle | null;
     /** je co nechat rozehrané → okno jde zavřít bez nové partie */
     canCancel: boolean;
     /** po „Začít“ se otevře brána „nejdřív krátký rozbor“ (tilt.ts) – rada k přestávce je pak v ní */
@@ -52,6 +55,7 @@
   /** podrobné volby (barva, soupeř, hodiny…) jsou sbalené, dokud si je hráč nerozbalí */
   let edit = $state(false);
   const STYLE = { human: 'jako člověk', engine: 'počítač', maia: 'Maia' } as const;
+  const EASIER = { human: '„Jako člověk“', engine: '„Počítač“', maia: '„Maia“' } as const;
   const COLOR = { w: 'za bílé', b: 'za černé', random: 'barva náhodně' } as const;
   const GUARD = { blunder: 'Strážce u hrubých chyb', mistake: 'Strážce i u chyb', off: 'Strážce vypnutý' } as const;
   /** jednořádkové shrnutí toho, s čím se partie spustí */
@@ -152,6 +156,12 @@
           ? `Navrhuju ${LEVELS[proposal].label} – podle tvých dosavadních výsledků. Můžeš o úroveň níž nebo výš.`
           : 'Síla soupeřů zatím není přepočtená na rating – vyber úroveň, se kterou hraješ vyrovnaně.'}
       </span>
+      {#if strict && easier && level === range[0]}
+        <span class="small easier" data-testid="easier-style">
+          I nejslabší soupeř tohoto stylu je na tebe zatím silný.
+          <button type="button" class="link" onclick={() => (style = easier!)}>Zkus styl {EASIER[easier]}</button> – začíná níž.
+        </span>
+      {/if}
     </label>
     <fieldset>
       <legend>Styl soupeře</legend>

@@ -37,7 +37,7 @@
   import { cz, nullMoveFen, parseUci, sanOf, tryMove, winPct } from '../lib/chessutil';
   import { settings, saveSettings, stats, saveStats, bumpDay, persist, pending, route } from '../lib/store.svelte';
   import { recordRatedGame } from '../lib/ratedLog.svelte';
-  import { clampLevel, measuredClock, playerBotRating, proposeLevel } from '../lib/measured';
+  import { clampLevel, measuredClock, playerBotRating, proposeLevel, weakerStyle } from '../lib/measured';
   import { estimateRating } from '../lib/level';
   import { levelInput } from '../lib/profileData.svelte';
   import { dialogMode } from '../lib/gameMode';
@@ -167,10 +167,14 @@
   /** naostro: měřená partie (počítá se do úrovně), nebo tréninková */
   let newMeasured = $state(true);
   /** soupeř navržený pro měřenou partii podle síly hráče a zvoleného stylu */
-  const proposal = $derived.by(() => {
+  /** síla hráče na stupnici soupeřů (u nového hráče opatrný odhad) */
+  const botRating = $derived.by(() => {
     const est = estimateRating(levelInput());
-    return proposeLevel(playerBotRating({ gameRating: stats.gameRating, ratedGames: stats.ratedGames ?? 0, estimate: est.confidence > 0 ? est.rating : null, level: settings.level }), newStyle);
+    return playerBotRating({ gameRating: stats.gameRating, ratedGames: stats.ratedGames ?? 0, estimate: est.confidence > 0 ? est.rating : null, level: settings.level });
   });
+  const proposal = $derived(proposeLevel(botRating, newStyle));
+  /** i nejslabší soupeř zvoleného stylu je nad silou hráče → nabídneme slabší styl */
+  const easier = $derived(weakerStyle(botRating, newStyle));
   const clock = new GameClock();
   /** průchod dohranou partií s trenérem */
   let walk = $state(false);
@@ -1779,6 +1783,7 @@
     bind:clock={newClock}
     bind:measured={newMeasured}
     {proposal}
+    {easier}
     canCancel={!!loadGame()}
     gated={gateAhead}
     onstart={confirmNew}
