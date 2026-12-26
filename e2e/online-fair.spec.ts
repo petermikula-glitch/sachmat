@@ -416,3 +416,87 @@ test('pozvánka kamaráda: odkaz spojí dva hráče bez účtu – vidí se v se
   await expect(anna.getByTestId('invite-card')).toContainText('To je tvoje vlastní pozvánka');
   expect((await apiCall(anna, `invite/${annaId}/accept`, {})).status).toBe(400);
 });
+
+test('vrácení tahu: soupeř musí souhlasit; když nepovolí, partie pokračuje', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  const id = await createGame(anna, 'Bílé');
+  await joinByCode(bara, id);
+  await play(anna, bara, 'e2', 'e4', 'e4');
+  await play(bara, anna, 'e7', 'e5', 'e5');
+  await play(anna, bara, 'g1', 'f3', 'Jf3');
+
+  // Anna se spletla a žádá o vrácení; na tahu je Bára → vrací se jen Annin tah
+  await anna.getByTestId('takeback-btn').click();
+  await expect(anna.getByTestId('takeback-wait')).toContainText('Čekám, jestli ti Bára povolí vrátit tah');
+  await expect(bara.getByTestId('takeback-ask')).toContainText('Anna se spletl(a) a žádá o vrácení svého posledního tahu');
+  // Bára nepovolí → partie pokračuje beze změny
+  await bara.getByTestId('takeback-ask').getByRole('button', { name: 'Nepovolit' }).click();
+  await expect(anna.getByTestId('takeback-note')).toContainText('nepovolil');
+  await expect(moves(anna)).toHaveCount(3);
+  await expect(moves(bara)).toHaveCount(3);
+
+  // druhá žádost: Bára povolí → tah je pryč a na tahu je znovu Anna
+  await anna.getByTestId('takeback-btn').click();
+  await bara.getByTestId('takeback-ask').getByRole('button', { name: 'Povolit', exact: true }).click();
+  for (const page of [anna, bara]) await expect(moves(page)).toHaveCount(2);
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  await expect(anna.getByTestId('takeback-note')).toContainText('povolil vrátit tah');
+  expect((await serverSql(anna, 'SELECT moves, fen, takeback_by, takeback_n_w FROM games WHERE id = $1', [id]))[0]).toMatchObject({
+    moves: 'e2e4 e7e5',
+    takeback_by: null,
+    takeback_n_w: 2,
+  });
+  // Anna zahraje jiný tah a partie běží dál
+  await play(anna, bara, 'b1', 'c3', 'Jc3');
+  await play(bara, anna, 'g8', 'f6', 'Jf6');
+
+  // když už soupeř odpověděl a jsem na tahu, vrací se můj tah i jeho odpověď
+  await anna.getByTestId('takeback-btn').click();
+  await expect(bara.getByTestId('takeback-ask')).toContainText('i s tvou odpovědí');
+  await bara.getByTestId('takeback-ask').getByRole('button', { name: 'Povolit', exact: true }).click();
+  for (const page of [anna, bara]) await expect(moves(page)).toHaveCount(2);
+  // strop: třetí žádost byla poslední
+  await expect(anna.getByTestId('takeback-btn')).toHaveCount(0);
+  const again = await apiCall(anna, `games/${id}/takeback`, { action: 'ask' });
+  expect(again.status).toBe(429);
+  // soupeř nemůže povolit žádost, která neexistuje
+  expect((await apiCall(bara, `games/${id}/takeback`, { action: 'accept' })).status).toBe(409);
+});
+
+test('chat v partii: zprávy vidí oba hráči, divák ne; chat jde skrýt', async ({ page: anna, newDevice }) => {
+  const { bara } = await two(anna, newDevice);
+  const id = await createGame(anna, 'Bílé');
+  await joinByCode(bara, id);
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  const chatA = anna.getByTestId('chat');
+  const chatB = bara.getByTestId('chat');
+  await expect(chatA).toContainText('Zatím žádné zprávy');
+  await chatA.getByLabel('Zpráva soupeři').fill('Ahoj, hodně štěstí!');
+  await chatA.getByRole('button', { name: 'Odeslat zprávu' }).click();
+  await expect(chatA.locator('.chat-list li.mine')).toContainText('Ahoj, hodně štěstí!');
+  await expect(chatB.locator('.chat-list li:not(.mine)')).toContainText('Ahoj, hodně štěstí!');
+  await chatB.getByLabel('Zpráva soupeři').fill('Díky, tobě taky <b>:)</b>');
+  await chatB.getByLabel('Zpráva soupeři').press('Enter');
+  // text se vypisuje jako prostý text, ne jako HTML
+  await expect(chatA.locator('.chat-list li:not(.mine)')).toContainText('Díky, tobě taky <b>:)</b>');
+  await expect(chatA.locator('.chat-list b')).toHaveCount(0);
+  // partie se chatem nemění
+  await expect(status(anna)).toContainText('Jsi na tahu');
+  await play(anna, bara, 'e2', 'e4', 'e4');
+  await expect(chatB.locator('.chat-list li')).toHaveCount(2);
+
+  // divák zprávy nedostane a psát nemůže
+  const cyril = await newDevice();
+  await enter(cyril, 'Cyril');
+  await expect(cyril.locator('main')).toContainText('Hraješ jako');
+  const seen = await apiCall(cyril, `games/${id}`);
+  expect(seen.data.chat).toBeUndefined();
+  expect((await apiCall(cyril, `games/${id}/chat`, { text: 'ahoj' })).status).toBe(403);
+  // prázdná a příliš rychlá zpráva
+  expect((await apiCall(anna, `games/${id}/chat`, { text: '   ' })).status).toBe(400);
+
+  // Bára si chat skryje – zprávy zmizí z očí, zůstane jen počet
+  await chatB.getByRole('button', { name: 'skrýt' }).click();
+  await expect(chatB).toContainText('Chat je skrytý (2 zpráv)');
+  await expect(chatB.locator('.chat-list')).toHaveCount(0);
+});

@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '1.1',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Vrácení tahu se souhlasem soupeře',
+        text: 'V online partii můžeš po chybě požádat o vrácení tahu. Soupeř uvidí žádost a buď ji povolí – tah se vrátí – nebo nepovolí a partie pokračuje. V jedné partii jde požádat nejvýš třikrát; v zápasech a turnajích se tahy nevracejí.',
+        href: '#/online',
+      },
+      {
+        title: 'Chat v partii',
+        text: 'Pod šachovnicí online partie je chat se soupeřem. Zprávy vidíte jen vy dva, diváci ne. Kdo o chat nestojí, skryje si ho; zablokovaný hráč psát nemůže.',
+      },
+      {
+        title: 'Upozornění na žádost i zprávu',
+        text: 'Když nejsi u partie, přijde ti upozornění, že soupeř žádá o vrácení tahu nebo ti napsal. Na zprávy nejvýš jednou za dvě minuty, ať tě chat nezahltí.',
+      },
+    ],
+  },
+  {
     version: '1.0',
     date: 'prosinec 2026',
     items: [
