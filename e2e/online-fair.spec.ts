@@ -281,3 +281,40 @@ test('blokování: zablokovaný přítel zůstane v seznamu k odblokování a ne
   await expect(row.getByRole('button', { name: /Vyzvat/ })).toBeVisible();
   expect((await apiCall(bara, 'games', { color: 'w', opponent: ids[0] })).status).toBe(201);
 });
+
+test('všichni hráči: nový hráč je vidět a jde vyzvat, i když jsme spolu ještě nehráli; kdo se skryje, zmizí', async ({ page: anna, newDevice }) => {
+  const { bara, ids } = await two(anna, newDevice);
+  // přehled se sám obnovuje jednou za 45 s – načteme ho znovu, ať je v něm i Bára
+  await anna.reload();
+  const all = anna.getByTestId('all-players');
+  // (databáze testů je společná – hráče hledáme podle id, ne podle jména)
+  const row = all.locator(`li[data-id="${ids[1]}"]`);
+  await expect(row).toContainText('Bára');
+  await expect(row).toContainText('online');
+  // mezi přáteli Bára není – ještě spolu nehrály
+  await expect(anna.locator('.friends-empty')).toBeVisible();
+  // výzva hráči ze seznamu projde (dřív šlo vyzvat jen toho, s kým už jsem hrál)
+  await row.getByRole('button', { name: /Vyzvat/ }).click();
+  await expect(anna.locator('#nova-partie')).toContainText('Bára');
+  expect((await apiCall(anna, 'games', { color: 'w', opponent: ids[1] })).status).toBe(201);
+
+  // Bára se ze seznamu skryje: Anna ji přestane vidět a cizí hráč ji už nevyzve
+  await open(bara, 'online');
+  const me = bara.getByTestId('all-players').getByRole('checkbox', { name: /Ukazovat mě ostatním hráčům/ });
+  await expect(me).toBeChecked();
+  await me.uncheck();
+  await expect.poll(async () => (await serverSql(bara, 'SELECT listed FROM players WHERE id = $1', [ids[1]]))[0].listed).toBe(false);
+  await anna.reload();
+  await expect(all).toBeVisible();
+  await expect(row).toHaveCount(0);
+  const cizi = await newDevice();
+  await enter(cizi, 'Cyril');
+  await expect(cizi.locator('main')).toContainText('Hraješ jako');
+  const res = await apiCall(cizi, 'games', { color: 'w', opponent: ids[1] });
+  expect(res.status).toBe(400);
+  expect(res.data.error).toBe('Tento hráč výzvy od neznámých hráčů nepřijímá.');
+  // Cyril vidí Annu, Báru ne
+  await open(cizi, 'online');
+  await expect(cizi.getByTestId('all-players').locator(`li[data-id="${ids[0]}"]`)).toContainText('Anna');
+  await expect(cizi.getByTestId('all-players').locator(`li[data-id="${ids[1]}"]`)).toHaveCount(0);
+});

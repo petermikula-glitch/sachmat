@@ -48,6 +48,9 @@ export interface Friend {
   blocked?: boolean;
 }
 
+/** Hráč ze seznamu „Všichni hráči“ (zatím jsme spolu nehráli). */
+export type OtherPlayer = Pick<Friend, 'id' | 'name' | 'avatar' | 'rating' | 'ratedGames' | 'ratingClock' | 'ratedClockGames' | 'online' | 'blocked'>;
+
 /** Rychlé zprávy v online partii (stejný seznam je na serveru). */
 export const QUICK_MESSAGES = [
   'Dobrou hru!',
@@ -330,12 +333,14 @@ export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
   create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
     call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
+  /** být vidět v seznamu „Všichni hráči“ */
+  setListed: (listed: boolean) => call<{ listed: boolean }>('player/listed', { method: 'POST', body: JSON.stringify({ listed }) }),
   setAvatar: (avatar: string | null) => call<{ avatar: string | null }>('player/avatar', { method: 'POST', body: JSON.stringify({ avatar: avatar ?? '' }) }),
-  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null }; friends: Friend[] }>('friends'),
+  friends: () => call<{ me: { id: string; name: string; rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null; listed?: boolean }; friends: Friend[]; others?: OtherPlayer[] }>('friends'),
   planResult: (id: string, ok: boolean, strength: number) => call<{ ok: boolean }>('plan-result', { method: 'POST', body: JSON.stringify({ id, ok, strength }) }),
   planStats: () => call<{ stats: { id: string; band: number; ok: number; total: number }[] }>('plan-stats'),
   block: (id: string, blocked: boolean) =>
-    call<{ friends: Friend[] }>(`friends/${encodeURIComponent(id)}/block`, { method: 'POST', body: JSON.stringify({ blocked }) }),
+    call<{ friends: Friend[]; others?: OtherPlayer[] }>(`friends/${encodeURIComponent(id)}/block`, { method: 'POST', body: JSON.stringify({ blocked }) }),
   get: (id: string, since = -1, signal?: AbortSignal) =>
     call<OnlineGame>(`games/${encodeURIComponent(id)}?since=${since}`, { signal }),
   join: (id: string) => call<OnlineGame>(`games/${encodeURIComponent(id)}/join`, { method: 'POST' }),
@@ -469,6 +474,8 @@ const CACHE = 'sachmat.onlineCache';
 export interface OnlineCache {
   games: OnlineGame[];
   friends: Friend[];
+  /** seznam „Všichni hráči“ (od 0.96; starší mezipaměť ho nemá) */
+  others?: OtherPlayer[];
   events: OnlineEvent[];
   me: { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null } | null;
   at: number;

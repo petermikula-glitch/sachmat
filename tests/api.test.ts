@@ -94,8 +94,18 @@ describe('online API', () => {
   });
 
   it('výzva příteli: cizí se nepřipojí, vyzvaný ano', async () => {
-    const [no] = await call('games', a.token, { color: 'w', opponent: c.id });
+    // Cyril je v seznamu „Všichni hráči“ (výchozí) – Anna ho vidí, i když spolu nehráli
+    const [, seen] = await call('friends', a.token);
+    expect(seen.me.listed).toBe(true);
+    expect(seen.others.map((x: Json) => x.id)).toContain(c.id);
+    expect(seen.others.map((x: Json) => x.id)).not.toContain(b.id);
+    // kdo se ze seznamu skryje, toho cizí hráč nevidí a nevyzve
+    expect((await call('player/listed', c.token, { listed: false }))[1]).toEqual({ listed: false });
+    const [, hidden] = await call('friends', a.token);
+    expect(hidden.others.map((x: Json) => x.id)).not.toContain(c.id);
+    const [no, why] = await call('games', a.token, { color: 'w', opponent: c.id });
     expect(no).toBe(400);
+    expect(why.error).toBe('Tento hráč výzvy od neznámých hráčů nepřijímá.');
     const [s, g] = await call('games', a.token, { color: 'b', clock: '5+3', opponent: b.id });
     expect(s).toBe(201);
     expect(g.invited).toMatchObject({ name: 'Bára', me: false });

@@ -16,6 +16,25 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '0.96',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Všichni hráči v Online',
+        text: 'V Online je nový seznam všech hráčů, kteří si v aplikaci založili přezdívku – s ratingem a tečkou, kdo je právě online. Naposledy aktivní jsou nahoře.',
+        href: '#/online',
+      },
+      {
+        title: 'Výzva komukoli ze seznamu',
+        text: 'Vyzvat na partii nebo zápas teď můžeš i hráče, se kterým jsi ještě nehrál. Dřív to šlo jen s přáteli po první společné partii.',
+      },
+      {
+        title: 'Kdo nechce být vidět, vypne si to',
+        text: 'Pod seznamem je volba „Ukazovat mě ostatním hráčům“. Když ji vypneš, vidí tě jen ti, se kterými jsi už hrál, a cizí hráč tě nevyzve. Blokování platí jako dřív.',
+      },
+    ],
+  },
+  {
     version: '0.95',
     date: 'prosinec 2026',
     items: [
