@@ -6,7 +6,7 @@
   import type { Square } from 'chess.js';
   import Board from '../components/Board.svelte';
   import Illustration from '../components/Illustration.svelte';
-  import { engine, LEVELS, ENGINE_UNAVAILABLE, type Score } from '../lib/engine';
+  import { engine, LEVELS, BASE_LEVELS, ENGINE_UNAVAILABLE, type Score } from '../lib/engine';
   import { cz, tryMove, parseUci } from '../lib/chessutil';
   import { sound } from '../lib/sound';
   import { keepAwake } from '../lib/device';
@@ -53,7 +53,8 @@
   let run = 0;
 
   const rating = $derived((stats.ratedGames ?? 0) >= 3 ? stats.gameRating : stats.puzzleRating);
-  const level = $derived(defendLevel(rating, LEVELS.map((l) => l.rating)));
+  // soupeř z původních osmi úrovní: úrovně 9–10 počítají několik vteřin na tah a cvičení by se vleklo
+  const level = $derived(defendLevel(rating, LEVELS.slice(0, BASE_LEVELS).map((l) => l.rating)));
   const me = $derived<'w' | 'b'>((pos?.fen.split(' ')[1] as 'w' | 'b') ?? 'w');
   const orientation = $derived<'white' | 'black'>(me === 'w' ? 'white' : 'black');
   const myMoves = $derived(steps.length);

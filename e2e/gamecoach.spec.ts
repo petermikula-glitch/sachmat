@@ -749,7 +749,8 @@ test('měřená partie: los barvy, hodiny a soupeř kolem navrženého; počít�
   await dialog.locator('label', { hasText: 'Tréninková' }).click();
   await expect(dialog.getByRole('radio', { name: 'Bílé' })).toBeVisible();
   await expect(dialog.locator('label', { hasText: 'Bez hodin' })).toBeVisible();
-  await expect(range).toHaveAttribute('max', '7');
+  // tréninková partie: všech deset úrovní (9 a 10 přibyly pro pokročilé)
+  await expect(range).toHaveAttribute('max', '9');
   await dialog.getByRole('button', { name: 'Začít' }).click();
   await boardReady(page);
   expect(await game(page)).toMatchObject({ mode: 'real', measured: false });
