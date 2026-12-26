@@ -284,9 +284,12 @@ test('blokování: zablokovaný přítel zůstane v seznamu k odblokování a ne
 
 test('všichni hráči: nový hráč je vidět a jde vyzvat, i když jsme spolu ještě nehráli; kdo se skryje, zmizí', async ({ page: anna, newDevice }) => {
   const { bara, ids } = await two(anna, newDevice);
-  await open(anna, 'online');
+  // přehled se sám obnovuje jednou za 45 s – načteme ho znovu, ať je v něm i Bára
+  await anna.reload();
   const all = anna.getByTestId('all-players');
-  const row = all.locator('.friends li', { hasText: 'Bára' });
+  // (databáze testů je společná – hráče hledáme podle id, ne podle jména)
+  const row = all.locator(`li[data-id="${ids[1]}"]`);
+  await expect(row).toContainText('Bára');
   await expect(row).toContainText('online');
   // mezi přáteli Bára není – ještě spolu nehrály
   await expect(anna.locator('.friends-empty')).toBeVisible();
@@ -312,6 +315,6 @@ test('všichni hráči: nový hráč je vidět a jde vyzvat, i když jsme spolu 
   expect(res.data.error).toBe('Tento hráč výzvy od neznámých hráčů nepřijímá.');
   // Cyril vidí Annu, Báru ne
   await open(cizi, 'online');
-  await expect(cizi.getByTestId('all-players').locator('.friends li')).toContainText(['Anna']);
-  await expect(cizi.getByTestId('all-players')).not.toContainText('Bára');
+  await expect(cizi.getByTestId('all-players').locator(`li[data-id="${ids[0]}"]`)).toContainText('Anna');
+  await expect(cizi.getByTestId('all-players').locator(`li[data-id="${ids[1]}"]`)).toHaveCount(0);
 });

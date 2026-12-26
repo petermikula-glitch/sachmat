@@ -475,9 +475,9 @@
       <div class="card" data-testid="all-players">
         <h2><Icon name="users" size={20} /> Všichni hráči</h2>
         {#if others.length}
-          <ul class="friends">
+          <ul class="others">
             {#each others as f (f.id)}
-              <li>
+              <li data-id={f.id}>
                 <span class="dot" class:on={f.online} title={f.online ? 'online' : 'offline'}></span>
                 {#if avatarImage(f.avatar)}<Face name={avatarImage(f.avatar)!} size={32} />{/if}
                 <span class="fname">
@@ -922,6 +922,7 @@
     border: 1px solid var(--accent);
   }
   .friends,
+  .others,
   .board {
     list-style: none;
     padding: 0;
@@ -929,7 +930,8 @@
     display: grid;
     gap: 0.35rem;
   }
-  .friends li {
+  .friends li,
+  .others li {
     display: flex;
     /* při větším písmu se tlačítka přesunou pod jméno, místo aby řádek přetekl */
     flex-wrap: wrap;
