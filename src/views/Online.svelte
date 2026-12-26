@@ -6,7 +6,7 @@
   import { levelInput } from '../lib/profileData.svelte';
   import { THEMATIC, thematicFen } from '../content/thematic';
   import { onMount, onDestroy } from 'svelte';
-  import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, isAborted, savedMoveLimit, rankLabel, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OnlineEvent } from '../lib/online';
+  import { api, identity, register, readOnlineCache, writeOnlineCache, myTurn, resultText, isAborted, savedMoveLimit, rankLabel, updateBadge, MOVE_LIMITS, TIME_CONTROLS, clockLabel, points, ApiError, type OnlineGame, type Friend, type OtherPlayer, type OnlineEvent } from '../lib/online';
   import Icon from '../components/Icon.svelte';
   import Illustration from '../components/Illustration.svelte';
   import { go, settings } from '../lib/store.svelte';
@@ -47,6 +47,22 @@
   let editName = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
   let friends = $state<Friend[]>(cached?.friends ?? []);
+  /** všichni ostatní registrovaní hráči (kdo se nenechal skrýt) a moje vlastní viditelnost */
+  let others = $state<OtherPlayer[]>(cached?.others ?? []);
+  let visible = $state(true);
+  let listedLoaded = $state(false);
+  let listedError = $state('');
+  async function setListed(v: boolean) {
+    const before = visible;
+    visible = v;
+    listedError = '';
+    try {
+      visible = (await api.setListed(v)).listed;
+    } catch (e) {
+      visible = before;
+      listedError = (e as Error).message || 'Nepodařilo se uložit.';
+    }
+  }
   let meRating = $state<{ rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number; avatar?: string | null } | null>(cached?.me ?? null);
   /** žebříček: partie bez spěchu, nebo na hodiny (každé má svůj rating) */
   let boardKind = $state<'slow' | 'clock'>('slow');
@@ -58,7 +74,7 @@
   let matchCount = $state(3);
   let tourName = $state('');
   let events = $state<OnlineEvent[]>(cached?.events ?? []);
-  const saveCache = () => writeOnlineCache({ games: $state.snapshot(games), friends: $state.snapshot(friends), events: $state.snapshot(events), me: $state.snapshot(meRating) });
+  const saveCache = () => writeOnlineCache({ games: $state.snapshot(games), friends: $state.snapshot(friends), others: $state.snapshot(others), events: $state.snapshot(events), me: $state.snapshot(meRating) });
 
   async function saveName() {
     if (!name.trim()) return;
@@ -94,6 +110,9 @@
         .friends()
         .then((f) => {
           friends = f.friends;
+          others = f.others ?? [];
+          visible = f.me.listed ?? true;
+          listedLoaded = true;
           meRating = { rating: f.me.rating, ratedGames: f.me.ratedGames, ratingClock: f.me.ratingClock, ratedClockGames: f.me.ratedClockGames, avatar: f.me.avatar ?? null };
           // žebříček napoprvé ukáže ten druh partií, kterých mám víc
           if (!boardTouched) boardKind = (f.me.ratedClockGames ?? 0) > f.me.ratedGames ? 'clock' : 'slow';
@@ -212,10 +231,12 @@
   const partie = (n: number) => (n >= 1 && n <= 4 ? 'partie' : 'partií');
 
   /** Zablokovaný hráč mě nemůže vyzvat (partie, zápas, souboj, odveta); o blokování se nedozví. */
-  async function setBlocked(f: Friend, blocked: boolean) {
+  async function setBlocked(f: { id: string; name: string }, blocked: boolean) {
     if (blocked && !confirm(`Zablokovat hráče ${f.name}? Nebude ti moct posílat výzvy. Rozehrané partie běží dál.`)) return;
     try {
-      friends = (await api.block(f.id, blocked)).friends;
+      const r = await api.block(f.id, blocked);
+      friends = r.friends;
+      others = r.others ?? others;
       if (challengeTo === f.id) challengeTo = null;
       saveCache();
     } catch (e) {
@@ -223,12 +244,12 @@
     }
   }
 
-  function challenge(f: Friend) {
+  function challenge(f: { id: string }) {
     challengeTo = f.id;
     document.getElementById('nova-partie')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  const challengeName = $derived(friends.find((f) => f.id === challengeTo)?.name ?? null);
+  const challengeName = $derived((friends.find((f) => f.id === challengeTo) ?? others.find((f) => f.id === challengeTo))?.name ?? null);
   const incoming = $derived(games.filter((g) => g.status === 'waiting' && g.invited?.me));
   type Rated = { rating: number; ratedGames: number; ratingClock?: number; ratedClockGames?: number };
   /** „1250“, „1250 · ⏱ 1310?“ nebo jen „⏱ 1180?“ – rating bez spěchu a na hodiny (otazník = méně než 10 partií) */
@@ -447,6 +468,43 @@
           <strong>Zatím tu nikoho nemáš</strong>
           <span class="muted small">Založ partii níž a pošli kamarádovi odkaz nebo kód. Kdo s tebou jednou odehraje partii, objeví se tu i se skóre a žebříčkem.</span>
         </span>
+      </div>
+    {/if}
+
+    {#if (others.length || listedLoaded) && !offline}
+      <div class="card" data-testid="all-players">
+        <h2><Icon name="users" size={20} /> Všichni hráči</h2>
+        {#if others.length}
+          <ul class="friends">
+            {#each others as f (f.id)}
+              <li>
+                <span class="dot" class:on={f.online} title={f.online ? 'online' : 'offline'}></span>
+                {#if avatarImage(f.avatar)}<Face name={avatarImage(f.avatar)!} size={32} />{/if}
+                <span class="fname">
+                  <strong>{f.name}</strong>
+                  <span class="muted small">{ratingText(f)}{f.online ? ' · online' : ''}</span>
+                </span>
+                {#if f.blocked}
+                  <span class="muted small">zablokován</span>
+                  <button class="small-btn" onclick={() => setBlocked(f, false)}>Odblokovat</button>
+                {:else}
+                  <button class="small-btn" onclick={() => challenge(f)}><Icon name="bolt" size={16} /> Vyzvat</button>
+                  <details class="fmenu">
+                    <summary aria-label="Další možnosti pro hráče {f.name}">⋯</summary>
+                    <button class="small-btn" onclick={() => setBlocked(f, true)} aria-label="Blokovat hráče {f.name}">Blokovat</button>
+                  </details>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="muted small">Zatím tu není nikdo další. Kdo si aplikaci otevře a založí si přezdívku, objeví se tu.</p>
+        {/if}
+        <label class="listed">
+          <input type="checkbox" checked={visible} onchange={(e) => setListed(e.currentTarget.checked)} />
+          <span>Ukazovat mě ostatním hráčům <span class="muted small">– přezdívku, rating a jestli jsem online. Vypnuto: vidí mě jen ti, se kterými jsem už hrál.</span></span>
+        </label>
+        {#if listedError}<p class="err small">{listedError}</p>{/if}
       </div>
     {/if}
 
@@ -880,6 +938,13 @@
     padding: 0.4rem 0.5rem;
     border-radius: 8px;
     background: var(--panel-2);
+  }
+  .listed {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    margin-top: 0.6rem;
+    font-size: var(--fs-sm);
   }
   .fmenu {
     position: relative;

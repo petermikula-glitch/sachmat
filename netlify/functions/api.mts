@@ -601,6 +601,9 @@ async function updateRatings(g: GameRow) {
 }
 
 /** Přátelé = hráči, se kterými jsem hrál(a) (nebo mě vyzvali). Skóre jen z partií, které se počítají (gameCounts). */
+/** kolik hráčů nejvýš ukáže seznam „Všichni hráči“ (naposledy aktivní napřed) */
+const OTHERS_LIMIT = 100;
+
 async function friends(me: Player) {
   const rows = await db.sql<{
     id: string;
@@ -634,12 +637,22 @@ async function friends(me: Player) {
     GROUP BY p.id
     ORDER BY MAX(m.updated_at) DESC
     LIMIT 50`;
-  const [self] = await db.sql<{ rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null }>`
-    SELECT rating, rated_games, rating_clock, rated_clock, avatar FROM players WHERE id = ${me.id}`;
+  const [self] = await db.sql<{ rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null; listed: boolean }>`
+    SELECT rating, rated_games, rating_clock, rated_clock, avatar, listed FROM players WHERE id = ${me.id}`;
+  // Všichni hráči: kdo se nechal v seznamu (výchozí), není mezi přáteli výš a nezablokoval mě. Online napřed.
+  const known = rows.map((r) => r.id);
+  const others = await db.sql<{ id: string; name: string; rating: number; rated_games: number; rating_clock: number; rated_clock: number; avatar: string | null; last_seen: string | Date }>`
+    SELECT p.id, p.name, p.rating, p.rated_games, p.rating_clock, p.rated_clock, p.avatar, p.last_seen
+    FROM players p
+    WHERE p.id <> ${me.id} AND p.deleted_at IS NULL AND p.listed AND p.name <> ''
+      AND NOT (p.id = ANY(${known}::uuid[]))
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.player_id = p.id AND b.blocked_id = ${me.id})
+    ORDER BY p.last_seen DESC NULLS LAST
+    LIMIT ${OTHERS_LIMIT}`;
   const blocked = new Set((await db.sql<{ blocked_id: string }>`SELECT blocked_id FROM blocks WHERE player_id = ${me.id}`).map((r) => r.blocked_id));
   const now = Date.now();
   return {
-    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0, ratingClock: self?.rating_clock ?? 1200, ratedClockGames: self?.rated_clock ?? 0, avatar: self?.avatar ?? null },
+    me: { id: me.id, name: me.name, rating: self?.rating ?? 1200, ratedGames: self?.rated_games ?? 0, ratingClock: self?.rating_clock ?? 1200, ratedClockGames: self?.rated_clock ?? 0, listed: self?.listed ?? true, avatar: self?.avatar ?? null },
     friends: rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -656,6 +669,17 @@ async function friends(me: Player) {
       liveGame: r.blocks_me ? null : r.live_game,
       blocked: blocked.has(r.id),
     })),
+    others: others.map((r) => ({
+      id: r.id,
+      name: r.name,
+      rating: r.rating,
+      ratedGames: r.rated_games,
+      ratingClock: r.rating_clock,
+      ratedClockGames: r.rated_clock,
+      avatar: r.avatar,
+      online: now - new Date(r.last_seen).getTime() < 3 * 60_000,
+      blocked: blocked.has(r.id),
+    })),
   };
 }
 
@@ -665,6 +689,15 @@ async function friends(me: Player) {
  * Smím tohoto hráče vyzvat? Když mě zablokoval, výzva neprojde (a nic se mu neposílá); zpráva neříká proč –
  * blokovaný se nemá dozvědět, že je blokovaný. Když jsem ho zablokoval já, řeknu to rovnou.
  */
+/** Vyzvat jde přítele (už jsme spolu hráli) nebo hráče, který se nechal v seznamu „Všichni hráči“. */
+async function assertChallengeable(me: Player, opp: string) {
+  const known = await db.sql`
+    SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
+  const [p] = await db.sql<{ listed: boolean }>`SELECT listed FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
+  if (!p) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
+  if (!known.length && !p.listed) throw new HttpError(400, 'Tento hráč výzvy od neznámých hráčů nepřijímá.');
+}
+
 async function assertCanInvite(me: Player, opp: string) {
   const rows = await db.sql<{ player_id: string }>`
     SELECT player_id FROM blocks WHERE (player_id = ${opp} AND blocked_id = ${me.id}) OR (player_id = ${me.id} AND blocked_id = ${opp})`;
@@ -904,11 +937,7 @@ async function eventRoutes(req: Request, parts: string[], body: Record<string, u
     if (kind === 'match' && body.opponent) {
       const opp = String(body.opponent);
       if (!/^[0-9a-f-]{36}$/i.test(opp) || opp === me.id) throw new HttpError(400, 'Neplatný hráč.');
-      const known = await db.sql`
-        SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
-      if (!known.length) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
-      const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
-      if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
+      await assertChallengeable(me, opp);
       await assertCanInvite(me, opp);
       invited = opp;
     }
@@ -2401,6 +2430,14 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     return Response.json({ avatar: raw || null });
   }
 
+  // POST /api/player/listed {listed} – být vidět v seznamu „Všichni hráči“ (výchozí ano)
+  if (parts[0] === 'player' && parts[1] === 'listed' && method === 'POST') {
+    const me = await auth(req);
+    const listed = body.listed !== false;
+    await db.sql`UPDATE players SET listed = ${listed} WHERE id = ${me.id}`;
+    return Response.json({ listed });
+  }
+
   // POST /api/player – nový hráč (nebo změna jména)
   if (parts[0] === 'player' && !parts[1] && method === 'POST') {
     const name = cleanName(body.name);
@@ -2615,16 +2652,12 @@ async function handle(req: Request, parts: string[], context: Context): Promise<
     const incMs = tc ? tc[1] * 1000 : null;
     // hodiny a limit na tah se vylučují
     const limit = !tc && MOVE_LIMITS.includes(Number(body.moveLimitHours)) ? Number(body.moveLimitHours) : null;
-    // výzva konkrétnímu příteli (musí to být někdo, s kým už jsem hrál)
+    // výzva konkrétnímu hráči: příteli, nebo komukoli ze seznamu „Všichni hráči“
     let invited: string | null = null;
     if (body.opponent) {
       const opp = String(body.opponent);
-      if (!/^[0-9a-f-]{36}$/i.test(opp)) throw new HttpError(400, 'Neplatný hráč.');
-      const known = await db.sql`
-        SELECT 1 FROM games WHERE (white_id = ${me.id} AND black_id = ${opp}) OR (white_id = ${opp} AND black_id = ${me.id}) LIMIT 1`;
-      if (!known.length || opp === me.id) throw new HttpError(400, 'Vyzvat můžeš jen přítele, se kterým už jsi hrál(a).');
-      const [alive] = await db.sql`SELECT 1 FROM players WHERE id = ${opp} AND deleted_at IS NULL`;
-      if (!alive) throw new HttpError(400, 'Tento hráč už aplikaci nepoužívá.');
+      if (!/^[0-9a-f-]{36}$/i.test(opp) || opp === me.id) throw new HttpError(400, 'Neplatný hráč.');
+      await assertChallengeable(me, opp);
       await assertCanInvite(me, opp);
       invited = opp;
     }
