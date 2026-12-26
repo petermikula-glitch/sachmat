@@ -19,12 +19,11 @@ self.addEventListener('push', (event) => {
           /* odznak není podstatný */
         }
       }
-      // Když má hráč partii právě otevřenou a vidí ji, upozornění nezobrazujeme – tah se objeví sám.
+      // Upozornění jen když je hráč mimo aplikaci. Má-li ji otevřenou a vidí ji (partie, trénink, cokoli),
+      // nic nevyskakuje – tah soupeře se v partii objeví sám a čekající partie ukazuje odznak a přehled Online.
       const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const watching = list.some(
-        (c) => c.visibilityState === 'visible' && new URL(c.url).hash.toUpperCase() === url.slice(1).toUpperCase(),
-      );
-      if (watching && data.gameId) return;
+      const inApp = list.some((c) => c.visibilityState === 'visible' && new URL(c.url).origin === self.location.origin);
+      if (inApp) return;
       await self.registration.showNotification(data.title || 'Šachmat', {
         body: data.body || '',
         icon: '/icons/icon-192.png',
