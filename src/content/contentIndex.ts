@@ -81,6 +81,12 @@ export const LESSON_INDEX: {
   { id: "volny-pesec", level: 4, title: "Volný pěšec a proměna" },
   { id: "koncovky-figur", level: 4, title: "Koncovky střelců, jezdců a dam" },
   { id: "zugzwang", level: 4, title: "Zugzwang a boj o tempo" },
+  {
+    id: "plan-podle-struktury",
+    level: 4,
+    title: "Plán podle pěšcové struktury",
+  },
+  { id: "zavreny-stred", level: 4, title: "Zavřený střed: kam míří řetěz" },
 ];
 
 /** úroveň strategické úlohy „Vyber nejlepší plán“ podle jejího id */

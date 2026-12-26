@@ -9,7 +9,7 @@
   import CoachText from '../components/CoachText.svelte';
   import { PLAN_PUZZLES, PLAN_THEMES } from '../content/plans';
   import { persist, pending, go, bumpDay, today } from '../lib/store.svelte';
-  import { parseChoice, pickPlan, planProgress, planQueue } from '../lib/planPick';
+  import { parseChoice, pickPlan, planProgress, planQueue, shuffleOptions } from '../lib/planPick';
   import { sound } from '../lib/sound';
 
   /** téma z adresy (#/trenink/plany/<téma>); bez něj Mix ze všech témat */
@@ -50,7 +50,7 @@
     });
   });
 
-  const p = $derived(queue[idx] ?? queue[0]);
+  const p = $derived(shuffleOptions(queue[idx] ?? queue[0]));
   const here = $derived(progress[choice]);
   const shapes = $derived(picked !== null ? (p.arrows ?? []).map(([o, d]) => ({ orig: o, dest: d, brush: 'green' })) : []);
 

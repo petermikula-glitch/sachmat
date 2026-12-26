@@ -5,6 +5,7 @@
   import { engine } from '../lib/engine';
   import { storageEstimate, listSnapshots } from '../lib/kv';
   import { isStandalone } from '../lib/device';
+  import { readStartTimes, startSummary, startText, START_SLOW_MS } from '../lib/startTimes';
   import { pushState } from '../lib/online';
   import { tbProbe } from '../lib/tablebase';
   import { sendReport } from '../lib/report';
@@ -34,6 +35,18 @@
         return {
           status: sw ? 'ok' : 'warn',
           detail: `Verze ${__APP_VERSION__}. ${installed ? 'Běží jako aplikace z plochy.' : 'Běží v prohlížeči (není přidaná na plochu).'} ${sw ? 'Funguje i bez připojení.' : 'Režim bez připojení zatím není připravený – zkus aplikaci zavřít a otevřít znovu.'}`,
+        };
+      },
+    },
+    {
+      id: 'start',
+      label: 'Rychlost spouštění',
+      run: async () => {
+        const s = startSummary(readStartTimes());
+        if (!s) return { status: 'warn', detail: 'Zatím nezměřeno – zavři aplikaci, otevři ji znovu a zkoušku zopakuj.' };
+        return {
+          status: s.usual > START_SLOW_MS ? 'warn' : 'ok',
+          detail: `${startText(s)}${s.usual > START_SLOW_MS ? ' To je pomalé – pošli výsledek, podívám se na to.' : ''}`,
         };
       },
     },

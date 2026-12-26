@@ -1,4 +1,4 @@
-// Obsah kurzu: 32 lekcí (4 části po 8), platné příklady, témata úloh, odkazy do knížky a na cvičení.
+// Obsah kurzu: 34 lekcí (části 1–3 po 8, část 4 má 10), platné příklady, témata úloh, odkazy do knížky a na cvičení.
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { readFileSync } from 'node:fs';
@@ -9,14 +9,16 @@ import type { Puzzle } from '../src/content/puzzles';
 
 const raw: [string, string, string, number, string][] = JSON.parse(readFileSync('public/data/lichess-puzzles.json', 'utf8'));
 const base: Puzzle[] = raw.map(([id, fen, moves, rating, tags]) => ({ id, fen, moves: moves.split(' '), rating, tags: tags.split(' '), source: 'lichess' }) as Puzzle);
-const ROUTES = ['#/trenink/propocet', '#/trenink/hodnoceni', '#/trenink/technika', '#/trenink/hadej', '#/trenink/datel', '#/trenink/strazce', '#/trenink/koncovky', '#/trenink/plany', '#/trenink/typicke', '#/trenink/bourka', '#/trenink/chyby', '#/ulohy', '#/hra'];
+const ROUTES = ['#/trenink/najdi-plan', '#/trenink/propocet', '#/trenink/hodnoceni', '#/trenink/technika', '#/trenink/hadej', '#/trenink/datel', '#/trenink/strazce', '#/trenink/koncovky', '#/trenink/plany', '#/trenink/typicke', '#/trenink/bourka', '#/trenink/chyby', '#/ulohy', '#/hra'];
 
 describe('kurz', () => {
-  it('4 úrovně × 8 lekcí, unikátní id', () => {
+  it('4 úrovně (8 + 8 + 8 + 10 lekcí), unikátní id', () => {
     expect(LEVELS.map((l) => l.level)).toEqual([1, 2, 3, 4]);
-    expect(LESSONS).toHaveLength(32);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(32);
-    for (const lv of [1, 2, 3, 4]) expect(LESSONS.filter((l) => l.level === lv)).toHaveLength(8);
+    expect(LESSONS).toHaveLength(34);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(34);
+    for (const lv of [1, 2, 3]) expect(LESSONS.filter((l) => l.level === lv)).toHaveLength(8);
+    // část 4: osm lekcí taktiky a koncovek + dvě strategické
+    expect(LESSONS.filter((l) => l.level === 4)).toHaveLength(10);
     // úrovně jdou po sobě
     const levels = LESSONS.map((l) => l.level);
     expect([...levels].sort()).toEqual(levels);
@@ -48,13 +50,15 @@ describe('kurz', () => {
 
 import { LESSONS as ALL_LESSONS } from '../src/content/curriculum';
 import { PLAN_PUZZLES as ALL_PLANS } from '../src/content/plans';
+import { masterPlansFor } from '../src/lib/planLike';
 describe('testy strategických lekcí zkoušejí, co lekce učí', () => {
   it('lekce o struktuře a o plánu se testují strategickými úlohami na svá témata, a je jich dost na víc pokusů', () => {
     const planned = ALL_LESSONS.filter((l) => l.test.kind === 'plans');
-    expect(planned.map((l) => l.title)).toEqual(['Pěšcová struktura a slabá pole', 'Plán ve střední hře', 'Realizace výhody']);
+    expect(planned.map((l) => l.title)).toEqual(['Pěšcová struktura a slabá pole', 'Plán ve střední hře', 'Realizace výhody', 'Plán podle pěšcové struktury', 'Zavřený střed: kam míří řetěz']);
     for (const l of planned) {
       if (l.test.kind !== 'plans') continue;
-      const pool = ALL_PLANS.filter((p) => p.theme && (l.test as { themes: string[] }).themes.includes(p.theme));
+      // strategické lekce části 4 berou pozice z velmistrovských partií podle struktury
+      const pool = l.test.structures ? masterPlansFor(l.test.structures) : ALL_PLANS.filter((p) => p.theme && (l.test as { themes: string[] }).themes.includes(p.theme));
       expect(pool.length, l.title).toBeGreaterThanOrEqual(l.test.count * 2);
       expect(l.test.pass).toBeLessThanOrEqual(l.test.count);
     }

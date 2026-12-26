@@ -109,6 +109,7 @@ export async function cleanup(): Promise<Record<string, number>> {
       AND NOT EXISTS (SELECT 1 FROM event_players ep WHERE ep.player_id = p.id)
       AND NOT EXISTS (SELECT 1 FROM duels d WHERE d.creator_id = p.id OR d.opponent_id = p.id OR d.invited_id = p.id)
       AND NOT EXISTS (SELECT 1 FROM player_data pd WHERE pd.player_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM invites i WHERE i.inviter_id = p.id OR i.guest_id = p.id)
       AND NOT EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.player_id = p.id)
     RETURNING p.id`);
   await step('linkCodes', () => db.sql`DELETE FROM link_codes WHERE expires_at < NOW() RETURNING code`);

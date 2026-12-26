@@ -5,8 +5,11 @@
   import CoachText from './CoachText.svelte';
   import type { PlanPuzzle } from '../content/plans';
   import { sound } from '../lib/sound';
+  import { shuffleOptions } from '../lib/planPick';
 
-  let { puzzle, onresult, onnext, nextLabel = 'Další →' }: { puzzle: PlanPuzzle; onresult: (ok: boolean) => void; onnext: () => void; nextLabel?: string } = $props();
+  let { puzzle: raw, onresult, onnext, nextLabel = 'Další →' }: { puzzle: PlanPuzzle; onresult: (ok: boolean) => void; onnext: () => void; nextLabel?: string } = $props();
+  // správný plán nesmí být vždy první (v datech je) – pořadí se míchá podle id úlohy
+  const puzzle = $derived(shuffleOptions(raw));
 
   let picked = $state<number | null>(null);
   const shapes = $derived(picked !== null ? (puzzle.arrows ?? []).map(([o, d]) => ({ orig: o, dest: d, brush: 'green' })) : []);

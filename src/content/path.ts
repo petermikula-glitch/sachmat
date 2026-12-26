@@ -87,7 +87,7 @@ export const PATH: PathStage[] = [
     range: [1900, 2500],
     goal: 'Učit se od mistrů a zkoušet se v těžkém: plány z velmistrovských partií, hádání tahů, úlohy nad 2000 a měřené partie.',
     items: [
-      ...lessons('preruseni-a-uvolneni', 'obet-za-utok', 'dlouha-kombinace', 'jedina-obrana', 'matove-obrazce', 'volny-pesec', 'koncovky-figur', 'zugzwang'),
+      ...lessons('preruseni-a-uvolneni', 'obet-za-utok', 'dlouha-kombinace', 'jedina-obrana', 'matove-obrazce', 'volny-pesec', 'koncovky-figur', 'zugzwang', 'plan-podle-struktury', 'zavreny-stred'),
       ...goals('najdi-plan', 'hadej-tah', 'tezke-ulohy', 'merene-partie'),
       ...endgames('mat-dvema-strelci'),
     ],

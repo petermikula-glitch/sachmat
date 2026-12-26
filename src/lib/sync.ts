@@ -31,6 +31,8 @@ const EXCLUDED = new Set([
   'sachmat.weekReportTried',
   'sachmat.onlineTimes',
   'sachmat.seenVersion',
+  // časy startu aplikace na tomto zařízení (Zkouška zařízení)
+  'sachmat.startTimes',
   // celý archiv partií (jen v zařízení); synchronizuje se jeho nejnovější část `sachmat.archive`
   'sachmat.archiveAll',
 ]);

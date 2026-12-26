@@ -368,6 +368,10 @@ export const api = {
   myGames: () => call<{ games: OnlineGame[] }>('games').then((r) => r.games),
   create: (color: 'w' | 'b' | 'random', moveLimitHours: number | null = null, clock: string | null = null, opponent?: string, startFen?: string, friendly = false) =>
     call<OnlineGame>('games', { method: 'POST', body: JSON.stringify({ color, moveLimitHours, clock, opponent, startFen, friendly }) }),
+  /** kdo mě zve (veřejné – jde zavolat i bez přezdívky) */
+  inviteInfo: (id: string) => call<{ id: string; name: string; avatar: string | null }>(`invite/${encodeURIComponent(id)}`),
+  /** přijmout pozvánku: oba se uvidí v seznamu hráčů a mohou se vyzvat */
+  acceptInvite: (id: string) => call<{ id: string; name: string }>(`invite/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
   /** být vidět v seznamu „Všichni hráči“ */
   setListed: (listed: boolean) => call<{ listed: boolean }>('player/listed', { method: 'POST', body: JSON.stringify({ listed }) }),
   setAvatar: (avatar: string | null) => call<{ avatar: string | null }>('player/avatar', { method: 'POST', body: JSON.stringify({ avatar: avatar ?? '' }) }),

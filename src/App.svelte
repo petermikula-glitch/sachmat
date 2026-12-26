@@ -251,6 +251,9 @@
           {#key parts[2]}<Lazy load={V.OnlineEvent} props={{ id: parts[2].toUpperCase() }} />{/key}
         {:else if parts[1] === 's'}
           {#key parts[2]}<Lazy load={V.Duel} props={{ id: parts[2]?.toUpperCase() }} />{/key}
+        {:else if parts[1] === 'p' && parts[2]}
+          <!-- pozvánka od kamaráda: přehled Online s kartou „zve tě …“ -->
+          <Lazy load={V.Online} props={{ invite: parts[2].toLowerCase() }} />
         {:else}
           {#key parts[1]}<Lazy load={V.Online} props={{ id: parts[1] }} />{/key}
         {/if}
