@@ -125,7 +125,7 @@
   }
   .san.on {
     background: var(--accent);
-    color: #1c1a17;
+    color: var(--on-accent);
   }
   figcaption {
     margin-top: 0.5rem;

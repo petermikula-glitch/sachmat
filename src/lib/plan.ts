@@ -694,6 +694,8 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const G = p.gameMin ?? DEFAULT_GAME_MIN;
   const count = (ex: string) => p.used?.[ex] ?? 0;
   const ago = (id: string) => (date ? daysAgo(recent, id, date) : Infinity);
+  /** pořadové číslo dne – na střídání tam, kde záznam použití nerozliší (z `dayIndex`, jinak z data) */
+  const dayNo = Math.abs(p.dayIndex ?? (date ? Math.floor(new Date(date + 'T12:00:00').getTime() / 86_400_000) : 0));
   const usedDays = (id: string) => (date ? daysUsed(recent, id, date) : 0);
   // slabina změřená proti průměru má přednost před nejnižší úspěšností
   const weak: NonNullable<NeedsInput['weak']> | null = p.provenWeak ? { ...p.provenWeak, rate: 0 } : weakestTheme(p.themeStats);
@@ -739,7 +741,15 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   /** cvičení, které hráč za týden dělal nejméně (pak nejdávněji); při shodě v pořadí seznamu */
   const pickFrom = (keys: string[], prefer: string[] = []): string | undefined => {
     const pool = [...prefer, ...keys.filter((k) => !prefer.includes(k))].filter((k) => keys.includes(k) && !exIn.has(DRILLS[k].ex));
-    const rank = (k: string) => [prefer.includes(k) && ago(DRILLS[k].ex) > 1 ? 0 : 1, usedDays(DRILLS[k].ex), -Math.min(99, ago(DRILLS[k].ex)), pool.indexOf(k)];
+    // Cvičení se střídají podle záznamu použití. Některá ho ale sdílejí (všechny typy propočtu se zapisují jako
+    // „propocet“) a vycházela by vždy nastejno – první v seznamu by pak bylo v plánu každý den (začátečník měl
+    // „Spočítej a ohodnoť“ 53 dní v řadě). Mezi takovými rozhoduje den: každý den je na řadě další.
+    const twins = (k: string) => pool.filter((x) => DRILLS[x].ex === DRILLS[k].ex);
+    const turn = (k: string) => {
+      const t = twins(k);
+      return t.length > 1 ? (t.indexOf(k) - (dayNo % t.length) + t.length) % t.length : 0;
+    };
+    const rank = (k: string) => [prefer.includes(k) && ago(DRILLS[k].ex) > 1 ? 0 : 1, usedDays(DRILLS[k].ex), -Math.min(99, ago(DRILLS[k].ex)), turn(k), pool.indexOf(k)];
     return pool.sort((a, b) => {
       const ra = rank(a);
       const rb = rank(b);
@@ -882,9 +892,11 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     });
   } else {
     // bez chyb na řadě: krátká rozcvička pozornosti (ne to, co je dnes cvičením, které pomáhá)
-    // (mistrovská šablona rychlé rozcvičky očí vynechává – místo nich „Taktika, nebo klid?“)
-    const warm = ['sken', 'zmena'].filter((x) => !skip.has(x));
-    const k = warm.length ? (pickFrom(warm.filter((x) => x !== p.helpful?.id)) ?? warm[0]) : 'jetu';
+    // Strážce patří mezi rozcvičky: je to hlavní cvičení proti nepozornosti, a přesto se hráči v kurzu skoro
+    // neobjevoval (lekce měla přednost před druhým krokem pozornosti) – za 60 dní jednou až dvakrát.
+    // (mistrovská šablona rychlé rozcvičky očí vynechává – střídá Strážce a „Taktika, nebo klid?“)
+    const warm = (template === 'mistr' ? ['strazce', 'jetu'] : ['sken', 'zmena', 'strazce']).filter((x) => !skip.has(x));
+    const k = pickFrom(warm.filter((x) => x !== p.helpful?.id)) ?? warm[0];
     add(drillStep(k, 'rozcvicka', 'pozornost', k === 'sken' ? 'Rozcvička: rychle najdi nekryté figury obou stran.' : undefined));
   }
 
@@ -1026,7 +1038,10 @@ export function dailyPlan(p: PlanInput): DailyPlan {
 
   // ---- partie ----
   if (gameFits) {
-    const strategic = main === 'strategie' || second === 'strategie';
+    // Partie z typické pozice patří ke dni strategie – ale ne každý den a ne místo měřené partie. Dřív měla přednost
+    // vždy: hráč, kterému plán denně dává strategii (pokročilá a mistrovská šablona), nedostal měřenou partii nikdy
+    // a jeho úroveň se z plánu neměřila; „typická pozice“ mu vyšla 60 dní v řadě.
+    const strategic = (main === 'strategie' || second === 'strategie') && !measuredDue(p.rated) && ago('typicke') >= 2;
     add({
       step: strategic
         ? {

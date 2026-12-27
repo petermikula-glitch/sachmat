@@ -93,7 +93,7 @@
   }
   .mv.active {
     background: var(--accent);
-    color: #1c1a17;
+    color: var(--on-accent);
   }
   .mv sup {
     font-size: 0.7em;

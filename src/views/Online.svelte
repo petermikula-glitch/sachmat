@@ -994,7 +994,7 @@
   }
   .turn {
     background: var(--accent);
-    color: #1c1a17;
+    color: var(--on-accent);
     font-weight: 600;
   }
   .err {

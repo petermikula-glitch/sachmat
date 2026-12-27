@@ -11,6 +11,7 @@
   import { FILTERS, THEME, mainTheme, visibleThemes } from '../content/themes';
   import { stats, saveStats, bumpDay, persist, today, route, settings, saveSettings } from '../lib/store.svelte';
   import { notePlan } from '../lib/planDay.svelte';
+  import { puzzleInRatedSpan } from '../lib/ratedLog';
   import { recordRatedPuzzle, rated } from '../lib/ratedLog.svelte';
   import { themePerformance, weakestProven } from '../lib/themePerf';
 
@@ -287,7 +288,7 @@
       return;
     }
     if (!rateable) {
-      unrated = practiceNow ? 'procvičování – rating se nemění' : 'téma znáš předem – rating se nemění';
+      unrated = practiceNow ? 'procvičování – rating se nemění' : !inSpan ? 'úloha je daleko od tvé úrovně – rating se nemění' : 'téma znáš předem – rating se nemění';
       return;
     }
     // úloha se zapíše do záznamu měřených výkonů a rating se z něj přepočítá (lib/ratedLog)
@@ -534,7 +535,9 @@
    */
   /** výběr, ve kterém hráč téma úlohy předem nezná (mix a těžké úlohy) – jen ten se hodnotí */
   const blind = $derived(filterId === 'vse' || !!FILTERS.find((x) => x.id === filterId)?.minRating);
-  const rateable = $derived(firstSeen && !noRecord && !practiceNow && (isDaily || blind));
+  /** úloha daleko nad nebo pod ratingem hráče ho neměří (viz RATED_PUZZLE_SPAN) */
+  const inSpan = $derived(puzzleInRatedSpan(stats.puzzleRating, puzzle.rating));
+  const rateable = $derived(firstSeen && !noRecord && !practiceNow && (isDaily || blind) && inSpan);
   /** nápověda / přeskočení v této úloze stojí body (ještě není započítaná) */
   const costly = $derived(rateable && !failedOnce && !done);
 
@@ -603,7 +606,7 @@
             >{/if}</span
         >
         {#if unrated}<span class="chip muted small">{unrated}</span>
-        {:else if !done && !failedOnce && !noRecord}<span class="chip muted small" data-testid="rated-mode">{rateable ? 'hodnocená úloha' : !firstSeen ? 'opakovaná – bez hodnocení' : practiceNow ? 'procvičování – bez hodnocení' : 'téma znáš předem – bez hodnocení'}</span>{/if}
+        {:else if !done && !failedOnce && !noRecord}<span class="chip muted small" data-testid="rated-mode">{rateable ? 'hodnocená úloha' : !firstSeen ? 'opakovaná – bez hodnocení' : practiceNow ? 'procvičování – bez hodnocení' : (isDaily || blind) && !inSpan ? 'daleko od tvé úrovně – bez hodnocení' : 'téma znáš předem – bez hodnocení'}</span>{/if}
         <span class="chip">Série: {stats.puzzleStreak}</span>
       </div>
       {#if isDaily}<p class="daily">Taktika dne · {new Date().toLocaleDateString('cs-CZ')}{noRecord ? ' · dnes už vyřešena, opakování se nepočítá' : ''}</p>{/if}
