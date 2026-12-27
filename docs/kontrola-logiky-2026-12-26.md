@@ -7,7 +7,7 @@ popsané tak, aby šly zopakovat.
 
 | Co | Jak | Výsledek |
 |---|---|---|
-| Všech 43 132 úloh (základní výběr, 10 tematických sad, těžká sada) | přehrání řešení tah po tahu (chess.js): platná pozice, legální tahy, mat u úloh se štítkem matu, opakovaná id | **0 chyb v řešeních.** 9 úloh končí matem bez štítku „mate“ a jedna má štítek „mat pátým tahem“ při šesti tazích – jen štítky z databáze Lichess, na řešení nemají vliv |
+| Všech 43 132 úloh (základní výběr, 10 tematických sad, těžká sada) | přehrání řešení tah po tahu (chess.js): platná pozice, legální tahy, mat u úloh se štítkem matu, opakovaná id | **0 chyb v řešeních.** 9 úloh končilo matem bez štítku „mate“ a jedna měla štítek „mat pátým tahem“ při šesti tazích – štítky z databáze Lichess, na řešení bez vlivu; opraveno v datech |
 | Vzorek 408 úloh (34 z každé sady) | Stockfish do hloubky 15 u **každého** tahu řešitele: je tah z řešení nejlepší? | **0 nálezů** – nikde není jiný tah znatelně lepší (o víc než 0,8 pěšce) ani rychlejší mat |
 | 14 vlastních úvodních úloh | Stockfish do hloubky 18, čtyři nejlepší tahy u každého kroku | řešení jsou nejlepší tahy; u úlohy „Co hrozí? (školácký mat)“ přibyl mezi přijímané tahy …Jh6 (kryje f7 stejně jako přijímané …Df6) |
 | 20 strategických úloh s polem `first` | `node scripts/check-plans.mjs` (hloubka 20) | 0 chyb |
