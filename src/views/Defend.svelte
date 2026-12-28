@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { recordUse } from '../lib/usage.svelte';
   // Cvičení „Ubraň horší pozici“: zřetelně horší, ale udržitelná pozice proti Stockfishi.
   // Logika verdiktu, zlomu obrany a výběru pozic je v lib/defend.ts – tady jen průběh partie.
@@ -244,6 +245,10 @@
 
   onDestroy(() => engine.cancelAll());
   $effect(() => keepAwake());
+  // průběh pro lištu dnešního plánu (kolik tahů z cíle hráč vydržel)
+  $effect(() => {
+    reportLive(Math.min(DEFEND_GOAL, steps.length), phase === 'play' || phase === 'thinking' ? DEFEND_GOAL : 0, 'tahů');
+  });
 </script>
 
 {#if phase === 'menu' || phase === 'loading' || !pos}

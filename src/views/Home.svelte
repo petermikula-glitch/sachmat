@@ -14,7 +14,7 @@
   import { stats, today, streak, settings, saveSettings } from '../lib/store.svelte';
   import { BOOK_INDEX } from '../content/contentIndex';
   import { planProgress, PLAN_LENGTHS, type PlanLength } from '../lib/plan';
-  import { todayPlan, startSession, session } from '../lib/todayPlan.svelte';
+  import { todayPlan, startSession, session, stepHint, canSwap, swapTodayStep, daySummary } from '../lib/todayPlan.svelte';
   import { levelInput, snapshotProfile, playerName } from '../lib/profileData.svelte';
   import { estimateRating, tierLabel, tierOf, tierBadge } from '../lib/level';
   import { initMilestones, newMilestones, markMilestonesSeen } from '../lib/milestonesState.svelte';
@@ -115,8 +115,20 @@
       /* bez úložiště relace se nic neanimuje */
     }
   });
-  /** krok plánu, který je právě na řadě (jen u něj se ukazuje zdůvodnění) */
+  /** krok plánu, který je právě na řadě (je rozbalený, dokud si hráč nerozbalí jiný) */
   const nextStepId = $derived(steps.find((x) => x.done < x.goal)?.id);
+  /** krok, který si hráč rozbalil sám (null = ten na řadě, '' = žádný) */
+  let opened = $state<string | null>(null);
+  const openId = $derived(opened ?? nextStepId ?? '');
+  /** splněné kroky se od tří sbalí do jednoho řádku, ať seznam nezabírá celou obrazovku (čerstvě splněný zůstane vidět) */
+  const doneCount = $derived(steps.filter((x) => x.done >= x.goal).length);
+  let showDone = $state(false);
+  const foldDone = $derived(doneCount >= 2 && doneCount < steps.length && !showDone);
+  /** shrnutí dne po splněném plánu */
+  const summaryLines = $derived(progress >= 1 ? daySummary() : []);
+  function swap(id: string) {
+    if (swapTodayStep(id)) opened = id;
+  }
   /** nejvýš jedno upozornění najednou – podle důležitosti */
   // učitel: podle posledních partií s trenérem ubere pomoc, nebo navrhne ji vrátit
   // odhad síly je potřeba kvůli výchozí míře pomoci pro pokročilé
@@ -243,19 +255,46 @@
       <button class="primary run" onclick={runSession}>▶ {progress > 0 || session.on ? 'Pokračovat v tréninku' : 'Spustit dnešní trénink'}</button>
       <p class="muted small runhint">Provedu tě kroky jeden po druhém. Můžeš si ale vybrat i sám.</p>
     {/if}
+    {#if summaryLines.length}
+      <ul class="daysum" data-testid="day-summary">
+        {#each summaryLines as l (l)}<li>{l}</li>{/each}
+      </ul>
+    {/if}
+    {#if doneCount >= 2 && doneCount < steps.length}
+      <button class="link donesum" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+        ✓ {doneCount} {plural(doneCount, 'krok hotov', 'kroky hotové', 'kroků hotovo')} · {showDone ? 'skrýt' : 'ukázat'}
+      </button>
+    {/if}
     <ol class="steps">
       {#each steps as s (s.id)}
-        <li class:done={s.done >= s.goal} class:fresh={freshDone.includes(s.id)}>
-          <a href={s.href}>
-            <span class="check">{s.done >= s.goal ? '✓' : ''}</span>
-            <span class="txt">
-              <strong>{s.label}</strong>
-              <!-- zdůvodnění jen u kroku, který je právě na řadě – ostatní stačí jedním řádkem -->
-              {#if s.id === nextStepId}<span class="muted small">{s.why}</span>{/if}
-            </span>
-            <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `≈ ${s.minutes} min`}</span>
-          </a>
+        {@const isDone = s.done >= s.goal}
+        {@const exp = !isDone && s.id === openId}
+        <li class:done={isDone} class:fresh={freshDone.includes(s.id)} class:folded={isDone && foldDone && !freshDone.includes(s.id)} class:open={exp}>
+          <div class="line">
+            <a href={s.href}>
+              <span class="check">{isDone ? '✓' : ''}</span>
+              <span class="txt">
+                <strong>{s.label}</strong>
+                <!-- zdůvodnění jen u rozbaleného kroku – ostatní stačí jedním řádkem -->
+                {#if exp}<span class="muted small">{s.why}</span>{/if}
+              </span>
+              <span class="meta muted small">{s.goal > 1 ? `${s.done}/${s.goal}` : `≈ ${s.minutes} min`}</span>
+            </a>
+            {#if !isDone}
+              <button class="more" aria-expanded={exp} aria-label="Podrobnosti kroku: {s.label}" onclick={() => (opened = exp ? '' : s.id)}>{exp ? '▴' : '▾'}</button>
+            {/if}
+          </div>
           {#if s.goal > 1}<progress max={s.goal} value={s.done}></progress>{/if}
+          {#if exp}
+            <div class="detail" data-testid="step-detail">
+              <p class="muted small">
+                {#if s.goal > 1}<strong>Hotovo {s.done} z {s.goal}, zbývá {s.goal - s.done}.</strong>{' '}{/if}{stepHint(s)}
+              </p>
+              {#if canSwap(plan, s.id)}
+                <button class="link swap" onclick={() => swap(s.id)}>↻ Dnes raději něco jiného</button>
+              {/if}
+            </div>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -547,6 +586,56 @@
   }
   .steps li {
     border-radius: 10px;
+  }
+  .steps li.folded {
+    display: none;
+  }
+  .steps li.open {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+  .line {
+    display: flex;
+    align-items: stretch;
+  }
+  .line a {
+    flex: 1;
+    min-width: 0;
+  }
+  .more {
+    flex: none;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--muted);
+  }
+  .detail {
+    padding: 0 0.6rem 0.55rem 2.6rem;
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
+  }
+  .detail p {
+    margin: 0;
+  }
+  .swap,
+  .donesum {
+    min-block-size: 44px;
+    padding: 0 0.2rem;
+    font-size: var(--fs-sm);
+  }
+  .donesum {
+    color: var(--muted);
+    justify-self: start;
+  }
+  .daysum {
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    font-size: var(--fs-sm);
+    color: var(--muted);
+    display: grid;
+    gap: 0.15rem;
   }
   .steps a {
     display: flex;

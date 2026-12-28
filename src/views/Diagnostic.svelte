@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { testChange } from '../lib/significance';
   import { ratedPuzzleCount } from '../lib/ratedLog.svelte';
   import PuzzleRunner from '../components/PuzzleRunner.svelte';
@@ -203,6 +204,10 @@
   /** do grafu jen testy na stejné stupnici: přizpůsobivé, pokud nějaké jsou; jinak starší */
   const chartable = $derived(hist.some((h) => h.se !== undefined) ? hist.filter((h) => h.se !== undefined) : hist);
   const fmtDay = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' });
+  // průběh testu pro lištu dnešního plánu
+  $effect(() => {
+    reportLive(i, items.length, 'úloh');
+  });
 </script>
 
 {#if cur}

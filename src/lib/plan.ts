@@ -409,6 +409,8 @@ export interface PlanInput {
   provenWeak?: { id: string; label: string; note: string };
   /** úplný začátečník s nedokončenými Prvními kroky: další úloha a název okruhu */
   firstSteps?: { id: string; unit: string };
+  /** kolik minut hráči trvá jedna úloha (z jeho hodnocených úloh; bez údaje 0,75) – podle toho se počítá čas kroku s úlohami */
+  puzzleMin?: number;
   /** odhad síly hráče na stupnici Lichess rapid (null = zatím neznámá) – podle něj se volí šablona plánu */
   strength?: number | null;
   /** hodnocené úlohy (mix naslepo): dní od poslední (null = žádná v záznamu) */
@@ -471,6 +473,8 @@ export interface DayCounters {
   used: Record<string, number>;
   guard: number;
   mistakes: number;
+  /** kolik vlastních chyb ještě čeká na zopakování (0 = není co opakovat; krok je tím splněný) */
+  mistakesLeft?: number;
   games: number;
   ratedGames: number;
   diagToday: boolean;
@@ -495,7 +499,8 @@ export function stepProgress(step: PlanStep, c: DayCounters): number {
       case 'guard':
         return c.guard;
       case 'mistakes':
-        return c.mistakes;
+        // nic už nečeká (chyby zopakované na jiném zařízení nebo smazané) → krok nejde dokončit jinak, je hotový
+        return c.mistakesLeft === 0 ? step.goal : c.mistakes;
       case 'diag':
         return c.diagToday ? 1 : 0;
       case 'review':
@@ -735,7 +740,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
     const d = DRILLS[key];
     const done = key === 'strazce' ? p.today.guard : p.used ? count(d.ex) : Math.min(1, p.today.drills);
     // cvičení propočtu sdílejí jeden záznam použití – krok se plní jen svým typem (Šachy a braní ≠ Spočítej a ohodnoť)
-    const track: Track = key === 'strazce' ? { by: 'guard' } : d.ex === 'propocet' ? { by: 'count', key: `propocet:${key}` } : { by: 'use', ex: d.ex };
+    const track = drillTrack(key);
     return { ex: d.ex, step: { id, label: d.label, why: why ?? d.why, minutes: d.minutes, href: d.href, done: Math.min(d.goal, done), goal: d.goal, pillar, track } };
   };
   /** cvičení, které hráč za týden dělal nejméně (pak nejdávněji); při shodě v pořadí seznamu */
@@ -763,7 +768,9 @@ export function dailyPlan(p: PlanInput): DailyPlan {
   const kindIn = (of: MistakeKind[]) => p.kinds.filter((k) => of.includes(k.kind) && k.n >= 2).sort((a, b) => b.n - a.n)[0];
   const puzzleStep = (pillar: TrainPillar, maxMin: number, id = 'ulohy'): Cand => {
     const want = B >= 30 ? 12 : B >= 20 ? PUZZLES_GOAL : 5;
-    const goal = [12, 8, 5].find((g) => g <= want && Math.round(g * UNIT_MINUTES.ulohy) <= maxMin) ?? 5;
+    // čas na úlohu podle hráče: kdo řeší pomalu, dostane méně úloh do stejného času (a krok nehlásí 4 minuty, když trvá 12)
+    const perPuzzle = Math.max(0.4, Math.min(2.5, p.puzzleMin ?? UNIT_MINUTES.ulohy));
+    const goal = [12, 8, 5].find((g) => g <= want && Math.round(g * perPuzzle) <= maxMin) ?? 5;
     const k = pillar === 'taktika' ? kindIn(TACTIC_KINDS) : kindIn(ATTENTION_KINDS);
     let filterId = 'pozornost';
     let why = 'Základ proti přehlédnutím: všímej si nekrytých figur a soupeřových hrozeb.';
@@ -798,7 +805,7 @@ export function dailyPlan(p: PlanInput): DailyPlan {
         id,
         label: mix ? `${goal} hodnocených úloh: mix` : `${goal} úloh: ${f.label}`,
         why,
-        minutes: Math.round(goal * UNIT_MINUTES.ulohy),
+        minutes: Math.max(1, Math.round(goal * perPuzzle)),
         href: `#/ulohy?filtr=${filterId}`,
         done: Math.min(goal, p.today.puzzles),
         goal,
@@ -1146,6 +1153,99 @@ function readingStep(p: PlanInput): PlanStep {
 /** Kroky dnešního plánu (bez shrnutí). */
 export function buildPlan(p: PlanInput): PlanStep[] {
   return dailyPlan(p).steps;
+}
+
+/** Čím se plní krok daného cvičení (klíč z DRILLS). */
+function drillTrack(key: string): Track {
+  const d = DRILLS[key];
+  return key === 'strazce' ? { by: 'guard' } : d.ex === 'propocet' ? { by: 'count', key: `propocet:${key}` } : { by: 'use', ex: d.ex };
+}
+
+/**
+ * Jedna věta, čím se krok splní – aby hráč nemusel hádat, proč se krok neodškrtl. Dřív to nebylo vidět nikde:
+ * opakování lekce se splní jen třemi úlohami opakování, ne procvičováním; lekce až testem; čtení dočtením.
+ */
+export function stepHint(s: PlanStep): string {
+  const t = s.track;
+  const n = (one: string, few: string, many: string) => `${s.goal} ${s.goal === 1 ? one : s.goal < 5 ? few : many}`;
+  if (!t) return '';
+  switch (t.by) {
+    case 'count':
+      if (t.key.startsWith('ulohy:')) return `Splní se po ${n('úloze', 'úlohách', 'úlohách')} z tohoto výběru. Počítá se úloha, ve které zahraješ tah – vyřešená i nevyřešená.`;
+      if (t.key.startsWith('lekce:')) return 'Splní se dokončeným testem lekce, ať dopadne jakkoli. Čtení výkladu ani procvičování nestačí.';
+      return 'Splní se jedním dohraným kolem tohoto cvičení.';
+    case 'use':
+      return s.goal > 1 ? `Splní se po ${n('úloze', 'úlohách', 'úlohách')} tohoto cvičení.` : 'Splní se jedním dohraným kolem tohoto cvičení.';
+    case 'guard':
+      return `Splní se po ${n('rozhodnutí', 'rozhodnutích', 'rozhodnutích')} ve Strážci.`;
+    case 'mistakes':
+      return `Splní se po zopakování ${n('chyby', 'chyb', 'chyb')} – počítá se i ta, která se nepovede.`;
+    case 'diag':
+      return 'Splní se dokončeným vstupním testem. Dá se přerušit a dokončit později.';
+    case 'review':
+      return 'Splní se třemi krátkými úlohami opakování, ať dopadnou jakkoli. Procvičování ani test lekce se nepočítají.';
+    case 'confirm':
+      return 'Splní se úspěšným testem lekce.';
+    case 'chapter':
+      return 'Splní se dočtením kapitoly do konce (nebo tlačítkem „Označit jako přečtené“).';
+    case 'game':
+      return t.rated ? 'Splní se dohranou měřenou partií naostro. Partie s trenérem se nepočítá.' : 'Splní se dohranou partií – s trenérem i naostro.';
+    case 'first':
+      return 'Splní se dokončenou úlohou Prvních kroků.';
+  }
+}
+
+/** Kolik z kroku zbývá, slovy do lišty a seznamu: „3/12 · zbývá 9“; u kroku na jedno kolo nic (ukazuje se průběh kola). */
+export function stepLeft(s: PlanStep): string {
+  if (s.goal <= 1) return s.done >= s.goal ? 'hotovo' : '';
+  return s.done >= s.goal ? `${s.goal}/${s.goal}` : `${s.done}/${s.goal} · zbývá ${s.goal - s.done}`;
+}
+
+/**
+ * Náhrada kroku, do kterého se hráči dnes nechce: jiné cvičení ze stejné oblasti, které v plánu ještě není.
+ * Vyměnit jdou cvičení a partie; chyby, lekce, čtení a hodnocené úlohy ne (ty jsou v plánu z konkrétního důvodu).
+ * `turn` = kolikátá výměna toho kroku dnes – další ťuknutí nabídne další možnost.
+ */
+export function swapStep(plan: DailyPlan, stepId: string, strength: number | null | undefined, turn = 0): PlanStep | null {
+  const s = plan.steps.find((x) => x.id === stepId);
+  if (!s || s.done > 0) return null;
+  const inPlan = new Set(plan.steps.map((x) => x.href.split('?')[0]));
+  if (s.id === 'partie') {
+    if (s.track?.by === 'game' && s.track.rated) return null;
+    const typical = s.href === '#/trenink/typicke';
+    return {
+      ...s,
+      label: typical ? 'Partie s trenérem' : 'Partie z typické pozice',
+      why: typical ? 'Hraj pomalu: před každým tahem „Co hrozí? Je můj tah bezpečný?“' : 'Vyber si typickou pozici, přečti si plán a zkus ho v partii s trenérem provést.',
+      href: typical ? '#/hra?rezim=trener' : '#/trenink/typicke',
+    };
+  }
+  const key = Object.keys(DRILLS).find((k) => DRILLS[k].href === s.href);
+  const pillar = s.pillar as TrainPillar | undefined;
+  if (!key || !pillar || !POOLS[pillar]) return null;
+  const skip = new Set(TEMPLATE_SKIP[planTemplate(strength)]);
+  // zásobník pilíře; u pozornosti i rozcvičky
+  const pool = [...new Set([...POOLS[pillar], ...(pillar === 'pozornost' ? ['sken', 'zmena'] : [])])].filter((k) => k !== key && !skip.has(k) && !inPlan.has(DRILLS[k].href.split('?')[0]));
+  if (!pool.length) return null;
+  const d = DRILLS[pool[turn % pool.length]];
+  const k2 = pool[turn % pool.length];
+  return { ...s, label: d.label, why: d.why, minutes: d.minutes, href: d.href, goal: d.goal, done: 0, ex: d.ex, track: drillTrack(k2) };
+}
+
+/**
+ * Kolik minut hráči trvá jedna úloha: medián odstupů mezi po sobě jdoucími hodnocenými úlohami (jen odstupy do
+ * pěti minut – delší znamená přestávku). Bez dvaceti odstupů undefined → plán počítá s 0,75 minuty.
+ */
+export function puzzleMinutes(times: number[]): number | undefined {
+  const gaps: number[] = [];
+  const t = [...times].sort((a, b) => a - b).slice(-200);
+  for (let i = 1; i < t.length; i++) {
+    const g = (t[i] - t[i - 1]) / 60_000;
+    if (g > 0.05 && g <= 5) gaps.push(g);
+  }
+  if (gaps.length < 20) return undefined;
+  gaps.sort((a, b) => a - b);
+  return Math.round(gaps[Math.floor(gaps.length / 2)] * 100) / 100;
 }
 
 /** Splnění plánu 0–1. */

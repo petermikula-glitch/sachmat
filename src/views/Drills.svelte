@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { untrack, tick } from 'svelte';
   import { Chess, type Square, type Move } from 'chess.js';
@@ -527,6 +528,10 @@
       stopTimer();
       stopReplay();
     };
+  });
+  // průběh kola pro lištu dnešního plánu (kolik pozic je hotovo a kolik zbývá)
+  $effect(() => {
+    reportLive(phase === 'done' ? rounds : round, type ? rounds : 0, 'kol');
   });
 </script>
 

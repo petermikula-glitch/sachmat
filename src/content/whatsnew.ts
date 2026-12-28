@@ -16,6 +16,52 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '1.5',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Každý krok říká, čím se splní',
+        text: 'Krok, který je na řadě, je v plánu rozbalený: vidíš, proč ho máš, kolik je hotovo a jednou větou čím se splní. Ostatní kroky rozbalíš šipkou.',
+        href: '#/',
+      },
+      {
+        title: 'Nad cvičením vidíš, kolik zbývá',
+        text: 'Lišta plánu se teď ukazuje u každého kroku, i když trénink nespustíš tlačítkem. U úloh počítá „3/12 · zbývá 9“, u cvičení na jedno kolo ukazuje průběh kola.',
+      },
+      {
+        title: 'Dnes raději něco jiného',
+        text: 'Cvičení nebo partii, do které se ti nechce, vyměníš za jiné ze stejné oblasti. Platí pro oba tvoje přístroje.',
+      },
+      {
+        title: 'Kratší seznam a shrnutí dne',
+        text: 'Splněné kroky se sbalí do jednoho řádku. Po splnění plánu uvidíš, jak dopadly úlohy, Strážce a partie a kolik minut jsi trénoval.',
+      },
+      {
+        title: 'Odhad času podle tebe',
+        text: 'Čas u kroku s úlohami se počítá z toho, jak dlouho ti úloha opravdu trvá.',
+      },
+    ],
+  },
+  {
+    version: '1.4',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Krok „Zopakuj lekci“ se už nezasekne',
+        text: 'Když plán dne nabízel opakování lekce, která podle data na řadě nebyla (třeba ji mezitím zapsalo druhé zařízení), odkaz jen otevřel výklad a krok nešel splnit. Teď se opakování z plánu spustí vždy a po dokončení se krok odškrtne.',
+        href: '#/',
+      },
+      {
+        title: 'Opakování chyb: hotovo, když už nic nečeká',
+        text: 'Krok „Zopakuj své chyby“ je splněný i tehdy, když už žádná chyba k opakování nezbývá – například po opakování na druhém zařízení.',
+      },
+      {
+        title: 'Potvrzení lekce z kteréhokoli zařízení',
+        text: 'Krok „Potvrď lekci“ se odškrtne, jakmile je lekce splněná, ať ji potvrdil telefon nebo tablet.',
+      },
+    ],
+  },
+  {
     version: '1.3',
     date: 'prosinec 2026',
     items: [
