@@ -67,12 +67,20 @@ export function replaceStep(id: string, make: (plan: DailyPlan, turn: number) =>
   return true;
 }
 
+/** Je už dnešní plán sestavený? (Lišta nad cvičením ho jen čte – sama ho nesestavuje, to dělá úvodní obrazovka.) */
+export function hasPlanToday(length: string): boolean {
+  void planRev.n;
+  return planValid(record, today(), length);
+}
+
 export function planForToday(length: string, compute: () => DailyPlan): DailyPlan {
   void planRev.n;
   const day = today();
   roll(day);
   if (!planValid(record, day, length)) {
-    record = { ...record, length, at: Date.now(), plan: compute(), rev: 0, swaps: {} };
+    // nový plán nemá žádné úpravy (klíče se neukládají prázdné – sloučení zařízení by je hlásilo jako změnu)
+    const { rev: _r, swaps: _s, ...rest } = record;
+    record = { ...rest, length, at: Date.now(), plan: compute() };
     // zápis mimo právě běžící výpočet zobrazení (tahle funkce se volá z $derived)
     queueMicrotask(save);
   }

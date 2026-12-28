@@ -11,7 +11,7 @@ import { BOOK_INDEX, LESSON_INDEX } from '../content/contentIndex';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { provenHaste } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, stepProgress, type DailyPlan, type DayCounters, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
-import { planForToday, countsToday, replaceStep } from './planDay.svelte';
+import { planForToday, countsToday, replaceStep, hasPlanToday } from './planDay.svelte';
 import { swapStep, stepHint, stepLeft, puzzleMinutes } from './plan';
 export { stepHint, stepLeft };
 import { course, currentLesson, awaitingConfirm } from './course.svelte';
@@ -157,6 +157,11 @@ export function todayPlan(): DailyPlan {
   const c = dayCounters(t);
   const fill = (s: PlanStep): PlanStep => ({ ...s, done: stepProgress(s, c) });
   return { ...plan, steps: plan.steps.map(fill), extra: plan.extra ? fill(plan.extra) : undefined };
+}
+
+/** Kroky už sestaveného dnešního plánu; když plán dnes ještě nevznikl, nic (nesestavuje ho). */
+export function peekSteps(): PlanStep[] {
+  return hasPlanToday(String(settings.planMinutes ?? 'auto')) ? todayPlan().steps : [];
 }
 
 /** Vymění krok za jiné cvičení ze stejné oblasti („dnes se mi do toho nechce“). Vrací false, když není čím. */

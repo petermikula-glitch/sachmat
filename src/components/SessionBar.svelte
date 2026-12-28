@@ -3,10 +3,11 @@
   // na obrazovce, která patří ke kroku plánu. V obou případech říká, jak daleko krok je a kolik zbývá – u kroků
   // na víc úloh počtem (3/12 · zbývá 9), u kroků na jedno kolo průběhem kola, který hlásí cvičení samo.
   import { route } from '../lib/store.svelte';
-  import { todaySteps, session, endSession, sessionView, goNextStep, live, stepLeft } from '../lib/todayPlan.svelte';
+  import { todaySteps, peekSteps, session, endSession, sessionView, goNextStep, live, stepLeft } from '../lib/todayPlan.svelte';
   import type { PlanStep } from '../lib/plan';
 
-  const all = $derived(todaySteps());
+  // mimo řízený trénink se plán jen čte (závislost na trase: plán mohl mezitím vzniknout na úvodní obrazovce)
+  const all = $derived(session.on ? todaySteps() : route.path ? peekSteps() : []);
   const view = $derived(sessionView(session.on ? all : [], session.step, route.path));
   const { steps, idx, cur: sCur, curDone: sDone, next, allDone, here } = $derived(view);
   const path = $derived(route.path.split('?')[0]);
