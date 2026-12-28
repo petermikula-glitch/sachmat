@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { Chess, type Square } from 'chess.js';
@@ -226,6 +227,10 @@
 
   // během tréninku nezhasínat displej
   $effect(() => keepAwake());
+  // průběh kola pro lištu dnešního plánu (kolik pozic je hotovo a kolik zbývá)
+  $effect(() => {
+    reportLive(phase === 'summary' ? ROUNDS : idx, phase === 'loading' ? 0 : ROUNDS, 'pozic');
+  });
 </script>
 
 <a class="back" href="#/trenink">← Trénink</a>

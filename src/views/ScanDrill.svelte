@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
@@ -163,6 +164,10 @@
   $effect(() => keepAwake());
 
   const STATUS_MARK = { found: '✓', missed: '✗', wrong: '!' } as const;
+  // průběh kola pro lištu dnešního plánu (kolik pozic je hotovo a kolik zbývá)
+  $effect(() => {
+    reportLive(phase === 'summary' ? tasks.length : idx, phase === 'setup' || phase === 'loading' ? 0 : tasks.length, 'pozic');
+  });
 </script>
 
 <a class="back" href="#/trenink">← Trénink</a>

@@ -6,12 +6,14 @@ import { firstStepsProgress } from './pathState.svelte';
 import { estimateRating } from './level';
 import { provenWeak } from './themePerf';
 import { rated } from './ratedLog.svelte';
-import { stats, today, settings } from './store.svelte';
+import { stats, today, settings, route } from './store.svelte';
 import { BOOK_INDEX, LESSON_INDEX } from '../content/contentIndex';
 import { mistakes, themeStats, drill, kindTotals, kindLog, history } from './training.svelte';
 import { provenHaste } from './tempo';
 import { dailyPlan, planBudget, gameMinutes, dayMinutes, shiftDay, stepProgress, type DailyPlan, type DayCounters, type PlanStep, type RecentLog, type Budget, type PlanLength } from './plan';
-import { planForToday, countsToday } from './planDay.svelte';
+import { planForToday, countsToday, replaceStep } from './planDay.svelte';
+import { swapStep, stepHint, stepLeft, puzzleMinutes } from './plan';
+export { stepHint, stepLeft };
 import { course, currentLesson, awaitingConfirm } from './course.svelte';
 import { dueReviews, stuckKind, cycleWeek } from './teacher';
 import { cycle, transferNow } from './teacher.svelte';
@@ -157,6 +159,57 @@ export function todayPlan(): DailyPlan {
   return { ...plan, steps: plan.steps.map(fill), extra: plan.extra ? fill(plan.extra) : undefined };
 }
 
+/** Vymění krok za jiné cvičení ze stejné oblasti („dnes se mi do toho nechce“). Vrací false, když není čím. */
+export function swapTodayStep(id: string): boolean {
+  return replaceStep(id, (plan, turn) => swapStep(plan, id, strengthNow(), turn));
+}
+
+/** Jde krok vyměnit? (cvičení a partie s trenérem; chyby, lekce, čtení a hodnocené úlohy ne) */
+export function canSwap(plan: DailyPlan, id: string): boolean {
+  return !!swapStep(plan, id, strengthNow(), 0);
+}
+
+// ---------- průběh právě běžícího cvičení (lišta nahoře ukazuje, kolik z kola je hotovo) ----------
+
+/** kolik z právě běžícího kola je hotovo; `total` 0 = cvičení průběh nehlásí */
+export const live = $state<{ path: string; done: number; total: number; unit: string }>({ path: '', done: 0, total: 0, unit: '' });
+
+/**
+ * Cvičení hlásí průběh kola (volá se z $effect): kolik pozic / úloh / tahů z kolika. Lišta nahoře ho ukáže u kroků,
+ * které se plní jedním kolem – u nich plán sám ví jen „hotovo / nehotovo“.
+ */
+export function reportLive(done: number, total: number, unit = '') {
+  live.path = route.path.split('?')[0];
+  live.done = Math.max(0, Math.min(total, done));
+  live.total = Math.max(0, total);
+  live.unit = unit;
+}
+
+/**
+ * Shrnutí dne po splněném plánu: co hráč dnes udělal a jak to dopadlo. Jen z toho, co aplikace opravdu ví
+ * (hodnocené úlohy, Strážce, partie, zopakované chyby).
+ */
+export function daySummary(): string[] {
+  const t = today();
+  const from = new Date(t + 'T00:00:00').getTime();
+  const out: string[] = [];
+  const pz = rated.log.puzzles.filter((x) => x.at >= from && x.at < from + 86_400_000);
+  if (pz.length) {
+    const ok = pz.filter((x) => x.w === 1).length;
+    out.push(`Hodnocené úlohy: ${ok} z ${pz.length} správně${pz.length >= 5 ? (ok / pz.length >= 0.7 ? ' – dobrý den.' : ok / pz.length < 0.4 ? ' – dnes to drhlo, zítra budou lehčí.' : '.') : '.'}`);
+  }
+  const g = drill.days[t];
+  if (g && g.ok + g.fail > 0) out.push(`Strážce: ${g.ok} z ${g.ok + g.fail} rozhodnutí správně.`);
+  const day = stats.days[t];
+  if (day?.mistakes) out.push(`Zopakované vlastní chyby: ${day.mistakes}.`);
+  const gm = rated.log.games.filter((x) => x.at >= from && x.at < from + 86_400_000);
+  if (gm.length) out.push(`Měřené partie: ${gm.map((x) => (x.o === 'w' ? 'výhra' : x.o === 'd' ? 'remíza' : 'prohra')).join(', ')}.`);
+  else if (day?.games) out.push(`Odehrané partie: ${day.games}.`);
+  const mins = Math.round(dayMinutes(usage[t], day, gameMinutes(history)));
+  if (mins > 0) out.push(`Trénoval jsi asi ${mins} minut.`);
+  return out;
+}
+
 /** Sestaví plán z aktuálního stavu (jednou za den – viz `todayPlan`). */
 function composePlan(): DailyPlan {
   void kindLog;
@@ -184,6 +237,7 @@ function composePlan(): DailyPlan {
     puzzleRating: stats.puzzleRating,
     rated: { daysSince: daysSinceRated(), games: stats.games },
     strength: strengthNow(),
+    puzzleMin: puzzleMinutes(rated.log.puzzles.map((x) => x.at)),
     firstSteps: firstStepsInput(),
     ratedPuzzles: { daysSince: daysSince(rated.log.puzzles.at(-1)?.at) },
     provenWeak: provenWeak(rated.log.puzzles, stats.puzzleRating),

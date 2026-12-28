@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { onDestroy } from 'svelte';
   import type { Square } from 'chess.js';
@@ -140,6 +141,10 @@
 
   $effect(() => keepAwake());
   onDestroy(() => timer && clearInterval(timer));
+  // průběh kola pro lištu dnešního plánu (uplynulý čas)
+  $effect(() => {
+    reportLive(Math.round((TOTAL - left) / 1000), phase === 'run' ? TOTAL / 1000 : 0, 's');
+  });
 </script>
 
 <section class="storm">

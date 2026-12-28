@@ -16,6 +16,33 @@ export interface NewsBlock {
 
 export const WHATS_NEW: NewsBlock[] = [
   {
+    version: '1.5',
+    date: 'prosinec 2026',
+    items: [
+      {
+        title: 'Každý krok říká, čím se splní',
+        text: 'Krok, který je na řadě, je v plánu rozbalený: vidíš, proč ho máš, kolik je hotovo a jednou větou čím se splní. Ostatní kroky rozbalíš šipkou.',
+        href: '#/',
+      },
+      {
+        title: 'Nad cvičením vidíš, kolik zbývá',
+        text: 'Lišta plánu se teď ukazuje u každého kroku, i když trénink nespustíš tlačítkem. U úloh počítá „3/12 · zbývá 9“, u cvičení na jedno kolo ukazuje průběh kola.',
+      },
+      {
+        title: 'Dnes raději něco jiného',
+        text: 'Cvičení nebo partii, do které se ti nechce, vyměníš za jiné ze stejné oblasti. Platí pro oba tvoje přístroje.',
+      },
+      {
+        title: 'Kratší seznam a shrnutí dne',
+        text: 'Splněné kroky se sbalí do jednoho řádku. Po splnění plánu uvidíš, jak dopadly úlohy, Strážce a partie a kolik minut jsi trénoval.',
+      },
+      {
+        title: 'Odhad času podle tebe',
+        text: 'Čas u kroku s úlohami se počítá z toho, jak dlouho ti úloha opravdu trvá.',
+      },
+    ],
+  },
+  {
     version: '1.4',
     date: 'prosinec 2026',
     items: [

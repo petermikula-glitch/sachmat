@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { untrack } from 'svelte';
   import { count } from '../lib/plural';
   import { BOOK, PARTS, type Block } from '../content/book';
@@ -107,6 +108,10 @@
     window.scrollTo({ top: (resumeAt / 100) * scrollMax(), behavior: 'smooth' });
     resumeAt = 0;
   }
+  // kolik z kapitoly je přečteno – pro lištu dnešního plánu
+  $effect(() => {
+    reportLive(chapter ? Math.round(bookPos[chapter.id] ?? 0) : 0, chapter ? 100 : 0, '%');
+  });
 </script>
 
 {#if !chapter}

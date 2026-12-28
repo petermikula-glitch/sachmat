@@ -177,3 +177,74 @@ describe('kroky, které by jinak nešly dokončit, se vyřeší samy', () => {
     expect(stepProgress(confirm, { ...none, confirmed: ['vidlicka'] })).toBe(1);
   });
 });
+
+describe('krok říká, čím se splní, a jde vyměnit (verze 1.5)', () => {
+  const plan = dailyPlan(base);
+  it('každý krok plánu má větu, čím se splní', async () => {
+    const { stepHint } = await import('../src/lib/plan');
+    for (const b of [20, 40, 60])
+      for (const strength of [null, 900, 1500, 2000])
+        for (const s of dailyPlan({ ...base, budget: b, strength }).steps) expect(stepHint(s), s.id + ' ' + s.label).toMatch(/^Splní se /);
+    const review = plan.steps.find((s) => s.track?.by === 'review');
+    if (review) expect(stepHint(review)).toContain('Procvičování ani test lekce se nepočítají');
+  });
+  it('stepLeft: kolik je hotovo a kolik zbývá', async () => {
+    const { stepLeft } = await import('../src/lib/plan');
+    const s = plan.steps.find((x) => x.goal > 1)!;
+    expect(stepLeft({ ...s, done: 3, goal: 12 })).toBe('3/12 · zbývá 9');
+    expect(stepLeft({ ...s, done: 12, goal: 12 })).toBe('12/12');
+    expect(stepLeft({ ...s, done: 0, goal: 1 })).toBe('');
+  });
+  it('výměna: cvičení se vymění za jiné ze stejné oblasti, které v plánu není; další výměna nabídne další', async () => {
+    const { swapStep } = await import('../src/lib/plan');
+    let swapped = 0;
+    for (const b of [20, 40, 60])
+      for (const strength of [900, 1500, 2000]) {
+        const p = dailyPlan({ ...base, budget: b, strength });
+        for (const s of p.steps) {
+          const n = swapStep(p, s.id, strength, 0);
+          if (!n) continue;
+          swapped++;
+          expect(n.id).toBe(s.id);
+          expect(n.href).not.toBe(s.href);
+          expect(n.pillar).toBe(s.pillar);
+          expect(n.done).toBe(0);
+          // náhrada v plánu ještě není
+          expect(p.steps.some((x) => x.href.split('?')[0] === n.href.split('?')[0] && x.id !== s.id)).toBe(false);
+          expect(stepProgress(n, none)).toBe(0);
+        }
+        // chyby, úlohy, lekce a čtení vyměnit nejdou
+        for (const s of p.steps) if (['chyby', 'ulohy', 'lekce', 'opakovani', 'cteni'].includes(s.id)) expect(swapStep(p, s.id, strength, 0)).toBeNull();
+      }
+    expect(swapped).toBeGreaterThan(5);
+  });
+  it('rozdělaný krok vyměnit nejde', async () => {
+    const { swapStep } = await import('../src/lib/plan');
+    const s = plan.steps.find((x) => swapStep(plan, x.id, 1300, 0));
+    if (!s) return;
+    const started = { ...plan, steps: plan.steps.map((x) => (x.id === s.id ? { ...x, done: 1, goal: 2 } : x)) };
+    expect(swapStep(started, s.id, 1300, 0)).toBeNull();
+  });
+  it('upravený plán má při sloučení dvou zařízení přednost a úprava přežije uložení', () => {
+    const a = { ...emptyPlanDay(DAY), length: 'auto', at: 100, plan };
+    const b = { ...a, at: 200, rev: 1, swaps: { rozcvicka: 1 }, plan: { ...plan, summary: 'upravený' } };
+    expect(mergePlanDay(a, b)!.plan!.summary).toBe('upravený');
+    expect(mergePlanDay(b, a)!.plan!.summary).toBe('upravený');
+    expect(mergePlanDay(b, a)!.rev).toBe(1);
+    expect(parsePlanDay(JSON.parse(JSON.stringify(b)), DAY).swaps).toEqual({ rozcvicka: 1 });
+  });
+  it('čas na úlohu podle hráče: pomalý řešitel dostane méně úloh a poctivý odhad minut', async () => {
+    const { puzzleMinutes } = await import('../src/lib/plan');
+    const at = (gapMin: number, n: number) => Array.from({ length: n }, (_, i) => 1_000_000 + i * gapMin * 60_000);
+    expect(puzzleMinutes(at(2, 30))).toBe(2);
+    expect(puzzleMinutes(at(2, 10))).toBeUndefined();
+    // přestávky delší než pět minut se nepočítají
+    expect(puzzleMinutes(at(30, 40))).toBeUndefined();
+    const fast = dailyPlan({ ...base, budget: 60 }).steps.find((s) => s.id === 'ulohy');
+    const slow = dailyPlan({ ...base, budget: 60, puzzleMin: 2 }).steps.find((s) => s.id === 'ulohy');
+    if (fast && slow) {
+      expect(slow.goal).toBeLessThanOrEqual(fast.goal);
+      expect(slow.minutes / slow.goal).toBeGreaterThan(fast.minutes / fast.goal);
+    }
+  });
+});

@@ -46,11 +46,33 @@ export function countsToday(): Record<string, number> {
  * Plán na dnešek: uložený, nebo – když ještě není, je z jiného dne nebo pro jinou délku – nově sestavený
  * a hned uložený. `compute` se volá nejvýš jednou za den a délku plánu.
  */
+/** obrátka plánu: mění se při výměně kroku, ať se obrazovky překreslí (plán sám reaktivní není) */
+export const planRev = $state({ n: 0 });
+
+/** Vymění krok dnešního plánu (hráč si řekl o něco jiného). `make` dostane plán a pořadí výměny a vrátí náhradu, nebo null. */
+export function replaceStep(id: string, make: (plan: DailyPlan, turn: number) => DailyPlan['steps'][number] | null): boolean {
+  if (!record.plan) return false;
+  const turn = record.swaps?.[id] ?? 0;
+  const next = make(record.plan, turn);
+  if (!next) return false;
+  const steps = record.plan.steps.map((s) => (s.id === id ? next : s));
+  record = {
+    ...record,
+    plan: { ...record.plan, steps, total: steps.reduce((a, s) => a + s.minutes, 0) },
+    rev: (record.rev ?? 0) + 1,
+    swaps: { ...(record.swaps ?? {}), [id]: turn + 1 },
+  };
+  save();
+  planRev.n++;
+  return true;
+}
+
 export function planForToday(length: string, compute: () => DailyPlan): DailyPlan {
+  void planRev.n;
   const day = today();
   roll(day);
   if (!planValid(record, day, length)) {
-    record = { ...record, length, at: Date.now(), plan: compute() };
+    record = { ...record, length, at: Date.now(), plan: compute(), rev: 0, swaps: {} };
     // zápis mimo právě běžící výpočet zobrazení (tahle funkce se volá z $derived)
     queueMicrotask(save);
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reportLive } from '../lib/todayPlan.svelte';
   import { recordUse } from '../lib/usage.svelte';
   import { untrack } from 'svelte';
   import Diagram from '../components/Diagram.svelte';
@@ -362,6 +363,11 @@
     const [, m, day] = d.split('-').map(Number);
     return `${day}. ${m}.`;
   };
+  // průběh procvičování, testu a opakování pro lištu dnešního plánu
+  $effect(() => {
+    const running = phase === 'practice' || phase === 'test' || phase === 'review';
+    reportLive(k, running ? puzzles.length || plans.length || evals.length || defs.length : 0, 'úloh');
+  });
 </script>
 
 {#if !lesson}

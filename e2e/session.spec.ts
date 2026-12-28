@@ -132,3 +132,63 @@ test('plán dne: krok s úlohami nevyplní Bouřka ani úlohy odjinud a plán se
   await expect(page.locator('.steps li strong')).toHaveText(labels);
   await expect(step).toContainText('2/5');
 });
+
+test('plán dne: krok říká, čím se splní, jde vyměnit a lišta nad cvičením ukazuje, kolik zbývá', async ({ page }) => {
+  test.slow();
+  await seed(page, { 'sachmat.settings': { onboarded: true, planMinutes: 60 }, 'sachmat.course': { diagnosis: { date: '2026-01-01', level: 2, solved: 5, total: 10 }, lessons: {} } });
+  await open(page);
+  const steps = page.locator('.steps li');
+  // krok na řadě je rozbalený a říká, čím se splní
+  const detail = page.getByTestId('step-detail');
+  await expect(detail).toHaveCount(1);
+  await expect(detail).toContainText('Splní se');
+  // jiný krok jde rozbalit šipkou; rozbalený je vždy jen jeden
+  const puzzles = steps.filter({ hasText: /úloh/ }).first();
+  await puzzles.locator('button.more').click();
+  await expect(detail).toHaveCount(1);
+  await expect(puzzles.getByTestId('step-detail')).toContainText(/Hotovo 0 z \d+, zbývá \d+/);
+
+  // výměna kroku: cvičení se nahradí jiným a plán si to pamatuje i po obnovení stránky
+  const plan0 = (await ls(page, 'sachmat.planDay')).plan.steps as { id: string; label: string; href: string }[];
+  let swappedId = '';
+  for (const s of plan0) {
+    const li = steps.filter({ hasText: s.label }).first();
+    if (!(await li.locator('button.more').count())) continue;
+    await li.locator('button.more').click();
+    const swap = page.getByRole('button', { name: /Dnes raději něco jiného/ });
+    if (await swap.count()) {
+      await swap.click();
+      swappedId = s.id;
+      break;
+    }
+  }
+  expect(swappedId).not.toBe('');
+  const before = plan0.find((s) => s.id === swappedId)!;
+  const after = ((await ls(page, 'sachmat.planDay')).plan.steps as typeof plan0).find((s) => s.id === swappedId)!;
+  expect(after.href).not.toBe(before.href);
+  await expect(steps.filter({ hasText: after.label })).toHaveCount(1);
+  await page.reload();
+  await expect(steps.filter({ hasText: after.label })).toHaveCount(1);
+
+  // lišta nad cvičením i mimo řízený trénink: krok s úlohami ukazuje počet a kolik zbývá
+  const pz = ((await ls(page, 'sachmat.planDay')).plan.steps as { id: string; href: string; goal: number }[]).find((s) => s.id === 'ulohy')!;
+  await page.goto('/' + pz.href);
+  const bar = page.getByTestId('plan-bar');
+  await expect(bar).toContainText('Plán:');
+  await expect(page.getByTestId('plan-left')).toHaveText(`0/${pz.goal} · zbývá ${pz.goal}`);
+  await boardReady(page);
+  const reveal = page.locator('.side button', { hasText: /Ukaž řešení|Opravdu/ });
+  expect(await solveByReveal(page, { reveal, done: page.locator('.side h2', { hasText: /Hotovo|Vyřešeno/ }) })).toBe(true);
+  await expect(page.getByTestId('plan-left')).toHaveText(`1/${pz.goal} · zbývá ${pz.goal - 1}`);
+
+  // krok na jedno kolo (Co se změnilo?) ukazuje průběh kola, který hlásí cvičení
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('sachmat.planDay')!);
+    const s = d.plan.steps.find((x: { id: string }) => x.id !== 'ulohy' && x.id !== 'chyby');
+    Object.assign(s, { label: 'Co se změnilo?', href: '#/trenink/zmena', goal: 1, done: 0, track: { by: 'use', ex: 'zmena' } });
+    localStorage.setItem('sachmat.planDay', JSON.stringify(d));
+  });
+  await page.goto('/#/trenink/zmena');
+  await page.reload();
+  await expect(page.getByTestId('plan-left')).toHaveText(/^0\/8 pozic · zbývá 8$/, { timeout: 20_000 });
+});

@@ -21,6 +21,8 @@ PWA aplikace pro zlepšování v šachu: hra s trenérem, který vysvětluje chy
 - **Dva způsoby hry** – při nové partii si vybereš:
   - **🎓 S trenérem** – nápovědy, varování Strážce, Co hrozí?, vracení tahů a průběžné hodnocení tahů (popsáno níže).
   - **⚔️ Naostro** – žádné rady, nápovědy, proužek hodnocení ani vracení tahů; hraješ jen s tím, co ses naučil. Po partii trenér celou partii rozebere: **hodnocení partie** (přesnost, počty skvělých, nejlepších, výborných a dobrých tahů, nepřesností, chyb a hrubých chyb), **klíčové momenty** (2–3 nejhorší chyby jako úlohy „najdi lepší tah“) a **průchod partií s trenérem** tah po tahu s vysvětlením a lepšími tahy. Stejné hodnocení dostaneš i po online partii s člověkem.
+- **Novinky ve verzi 1.5** (denní plán: čím se krok splní, průběh nad cvičením, výměna kroku):
+  - `stepHint`, `stepLeft`, `swapStep`, `puzzleMinutes` v `plan.ts`; `SessionBar` i mimo řízený trénink + `reportLive` z cvičení; `replaceStep` a `rev`/`swaps` v `planDay`; `daySummary`.
 - **Novinky ve verzi 1.4** (kroky plánu, které nešly dokončit):
   - `Course.svelte`: `reviewAsked` – odkaz `#/kurz/<lekce>/opakovani` spustí opakování i mimo termín, dokud lekce dnes opakovaná nebyla; `stepProgress`: `mistakesLeft === 0` splní krok chyb; `confirmed` = splněné lekce.
 - **Novinky ve verzi 1.3** (kontrola obsahu a logiky):
