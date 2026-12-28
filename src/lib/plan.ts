@@ -471,6 +471,8 @@ export interface DayCounters {
   used: Record<string, number>;
   guard: number;
   mistakes: number;
+  /** kolik vlastních chyb ještě čeká na zopakování (0 = není co opakovat; krok je tím splněný) */
+  mistakesLeft?: number;
   games: number;
   ratedGames: number;
   diagToday: boolean;
@@ -495,7 +497,8 @@ export function stepProgress(step: PlanStep, c: DayCounters): number {
       case 'guard':
         return c.guard;
       case 'mistakes':
-        return c.mistakes;
+        // nic už nečeká (chyby zopakované na jiném zařízení nebo smazané) → krok nejde dokončit jinak, je hotový
+        return c.mistakesLeft === 0 ? step.goal : c.mistakes;
       case 'diag':
         return c.diagToday ? 1 : 0;
       case 'review':

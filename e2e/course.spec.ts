@@ -3,7 +3,7 @@ import { puzzleOffset } from '../src/lib/level';
 import { Chess } from 'chess.js';
 import { DEFEND_TASKS } from '../src/content/defendTest';
 import type { Page } from '@playwright/test';
-import { test, expect, seed, open, ls, text, boardReady, revealAndWait, clickMove } from './helpers';
+import { test, expect, seed, open, ls, text, boardReady, boardInView, revealAndWait, clickMove } from './helpers';
 
 test('test lekce dokončený přes „Ukaž řešení“ se vyhodnotí a ukáže v seznamu lekcí', async ({ page }) => {
   test.slow();
@@ -266,4 +266,69 @@ test('část 4: strategická lekce se zkouší na pozicích z velmistrovských p
   // pět různých pozic
   expect(seen.size).toBe(5);
   await expect(page.locator('.result')).toContainText(/Správně \d z 5 \(potřeba 4\)/);
+});
+
+test('plán: úspěšné opakování lekce krok odškrtne – i když lekce podle data ještě (nebo už) na řadě není', async ({ page }) => {
+  test.slow();
+  const { readFileSync } = await import('node:fs');
+  const { OWN_PUZZLES } = await import('../src/content/puzzles');
+  const { selectPuzzles } = await import('../src/lib/courseutil');
+  const { LESSONS } = await import('../src/content/curriculum');
+  type Raw = [string, string, string, number, string];
+  const all = [
+    ...OWN_PUZZLES,
+    ...(JSON.parse(readFileSync('public/data/lichess-puzzles.json', 'utf8')) as Raw[]).map(([id, fen, moves, rating, tags]) => {
+      const m = moves.split(' ');
+      return { id, fen, pre: m[0], moves: m.slice(1), rating, tags: tags.split(' '), source: 'lichess' as const };
+    }),
+  ];
+  const lesson = LESSONS[0];
+  const themes = lesson.test.kind === 'puzzles' ? lesson.test.themes : [];
+  const iso = (ago: number) => {
+    const d = new Date(Date.now() - ago * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  // lekce splněná před pěti dny → dnes je na řadě první opakování
+  await seed(page, { 'sachmat.settings': { onboarded: true }, 'sachmat.course': { lessons: { [lesson.id]: { status: 'passed', practice: 8, tries: 1, passedAt: iso(5) } } } });
+  await open(page);
+  const step = page.locator('.steps li', { hasText: 'Zopakuj lekci' });
+  await expect(step).toBeVisible();
+  await expect(step).not.toHaveClass(/done/);
+
+  /** zahraje tři úlohy opakování správně (stejný výběr jako aplikace: semínko podle počtu dosavadních opakování) */
+  const solve = async (reviewsDone: number) => {
+    const picked = selectPuzzles(all, themes, lesson.rating, 3, 9000 + reviewsDone * 17);
+    for (const [i, p] of picked.entries()) {
+      await expect(page.locator('main h2').first()).toContainText('Najdi nejlepší tah', { timeout: 20_000 });
+      // soupeřův úvodní tah se nejdřív přehraje – do té doby šachovnice tahy nebere
+      await expect(page.getByRole('button', { name: /Nevím – ukaž řešení/ })).toBeEnabled({ timeout: 10_000 });
+      for (let k = 0; k < p.moves.length; k += 2) {
+        await boardInView(page);
+        await clickMove(page, p.moves[k].slice(0, 2), p.moves[k].slice(2, 4));
+        await page.waitForTimeout(700);
+      }
+      await expect(page.locator('main h2.good-text')).toContainText('Vyřešeno', { timeout: 10_000 });
+      await page.getByRole('button', { name: i < 2 ? 'Další →' : 'Vyhodnotit' }).click();
+    }
+    await expect(page.locator('.result')).toContainText('Pořád to umíš');
+  };
+
+  // Druhé zařízení (nebo dřívější den) už opakování zapsalo, ale plán dne krok pořád má: lekce podle data „na řadě
+  // není“. Dřív odkaz z plánu jen otevřel výklad, hráč dělal procvičování a krok se nikdy neodškrtl.
+  await page.evaluate(
+    ([id, d]) => {
+      const c = JSON.parse(localStorage.getItem('sachmat.course')!);
+      c.lessons[id].reviews = [d];
+      localStorage.setItem('sachmat.course', JSON.stringify(c));
+    },
+    [lesson.id, iso(1)],
+  );
+  await page.reload();
+  await expect(step).not.toHaveClass(/done/);
+  await step.locator('a').first().click();
+  // opakování se spustí rovnou, i když podle data na řadě není
+  await solve(1);
+  expect((await ls(page, 'sachmat.course')).lessons[lesson.id].reviews).toContain(iso(0));
+  await open(page);
+  await expect(step).toHaveClass(/done/);
 });

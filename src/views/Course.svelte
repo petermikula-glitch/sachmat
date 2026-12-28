@@ -240,6 +240,13 @@
   const reviewNow = $derived(!!reviewDue && reviewDue <= today());
   const reviewsDone = $derived(lesson ? (course.lessons[lesson.id]?.reviews?.length ?? 0) : 0);
   let reviewOk = $state<boolean | null>(null);
+  /**
+   * Hráč přišel z kroku denního plánu „Zopakuj lekci“ a dnes ji ještě neopakoval. Opakování se pak nabídne, i když
+   * lekce podle data na řadě není: plán dne se přes den nemění, a když opakování mezitím zapsalo druhé zařízení
+   * (nebo se posunul termín), odkaz z plánu jen otevřel výklad – hráč dělal procvičování a krok zůstal nesplněný.
+   */
+  const reviewedToday = $derived(!!lesson && (!!course.lessons[lesson.id]?.reviews?.includes(today()) || course.lessons[lesson.id]?.reviewFail === today()));
+  const reviewAsked = $derived(sub === 'opakovani' && !!lesson && course.lessons[lesson.id]?.status === 'passed' && !reviewedToday);
 
   /** témata úloh lekce pro opakování; lekce bez úloh (hodnocení pozice) se opakuje odhady pozic */
   function reviewThemes(l: Lesson): string[] | null {
@@ -307,7 +314,7 @@
   // odkaz z denního plánu (#/kurz/<lekce>/opakovani) rovnou spustí opakování
   let autoReview = false;
   $effect(() => {
-    if (sub === 'opakovani' && lesson && reviewNow && !autoReview && phase === 'read') {
+    if (sub === 'opakovani' && lesson && (reviewNow || reviewAsked) && !autoReview && phase === 'read') {
       autoReview = true;
       void startReview();
     }
@@ -538,7 +545,7 @@
           {/if}
         </p>
       </div>
-    {:else if st0?.status === 'passed' && reviewNow && phase === 'read'}
+    {:else if st0?.status === 'passed' && (reviewNow || reviewAsked) && phase === 'read'}
       <div class="card review-due">
         <strong>Čas lekci zopakovat</strong>
         <span class="muted small">

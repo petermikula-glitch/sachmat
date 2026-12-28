@@ -160,3 +160,20 @@ describe('plán dne na dvou zařízeních', () => {
     expect(mergePlanDay(null, 'x')).toBeUndefined();
   });
 });
+
+describe('kroky, které by jinak nešly dokončit, se vyřeší samy', () => {
+  const steps = dailyPlan({ ...base, lessonConfirm: { id: 'vidlicka', title: 'Vidlička', done: false } }).steps;
+  const s = byId(steps);
+  it('opakování chyb: když už žádná nečeká (zopakované jinde, smazané), krok je hotový', () => {
+    expect(stepProgress(s.chyby, { ...none, mistakes: 3, mistakesLeft: 5 })).toBe(3);
+    expect(stepProgress(s.chyby, { ...none, mistakes: 3, mistakesLeft: 0 })).toBe(s.chyby.goal);
+    // starší volání bez údaje se chová jako dřív
+    expect(stepProgress(s.chyby, { ...none, mistakes: 3 })).toBe(3);
+  });
+  it('potvrzení lekce: splněná lekce krok splní, ať ji potvrdilo kterékoli zařízení', () => {
+    const confirm = steps.find((x) => x.track?.by === 'confirm');
+    if (!confirm) return;
+    expect(stepProgress(confirm, { ...none, confirmed: [] })).toBe(0);
+    expect(stepProgress(confirm, { ...none, confirmed: ['vidlicka'] })).toBe(1);
+  });
+});

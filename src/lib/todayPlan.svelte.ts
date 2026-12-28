@@ -124,7 +124,8 @@ function dayCounters(t: string): DayCounters {
   const confirmed: string[] = [];
   for (const [id, s] of Object.entries(course.lessons)) {
     if (s.reviews?.includes(t) || s.reviewFail === t) reviewed.push(id);
-    if (s.passedAt === t && s.firstOk && s.firstOk < t) confirmed.push(id);
+    // potvrzená lekce = splněná lekce (i když ji potvrdilo jiné zařízení nebo dřívější den – krok pak nejde splnit jinak)
+    if (s.status === 'passed') confirmed.push(id);
   }
   const from = new Date(t + 'T00:00:00').getTime();
   return {
@@ -132,6 +133,7 @@ function dayCounters(t: string): DayCounters {
     used: { ...(usage[t] ?? {}) },
     guard: g ? g.ok + g.fail : 0,
     mistakes: day?.mistakes ?? 0,
+    mistakesLeft: mistakes.filter((m) => m.due <= t).length,
     games: day?.games ?? 0,
     ratedGames: rated.log.games.filter((x) => x.at >= from && x.at < from + 86_400_000).length,
     diagToday: course.diagnosis?.date === t,
